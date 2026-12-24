@@ -115,13 +115,13 @@ await bef('projekt', 'aendern', p.id, { regionalfaktor: null }); await a.waitFor
 await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});
 ok(await a.locator('.gw .fb-zeile').filter({ hasText: 'Bauart der Außenwand' }).getByRole('radio', { name: 'einschalig', exact: true }).getAttribute('aria-checked') === 'true', 'nach dem Neuladen: Bauart steht noch da');
 await wahl('Dach dämmen', 'von außen, auf den Sparren (14 cm), neue Deckung'); t = await text();
-ok(/Eindeckung Tonziegel/.test(t) && /Aufsparrendämmung PIR/.test(t) && /Dach danach 0,1\d/.test(t), 'Dach von außen: Deckung und Aufsparrendämmung im LV-Entwurf, U-Wert danach unter 0,2');
+ok(/Eindeckung Tonziegel/.test(t) && /Aufsparrendämmung PIR/.test(t) && /Dach danach 0,1\d/.test(t) && /Was sich ändert – Dach/.test(t) && /bleibt Bekleidung innen/.test(t), 'Dach von außen: Deckung und Aufsparrendämmung im LV-Entwurf, U-Wert danach unter 0,2');
 // auch im Gebäudemodell: das Dach als geplante Zeile mit seinen Positionen, der Dachfang als Gerüst – und nach „nein“ wieder weg
 await a.waitForTimeout(1500);
 const gefuehrt = async () => { const s = await S(); return [...s.bauteil, ...(s.leistung ?? []).filter((x) => x.werte.art !== 'herstellen')].filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')).map((x) => x.werte.kennung); };   // Bauteile und Leistungen
-ok(['gw:dach:ziel', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 2, 'Dach von außen: zwei Zeilen mehr im Gebäudemodell (Dach als Bauteil, Dachfanggerüst als Leistung)');
+ok(['gw:dach:ziel', 'gw:dach:rueckbau', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 3, 'Dach von außen: drei Zeilen mehr im Gebäudemodell (Dach als Bauteil, Rückbau der Deckung und Dachfanggerüst als Leistungen)');
 await wahl('Dach dämmen', 'nein'); await a.waitForTimeout(1500);
-ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 12, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
+ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 12, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
 // Fenster tauschen: je m² aus der Vorlage „Fenstertausch Bestand“, Ausbau nach dem Rahmen; die Fensterbank bringt hier das WDVS mit
 { const ohneTausch = kosten(await text()); await wahl('Fenster tauschen', 'Kunststofffenster Uw 0,95'); t = await text();
   ok(/Fenster danach 0,95 W/.test(t) && kosten(t) > ohneTausch * 1.2, `Fenster tauschen: U-Wert danach 0,95, die Kosten steigen (${ohneTausch} → ${kosten(t)} €)`);
@@ -141,6 +141,23 @@ await wahl('Oberste Geschossdecke dämmen', '24 cm'); t = await text();
 ok(/Dämmung oberste Geschossdecke begehbar, 240 mm/.test(t) && /Oberste Decke schon gedämmt\? klärt \d+ % der Unsicherheit/.test(t), 'Ziel 24 cm: Position der Decke im LV-Entwurf, die Rückfrage bewegt jetzt die Kosten');
 await wahl('Oberste Geschossdecke schon gedämmt?', 'ja'); t = await text();
 ok(/Dämmung oberste Geschossdecke begehbar, 160 mm/.test(t), 'schon gedämmt (im Mittel 12 cm): es fehlen 12 cm – die 16-cm-Position');
+// Dachausbau (24.12.2026): heute kalt, geplant ausgebaut – die Schräge wird gedämmt und bekleidet, zurückzubauen ist nichts; die Decke liegt dann im beheizten Haus
+await wahl('Oberste Geschossdecke dämmen', 'keine'); await wahl('Oberste Geschossdecke schon gedämmt?', 'nein'); const vorAusbau = kosten(await text());
+await wahl('Dachgeschoss ausbauen', 'ja'); t = await text();
+ok(/Dach heute – Dachraum unbeheizt/.test(t) && /Oberste Decke danach – liegt im beheizten Haus/.test(t) && kosten(t) > vorAusbau, `Dachausbau: Das Dach wird zur Grenze nach oben (${vorAusbau} → ${kosten(t)} €)`);
+{ const vorher = kosten(t), u = (x) => Number(/Dach danach ([\d,]+)/.exec(x)?.[1].replace(',', '.')); const u16 = u(t);
+  await wahl('Dämmung der Dachschräge', '24 cm zwischen den Sparren'); t = await text();
+  ok(u(t) < u16 && kosten(t) > vorher && /neu Zwischen den Sparren Dachschrägenbekleidung mit Zwischensparrendämmung 240 mm/.test(t) && /bleibt Dachdeckung/.test(t), `24 statt 16 cm: U-Wert ${u16} → ${u(t)}, ${vorher} → ${kosten(t)} €`);
+  await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Dach' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-dachausbau.png' });
+  await a.waitForTimeout(1500); const s1 = await S(), da = (l) => l.filter((x) => !x.geloescht && x.werte.version === v.id), ziel = da(s1.bauteil).find((x) => x.werte.kennung === 'gw:dach:ziel'), auf = ziel && da(s1.aufbau).find((x) => x.id === ziel.werte.aufbau), sch = da(s1.aufbau_schicht).filter((x) => x.werte.aufbau === auf?.id);
+  ok(/^Dachgeschoss ausbauen: .*24 cm/.test(String(auf?.werte.name)) && sch.find((x) => x.werte.kennung === 'zwischen')?.werte.dicke === 24 && da(s1.leistung).some((x) => x.werte.kennung === 'gw:dach:herstellen') && !da(s1.leistung).some((x) => /^gw:dach:(rueckbau|fang)$/.test(String(x.werte.kennung))) && da(s1.bauteil).some((x) => x.werte.kennung === 'gw:wand.geschoss:2:bestand'),
+    `im Gebäudemodell: das geplante Dach mit seinen Schichten, Herstellen als Leistung, kein Rückbau; Giebel und Drempel gehören zur Hülle (${auf?.werte.name})`); }
+await wahl('Dachgeschoss ausbauen', 'nein'); await a.waitForTimeout(1200);
+// was über dem obersten Geschoss liegt, ist nicht gesagt: Dann fragt „Wissen“ danach – und sagt, dass Dach und Decke bis dahin fehlen
+await bef('gebaeude', 'aendern', haus.id, { dach_oben: '' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {}); t = await text();
+ok(/Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis/.test(t) && /zu 42 % unbeheizt, zu 20 % teilweise und zu 38 % ganz beheizt/.test(t) && !/Oberste Decke heute|Dach heute/.test(t), 'nicht gesagt, was oben liegt: „Wissen“ fragt danach und nennt die Häufigkeit');
+await wahl('Über dem obersten Geschoss', 'kaltes Dach (unbeheizt)'); ok(/Oberste Decke heute/.test(await text()), 'beantwortet: Die oberste Geschossdecke rechnet mit');
+await wahl('Über dem obersten Geschoss', 'unbekannt'); await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.waitForTimeout(1000);
 // ein Plan bringt die Außenwand des Erdgeschosses (24.12.2026): „Wissen“ rechnet mit ihrer Fläche statt der Schätzung und sagt das am Ergebnis;
 // im Gebäudemodell tritt das Geplante neben die Wand aus dem Plan – die geschätzte Wand des Erdgeschosses gibt es nicht mehr
 {

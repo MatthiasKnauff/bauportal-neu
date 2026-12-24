@@ -2,14 +2,15 @@
 // Aussagen mit Beleg, mehrere plausible Gebäude zugleich, Bandbreiten für U-Wert, Kosten und Dauer, Rückfragen nach Wirkung und
 // der LV-Entwurf mit Schranke. Rechnung: module/gebaeudewissen (ohne KI). Größe aus der Schätzung des Assistenten, Preise und Zeitansätze aus den
 // Baudaten (Positionsdatenbank, nach Nummer), der Bestand der Außenwand aus dem Katalog „Bestandsaufbauten nach Baualter“. Was hier gewählt wird, steht als Angabe mit Beleg am Gebäude (Objekte angabe, beleg) – mit Rückgängig.
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js';
 import type { Werte } from '../kern/modell';
 import { euro0 } from '../kern/werttext';
 import { STUFE, belegeAusZeilen, type Stufe } from '../module/gebaeudewissen/aussagen';
 import type { Bestandsbibliothek } from '../module/gebaeudewissen/bestand';
+import { schraegenWahlen, vonInnen } from '../module/gebaeudewissen/dachbau';
 import { fensterWahlen } from '../module/gebaeudewissen/fenster';
-import { BAUALTER, bauzeit, type Region } from '../module/gebaeudewissen/haeufigkeiten';
-import { BANK_SCHMAL, GERUEST, KOLONNE, VARIANTEN, VORLAGEN, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, eigeneZeilen, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
+import { BAUALTER, DACHGESCHOSS, bauzeit, type Region } from '../module/gebaeudewissen/haeufigkeiten';
+import { BANK_SCHMAL, GERUEST, KOLONNE, VARIANTEN, VORLAGEN, VORLAGE_DACHSCHRAEGE, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, eigeneZeilen, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
 import { GUENSTIGSTES, PREIS_QUELLE } from '../module/gebaeudewissen/preisstreuung';
 import { OGD_STAERKEN, durchstich, merker, type Katalog } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
@@ -112,6 +113,11 @@ export function Gebaeudewissen(p: Mitte) {
   // die Rahmen, die der Katalog zu dieser Verglasung kennt (ohne sie: zu allen) – und was schon festgestellt ist
   const rahmen = createMemo(() => { const f = bestand()?.fenster ?? {}, gewaehlt = f[wort('verglasung')];
     return [...new Set([...(gewaehlt ? [gewaehlt] : Object.values(f)).flatMap((v) => v.flatMap((x) => x.optionen.map((o) => o.w))), ...(wort('rahmen') ? [wort('rahmen')] : [])])]; });
+  // Dach: Was über dem obersten Geschoss liegt und welche Form es hat, steht am Gebäude – fehlt es dort, wird hier danach gefragt
+  const dachOben = () => wort('dach_oben') || String(gebaeude()?.werte.dach_oben ?? ''), dachform = () => wort('dachform') || String(gebaeude()?.werte.dachform ?? '');
+  const daecher = () => (aussagen()?.elemente ?? []).filter((e) => e.art === 'dach'), ausbau = createMemo(() => daecher().some((e) => e.kalt));
+  const schraegen = createMemo(() => schraegenWahlen(preise()?.vorlagen?.dachschraege));
+  const dachWahl = () => String(eigene('dach_verfahren', 'ziel')?.werte.wort ?? '');
   // Teile der Hülle, deren Fläche noch aus den Hausmaßen folgt: Nur für sie zählen Drempel und Neigung
   const geschaetzt = (art: string) => (aussagen()?.elemente ?? []).some((e) => e.art === art && !aussagen()!.planTeile.has(e.id));
   // Außenwände, die dastehen, mit denen aber nicht gerechnet wird – das steht am Ergebnis, sonst sähe es aus, als wirkte der Plan
@@ -123,7 +129,7 @@ export function Gebaeudewissen(p: Mitte) {
   // Der Rechenkern stellt die Wege selbst nebeneinander und rechnet dafür nur das Dach.
   const dachwege = createMemo(() => {
     const x = aussagen(), r = d();
-    if (!x || !r || !katalog()?.dach || !x.elemente.some((e) => e.art === 'dach')) return null;
+    if (!x || !r || !katalog()?.dach || !x.elemente.some((e) => e.art === 'dach' && !e.kalt)) return null;
     const [ohne, innen, aussen] = r.wege(`${hid()}.ziel_dach_verfahren`, ['keine', 'innen', 'aussen']);
     if (!ohne || !innen || !aussen) return null;
     const weg = (w: typeof ohne, titel: string) => ({ wie: String(w.wert), titel, mehr: (w.kosten?.mitte ?? 0) - (ohne.kosten?.mitte ?? 0), von: (w.kostenMarkt?.von ?? 0) - (ohne.kostenMarkt?.von ?? 0), bis: (w.kostenMarkt?.bis ?? 0) - (ohne.kostenMarkt?.bis ?? 0), u: w.uDachZiel, tage: (w.tage?.mitte ?? 0) - (ohne.tage?.mitte ?? 0) });
@@ -164,7 +170,15 @@ export function Gebaeudewissen(p: Mitte) {
           <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'decke_oben')}>
             <Wahl titel="Oberste Geschossdecke schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('ogd_gedaemmt')} onWert={vorOrt('ogd_gedaemmt', 'Dämmung der obersten Decke setzen')} />
           </Show>
-          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'dach')}>
+          <Show when={!gebaeude()!.werte.dach_oben}>
+            <Wahl titel="Über dem obersten Geschoss" werte={[['', 'unbekannt'], ...['ausgebaut', 'kalt', 'nichts', 'staffel'].map((w): [string, string] => [w, WERT[w]!])]} wert={wort('dach_oben')} onWert={vorOrt('dach_oben', 'Dachgeschoss setzen')} />
+            <Show when={!wort('dach_oben')}>{(() => { const h = () => ((zeit()?.jahr ?? 2000) <= 1978 ? DACHGESCHOSS.altbau : DACHGESCHOSS.alle);
+              return <p class="still-text klein-text gw-zeile">Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis. Zum Vergleich: Bei {(zeit()?.jahr ?? 2000) <= 1978 ? 'Wohngebäuden bis 1978' : 'Wohngebäuden'} ist das Dachgeschoss zu {zahl(h().unbeheizt)} % unbeheizt, zu {zahl(h().teilbeheizt)} % teilweise und zu {zahl(h().vollbeheizt)} % ganz beheizt – Flachdächer zählen dort zu „ganz beheizt“ (IWU, Erhebung 2016, Tabelle 26).</p>; })()}</Show>
+          </Show>
+          <Show when={!gebaeude()!.werte.dachform && ['ausgebaut', 'kalt'].includes(dachOben())}>
+            <Wahl titel="Dachform" werte={[['', 'unbekannt'], ...['sattel', 'walm', 'pult'].map((w): [string, string] => [w, WERT[w]!])]} wert={wort('dachform')} onWert={vorOrt('dachform', 'Dachform setzen')} />
+          </Show>
+          <Show when={daecher().some((e) => !e.kalt)}>
             <Wahl titel="Dach schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('dach_gedaemmt')} onWert={vorOrt('dach_gedaemmt', 'Dämmung des Dachs setzen')} />
           </Show>
           <Show when={geschaetzt('dachwand')}>
@@ -182,11 +196,16 @@ export function Gebaeudewissen(p: Mitte) {
             <Wahl titel="Fenster tauschen" werte={[['', 'nein'], ...fensterWahlen(preise()?.vorlagen?.fenstertausch).map((o): [string, string] => [o.wert, o.text])]} wert={String(eigene('fenster', 'ziel')?.werte.wort ?? '')}
               onWert={(w) => setze('fenster', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Fenster wählen' })} />
           </Show>
-          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'dach') && katalog()?.dach}>
-            <Wahl titel="Dach dämmen" werte={[['', 'nein'], ['innen', 'von innen, zwischen den Sparren (16 cm)'], ['aussen', 'von außen, auf den Sparren (14 cm), neue Deckung']]} wert={String(eigene('dach_verfahren', 'ziel')?.werte.wort ?? '')}
+          <Show when={dachOben() === 'kalt' && ['sattel', 'walm', 'pult'].includes(dachform()) && schraegen().length}>
+            <Wahl titel="Dachgeschoss ausbauen" werte={[['', 'nein'], ['ausgebaut', 'ja']]} wert={String(eigene('dach_oben', 'ziel')?.werte.wort ?? '')}
+              onWert={(w) => setze('dach_oben', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dachausbau wählen' })} />
+          </Show>
+          <Show when={daecher().length && katalog()?.dach}>
+            <Wahl titel={ausbau() ? 'Dämmung der Dachschräge (Mineralwolle 035)' : 'Dach dämmen'} werte={[['', ausbau() ? 'noch offen' : 'nein'], ...schraegen().map((w): [string, string] => [w.wert, `${ausbau() ? '' : 'von innen, '}${zahl(w.cm)} cm zwischen den Sparren`]),
+              ...(!ausbau() || dachWahl() === 'aussen' ? [['aussen', 'von außen, auf den Sparren (14 cm), neue Deckung'] as [string, string]] : [])]} wert={dachWahl() === 'innen' ? schraegen()[0]?.wert ?? '' : dachWahl()}
               onWert={(w) => setze('dach_verfahren', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })} />
           </Show>
-          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'decke_oben')}>
+          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'decke_oben') && (!ausbau() || Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0) > 0)}>
             <Wahl titel="Oberste Geschossdecke dämmen (Dämmstärke insgesamt)" werte={[['0', 'keine'], ...OGD_STAERKEN.map((cm): [string, string] => [String(cm), `${cm} cm`])]} wert={String(Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0))}
               onWert={(w) => setze('ogd_daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dämmung der obersten Decke wählen' })} />
           </Show>
@@ -206,13 +225,13 @@ export function Gebaeudewissen(p: Mitte) {
                 <div><span class="still-text klein-text">Fenster heute</span><b>{spanne(e().uFensterBestand, (n) => zahl(n, 1))}</b><span class="klein-text">W/m²K · amtlich pauschal</span></div>
                 <div><span class="still-text klein-text">Fenster danach</span><b>{spanne(e().uFensterZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
               </Show>
-              <Show when={e().uDachBestand}>
-                <div><span class="still-text klein-text">Dach heute</span><b>{spanne(e().uDachBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
+              <Show when={e().uDachZiel}>
+                <div><span class="still-text klein-text">Dach heute</span><b>{e().uDachBestand ? spanne(e().uDachBestand, (n) => zahl(n, 2)) : '–'}</b><span class="klein-text">{e().uDachBestand ? 'W/m²K' : 'Dachraum unbeheizt'}</span></div>
                 <div><span class="still-text klein-text">Dach danach</span><b>{spanne(e().uDachZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
               </Show>
               <Show when={e().uDeckeBestand}>
                 <div><span class="still-text klein-text">Oberste Decke heute</span><b>{spanne(e().uDeckeBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
-                <div><span class="still-text klein-text">Oberste Decke danach</span><b>{spanne(e().uDeckeZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
+                <div><span class="still-text klein-text">Oberste Decke danach</span><b>{ausbau() ? '–' : spanne(e().uDeckeZiel, (n) => zahl(n, 2))}</b><span class="klein-text">{ausbau() ? 'liegt im beheizten Haus' : 'W/m²K'}</span></div>
               </Show>
               <div><span class="still-text klein-text">Kosten netto</span><b>{e().kostenMarkt ? `${euro0(e().kostenMarkt!.von)} bis ${euro0(e().kostenMarkt!.bis)}` : '–'}</b><span class="klein-text">mittel {euro0(e().kosten?.mitte)}</span></div>
               <div><span class="still-text klein-text">Dauer ({KOLONNE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage</span></div>
@@ -230,23 +249,32 @@ export function Gebaeudewissen(p: Mitte) {
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – damit lässt sich das Ergebnis nicht rechnen.</p></Show>
           <For each={e().aenderungen}>{(x) => (
             <section class="gw-kasten"><h4>Was sich ändert – {x.bauteil} <span class="still-text klein-text">{x.bauteil === 'Fenster' ? 'je m² Fenster' : 'von außen nach innen'} · wahrscheinlichstes Gebäude</span></h4>
-              <Show when={x.vergleich.bauteil !== 'bleibt'} fallback={<p class="still-text klein-text">{x.bauteil === 'Fenster' ? 'Ohne Maßnahme bleiben sie, wie sie sind.' : 'Ohne Maßnahme bleibt sie, wie sie ist.'}</p>}>
+              <Show when={x.vergleich.bauteil !== 'bleibt'} fallback={<p class="still-text klein-text">{x.bauteil === 'Fenster' ? 'Ohne Maßnahme bleiben sie, wie sie sind.' : x.bauteil === 'Dach' ? 'Ohne Maßnahme bleibt es, wie es ist.' : 'Ohne Maßnahme bleibt sie, wie sie ist.'}</p>}>
                 <For each={x.vergleich.schichten}>{(s) => (
                   <p class="gw-zeile"><span class={`gw-aend gw-${s.aenderung}`}>{AENDERUNG[s.aenderung]}</span> <b>{s.schicht}</b> {s.aenderung === 'ersetzt' ? `${s.bestand} → ${s.ziel}` : s.ziel || s.bestand}
                     <Show when={s.wegen}> <span class="still-text klein-text">wegen {s.wegen}</span></Show>
                     <Show when={s.leisten.length}> <span class="still-text klein-text">{s.leisten.map(([code, faktor]) => { const q = preise()?.je.get(code); return `${q?.kurz ?? code}${faktor !== 1 ? ` (${zahl(faktor, 2)} ${q?.einheit ?? ''} je m²)` : ''}`; }).join(' · ')}</span></Show>
                     <Show when={s.aenderung === 'neu' && !s.leisten.length}> <span class="still-text klein-text">ohne eigene Position</span></Show>
                     <Show when={s.rueckbau}> <span class="still-text klein-text">{x.bauteil === 'Fenster' ? 'wird ausgebaut' : 'wird zurückgebaut'}</span></Show></p>)}</For>
-                <Show when={x.bauteil === 'Fenster'} fallback={<>
+                <Switch>
+                <Match when={x.bauteil === 'Außenwand'}>
                 <Show when={(e().wahrscheinlichste?.teile ?? []).some((t) => t.art === 'rueckbau')}>
                   <p class="klein-text gw-zeile"><b>Rückbau</b> nach der Vorlage „Rückbau WDVS/Fassade“: {[...new Set((e().wahrscheinlichste?.teile ?? []).filter((t) => t.art === 'rueckbau').map((t) => t.preis.kurz))].join(' · ')}</p></Show>
                 <p class="still-text klein-text">Was zu leisten ist, ergibt sich aus dem Unterschied zwischen Bestand und Ziel. Der Bestand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“ (Kataloge → Bestandsaufbauten): was in der Bauzeit üblich war – welcher Stein es ist, bleibt offen, bis jemand nachgesehen hat. Die neuen Schichten und ihre Positionen kommen aus der Bauteilvorlage {VORLAGE_WDVS} „WDVS EPS“, der Rückbau aus {VORLAGE_RUECKBAU} „Rückbau WDVS/Fassade“ des Katalogs.
                   Gerüst und Fensterbänke rechnen noch mit festen Positionen.</p>
-                </>}>
+                </Match>
+                <Match when={x.bauteil === 'Dach'}>
+                  <Show when={(e().bauteile.find((b) => b.art === 'dach')?.rueckbau ?? []).length}>
+                    <p class="klein-text gw-zeile"><b>Rückbau</b>: {(e().bauteile.find((b) => b.art === 'dach')?.rueckbau ?? []).flatMap((r) => r.teile.map(([code]) => preise()?.je.get(code)?.kurz ?? code)).join(' · ')}</p></Show>
+                  <p class="still-text klein-text"><Show when={vonInnen(preise()?.vorlagen?.dachschraege, dachWahl() || 'innen') && dachWahl() !== 'aussen'}>Dämmung, Dampfbremse, Unterkonstruktion und Bekleidung sind eine Position der Bauteilvorlage {VORLAGE_DACHSCHRAEGE} „Dachausbau Schräge kompakt“, dazu ihre Anschlüsse und der Anstrich. </Show>Gerechnet ist die ganze Dachfläche; der Sparrenanteil ist mit 12 % angenommen.
+                    <Show when={ausbau()}>{' '}Giebel und Drempel gehören dann zur beheizten Hülle – eine neue Dämmung der Außenwand reicht deshalb bis unter das Dach. Nicht enthalten: Boden, Innenwände, Treppe, Dachflächenfenster, Bad, Heizung und Elektro des neuen Geschosses – sie kommen über seine Räume (Nach Raum → Hinzufügen). Ob die Raumhöhe reicht, Rettungsweg und Genehmigung prüft die Rechnung nicht.</Show></p>
+                </Match>
+                <Match when={x.bauteil === 'Fenster'}>
                   <p class="klein-text gw-zeile"><b>Ausbau</b> nach der Vorlage „Fenster ausbauen“: {(e().bauteile.find((b) => b.art === 'fenster')?.rueckbau ?? []).flatMap((r) => r.teile.map(([code, faktor]) => { const q = preise()?.je.get(code); return `${q?.kurz ?? code} (${zahl(faktor, 2)} ${q?.einheit ?? ''} je m²)`; })).join(' · ')}</p>
                   <p class="still-text klein-text">Der Bestand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“, sein U-Wert ist der amtliche Pauschalwert für Baujahr und Rahmen. Einbau, Leibung und Fensterbank kommen aus der Bauteilvorlage {VORLAGE_FENSTER} „Fenstertausch Bestand“, der Ausbau aus {VORLAGE_FENSTERAUSBAU} „Fenster ausbauen“.
                     Die Vorlage gilt für ein Fenster von {zahl(1.75, 2)} m² und ist auf die Fensterfläche umgerechnet. {Number(ziel()) > 0 ? 'Die Fensterbänke außen bringt die neue Dämmung mit – hier zählen sie nicht noch einmal.' : 'Bleibt eine vorhandene Dämmung an der Wand, kommt der Anschluss daran dazu – er ist hier nicht enthalten.'} Zu Lüftungskonzept und Denkmalschutz sagt die Rechnung nichts.</p>
-                </Show>
+                </Match>
+                </Switch>
               </Show>
             </section>)}</For>
           <Show when={dachwege()}>{(wege) => (
@@ -267,7 +295,7 @@ export function Gebaeudewissen(p: Mitte) {
           <section class="gw-kasten"><h4>Aussagen mit Beleg</h4>
             <For each={aussagen()?.elemente ?? []}>{(el) => (<Show when={feste().some((x) => x.element === el.id)}>
               <p class="gw-zeile klein-text"><b>{el.name}</b></p>
-              <For each={feste().filter((x) => x.element === el.id)}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.stufe}`} title={STUFE[x.stufe]}>{x.stufe}</span> {x.zustand === 'ziel' && x.eigenschaft === 'ogd_daemmung_cm' ? 'Dämmung der obersten Decke insgesamt (Ziel)' : x.zustand === 'ziel' && x.eigenschaft === 'daemmung_cm' ? 'Neue Dämmung (Ziel)' : NAME[x.eigenschaft] ?? x.eigenschaft}: <b>{typeof x.wert === 'number' ? `${zahl(x.wert, 1)} ${EINHEIT[x.eigenschaft] ?? ''}` : WERT[String(x.wert)] ?? String(x.wert)}</b> <span class="still-text klein-text">{x.quelle}</span></p>}</For>
+              <For each={feste().filter((x) => x.element === el.id)}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.stufe}`} title={STUFE[x.stufe]}>{x.stufe}</span> {x.zustand === 'ziel' && x.eigenschaft === 'ogd_daemmung_cm' ? 'Dämmung der obersten Decke insgesamt (Ziel)' : x.zustand === 'ziel' && x.eigenschaft === 'daemmung_cm' ? 'Neue Dämmung (Ziel)' : x.zustand === 'ziel' && x.eigenschaft === 'dach_oben' ? 'Über dem obersten Geschoss (Ziel)' : NAME[x.eigenschaft] ?? x.eigenschaft}: <b>{typeof x.wert === 'number' ? `${zahl(x.wert, 1)} ${EINHEIT[x.eigenschaft] ?? ''}` : WERT[String(x.wert)] ?? String(x.wert)}</b> <span class="still-text klein-text">{x.quelle}</span></p>}</For>
             </Show>)}</For>
           </section>
           <section class="gw-kasten"><h4>LV-Entwurf <span class={e().lv.verbindlich ? 'gw-gut klein-text' : 'gw-warn klein-text'}>{e().lv.verbindlich ? 'Grundlagen belegt' : 'nur Entwurf – noch nicht ausschreibungsreif'}</span></h4>

@@ -14,8 +14,8 @@ import { STOFFE } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 import { sollAus, type Soll } from '../src/module/gebaeudewissen/generator';
-import { BANK_SCHMAL, GERUEST, VORLAGE_WDVS, annahmeWerte, annahmenAus, eigeneZeilen, hausAus, katalogAus, positionsnummern, type KatPos } from '../src/module/gebaeudewissen/haus';
-import { fensterReich, reich, stoff, vorlageFenster, vorlageFensterausbau, vorlageRueckbau, vorlageWdvs } from './wissendaten';
+import { BANK_SCHMAL, GERUEST, VORLAGE_WDVS, annahmeWerte, annahmenAus, eigeneZeilen, hausAus, katalogAus, positionsnummern, type Haus, type KatPos } from '../src/module/gebaeudewissen/haus';
+import { fensterReich, reich, stoff, vorlageFenster, vorlageFensterausbau, vorlageRueckbau, vorlageSchraege, vorlageWdvs } from './wissendaten';
 
 /** Der Rechenkern rechnet nur mit den Aussagen, die er bekommt. Was in der Bauzeit üblich war (Katalog „Bestandsaufbauten“), steht im
  *  Programm als gespeicherte Annahme am Gebäude; in diesen Tests des Rechenkerns kommt es als Aussage an der Hülle dazu. */
@@ -387,7 +387,8 @@ test('Oberste Geschossdecke: was schon liegt, zählt mit – gedämmt oder nicht
 test('Ausgebautes Steildach: zwei Verfahren mit eigenen Positionen, Schritten und U-Werten – als Entscheidung zu vergleichen', () => {
   const P = (code: string, mittel: number, jeTag: number, einheit = 'm2') => ({ code, kurz: code, einheit, von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag });
   const kat: Katalog = { ...katalog, stoffe: { ...katalog.stoffe, gipskarton: stoff('Gipskarton', 0.25), holz: stoff('Holz', 0.13), daemmung_zwischen: stoff('MW 035', 0.035), daemmung_auf: stoff('PIR 023', 0.023) },
-    dach: { innen: { cm: 16, rueckbau: P('RBI', 20, 70), bekleidung: P('BEK', 104, 20), dampfbremse: P('DB', 18, 120) },
+    vorlagen: { ...katalog.vorlagen, dachschraege: vorlageSchraege }, preis: (code) => ({ S160: P('S160', 104, 20), S200: P('S200', 112, 19), SDICHT: P('SDICHT', 10, 120, 'm'), SANSTRICH: P('SANSTRICH', 8, 200) })[code] ?? katalog.preis(code),
+    dach: { innen: { rueckbau: P('RBI', 20, 70) },
       aussen: { cm: 14, fang: P('FANG', 32, 50, 'm'), rueckbau: P('RBA', 36, 68), daemmung: P('PIR', 88, 46), konterlattung: P('KL', 7, 300), lattung: P('DL', 12.5, 170), eindeckung: P('ZIEGEL', 57, 47) } } };
   const el: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'd', art: 'dach', teilVon: 'h', name: 'Dach' }];
   const fest = (id: string, e: string, eig: string, wert: string | number, zustand: 'bestand' | 'ziel' = 'bestand') => ({ id, element: e, eigenschaft: eig, wert, stufe: 'A' as const, quelle: 'Test', zustand });
@@ -395,7 +396,13 @@ test('Ausgebautes Steildach: zwei Verfahren mit eigenen Positionen, Schritten un
   const flaeche = 80 * Math.SQRT2, lauf = (wie: string) => rechne(el, [...grund, fest('v', 'h', 'dach_verfahren', wie, 'ziel')], kat);
   const ohne = lauf('keine'), innen = lauf('innen'), aussen = lauf('aussen');
   assert.equal(ohne.kosten!.mitte, 0); assert.ok(ohne.uDachBestand!.mitte > 2);
-  assert.deepEqual(innen.lv.amBauteil.map((p) => p.code), ['RBI', 'BEK', 'DB']); assert.ok(Math.abs(innen.kosten!.mitte - flaeche * 142) < 0.01);
+  // von innen: die alte Bekleidung geht, das Neue ist die Vorlage – Dampfbremse und Bekleidung stecken in ihrer Position (vorher zählte die Dampfbremse doppelt)
+  assert.deepEqual(innen.lv.amBauteil.map((p) => p.code), ['RBI', 'S160', 'SDICHT', 'SANSTRICH']); assert.ok(Math.abs(innen.kosten!.mitte - flaeche * (20 + 104 + 5 + 8)) < 0.01);
+  const dicker = lauf('ZSD 200'); assert.deepEqual([dicker.lv.amBauteil.map((p) => p.code), dicker.uDachZiel!.mitte < innen.uDachZiel!.mitte], [['RBI', 'S200', 'SDICHT', 'SANSTRICH'], true]);
+  // … Schicht für Schicht: Die Deckung bleibt, Dämmung und Bekleidung werden ersetzt; von außen ist es umgekehrt
+  const was = (d: Durchstich) => d.aenderungen.find((x) => x.bauteil === 'Dach')!.vergleich.schichten.filter((s) => !s.id.startsWith('schraege')).map((s) => `${s.id} ${s.aenderung}`);
+  assert.deepEqual(was(innen), ['deckung bleibt', 'zwischen ersetzt', 'dampfbremse neu', 'bekleidung ersetzt']);
+  assert.deepEqual(was(aussen), ['deckung ersetzt', 'lattung neu', 'konterlattung neu', 'auf neu', 'zwischen bleibt', 'bekleidung bleibt']);
   assert.deepEqual(aussen.lv.amBauteil.map((p) => p.code), ['FANG', 'RBA', 'PIR', 'KL', 'DL', 'ZIEGEL']); assert.ok(Math.abs(aussen.kosten!.mitte - (20 * 32 + flaeche * 200.5)) < 0.01);
   assert.equal(aussen.wahrscheinlichste!.schritte.length, 6); assert.ok(aussen.tage!.mitte > innen.tage!.mitte / 2);
   // von außen dämmt besser (PIR durchgehend über den Sparren), von innen bleibt der Sparren als Wärmebrücke
@@ -588,7 +595,8 @@ test('Rechenwerte des Programms: Wand, Dach und oberste Decke finden jeden Stoff
   const streng = new Proxy(stoffe, { get: (ziel, name) => { if (typeof name === 'string' && !(name in ziel)) throw new Error(`Rechenwert „${name}“ fehlt`); return ziel[name as string]; } });
   const P = (code: string, mittel: number) => ({ code, kurz: code, einheit: 'm2', von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag: 40 });
   const k: Katalog = { ...katalogFuer('1958–1968'), stoffe: streng, deckendaemmung: (cm) => P(`OGD${cm}`, 40),
-    dach: { innen: { cm: 16, rueckbau: P('RBI', 20), bekleidung: P('BEK', 104), dampfbremse: P('DB', 18) }, aussen: { cm: 14, fang: P('FANG', 32), rueckbau: P('RBA', 36), daemmung: P('PIR', 88), konterlattung: P('KL', 7), lattung: P('DL', 12.5), eindeckung: P('ZIEGEL', 57) } },
+    vorlagen: { ...katalog.vorlagen, dachschraege: vorlageSchraege }, preis: (code) => (/^S(\d|DICHT|ANSTRICH)/.test(code) ? P(code, 50) : katalog.preis(code)),
+    dach: { innen: { rueckbau: P('RBI', 20) }, aussen: { cm: 14, fang: P('FANG', 32), rueckbau: P('RBA', 36), daemmung: P('PIR', 88), konterlattung: P('KL', 7), lattung: P('DL', 12.5), eindeckung: P('ZIEGEL', 57) } },
     leistungen: { ...katalog.leistungen, deckendaemmung: { schluessel: 'd', name: 'Oberste Geschossdecke dämmen', leistungswert: 80 } } };
   const el: Element[] = [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'w', art: 'aussenwand', teilVon: 'h', name: 'Wand' }, { id: 'dw', art: 'dachwand', teilVon: 'h', name: 'Dachgeschoss' },
     { id: 'd', art: 'dach', teilVon: 'h', name: 'Dach' }, { id: 'o', art: 'decke_oben', teilVon: 'h', name: 'Oberste Decke' }];
@@ -607,7 +615,8 @@ test('Rechenwerte des Programms: Wand, Dach und oberste Decke finden jeden Stoff
 // Ein ganzes Haus wie in der Ansicht: Geschosswände, Dachgeschoss, ausgebautes Dach, oberste Decke – alles am Bestand offen
 const PD = (code: string, mittel: number) => ({ code, kurz: code, einheit: 'm2', von: mittel * 0.8, mittel, bis: mittel * 1.3, jeTag: 40 });
 const katalogGanz = (klasse: string): Katalog => ({ ...katalogFuer(klasse), stoffe: { ...katalogFuer(klasse).stoffe, verblender: stoff('Verblender', 0.96), ...STOFFE }, deckendaemmung: (cm) => PD(`OGD${cm}`, 40),
-  dach: { innen: { cm: 16, rueckbau: PD('RBI', 20), bekleidung: PD('BEK', 104), dampfbremse: PD('DB', 18) }, aussen: { cm: 14, fang: PD('FANG', 32), rueckbau: PD('RBA', 36), daemmung: PD('PIR', 88), konterlattung: PD('KL', 7), lattung: PD('DL', 12.5), eindeckung: PD('ZIEGEL', 57) } },
+  vorlagen: { ...katalog.vorlagen, dachschraege: vorlageSchraege }, preis: (code) => (/^S(\d|DICHT|ANSTRICH)/.test(code) ? PD(code, 50) : katalog.preis(code)),
+  dach: { innen: { rueckbau: PD('RBI', 20) }, aussen: { cm: 14, fang: PD('FANG', 32), rueckbau: PD('RBA', 36), daemmung: PD('PIR', 88), konterlattung: PD('KL', 7), lattung: PD('DL', 12.5), eindeckung: PD('ZIEGEL', 57) } },
   leistungen: { ...katalog.leistungen, deckendaemmung: { schluessel: 'd', name: 'Oberste Geschossdecke dämmen', leistungswert: 80 } } });
 const ganzesHaus = (waende: number, jahr: number): { el: Element[]; grund: Aussage[] } => {
   const w = Array.from({ length: waende }, (_, i) => `w${i}`);
@@ -701,7 +710,9 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   const d = rechne(el, [...grund, ...fest, belegt('z', 'h', 'daemmung_cm', 16, 'ziel'), belegt('v2', 'h', 'dach_verfahren', 'aussen', 'ziel')], k, {}, 'kosten', 256);
   assert.equal(d.varianten, 1);
   const soll = sollAus('h', d.bauteile, stoffquelle(k));
-  assert.deepEqual(soll.aufbauten.map((a) => a.kennung), ['gw:wand:bestand', 'gw:wand:ziel', 'gw:geruest', 'gw:fensterbank', 'gw:o:ziel', 'gw:d:ziel', 'gw:d:fang']);
+  assert.deepEqual(soll.aufbauten.map((a) => a.kennung), ['gw:wand:bestand', 'gw:wand:ziel', 'gw:geruest', 'gw:fensterbank', 'gw:o:ziel', 'gw:d:ziel', 'gw:d:rueckbau', 'gw:d:fang']);
+  // das geplante Dach Schicht für Schicht, von außen: Positionen an den neuen, was bleibt ohne; Dicke und Rechenwert für den U-Wert
+  assert.deepEqual(soll.aufbauten.find((a) => a.kennung === 'gw:d:ziel')!.schichten.map((x) => [x.kennung, x.werte.dicke, x.werte.teile]), [['deckung', null, '[["ZIEGEL",1]]'], ['lattung', null, '[["DL",1]]'], ['konterlattung', null, '[["KL",1]]'], ['auf', 14, '[["PIR",1]]'], ['zwischen', 5, null], ['bekleidung', 1.3, null]]);
   // heute: die drei Schichten aus dem Katalog der Bestandsaufbauten, mit Dicke und Baustoff, ohne Positionen
   const heute = soll.aufbauten[0]!;
   assert.equal(heute.werte.name, 'Außenwand im Bestand: Hohlblock 30 cm');
@@ -724,7 +735,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   // Gerüst, Fensterbänke und Dachfang sind keine Bauteile, sondern Leistungen (Plan-Dokument, Punkt 9) – mit Kostengruppe, Rechenweg und,
   // wo die Menge aus einem Bauteil kommt, diesem Bauteil
   assert.deepEqual(soll.leistungen.filter((l) => l.werte.art !== 'herstellen').map((l) => [l.kennung, l.werte.art, l.kg, l.aufbau, l.bauteil, l.werte.einheit]), [
-    ['gw:geruest', 'geruest', '392', 'gw:geruest', null, 'm2'], ['gw:fensterbank', 'anschluss', '334', 'gw:fensterbank', null, 'm'], ['gw:d:fang', 'geruest', '392', 'gw:d:fang', 'gw:d:bestand', 'm']]);
+    ['gw:geruest', 'geruest', '392', 'gw:geruest', null, 'm2'], ['gw:fensterbank', 'anschluss', '334', 'gw:fensterbank', null, 'm'], ['gw:d:rueckbau', 'rueckbau', '394', 'gw:d:rueckbau', 'gw:d:bestand', 'm2'], ['gw:d:fang', 'geruest', '392', 'gw:d:fang', 'gw:d:bestand', 'm']]);
   assert.ok(soll.leistungen.every((l) => l.werte.gebaeude === 'h' && String(l.werte.rechenweg).length > 5 && Number(l.werte.menge) > 0));
   assert.ok(soll.bauteile.every((b) => b.werte.gebaeude === 'h') && soll.aufbauten.every((a) => a.werte.gebaeude === 'h'));   // zu welchem Gebäude die Zeilen gehören
   // an Element und Kennung wird jede Zeile wiedergefunden: Die Kennung gibt es je Hülle einmal, die einer Schicht je Aufbau einmal
@@ -832,8 +843,35 @@ test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Gie
   assert.ok(ohne.lv.schranke.some((x) => /dachneigung/.test(x)) && !mit.lv.schranke.some((x) => /dachneigung|drempel|laenge|hoehe/.test(x.replace(/haus_laenge/, ''))));
   const soll = sollAus('H', mit.bauteile, stoffquelle(k), haus(plan).planTeile), von = (rx: RegExp) => soll.bauteile.filter((x) => rx.test(x.kennung)).map((x) => [x.kennung, x.werte.menge, x.ersetzt, x.belege?.menge]);
   assert.deepEqual(von(/^gw:dach:/), [['gw:dach:ziel:d1', 62, 'd1', 'ifc'], ['gw:dach:ziel:d2', 58, 'd2', 'ifc']]);   // kein „Dach im Bestand“ daneben
-  assert.deepEqual(soll.leistungen.filter((l) => l.werte.teil === 'dach').map((l) => [l.kennung, l.kg, l.bauteil]), [['gw:dach:herstellen:d1', '363', 'gw:dach:ziel:d1'], ['gw:dach:herstellen:d2', '363', 'gw:dach:ziel:d2'], ['gw:dach:fang', '392', null]]);
+  assert.deepEqual(soll.leistungen.filter((l) => l.werte.teil === 'dach').map((l) => [l.kennung, l.kg, l.bauteil]), [['gw:dach:herstellen:d1', '363', 'gw:dach:ziel:d1'], ['gw:dach:rueckbau:d1', '394', null], ['gw:dach:herstellen:d2', '363', 'gw:dach:ziel:d2'], ['gw:dach:rueckbau:d2', '394', null], ['gw:dach:fang', '392', null]]);
   assert.ok(Math.abs(kostenDerZeilen(soll, k, mit) - mit.wahrscheinlichste!.kosten.mittel) < mit.wahrscheinlichste!.kosten.mittel * 1e-4);
+});
+
+test('Dachausbau (24.12.2026): Heute ist das Dach kalt, geplant ist das Dachgeschoss ausgebaut – die Schräge wird gedämmt und bekleidet, zurückzubauen ist nichts, Giebel und Drempel kommen zur Hülle dazu, die oberste Decke bleibt', () => {
+  const g = { wohnflaeche: 180, geschosszahl: 2, keller: 'gemauert', nutzung: 'efh' }, a = (id: string, eigenschaft: string, w: string | number, zustand = 'bestand') => ({ id, werte: { gebaeude: 'H', eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand, beleg: 'b' } as Werte });
+  const k = katalogGanz('1958–1968'), wand = k.bestand;
+  const rech = (geb: Werte, ...mehr: { id: string; werte: Werte }[]) => { const belege = belegeAusZeilen([{ id: 'b', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }]), zeilen = [a('j', 'baujahr', '1958–1968'), ...mehr]; annahmenSpeichern(geb, 'H', zeilen, belege, wand); const h = hausAus(geb, 'H', zeilen, belege, wand)!; return { h, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256) }; };
+  const arten = (h: Haus) => h.elemente.map((e) => e.art).filter((x) => x !== 'aussenwand' && x !== 'huelle').join();
+  // was über dem obersten Geschoss liegt, ist noch nicht gesagt: weder Dach noch Decke – gesagt werden kann es hier genauso gut wie am Gebäude
+  assert.equal(arten(rech(g).h), ''); const oben = [a('o', 'dach_oben', 'kalt'), a('f', 'dachform', 'sattel')];
+  const kalt = rech(g, ...oben); assert.equal(arten(kalt.h), 'decke_oben'); assert.deepEqual(kalt.h.elemente, rech({ ...g, dach_oben: 'kalt', dachform: 'sattel' }).h.elemente);
+  // das Dachgeschoss soll ausgebaut werden: das Dach und die Wand des Dachgeschosses kommen dazu, ohne Wahl mit der dünnsten Dämmung (als offen gekennzeichnet)
+  const aus = rech(g, ...oben, a('z', 'dach_oben', 'ausgebaut', 'ziel')); assert.equal(arten(aus.h), 'dachwand,decke_oben,dach');
+  assert.deepEqual(aus.h.aussagen.filter((x) => x.eigenschaft === 'dach_verfahren').map((x) => [x.wert, x.stufe]), [['innen', 'D']]);
+  assert.deepEqual([kalt.d, aus.d].map((d) => d.bauteile.filter((x) => x.art === 'aussenwand').map((x) => x.flaeche))[1], kalt.d.bauteile.filter((x) => x.art === 'aussenwand').map((x) => x.flaeche), 'die Geschosse darunter bleiben, wie sie sind – das Haus wird nicht kleiner, weil Wohnfläche dazukommt');
+  assert.ok(aus.d.uDachBestand === null && aus.d.uDachZiel!.mitte < 0.35 && !aus.d.offen.some((o) => /dach_gedaemmt/.test(o.name)), 'heute ist das Dach keine Grenze – nach seiner Dämmung wird nicht gefragt');
+  const dach = aus.d.bauteile.find((x) => x.art === 'dach')!, codes = (d: Durchstich) => d.wahrscheinlichste!.teile.filter((t) => t.art === 'dach' || t.art === 'fang').map((t) => t.preis.code);
+  assert.deepEqual([codes(aus.d), codes(rech(g, ...oben, a('z', 'dach_oben', 'ausgebaut', 'ziel'), a('v', 'dach_verfahren', 'ZSD 240', 'ziel')).d)], [['S160', 'SDICHT', 'SANSTRICH'], ['S240', 'SDICHT', 'SANSTRICH']]);
+  assert.deepEqual(aus.d.aenderungen.find((x) => x.bauteil === 'Dach')!.vergleich.schichten.map((s) => s.aenderung), ['bleibt', 'neu', 'neu', 'neu', 'neu']);
+  // im Gebäudemodell: das Dach heute, das geplante mit seinen Schichten (Sparren als Gefach), Herstellen in KG 364 – kein Rückbau, kein Gerüst
+  const q = { ...stoffquelle(k), baustoffId: (x: string) => (x === 'bs-holz_nadel' ? 'id-holz' : stoffquelle(k).baustoffId(x)) }, soll = sollAus('H', aus.d.bauteile, q, new Map(), aus.d.bestand);
+  assert.deepEqual(soll.bauteile.filter((x) => /dach|decke/.test(x.kennung)).map((x) => [x.kennung, x.werte.zustand]), [['gw:decke_oben:bestand', 'bestand'], ['gw:dach:bestand', 'bestand'], ['gw:dach:ziel', '']]);
+  assert.deepEqual(soll.leistungen.filter((l) => l.werte.teil === 'dach').map((l) => [l.kennung, l.kg, l.werte.menge === Math.round(dach.flaeche * 100) / 100]), [['gw:dach:herstellen', '364', true]]);
+  const ziel = soll.aufbauten.find((x) => x.kennung === 'gw:dach:ziel')!, zw = ziel.schichten.find((x) => x.kennung === 'zwischen')!.werte;
+  assert.deepEqual([zw.dicke, zw.gefach_baustoff, zw.gefach_breite, zw.gefach_abstand, zw.gefach_flucht, zw.teile, ziel.werte.name], [16, 'id-holz', 8, 66.7, true, '[["S160",1]]', 'Dachgeschoss ausbauen: Dachschräge dämmen und bekleiden, 16 cm zwischen den Sparren']);
+  assert.ok(Math.abs(kostenDerZeilen(soll, k, aus.d) - aus.d.wahrscheinlichste!.kosten.mittel) < 1);
+  // unter einem Flachdach gibt es nichts auszubauen
+  assert.equal(arten(rech(g, a('o', 'dach_oben', 'kalt'), a('f', 'dachform', 'flach'), a('z', 'dach_oben', 'ausgebaut', 'ziel')).h), 'decke_oben');
 });
 
 test('Offene Werte (Entscheidung 23.12.2026): Der Aufbau der Wand im Bestand trägt seine Möglichkeiten mit Trefferchance, die Spanne der Wandstärke und den schwächsten Beleg; steht alles fest, ist nichts offen', async () => {

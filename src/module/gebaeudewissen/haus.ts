@@ -11,6 +11,7 @@ import type { Stoff } from '../waermeschutz/physik';
 import { BIBLIOTHEK, aussagenAusZeilen, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe } from './aussagen';
 import { bestandLesen, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
 import { QUELLE, QUELLE_FENSTER_1979, bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
+import { dach, type Dachform } from './dach';
 import { STOFFE } from './stoffe';
 import { FLAECHE, type Element, type Katalog, type Preis } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
@@ -21,11 +22,13 @@ export const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BAN
 export const VORLAGE_WDVS = '335.01', VORLAGE_RUECKBAU = '394.07';   // „WDVS EPS“ und „Rückbau WDVS/Fassade“
 // … die Fenster aus zwei weiteren: „Fenstertausch Bestand“ (je Stück) und „Fenster ausbauen“
 export const VORLAGE_FENSTER = '334.15', VORLAGE_FENSTERAUSBAU = '394.14';
+// … das Dach von innen aus „Dachausbau Schräge kompakt“: Dämmung zwischen den Sparren, Dampfbremse, Unterkonstruktion und Bekleidung in einer Position
+export const VORLAGE_DACHSCHRAEGE = '364.03';
 /** Alle Vorlagen, mit denen gerechnet wird – Ansicht und Server lesen genau diese. */
-export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU];
-// Ausgebautes Dach: von innen (Rückbau Bekleidung, Bekleidung mit Zwischensparrendämmung 160 mm, Dampfbremse) und von außen (Dachfang, Rückbau
-// Deckung, Aufsparrendämmung PIR 140 mm, Konterlattung, Lattung, Tonziegel) – jeweils die Positionen „Bestand“ für mittlere Neigung
-export const DACH_INNEN = { rueckbau: '039.06.004.01003', bekleidung: '039.05.001.01002', dampfbremse: '016.03.005.01004' };
+export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE];
+// Dach, was nicht aus der Vorlage kommt: von innen der Rückbau der alten Bekleidung mit Dämmung; von außen Dachfang, Rückbau Deckung,
+// Aufsparrendämmung PIR 140 mm, Konterlattung, Lattung, Tonziegel – jeweils die Positionen „Bestand“ für mittlere Neigung
+export const DACH_INNEN = { rueckbau: '039.06.004.01003' };
 export const DACH_AUSSEN = { fang: '001.01.007.01001', rueckbau: '394.06.001', daemmung: '016.03.004.01003', konterlattung: '016.02.003.01003', lattung: '020.01.003.01002', eindeckung: '020.02.001.01020' };
 export const OGD: Record<number, string> = { 16: '016.03.006.01001', 24: '016.03.006.02001' };   // Dämmung oberste Geschossdecke begehbar, 160 / 240 mm
 /** Übliche Neigung je Dachform, solange niemand sie festgestellt hat. */
@@ -75,8 +78,8 @@ export function positionenAus(eintraege: Iterable<Werte | undefined>, faktor: (w
 /** Die Vorlagen aus Einträgen des Katalogs „Bauteilvorlagen“ – die der Außenwand müssen da sein, ohne die der Fenster gibt es keine Fensterrechnung. `veraltet`: der Baukasten ist älter als Fassung 2. */
 export function vorlagenAus(eintraege: Werte[]): { vorlagen: Vorlagen | null; veraltet: boolean } {
   const lies = (code: string): VorlageDaten | null => { const w = eintraege.find((x) => x.code === code); return w ? vorlageLesen(w.aufbau) : null; };
-  const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU);
-  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}) } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
+  const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE);
+  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}) } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
 }
 /** Die Bestandsaufbauten aus Einträgen des Katalogs „Bestandsaufbauten nach Baualter“ – das Feld „Bauart“ nennt bei der Außenwand die Bauart, beim Fenster die Verglasung. */
 export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
@@ -99,7 +102,7 @@ export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null): Katalog | nul
   // Zeitansatz der ersten Position einer Schicht der Vorlage – der Rückhalt, falls die Positionen eines Schritts keinen eigenen haben
   const zeitVon = (v: VorlageDaten, schicht: RegExp) => q.get(v.schichten.find((x) => schicht.test(x.name))?.optionen.find((o) => o.teile.length)?.teile[0]?.[0] ?? '')?.stunden ?? 0;
   const innen = mitTag(DACH_INNEN), aussen = mitTag(DACH_AUSSEN);
-  return { stoffe: { ...STOFFE, ...d.baustoffe }, bestand, preis, vorlagen, ...(innen && aussen ? { dach: { innen: { cm: 16, ...innen }, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
+  return { stoffe: { ...STOFFE, ...d.baustoffe }, bestand, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
     // Gerüst: zwei Drittel des Zeitansatzes für den Aufbau, ein Drittel für den Abbau (Annahme)
     leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: jeTag(geruest.stunden, 2 / 3) }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: jeTag(zeitVon(vorlagen.rueckbauFassade, /fassade/i)) }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen, armieren, putzen', leistungswert: jeTag(zeitVon(vorlagen.wdvs, /dämm/i) || 0.88) },
       fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: jeTag(schmal.stunden) }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: jeTag(geruest.stunden, 1 / 3) },
@@ -121,10 +124,13 @@ export const eigeneZeilen = <Z extends { werte: Werte }>(zeilen: Z[], belege: Ma
 /** Was die Rechnung vom Gebäude vorab braucht: die Schätzung der Größe, je oberirdischem Geschoss eine Wand, das Dach, Bauzeit und Landesteil.
  *  `eigen`: die Aussagen, die jemand gesagt hat (ohne Annahmen). null: Die Angaben zum Gebäude reichen für eine Schätzung nicht. */
 function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Planmasse) {
-  const s = schaetzen(g);
+  const { eigene, wort, zeit, region } = gespeichertes(eigen);
+  // was über dem obersten Geschoss liegt und welche Form das Dach hat: hier gesagt – sonst die Angabe am Gebäude
+  const dachOben = wort('dach_oben') || String(g.dach_oben ?? ''), form = wort('dachform') || String(g.dachform ?? ''), steildach = ['sattel', 'walm', 'pult'].includes(form);
+  const s = schaetzen({ ...g, dach_oben: dachOben, dachform: form });
   if ('fehlt' in s) return null;
-  const { eigene, zeit, region } = gespeichertes(eigen);
-  const form = String(g.dachform ?? ''), geneigt = g.dach_oben === 'ausgebaut' && ['sattel', 'walm', 'pult'].includes(form);
+  // Dachausbau: Heute ist das Dach kalt, geplant ist das Dachgeschoss ausgebaut – dann kommt die Hülle des Dachgeschosses neu dazu
+  const kalt = dachOben === 'kalt', geneigt = dachOben === 'ausgebaut' && steildach, ausbau = kalt && steildach && eigene('dach_oben', 'ziel')?.werte.wort === 'ausgebaut';
   const oberstes = Math.max(...s.geschosse.map((x) => x.ebene));
   // je oberirdischem Geschoss eine Wand – Flächen aus der Schätzung des Assistenten (das Dachgeschoss zählt dort nur mit Giebel und Drempel)
   const waende = s.geschosse.filter((x) => x.ebene >= 0 && x.hoehe > 0).flatMap((x) => {
@@ -136,8 +142,10 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Plan
   if (!waende.length) return null;
   // Hausmaße für das Dach: das Rechteck der Schätzung (Länge : Breite = 1,5 : 1) über dem größten Geschoss – der Giebel steht an der kurzen Seite
   const grund = Math.max(...s.geschosse.filter((x) => x.ebene >= 0).map((x) => x.flaeche)), hausBreite = Math.sqrt(grund / SEITEN), hausLaenge = hausBreite * SEITEN;
+  // die Wand des neuen Dachgeschosses: Giebel und Drempel – Fenster darin sind nicht bekannt
+  if (ausbau) waende.push({ id: `wand.geschoss:${oberstes + 1}`, name: 'Dachgeschoss', hoehe: 0, netto: dach(form as Dachform, hausLaenge, hausBreite, NEIGUNG[form]!).giebel, fenster: 0, dach: true, plan: plan?.ebenen.get(oberstes + 1) });
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
-  return { eigene, dachflaeche: s.bauteile.filter((t) => t.art === 'dach').reduce((m, t) => m + t.menge, 0), jahr: zeit?.jahr, region, form, geneigt, kalt: g.dach_oben === 'kalt', waende, hausBreite, hausLaenge };
+  return { eigene, dachflaeche: s.bauteile.filter((t) => t.art === 'dach').reduce((m, t) => m + t.menge, 0), jahr: zeit?.jahr, region, form, geneigt, kalt, ausbau, waende, hausBreite, hausLaenge };
 }
 type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;
 
@@ -171,7 +179,7 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
   const { eigene, jahr } = l;
   return {
     // Neigung und Drempelhöhe, solange niemand sie festgestellt hat – für die Drempelhöhe gibt es keine Statistik
-    dachform: l.geneigt ? [
+    dachform: l.geneigt || l.ausbau ? [
       ...(eigene('dachneigung') ? [] : [{ id: `${huelle}.dachneigung`, element: huelle, eigenschaft: 'dachneigung', wert: NEIGUNG[l.form]!, stufe: 'D' as const, quelle: 'übliche Neigung dieser Dachform', zustand: 'bestand' as const }]),
       ...(eigene('drempel_m') || !jahr ? [] : vorwissenDrempel(huelle, jahr))] : [],
     wand: jahr ? vorwissenAussenwand(huelle, jahr, l.region) : [],
@@ -202,7 +210,7 @@ export interface Haus { elemente: Element[]; aussagen: Aussage[]; /** je Wand (u
 export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, bibliothek: Bestandsbibliothek | null, plan?: Planmasse): Haus | null {
   const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen, plan);
   if (!l) return null;
-  const { eigene, waende, geneigt, kalt, form, hausLaenge, hausBreite, dachflaeche } = l;
+  const { eigene, waende, geneigt, kalt, ausbau, form, hausLaenge, hausBreite, dachflaeche } = l;
   const a = (el: string, eig: string, wert: string | number, stufe: Stufe, quelle: string, zustand: 'bestand' | 'ziel' = 'bestand'): Aussage => ({ id: `${el}.${eig}.${quelle}`, element: el, eigenschaft: eig, wert, stufe, quelle, zustand });
   const schaetz = 'Schätzung aus den Angaben zum Gebäude', runde = (n: number) => Math.round(n * 10) / 10;
   const rechteck = 'Grundriss als Rechteck 1,5 : 1 angenommen';
@@ -229,7 +237,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     const f = w.plan?.fenster, fb = w.plan?.fensterBeleg;
     if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), belegt(w.id, 'fensterbank_m', runde(f / 1.3), fb, ': Fensterfläche ÷ 1,30 m Höhe'));
   }
-  if (geneigt) flaecheAus('dach', plan?.dach, dachflaeche);
+  if (geneigt || ausbau) flaecheAus('dach', plan?.dach, dachflaeche);
   // die Fenster je Wand, in der sie sitzen – ihre Fläche ist die der Öffnungen; aus dem Plan steht jedes für sich da
   const fenster = bibliothek?.fenster ? waende.filter((w) => w.fenster > 0 || planTeile.has(w.id)).map((w) => ({ w, id: w.id.replace(/^wand/, 'fenster') })) : [];
   for (const f of fenster) if (planTeile.has(f.w.id) && f.w.plan?.fenster != null && f.w.plan.fensterTeile.length) planTeile.set(f.id, f.w.plan.fensterTeile);
@@ -238,15 +246,15 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     ...waende.flatMap((w) => [
       ...(planTeile.has(w.id) ? [] : w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'C', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'C', rechteck)]
         : [a(w.id, 'laenge', runde((w.netto + w.fenster) / w.hoehe), 'C', schaetz), a(w.id, 'hoehe', w.hoehe, 'C', schaetz)]),
-      a(w.id, 'oeffnungen_m2', runde(w.fenster), 'C', schaetz), a(w.id, 'fensterbank_m', runde(w.fenster / 1.3), 'C', 'Fensterfläche ÷ 1,30 m Höhe')]),
+      ausbau && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : a(w.id, 'oeffnungen_m2', runde(w.fenster), 'C', schaetz), a(w.id, 'fensterbank_m', runde(w.fenster / 1.3), 'C', 'Fensterfläche ÷ 1,30 m Höhe')]),
     // Dach: Form aus den Angaben zum Gebäude
-    ...(geneigt ? [a(huelle, 'dachform', form, 'B', 'Angabe am Gebäude'), ...gespeichert(teil.dachform)] : []),
+    ...(geneigt || ausbau ? [...(eigene('dachform') ? [] : [a(huelle, 'dachform', form, 'B', 'Angabe am Gebäude')]), ...gespeichert(teil.dachform)] : []),
     ...gespeichert(teil.wand),
     ...aussagenAusZeilen(eigen, belege),
     ...(eigene('daemmung_cm', 'ziel') ? [] : [a(huelle, 'daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')]),
-    ...(geneigt ? [a('dach', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('dach', 'haus_breite', runde(hausBreite), 'C', rechteck),
+    ...(geneigt || ausbau ? [a('dach', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('dach', 'haus_breite', runde(hausBreite), 'C', rechteck),
       ...gespeichert(teil.dach),
-      ...(eigene('dach_verfahren', 'ziel') ? [] : [a(huelle, 'dach_verfahren', 'keine', 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
+      ...(eigene('dach_verfahren', 'ziel') ? [] : [ausbau ? a(huelle, 'dach_verfahren', 'innen', 'D', 'noch nicht gewählt – gerechnet mit der dünnsten Dämmung der Vorlage', 'ziel') : a(huelle, 'dach_verfahren', 'keine', 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
     ...(kalt ? [a('decke_oben', 'haus_laenge', runde(hausLaenge), 'C', rechteck), a('decke_oben', 'haus_breite', runde(hausBreite), 'C', rechteck),
       ...gespeichert(teil.decke),
       ...(eigene('ogd_daemmung_cm', 'ziel') ? [] : [a(huelle, 'ogd_daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
@@ -257,7 +265,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, name: `Außenwand ${w.name}` })),
       ...fenster.map(({ w, id }): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, name: `Fenster ${w.name}` })),
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, name: 'Oberste Geschossdecke' }] : []),
-      ...(geneigt ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: 'Dach' }] : [])],
+      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: 'Dach', ...(ausbau ? { kalt: true } : {}) }] : [])],
     aussagen, planTeile, fehlend: [...fehlend],
   };
 }

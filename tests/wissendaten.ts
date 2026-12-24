@@ -73,3 +73,9 @@ export const abbruchVorlagen: Record<string, VorlageDaten> = {
   '394.02': { fest: [], schichten: [{ name: 'Bauteil', optionen: [weg('Stahlbeton bis 25 cm', 'ASTB', ['stahlbeton'], 'stahlbeton', { bis: 25, std: true })] }, { name: 'Entsorgung', optionen: [{ k: '', t: 'Beton 2,5 t', teile: [['BETON', 2.5]], std: true }] }] },
   '394.15': { fest: [], schichten: [{ name: 'Tür', optionen: [weg('Innentür Holz', 'ATUER', ['tuer', 'zarge'], 'holz', { std: true }), weg('Außentür', 'AHAUS', ['tuer', 'zarge'], 'aussentuer')] }] },
 };
+// Dach von innen, in der Art von „Dachausbau Schräge kompakt“: Dämmung, Dampfbremse und Bekleidung in einer Position, dazu Anschlüsse und Oberfläche
+export const vorlageSchraege: VorlageDaten = { fest: [['SDICHT', 0.5]], schichten: [
+  { name: 'Paket', optionen: [160, 200, 240].map((mm) => ({ k: `ZSD ${mm}`, t: `Dachschrägenbekleidung mit Zwischensparrendämmung ${mm} mm`, teile: [[`S${mm}`, 1] as [string, number]], std: true })) },
+  { name: 'Untersparrendämmung', optionen: [{ k: '', t: 'ohne Untersparrendämmung', teile: [], std: true }, { k: 'USD 40', t: 'Untersparrendämmung 40 mm', teile: [['SU40', 1]], std: true }] },
+  { name: 'Oberfläche', optionen: [{ k: 'Q2', t: 'Verspachtelung Q2, Anstrich', teile: [['SANSTRICH', 1]], std: true }] },
+] };

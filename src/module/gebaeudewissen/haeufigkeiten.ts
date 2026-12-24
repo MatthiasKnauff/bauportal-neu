@@ -112,3 +112,7 @@ export function vorwissenDrempel(element: string, baujahr: number): Aussage[] {
   const d = DREMPEL.find((x) => baujahr <= x.bis)!, mitte = Math.round(((d.von + d.bisM) / 2) * 100) / 100;
   return [...new Set([d.von, mitte, d.bisM])].map((m, _, alle) => ({ id: `${element}.drempel_m=${m}`, element, eigenschaft: 'drempel_m', wert: m, stufe: 'D' as const, quelle: QUELLE_DREMPEL, zustand: 'bestand' as const, gewicht: 1 / alle.length }));
 }
+
+/** Wie oft das Dachgeschoss beheizt ist (IWU, Datenerhebung Wohngebäudebestand 2016, Tabelle 26, S. 56; Anteile der Wohngebäude in %). „Voll beheizt“ enthält
+ *  dort auch Gebäude ohne eigenes Dachgeschoss (Flachdach) – deshalb steht das hier nur als Auskunft neben der Frage, gerechnet wird damit nicht. */
+export const DACHGESCHOSS = { altbau: { unbeheizt: 42.1, teilbeheizt: 19.7, vollbeheizt: 38.2 }, alle: { unbeheizt: 38.0, teilbeheizt: 16.5, vollbeheizt: 45.5 } } as const;
