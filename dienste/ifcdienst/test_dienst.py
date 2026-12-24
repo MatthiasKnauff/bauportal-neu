@@ -213,7 +213,35 @@ def ebenen_pruefen() -> None:
     assert dienst._ebenen([(None, "1. OG"), (None, "EG"), (None, "Dach")], 1) == [-1, 0, 1]        # Namen widersprechen der Höhenlage: wie bisher
 
 
+def brutto_pruefen() -> None:
+    """Nennt die Datei nur die Bruttofläche einer Wand (GrossSideArea), gehen die Öffnungen ab: 10 × 2,75 = 27,5 m², Öffnung 1,20 × 1,50 m → 25,7 m²."""
+    f = run("project.create_file", version="IFC4")
+    projekt = run("root.create_entity", f, ifc_class="IfcProject", name="Brutto")
+    run("unit.assign_unit", f)
+    koerper = run("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=run("context.add_context", f, context_type="Model"))
+    haus = run("root.create_entity", f, ifc_class="IfcBuilding", name="Haus")
+    run("aggregate.assign_object", f, products=[haus], relating_object=projekt)
+    eg = run("root.create_entity", f, ifc_class="IfcBuildingStorey", name="EG")
+    run("aggregate.assign_object", f, products=[eg], relating_object=haus)
+    w = run("root.create_entity", f, ifc_class="IfcWall", name="Wand")
+    run("spatial.assign_container", f, products=[w], relating_structure=eg)
+    o = run("root.create_entity", f, ifc_class="IfcOpeningElement", name="Öffnung")
+    for e, laenge, hoehe, dicke, wo in ((w, 10.0, 2.75, 0.3, (0.0, 0.0, 0.0)), (o, 1.2, 1.5, 0.5, (2.0, -0.1, 0.9))):
+        run("geometry.assign_representation", f, product=e, representation=run("geometry.add_wall_representation", f, context=koerper, length=laenge, height=hoehe, thickness=dicke))
+        lage = numpy.eye(4); lage[:3, 3] = wo
+        run("geometry.edit_object_placement", f, product=e, matrix=lage)
+    run("feature.add_feature", f, feature=o, element=w)
+    q = run("pset.add_qto", f, product=w, name="Qto_WallBaseQuantities")
+    run("pset.edit_qto", f, qto=q, properties={"GrossSideArea": 27.5})
+    with tempfile.TemporaryDirectory() as d:
+        pfad = f"{d}/brutto.ifc"; f.write(pfad)
+        assert dienst.auswerten(pfad)["bauteile"][0]["menge"] == 25.7, dienst.auswerten(pfad)["bauteile"][0]
+        run("pset.edit_qto", f, qto=q, properties={"NetSideArea": 25.0}); f.write(pfad)
+        assert dienst.auswerten(pfad)["bauteile"][0]["menge"] == 25.0, "die Nettofläche der Datei geht vor"
+
+
 def main() -> None:
+    brutto_pruefen()
     ebenen_pruefen()
     dach_pruefen()
     with tempfile.TemporaryDirectory() as ordner:

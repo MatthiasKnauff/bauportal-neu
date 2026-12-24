@@ -567,6 +567,29 @@ test('IFC, mehrere Gebäude in einer Version: gefragt wird, zu welchem die Datei
   } finally { await weg(); }
 });
 
+test('Version kopieren: Was an einem gelöschten Bauteil hängt (Aussagen, Verbindungen), geht nicht mit – und hält die Kopie nicht auf', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db), wer = { ...leitung, anmeldename: 'leitung', rolle: rolleId('bueroleitung'), admin: false }, [p, v, v2] = [randomUUID(), randomUUID(), randomUUID()] as [string, string, string];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus' } }); await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
+    const teil = (kennung: string, art: string, mehr = {}) => ({ kennung, art, name: kennung, geschoss: 'g0', lage: 'aussen', menge: 20, einheit: 'm2', abmessung: '', schichten: [], tragend: null, ...mehr });
+    const plan = { schema: 'IFC4', uebersprungen: {}, flaechen_aus_geometrie: 0, gebaeude: [{ kennung: 'h', name: 'Haus' }], geschosse: [{ kennung: 'g0', name: 'EG', ebene: 0, hoehe: 2.8, gebaeude: 'h' }], raeume: [], bauteile: [teil('w1', 'aussenwand'), teil('w2', 'aussenwand'), teil('f1', 'fenster', { einheit: 'stk', menge: 1, wand: 'w1' })] };
+    const r = await planen(db, register, wer, p, v, plan as Parameters<typeof planen>[5], { zustand: 'bestand', umfang: 'ganz', loestAb: null, name: 'haus.ifc', pruefsumme: 'a' }); await vorgangAusfuehren(db, register, wer, r.liste);
+    // ein Aufbau mit einer Schicht, der Aufbau gelöscht: Die Schicht bliebe in der Kopie ohne ihn stehen
+    const auf = randomUUID(); await tun(db, leitung, { objekt: 'aufbau', art: 'anlegen', objektId: auf, werte: { projekt: p, version: v, name: 'Putz' } }); await tun(db, leitung, { objekt: 'aufbau_schicht', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, version: v, aufbau: auf, material: 'Putz' } });
+    await tun(db, leitung, { objekt: 'aufbau', art: 'loeschen', objektId: auf });
+    const in_ = async (version: string) => { const o = (await schnappschuss(db, register, leitung)).objekte, l = (x: string) => o[x]!.filter((y) => !y.geloescht && y.werte.version === version); return { bauteil: l('bauteil'), angabe: l('angabe'), beziehung: l('beziehung'), schicht: l('aufbau_schicht') }; };
+    const da = await in_(v), w1 = da.bauteil.find((b) => b.werte.kennung === 'w1')!; assert.ok(da.angabe.some((x) => x.werte.traeger === w1.id));
+    await tun(db, leitung, { objekt: 'bauteil', art: 'loeschen', objektId: w1.id });
+    await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Kopie', versionId: v2 });
+    const neu = await in_(v2), ids = new Set(neu.bauteil.map((b) => b.id));
+    assert.deepEqual(neu.bauteil.map((b) => b.werte.kennung).sort(), ['f1', 'w2']); assert.ok(neu.angabe.filter((x) => x.werte.traeger_art === 'bauteil').every((x) => ids.has(String(x.werte.traeger))) && neu.angabe.some((x) => x.werte.traeger_art === 'bauteil'));
+    assert.ok(!neu.beziehung.some((x) => x.werte.art === 'sitzt_in'), 'das Fenster sitzt in der Kopie in keiner Wand mehr'); assert.deepEqual([da.schicht.length, neu.schicht.length], [1, 0]);
+    // in der Vorlage bleibt alles für das Zurückholen stehen
+    assert.ok((await in_(v)).angabe.some((x) => x.werte.traeger === w1.id));
+  } finally { await weg(); }
+});
+
 test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand geändert wurde', async () => {
   const { db, weg } = await frischeDb();
   try {

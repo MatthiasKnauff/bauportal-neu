@@ -12,6 +12,8 @@ type E = { id: string; werte: Werte };
 export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'normal'; kurztext: string; langtext: string; menge: number | null; einheit: string; herkunft: string[]; katalog?: string; ep?: number | null; aufteilung?: string; skizze?: string; skizzeMass?: string; massVorgabe?: boolean;
   /** Kostengruppe nach DIN 276, wo die Quelle sie eindeutig kennt (Fenster, Türen, Zubehör – Wunsch 10.12.2026) – nur beim Anlegen */
   kg?: string;
+  /** Rechenweg der Menge (kern/rechenweg.ts), wo die Quelle ihn nennt: netto und übermessen nach VOB/C */
+  rechenweg?: string;
   /** Stichwort für den Leistungsbereich (Gewerk), wo die Quelle es kennt – gesetzt nur, wenn genau ein Gewerk dazu passt */
   gewerkWort?: string }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste, skizzeMass: dieselbe mit Maßen; massVorgabe: mit Maßen, solange die Position nichts anderes sagt   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 
@@ -62,6 +64,8 @@ export function abgleichen(plan: LvZeilePlan[], vorhanden: E[], quelle: string):
     if (quelleNeu('kurztext') && String(p.werte.kurztext ?? '') !== z.kurztext) w.kurztext = z.kurztext;
     if (z.art !== 'titel' && quelleNeu('langtext') && String(p.werte.langtext ?? '') !== z.langtext) w.langtext = z.langtext;
     if (z.menge != null && quelleNeu('menge') && Number(p.werte.menge ?? 0) !== z.menge) w.menge = z.menge;
+    // der Rechenweg gehört zur Menge der Quelle: Er kommt mit ihr, und wer die Menge im LV selbst gesetzt hat, behält seinen
+    if (z.menge != null && z.menge === Number(w.menge ?? p.werte.menge ?? 0) && String(p.werte.mengen_rechenweg ?? '') !== (z.rechenweg ?? '') && (w.menge != null || z.rechenweg)) w.mengen_rechenweg = z.rechenweg ?? null;
     // die Ansicht folgt immer der Liste – mit oder ohne Maße, wie die Position es sagt. „Nicht im LV“ (ohne_skizze) nimmt sie nur aus dem
     // Ausdruck: an der Position bleibt sie blass stehen (09.12.2026)
     const sk = skizzeWerte(z, p.werte);

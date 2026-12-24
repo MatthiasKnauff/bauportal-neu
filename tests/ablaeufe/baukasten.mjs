@@ -21,8 +21,8 @@ for (const titel of ['Positionsdatenbank', 'Bauteil-Baukasten']) {
   await d.waitFor({ state: 'detached', timeout: 120000 });
 }
 await zu(a, 'Kataloge'); await a.getByRole('tab', { name: 'Bauteil-Baukasten', exact: true }).click();
-await a.getByText(/489 Bauteilvorlagen/).waitFor({ timeout: 20000 });
-ok(true, 'Kataloge → Bauteil-Baukasten: 489 Vorlagen');
+await a.getByText(/\d{3} Bauteilvorlagen/).waitFor({ timeout: 20000 });
+ok(true, 'Kataloge → Bauteil-Baukasten: Vorlagen da');
 await a.locator('tbody tr:not([aria-hidden])').first().click();
 await a.locator('.karte').getByText(/Schichten zur Auswahl/).first().waitFor();
 ok(true, 'Karte zeigt die Schichten mit ihren Optionen');

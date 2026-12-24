@@ -1,6 +1,7 @@
 // App Baukosten (wie bisher „Kosten aus Bauteilen“): Kostenermittlung anlegen, Übersicht mit Zuschlägen und Genauigkeit, Bauteile mit
 // Preis von Hand, DIN 276, Mittelabfluss. Läuft nach f2.mjs und baukasten.mjs (Gebäudemodell mit Aufbau aus dem Baukasten).
 import { chromium } from 'playwright';
+import { belegBeantworten } from './_beleg.mjs';
 const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage();
@@ -79,6 +80,7 @@ await M.getByRole('radio', { name: 'nach Kostengruppe' }).click();
 // Stand festgehalten (wie bisher): Modell geändert → Hinweis, „Aus dem Gebäudemodell übernehmen“
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
 await a.locator('.platz-links').getByText('Bauteile', { exact: true }).click();
+await belegBeantworten(a);   // die erste Eingabe von Hand fragt nach dem Beleg (23.12.2026)
 await a.locator('.platz-mitte tbody tr', { hasText: 'Haustür' }).first().click(); await a.waitForTimeout(300);
 const menge = a.locator('.platz-rechts').getByLabel(/^Menge/).first(); await menge.fill('2'); await menge.press('Tab'); await a.waitForTimeout(300);
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Baukosten$/ }) }).click();

@@ -28,7 +28,9 @@ ARTEN = {
     "IfcColumn": "stuetze", "IfcBeam": "stuetze", "IfcStair": "treppe", "IfcStairFlight": None,
     "IfcFooting": "fundament",
 }
-FLAECHE = ("NetSideArea", "GrossSideArea", "NetArea", "GrossArea", "NetFloorArea", "GrossFloorArea", "Area", "Fläche", "Flaeche")
+FLAECHE_NETTO = ("NetSideArea", "NetArea", "NetFloorArea")
+FLAECHE_BRUTTO = ("GrossSideArea", "GrossArea", "GrossFloorArea")   # hier sind die Öffnungen noch nicht abgezogen
+FLAECHE_OFFEN = ("Area", "Fläche", "Flaeche")   # ob mit oder ohne Öffnungen, sagt der Name nicht
 
 
 def _menge(e, namen) -> float | None:
@@ -584,9 +586,14 @@ def auswerten(pfad: str) -> dict:
         breite = hoch = None   # Fenster und Türen: Breite und Höhe in m als Zahlen (die Abmessung ist der Text dazu)
         if art in ("aussenwand", "innenwand", "decke", "dach", "bodenplatte"):
             mass = "m2"
-            m = _menge(e, FLAECHE)
-            if m:
+            m = _menge(e, FLAECHE_NETTO)
+            brutto = None if m else _menge(e, FLAECHE_BRUTTO)
+            if m or not brutto and (m := _menge(e, FLAECHE_OFFEN)):
                 menge = round(m * flaeche, 2)
+            elif brutto and e.id() in koerper:   # die Fläche eines Bauteils ist netto: Öffnungen gehen ab
+                menge = _netto(e, round(brutto * flaeche, 2), art, koerper)
+            elif brutto:
+                menge = round(brutto * flaeche, 2)
             else:
                 menge = _netto(e, _flaeche_aus_koerper(e, art, koerper), art, koerper)
                 gerechnet += 1 if menge else 0

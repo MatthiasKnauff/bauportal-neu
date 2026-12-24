@@ -8,7 +8,9 @@ import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/l
 import { istHinweis } from '../kern/lvarten';
 import { abgleichen, quelleVon, skizzeFuer, skizzeWerte, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
+import { oeffnungenVon, type Oeffnungen } from '../module/ava/uebermessung';
 import { postenAus } from '../module/baukosten/rechnen';
+import { modellsicht } from './gebaeudeeingabe';
 import { positionenGeholt, positionenZu } from './positionen';
 import { gattungVon, insLvArt, quellenId, tuerenInsLv, type Gattung } from '../module/ava/tueren';
 import type { Gebaeudedaten } from '../module/ava/fensterzubehoer';
@@ -51,11 +53,16 @@ export function modellPosten(projekt: string): Zeile[] {
   const leistungen = lebende('leistung').filter((l) => l.werte.projekt === projekt && (!version || l.werte.version === version.id));
   return postenAus(modellBauteile(projekt), leistungen);
 }
+/** Die Öffnungen in den Wänden dieser Posten – für das Übermessen nach VOB/C im LV. */
+export function modellOeffnungen(projekt: string, posten: Zeile[]): Map<string, Oeffnungen> {
+  const v = modellVersion(projekt)?.id ?? '', m = modellsicht(v);
+  return oeffnungenVon(posten, lebendeMit('bauteil', 'version', v), lebendeMit('beziehung', 'version', v).filter((z) => z.werte.art === 'ersetzt'), m.alle('raum').map((r) => ({ ...r, teile: m.raumTeile(r.id) })));
+}
 export const modellQuelle = (projekt: string): LvQuelle => ({
   id: MODELL, titel: 'dem Gebäudemodell', teil: true,
   plan: (lv) => {
     const b = modellPosten(projekt), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
-    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)), undefined, gliederungLesen(lv?.werte.kosten_gliederung));
+    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)), undefined, gliederungLesen(lv?.werte.kosten_gliederung), modellOeffnungen(projekt, b));
   },
   bereit: () => positionenGeholt(modellCodes(modellPosten(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
 });
@@ -142,7 +149,7 @@ function lvBefehle(lv: Zeile, a: Abgleich, loeschen: string[] = []): Vorlage[] {
     const zeile: LvZeile = { id, ebene: titel ? (ordnung.find((x) => x.id === titel)?.ebene ?? 0) + 1 : 0, titel: z.art === 'titel', oz: '', eltern: titel, ...(istHinweis(z.art) ? { text: true } : {}) };   // Hinweistext ohne eigene Nummer, wie lvZeilen
     if (vor) ordnung.splice(nach + 1, 0, zeile); else ordnung.push(zeile);
     schluessel.set(id, z.schluessel);
-    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...kgWerte(z, lv), ...(z.katalog ? { katalog: z.katalog } : {}), ...(skizzeFuer(z, {}) ? skizzeWerte(z, {}) : {}), ...(z.ep != null ? { ep: z.ep } : {}) });
+    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...kgWerte(z, lv), ...(z.katalog ? { katalog: z.katalog } : {}), ...(skizzeFuer(z, {}) ? skizzeWerte(z, {}) : {}), ...(z.ep != null ? { ep: z.ep } : {}), ...(z.rechenweg ? { mengen_rechenweg: z.rechenweg } : {}) });
   }
   const oz = nummerieren(ordnung, maskeLesen(lv.werte.oz_maske));
   const befehle: Vorlage[] = [...neuWerte].map(([id, w]) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: id, werte: { ...w, oz: oz.get(id) ?? '' } }));

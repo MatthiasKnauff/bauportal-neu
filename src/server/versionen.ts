@@ -76,6 +76,11 @@ export async function versionKopieren(db: Db, register: Modulregister, wer: Abse
       if (ABGELEITET.has((z._stand as Record<string, { herkunft?: string }>)?.kennung?.herkunft ?? '')) continue;   // entsteht in der Kopie neu (Folgebefehle)
       kopien.set(z.id, randomUUID()); zeilen.push({ m, z });
     }
+    // Ohne Eltern kann ein Kind nicht bestehen (kern/loeschkette.ts): Was an etwas Gelöschtem hängt, bleibt nur für das Zurückholen dort stehen – die Aussagen
+    // zu einer gelöschten Wand, die Verbindung zu ihr, die Schichten eines gelöschten Aufbaus – und geht nicht mit in die Kopie
+    const mitKopiert = new Set(modelle.map((m) => m.name));
+    const verwaist = ({ m, z }: (typeof zeilen)[number]) => m.felder.some((f) => (f.eltern || f.pflicht) && z[f.name] && mitKopiert.has(String(f.art === 'baustein' ? z[f.artFeld!] : f.ziel)) && !kopien.has(String(z[f.name])));
+    for (let weg; (weg = zeilen.filter(verwaist)).length;) { for (const x of weg) kopien.delete(x.z.id as string); zeilen.splice(0, zeilen.length, ...zeilen.filter((x) => !weg!.includes(x))); }
     for (const { m, z } of zeilen) {
       const werte: Werte = {};
       for (const f of m.felder) {

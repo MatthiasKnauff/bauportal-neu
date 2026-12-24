@@ -33,7 +33,7 @@ ok(Number((await a.locator('.zaehler').innerText()).split(' ')[0].replace('.', '
 ok(await a.locator(`${Z} mark`).count() > 0 && /kalksandstein/i.test(await a.locator(`${Z} mark`).first().innerText()), 'Suchwörter in der Bezeichnung markiert (wie bisher)');
 await a.getByRole('combobox', { name: 'Suchen' }).press('Enter');
 await a.getByRole('combobox', { name: 'Suchen' }).fill('012.02');
-await a.waitForTimeout(800);
+await a.locator(Z).first().filter({ hasText: '012.02' }).waitFor({ timeout: 15000 }).catch(() => {});
 ok((await a.locator(Z).first().innerText()).includes('012.02'), 'Suche nach Nummer');
 await a.getByRole('combobox', { name: 'Suchen' }).fill('');
 await a.getByText(`${erwartet} Positionen`).waitFor();

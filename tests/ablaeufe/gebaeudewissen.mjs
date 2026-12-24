@@ -165,9 +165,10 @@ await wahl('Über dem obersten Geschoss', 'kaltes Dach (unbeheizt)'); ok(/Oberst
 await wahl('Über dem obersten Geschoss', 'unbekannt'); await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.waitForTimeout(1000);
 // die untere Grenze der Hülle (24.12.2026): Am Gebäude steht ein Keller, aber nicht, ob er beheizt ist – „Wissen“ fragt danach; über dem unbeheizten Keller zählt seine Decke
 t = await text(); ok(/Solange das offen ist, werden die Fälle nebeneinander gerechnet/.test(t) && /zu 52 % einen unbeheizten/.test(t) , 'nicht gesagt, ob der Keller beheizt ist: „Wissen“ rechnet die Fälle und fragt danach');
-await wahl('Unter dem Erdgeschoss', 'unbeheizter Keller'); t = await text();
+const bis = async (muster) => { let x = await text(); for (let i = 0; i < 60 && !muster.test(x); i++) { await a.waitForTimeout(250); x = await text(); } return x; };   // bis die neue Rechnung dasteht
+await wahl('Unter dem Erdgeschoss', 'unbeheizter Keller'); t = await bis(/Kellerdecke heute [\d,]+ bis/);
 ok(/Kellerdecke heute [\d,]+ bis [\d,]+ W/.test(t), 'unbeheizter Keller: U-Wert der Kellerdecke als Spanne (Bauart und Dämmung offen)');
-{ const vorher = kosten(t); await wahl('Kellerdecke schon gedämmt?', 'nein'); await a.locator('.gw .fb-zeile').filter({ hasText: 'Kellerdecke dämmen' }).getByRole('radio', { name: /100 mm/ }).first().click(); await a.waitForTimeout(900); t = await text();
+{ const vorher = kosten(t); await wahl('Kellerdecke schon gedämmt?', 'nein'); await a.locator('.gw .fb-zeile').filter({ hasText: 'Kellerdecke dämmen' }).getByRole('radio', { name: /100 mm/ }).first().click(); t = await bis(/Kellerdecke danach 0,2/);
   ok(/Kellerdecke danach 0,2\d W/.test(t) && kosten(t) > vorher && /Was sich ändert – Kellerdecke/.test(t) && /neu Dämmung unter der Decke/.test(t), `Kellerdecke von unten dämmen: U-Wert danach, die Kosten steigen (${vorher} → ${kosten(t)} €)`);
   await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Kellerdecke' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-kellerdecke.png' });
   await a.waitForTimeout(1500); const s1 = await S(), da = (l) => l.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:kellerdecke/.test(String(x.werte.kennung))), auf = da(s1.aufbau).find((x) => x.werte.kennung === 'gw:kellerdecke:ziel');

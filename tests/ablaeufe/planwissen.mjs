@@ -75,6 +75,14 @@ const vorschau = await lies(/Das ganze Gebäude/);
   const k1 = await text(); await karte.locator('.ek-hin').first().click(); await a.waitForTimeout(800); const k2 = await text();
   ok(/Folgt aus B Außenwand Nord · 22 m²/.test(k1) && /^Außenwand Nord · /.test(k2) && /Wirkt auf Geplant: Außenwand Nord: /.test(k2) && await a.locator('.platz-mitte tbody tr.gewaehlt').filter({ hasText: 'Außenwand Nord' }).count() === 1, 'Karte: Die geplante Menge folgt aus der Wand im Plan, ein Klick führt hin, und dort steht, worauf sie wirkt · ' + k1.slice(0, 200) + ' | ' + k2.slice(0, 300));
   await a.screenshot({ path: '/tmp/pruef/folgt.png' }); }
+// ins LV nach VOB/C (Entscheidung 24.12.2026): Das Fenster (1,26 × 1,38 = 1,74 m²) in der Außenwand Nord wird übermessen, die Nettomenge steht im Rechenweg
+{ const app = async (name) => { await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: new RegExp(`^${name}$`) }) }).click(); await a.waitForTimeout(800); };
+  const vorher = new Set(((await S()).lv ?? []).map((x) => x.id)); await app('Ausschreibung & Abrechnung'); await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'LV', exact: true }).click();
+  const nd = a.getByRole('dialog', { name: 'Neues Leistungsverzeichnis' }); await nd.getByRole('radio', { name: /Gebäudemodell auf mehrere LVs/ }).check(); await nd.locator('.modell-aufteilen tbody tr').first().waitFor(); await nd.getByRole('button', { name: 'Aufteilen' }).click(); await nd.waitFor({ state: 'detached' });
+  let r = [], pos = []; for (let i = 0; i < 40 && !r.length; i++) { await a.waitForTimeout(500); pos = ((await S()).lv_position ?? []).filter((x) => !x.geloescht && !vorher.has(x.werte.lv) && x.werte.art === 'normal'); r = pos.filter((x) => x.werte.mengen_rechenweg); }
+  const summe = (t) => t.split(';').reduce((n, z) => n + Number(z.split(':').at(-1).trim().replace(',', '.')), 0), eine = r.find((x) => /EPS/.test(x.werte.kurztext)) ?? r[0];
+  ok(r.length > 0 && r.every((x) => /^netto: [\d,]+; übermessen \(1 Öffnung bis 2,5 m², ATV DIN 1[\d/]+\): 1,74$/.test(x.werte.mengen_rechenweg) && Math.abs(summe(x.werte.mengen_rechenweg) - Number(x.werte.menge)) < 0.006), `LV nach VOB/C: ${r.length} von ${pos.length} Positionen übermessen, z. B. ${eine?.werte.kurztext}: ${eine?.werte.menge} m² = ${eine?.werte.mengen_rechenweg}`);
+  await a.screenshot({ path: '/tmp/pruef/lv-uebermessen.png' }); await app('Gebäudemodell'); }
 // ein Haus mit ausgebautem Dachgeschoss: Giebel und Dach kommen aus dem Plan (dachhaus.ifc – zwei Dachflächen ohne Mengenangabe, 45°)
 v = v2; await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 { const r2 = await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Dach in Wissen', gueltig: false } },

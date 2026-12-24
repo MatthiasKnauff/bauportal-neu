@@ -12,7 +12,7 @@ import { teileLesen } from '../module/gebaeudemodell/baukasten';
 import { ausKostenliste, mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
 import { indexHeute, indexZu } from '../module/kataloge/umrechnung';
 import { bgfVon, rahmenVon } from './kostenrahmen';
-import { lvAbgleichen, modellBauteile, modellPosten, modellVersion, type LvQuelle } from './lvquelle';
+import { modellOeffnungen, lvAbgleichen, modellBauteile, modellPosten, modellVersion, type LvQuelle } from './lvquelle';
 import { Unterliste } from './baukasten/unterliste';
 import { Planung } from './planung';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -414,8 +414,10 @@ export function kostenQuelle(d: ReturnType<typeof datenVon>, kgs: () => Set<stri
     const zeilen = new Map(d.ergebnis().zeilen.filter((z) => kgs().has(kg2(z.kg))).map((z) => [z.schluessel, z]));
     return postenAus(lebende('bauteil'), lebende('leistung')).filter((b) => zeilen.has(b.id)).map((b) => ({ ...b, werte: { ...b.werte, menge: zeilen.get(b.id)!.menge } }));
   };
+  // übermessen wie aus dem Gebäudemodell – eine Menge, die in der Kostenermittlung von Hand steht, gilt, wie sie ist
+  const oeffnungen = () => { const hand = new Set(d.ergebnis().zeilen.filter((z) => z.handMenge).map((z) => z.schluessel)); return modellOeffnungen(projektId() ?? '', bauteile().filter((b) => !hand.has(b.id))); };
   const codes = () => modellCodes(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'));
-  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w, 'ep_mittel', projektId() || undefined), gliederung());
+  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w, 'ep_mittel', projektId() || undefined), gliederung(), oeffnungen());
   return { id: MODELL, titel: 'der Kostenermittlung', teil: true, plan, bereit: () => positionenGeholt(codes()),
     alle: () => new Set(plan().filter((z) => z.art === 'normal').map((z) => z.schluessel)) };
 }
