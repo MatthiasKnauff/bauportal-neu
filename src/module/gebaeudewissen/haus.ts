@@ -23,8 +23,9 @@ import { BAUSTOFF, waermeleitstufe } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
 import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
+import { alsNeubau, imHaus, type Anbau } from './anbau';
 import { innenElemente, type Innenstand } from './innen';
-import { OBERSTE_DECKE, QUELLE_NEUBAU, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
+import { NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
 import { huelleLesen } from './planwand';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
@@ -186,7 +187,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   const kalt = dachOben === 'kalt', geneigt = dachOben === 'ausgebaut' && steildach, ausbau = kalt && steildach && eigene('dach_oben', 'ziel')?.werte.wort === 'ausgebaut';
   const oberstes = Math.max(...s.geschosse.map((x) => x.ebene)), hausart = (['efh', 'mfh'] as const).find((x) => x === g.nutzung), mitDg = dachOben === 'ausgebaut' && form !== 'flach';
   // Wohngebäude: Fassade, Fenster, Boden und Dach nach dem Flächenschätzverfahren – ein Staffelgeschoss kennt es nicht. Ohne Geschosszahl ist auch das nur geschätzt
-  const messbar = Number(g.geschosszahl) > 0, flaechen = hausart && dachOben !== 'staffel' ? wohnhausFlaechen({ vollgeschosse: Math.max(1, Math.round(Number(g.geschosszahl) || 0)), dachgeschoss: mitDg, kellerBeheizt: unten === 'keller_warm',
+  const messbar = Number(g.geschosszahl) > 0, flaechen = hausart && dachOben !== 'staffel' && !g.anbau ? wohnhausFlaechen({ vollgeschosse: Math.max(1, Math.round(Number(g.geschosszahl) || 0)), dachgeschoss: mitDg, kellerBeheizt: unten === 'keller_warm',
     keller: unten.startsWith('keller') || s.geschosse.some((x) => x.ebene < 0), wohnflaeche: Number(g.wohnflaeche) || null, grundflaeche: Number(eigene(HAUSMASS.grund)?.werte.zahl) || Number(g.grundflaeche) || null, bgf: Number(g.bgf) || null, raumhoehe: Number(g.raumhoehe) || null }) : null;
   const stufe: Stufe = flaechen && messbar ? 'C' : 'D', schaetz = flaechen ? `${QUELLE_FLAECHEN}${messbar ? '' : ' – Geschosszahl nicht angegeben'}${Object.values(angenommen).length ? ` – für den Fall ${Object.values(angenommen).map((x) => WERT[x] ?? x).join(', ')}` : ''}` : 'Schätzung aus den Angaben zum Gebäude (eigene Richtwerte, ohne Quelle)';
   const nachbarn = wort(NACHBARN) || String(g.nachbarn ?? ''), fassade = flaechen?.fassade[(nachbarn || 'frei') as Nachbarschaft] ?? 0;
@@ -201,6 +202,8 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
     return netto > 0 ? [{ id: `wand.${x.schluessel}`, ebene: x.ebene, name: x.name, hoehe: x.hoehe, netto, fenster, dach: geneigt && x.ebene === oberstes, anteil: flaechen && !(geneigt && amDach && dachMasse) ? anteil : null as number | null, plan: plan?.ebenen.get(x.ebene) }] : [];
   });
   if (!waende.length) return null;
+  // ein Anbau steht mit einer Längsseite am Haus: Dort hat er keine Außenwand (Rechteck 1,5 : 1)
+  if (g.anbau) for (const w of waende) { const frei = (SEITEN + 2) / (2 * SEITEN + 2); w.netto *= frei; w.fenster *= frei; }
   // Hausmaße für das Dach: das Rechteck der Schätzung (Länge : Breite = 1,5 : 1) über dem größten Geschoss – der Giebel steht an der kurzen Seite
   // – steht die Grundfläche fest, das Rechteck dieser Größe
   const geschaetzt = flaechen?.boden ?? Math.max(...s.geschosse.filter((x) => x.ebene >= 0).map((x) => x.flaeche)), grund = Number(eigene(HAUSMASS.grund)?.werte.zahl) || geschaetzt, hausBreite = Math.sqrt(grund / SEITEN), hausLaenge = hausBreite * SEITEN;
@@ -234,7 +237,7 @@ export interface Annahmen { kennung: string; quelle: string; methode: 'statistik
 export const annahmeSchluessel = (x: Pick<Aussage, 'eigenschaft' | 'wert' | 'zustand' | 'gewicht' | 'wenn' | 'sonst'>): string =>
   [x.eigenschaft, typeof x.wert, String(x.wert), x.zustand, x.gewicht == null ? '' : x.gewicht.toFixed(9), wennText(x.wenn), sonstText(x.sonst)].join('\u0001');
 /** Eine Annahme als gespeicherte Zeile (Objekt „angabe“): am Gebäude, ohne Träger, mit dem Beleg ihrer Bibliothek. */
-export const annahmeWerte = (gebaeude: string, x: Aussage, beleg: string): Werte => ({ gebaeude, eigenschaft: x.eigenschaft, ...(typeof x.wert === 'number' ? { zahl: x.wert } : { wort: String(x.wert) }),
+export const annahmeWerte = (gebaeude: string, x: Aussage, beleg: string, anbau = false): Werte => ({ ...(anbau ? { traeger: gebaeude, traeger_art: 'gebaeudeteil' } : { gebaeude }), eigenschaft: x.eigenschaft, ...(typeof x.wert === 'number' ? { zahl: x.wert } : { wort: String(x.wert) }),
   zustand: x.zustand, ...(x.gewicht != null ? { gewicht: x.gewicht } : {}), wenn: wennText(x.wenn), sonst: sonstText(x.sonst), beleg });
 const gruppe = (x: Pick<Aussage, 'stufe' | 'quelle'>) => `${x.stufe}\u0000${x.quelle}`;
 function gruppiert(annahmen: Aussage[], h: Haeufigkeiten): Annahmen[] {
@@ -304,7 +307,7 @@ export function faelleAus(g: Werte, eigen: { id: string; werte: Werte }[], unten
 function koerperAus(l: Grundlagen, g: Werte, h: Haeufigkeiten): Baukoerper {
   const programm = programmLesen(g.programm), dach = l.dachOben === 'ausgebaut' && l.form !== 'flach' ? 'ausgebaut' as const : l.dachOben === 'kalt' && l.form !== 'flach' ? 'kalt' as const : 'flach' as const;
   return { hausart: l.hausart ?? null, geschosse: l.geschosse, waende: l.waende.map(({ ebene, name, netto, fenster }) => ({ ebene, name, netto, fenster })), dach, dachflaeche: l.flaechen ? l.dachflaeche : l.grund / Math.cos(((l.grad[l.form] ?? 0) * Math.PI) / 180), grund: l.grund, laenge: l.laenge, breite: l.breite,
-    nutz: l.nutz, innenwandJeBgf: Number(innenwandKennwert(h)?.wert) || 0, programm, baeder: programm.reduce((s, z) => s + z.anzahl, 0), verfahren: !!l.flaechen, offen: { dach: !!l.angenommen.dach_oben, keller: !!l.angenommen.unter_eg } };
+    nutz: l.nutz, innenwandJeBgf: Number(innenwandKennwert(h)?.wert) || 0, programm, ...(g.anbau ? { anbau: true } : {}), baeder: programm.filter((z) => !g.anbau || NASSRAUM.test(z.was)).reduce((s, z) => s + z.anzahl, 0), verfahren: !!l.flaechen, offen: { dach: !!l.angenommen.dach_oben, keller: !!l.angenommen.unter_eg } };
 }
 /** … dazu, was die Bibliotheken über seine Größe sagen: die Flächen der Hülle (Wohngebäude) und wie viel Innenwand es je m² gibt. */
 function neuFlaechen(l: Grundlagen, huelle: string, h: Haeufigkeiten): Aussage[] {
@@ -328,8 +331,8 @@ function neuHaus(l: Grundlagen, g: Werte, huelle: string, zeilen: { id: string; 
     planTeile: new Map(), flaechenBeleg: new Map([...(beleg ? [['flaechen', beleg] as const] : []), ...(beleg && wandBeleg ? [['innenwand', schwaechster([beleg, wandBeleg], (b) => belege.get(b)?.stufe)!] as const] : [])]), fehlend: [...da.fehlend], wandImPlan: [], ausgelassen: alle.filter((t) => !teile.some((x) => x.teil === t.teil) || JSON.stringify(dort(t)) !== JSON.stringify(t)).map((t) => t.name) };
 }
 /** Was die Rechnung dazu braucht, wenn nach den Vorlagen des Baukastens gebaut wird: die Vorlagen (wie die Wege heißen); im Neubau, welche Bauteilarten schon als
- *  eigene Bauteile dastehen; im Bestand die Räume und was in ihnen neu werden soll. */
-export interface Neubaustand { vorlagen?: Record<string, Neuvorlage>; arten?: Set<string>; innen?: Innenstand }
+ *  eigene Bauteile dastehen; im Bestand die Räume und was in ihnen neu werden soll, dazu die Anbauten. */
+export interface Neubaustand { vorlagen?: Record<string, Neuvorlage>; arten?: Set<string>; innen?: Innenstand; /** Anbauten an ein Haus, das steht */ anbauten?: Anbau[] }
 
 /** Die gespeicherten Zeilen zu Annahmen, mit ihrem Beleg – was noch nicht gespeichert ist, fehlt (Kennung der Gruppe in `fehlend`). */
 function gespeicherte(gruppen: Annahmen[], zeilen: { id: string; werte: Werte }[], eigen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>) {
@@ -456,11 +459,14 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   ];
   // was innen neu wird: je Bereich und Teil ein Element, mit der Entscheidung dazu
   const innen = neubau.innen ? innenElemente(huelle, neubau.innen, neubau.vorlagen) : { elemente: [], aussagen: [] };
+  // … und was angebaut wird: jeder Anbau für sich gerechnet wie ein Neubau, dann Teil dieses Hauses
+  const anbauten = (neubau.anbauten ?? []).flatMap((t) => { const n = alsNeubau(g, t.werte), eigenT = eigeneZeilen(t.zeilen, belege), lt = grundlagen(n, eigenT, h); if (!lt) return [];
+    const x = neuHaus(lt, n, t.id, t.zeilen, eigenT, belege, h, { vorlagen: neubau.vorlagen }); return [{ ...imHaus(huelle, t, x), fehlend: x.fehlend }]; });
   return {
     elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, ebene: w.ebene, name: `Außenwand ${w.name}${w.dach ? dazu('dach_oben') : ''}` })),
       ...fenster.map(({ w, id }): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, ebene: w.ebene, name: `Fenster ${w.name}` })),
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, ebene: l.oberstes, name: `Oberste Geschossdecke${dazu('dach_oben')}` }] : []),
-      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && flach ? { flachdach: true } : {}) })), ...innen.elemente],
-    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen: [...aussagen, ...innen.aussagen], planTeile, flaechenBeleg, fehlend: [...fehlend], wandImPlan: imPlan.texte,
+      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && flach ? { flachdach: true } : {}) })), ...innen.elemente, ...anbauten.flatMap((x) => x.elemente)],
+    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen: [...aussagen, ...innen.aussagen, ...anbauten.flatMap((x) => x.aussagen)], planTeile, flaechenBeleg, fehlend: [...fehlend, ...anbauten.flatMap((x) => x.fehlend)], wandImPlan: imPlan.texte,
   };
 }

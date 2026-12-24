@@ -6,6 +6,7 @@ import { anlagenWahlen } from '../../module/gebaeudewissen/technik';
 import { OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
 import { Wahl } from '../fensterbau';
 import { WERT } from '../../module/gebaeudewissen/namen';
+import { Anbauten } from './anbau';
 import { Innen } from './innen';
 import type { WissenRechnung } from './rechnung';
 
@@ -45,5 +46,6 @@ export function Ziel({ w }: { w: WissenRechnung }) {
                 onWert={(w) => setze(`${art}_leistung`, w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: `${a.frage} wählen` })} />}</Show>
           </>}</For>
         </section>
+        <Show when={w.gebaeude()?.werte.nutzung !== 'wohnung'}><Anbauten w={w} /></Show>
   </>;
 }

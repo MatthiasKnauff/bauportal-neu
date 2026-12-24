@@ -28,6 +28,7 @@ import { MIT_UEBERSTAND } from './dachbau';
 import { koerperArt, type Menge, type Neubaustueck } from './neubau';
 import { GW } from './gefuehrt';
 import { ANLAGEN, istAnlage } from './technik';
+import { istAnbauElement } from './anbau';
 import { istInnen, raumKoerperLesen } from './innen';
 export { GW };
 export interface SollSchicht { kennung: string; werte: Werte }
@@ -224,8 +225,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   // über seine Menge. Was an keinem Körper hängt (Baugrube, Gerüst, Rückbau), ist nur eine Leistung. Boden, Wand und Decke eines Raums hängen am Raum:
   // Ihr Aufbau trägt die Positionen, was daran zu leisten ist, führt das Raumbuch (raumvergleich.ts). ----------
   const alleTeile = bilder.flatMap((b) => (b.neu ? [{ b, n: b.neu }] : [])), raumteile = alleTeile.flatMap(({ b, n }) => n.stuecke.flatMap((s) => s.mengen.flatMap((m) => { const x = raumKoerperLesen(m.koerper); return x ? [{ ...x, n, s }] : []; })));
-  // eine Vorlage gibt es im Bestand je Wohnung anders gewählt: Dann ist es ein anderer Aufbau
-  const nr = (b: Bauteilbild, s: Neubaustueck) => (istInnen(b.element) ? `${s.vorlage}-${pruefsumme(JSON.stringify(s.schichten.map((l) => [l.id, l.text]))).slice(0, 8)}` : s.vorlage), heisst = (s: Neubaustueck) => [s.name, ...(s.anders ?? [])].join(' · ');
+  // eine Vorlage gibt es im Bestand je Wohnung (und je Anbau) anders gewählt: Dann ist es ein anderer Aufbau
+  const nr = (b: Bauteilbild, s: Neubaustueck) => (istInnen(b.element) || istAnbauElement(b.element) ? `${s.vorlage}-${pruefsumme(JSON.stringify(s.schichten.map((l) => [l.id, l.text]))).slice(0, 8)}` : s.vorlage), heisst = (s: Neubaustueck) => [s.name, ...(s.anders ?? [])].join(' · ');
   for (const { raum, rolle, n, s } of raumteile) { const { art, einheit: e } = koerperArt(`raum_${rolle}`), kAufbau = k('innen', rolle, s.vorlage, pruefsumme(JSON.stringify(s.schichten.map((l) => [l.id, l.text]))).slice(0, 8)), fest = s.schichten.filter((l) => !l.schicht).flatMap((l) => l.teile);
     if (!aufbauten.some((x) => x.kennung === kAufbau)) aufbau(kAufbau, { name: heisst(s), art, einheit: e, teile: fest.length ? json(fest) : null }, s.schichten.filter((l) => l.schicht).map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })), { name: n.beleg });
     raumflaechen.push({ raum, rolle, aufbau: kAufbau, beleg: n.beleg }); }
@@ -235,7 +236,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   for (const [v, s] of new Map(neueTeile.flatMap(({ b, n }) => n.stuecke.map((x) => [nr(b, x), x] as const))))
     aufbau(k('neu.vorlage', v), { name: heisst(s), art: s.mengen[0]?.koerper ? koerperArt(s.mengen[0].koerper).art : 'sonstiges', einheit: einheit(s.einheit) }, s.schichten.map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })));
   for (const [id, { m, stuecke }] of koerper) {
-    const { art, lage, grenzt_an, einheit: e } = koerperArt(id), vorlagen = stuecke.map((x) => nr(x.b, x.s)).join('+'), kAufbau = k('neu.bau', art, vorlagen), offen = [...new Map(stuecke.filter((x) => x.n.offen.length > 1).map((x) => [x.b.element, x])).values()], dach = stuecke.some((x) => x.b.element === 'neu.oberste_decke');
+    const { art, lage, grenzt_an, einheit: e } = koerperArt(id), vorlagen = stuecke.map((x) => nr(x.b, x.s)).join('+'), kAufbau = k('neu.bau', art, vorlagen), offen = [...new Map(stuecke.filter((x) => x.n.offen.length > 1).map((x) => [x.b.element, x])).values()], dach = stuecke.some((x) => /^neu\.oberste_decke/.test(x.b.element));
     // der Aufbau eines Bauteils folgt aus den Entscheidungen zu allen Teilen, die an ihm gebaut werden (Decke: Rohdecke und Bekleidung)
     const woher = schwaechster(stuecke.map((x) => x.n.beleg), (b) => stuecke.find((x) => x.n.beleg === b)?.n.stufe);
     if (!aufbauten.some((x) => x.kennung === kAufbau)) aufbau(kAufbau, { name: [...new Set(stuecke.map((x) => heisst(x.s)))].join(' · '), art, einheit: e,

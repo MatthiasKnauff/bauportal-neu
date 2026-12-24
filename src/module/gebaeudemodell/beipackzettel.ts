@@ -146,7 +146,7 @@ export const gebaeude: ObjektModell = {
 
 // Gebäudeteile (Bestand und Anbau, Aufstockung …): Das Gebäude ist der erste Teil. Ein weiterer Teil nennt nur, was bei
 // ihm anders ist – leer heißt „wie das Hauptgebäude“ (Entscheidung 25.11.2026: eigene Einträge, erben vom ersten Teil).
-const JE_TEIL = ['geschosszahl', 'wohnflaeche', 'dach_oben', 'keller', 'tragwerk', 'dachform', 'dachdeckung', 'fassade', 'fenster', 'lueftung', 'waermeverteilung', 'estrich', 'innenausbau', 'bodenbelag'];
+const JE_TEIL = ['programm', 'geschosszahl', 'wohnflaeche', 'dach_oben', 'keller', 'tragwerk', 'dachform', 'dachdeckung', 'fassade', 'fenster', 'lueftung', 'waermeverteilung', 'estrich', 'innenausbau', 'bodenbelag'];
 /** Temperaturzonen eines Raums. Die Schlüssel „19“ und „12“ sind die der Innentemperatur im Wärmeschutz-Nachweis (GEG: ≥ 19 °C, 12 bis < 19 °C). */
 export const TEMPERATURZONEN = [{ wert: '', titel: 'noch offen' }, { wert: '19', titel: 'beheizt, ≥ 19 °C' }, { wert: '12', titel: 'niedrig beheizt, 12 bis < 19 °C' }, { wert: 'unbeheizt', titel: 'unbeheizt' }];
 

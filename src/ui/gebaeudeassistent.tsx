@@ -9,6 +9,7 @@ import { Abfolgeleiste } from './baukasten/abfolgeleiste';
 import type { Mitte } from './baukasten/anpassung';
 import { LandeshausFenster } from './landeshaus';
 import { holen, merken } from './unterbau/speicher';
+import { AnbauTafel } from './wissen/anbau';
 import { Angaben } from './wissen/angaben';
 import { Anlegen } from './wissen/anlegen';
 import { Ergebnis } from './wissen/ergebnis';
@@ -39,6 +40,9 @@ function Zwischenstand(p: { e: Durchstich; neubau: boolean }) {
     <p class="still-text klein-text">8 von 10 möglichen Fällen liegen in der Spanne.</p></section>;
 }
 
+/** Mit einem Anbau gibt es auch im Bestand etwas zu entscheiden: seine Bauweise, Fenster, Fußboden. */
+const AnbauEntscheidungen = (p: { w: WissenRechnung; e: () => Durchstich }) => <Show when={p.w.anbauten().length}><h3 class="as-zwischen">Entscheidungen zum Anbau</h3><Entscheidungen w={p.w} e={p.e} /></Show>;
+
 export function GebaeudeAssistent(p: Mitte) {
   const w: WissenRechnung = wissenRechnung(p), { gebaeude, gebaeudeDa, gebaeudeWaehlen, baujahr, neubau, d, landFenster, setLandFenster, landUebernehmen, geantwortet, warum } = w;
   const projekt = () => String(p.fest().projekt ?? ''), version = () => String(p.fest().version ?? '');
@@ -53,12 +57,12 @@ export function GebaeudeAssistent(p: Mitte) {
     <Show when={gebaeudeDa().length > 1 || (gebaeudeDa().length && !gebaeude())}><div class="wahl-chips" role="radiogroup" aria-label="Gebäude"><For each={gebaeudeDa()}>{(g) =>
       <button type="button" role="radio" aria-checked={gebaeude()?.id === g.id} classList={{ aktiv: gebaeude()?.id === g.id }} onClick={() => gebaeudeWaehlen(g.id)}>{String(g.werte.name ?? '') || 'Gebäude'}</button>}</For></div></Show>
     <Show when={landFenster() && gebaeude()}><LandeshausFenster projekt={projekt()} dachform={geantwortet('dachform') ? String(geantwortet('dachform')!.werte.wort) : String(gebaeude()!.werte.dachform ?? '')} onZu={() => setLandFenster(false)} onWahl={landUebernehmen} /></Show>
-    <Show when={!alles()} fallback={<Show when={!neubau()} fallback={<><Zweck w={w} />{mitErgebnis((e) => <><NeubauHaus w={w} e={e} /><Entscheidungen w={w} e={e} /><NeubauErgebnis w={w} e={e} /></>)}</>}><Angaben w={w} /><Zweck w={w} /><Ziel w={w} />{mitErgebnis((e) => <><Haus w={w} e={e} /><Rueckfragen w={w} e={e} /><Ergebnis w={w} e={e} /></>)}</Show>}>
+    <Show when={!alles()} fallback={<Show when={!neubau()} fallback={<><Zweck w={w} />{mitErgebnis((e) => <><NeubauHaus w={w} e={e} /><Entscheidungen w={w} e={e} /><NeubauErgebnis w={w} e={e} /></>)}</>}><Angaben w={w} /><Zweck w={w} /><Ziel w={w} />{mitErgebnis((e) => <><Haus w={w} e={e} /><Rueckfragen w={w} e={e} /><AnbauEntscheidungen w={w} e={e} /><Ergebnis w={w} e={e} /></>)}</Show>}>
       <Switch>
         <Match when={hier() === 'anlegen'}><Show when={gebaeude()?.id ?? 'neu'} keyed>{(_id) => <Anlegen w={w} projekt={projekt()} version={version()} onFertig={() => gehe('haus')} />}</Show></Match>
-        <Match when={hier() === 'haus'}>{mitErgebnis((e) => <Show when={!neubau()} fallback={<NeubauHaus w={w} e={e} />}><Haus w={w} e={e} /></Show>)}{weiter('anlegen', 'ziel', 'Weiter: Wofür brauchst du es?')}</Match>
+        <Match when={hier() === 'haus'}>{mitErgebnis((e) => <Show when={!neubau()} fallback={<NeubauHaus w={w} e={e} />}><Haus w={w} e={e} /><AnbauTafel w={w} e={e} /></Show>)}{weiter('anlegen', 'ziel', 'Weiter: Wofür brauchst du es?')}</Match>
         <Match when={hier() === 'ziel'}><Zweck w={w} /><Show when={!neubau()}><Ziel w={w} /></Show>{weiter('haus', 'fragen', neubau() ? 'Weiter zu den Entscheidungen' : 'Weiter zu den Rückfragen')}</Match>
-        <Match when={hier() === 'fragen'}><div class="as-zwei"><div>{mitErgebnis((e) => <Show when={!neubau()} fallback={<Entscheidungen w={w} e={e} />}><Rueckfragen w={w} e={e} /></Show>)}
+        <Match when={hier() === 'fragen'}><div class="as-zwei"><div>{mitErgebnis((e) => <Show when={!neubau()} fallback={<Entscheidungen w={w} e={e} />}><Rueckfragen w={w} e={e} /><AnbauEntscheidungen w={w} e={e} /></Show>)}
           <Show when={!neubau()}><details class="as-weitere"><summary>Weitere Angaben – alles, was du über das Haus weißt</summary><Angaben w={w} /></details></Show></div>
           <div><Show when={d()}>{(e) => <Zwischenstand e={e()} neubau={neubau()} />}</Show></div></div>{weiter('ziel', 'ergebnis', 'Zum Ergebnis')}</Match>
         <Match when={hier() === 'ergebnis'}>{mitErgebnis((e) => <Show when={!neubau()} fallback={<NeubauErgebnis w={w} e={e} />}><Ergebnis w={w} e={e} /></Show>)}{weiter('fragen', null)}</Match>

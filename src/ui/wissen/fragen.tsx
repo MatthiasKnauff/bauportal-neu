@@ -28,7 +28,8 @@ const MASS: Record<Zweck, { bei: string; folge: (n: number) => string }> = { kos
 
 export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   const { gebaeude, zwecke, vorOrt, antwortBeleg: beleg, gespeichert, belege } = w, projekt = () => String(gebaeude()?.werte.projekt ?? '');
-  const rang = createMemo(() => rangliste(e(), massVon(zwecke())));
+  // was geplant und noch nicht entschieden ist (ein Anbau), ist keine Rückfrage an den Bestand
+  const rang = createMemo(() => rangliste(e(), massVon(zwecke())).filter((f) => !f.eigenschaft.startsWith('ziel_')));
   const offen = createMemo(() => zuFragen(rang(), e().offen, uebersprungen())), jetzt = () => offen()[0];
   const weg = createMemo(() => uebergangen(e().offen, uebersprungen())), spaeter = createMemo(() => rang().filter((f) => weg().has(f.name) && f.anteil >= GRENZE)), wenig = createMemo(() => rang().filter((f) => f.anteil < GRENZE && !offen().includes(f)));
   const klaert = (f: Rangfrage) => f.je.filter((x) => x.anteil >= 0.005).map((x) => `${zahl(x.anteil * 100)} % der Unsicherheit ${MASS[x.mass].bei}`).join(' und ');

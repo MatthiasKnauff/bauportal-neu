@@ -2,7 +2,7 @@
 // Wohnungen zum Anhaken. Fehlen sie im Gebäudemodell, legt der Assistent sie aus zwei Angaben an“). Je Teil eine Entscheidung – eine Aussage an der Wohnung,
 // am Geschoss oder am Gebäude für den geplanten Zustand. Womit gebaut wird und was es kostet, rechnet module/gebaeudewissen/innen.ts; Aufbauten, Bauteile und
 // Leistungen schreibt der Generator am Server.
-import { For, Show, createMemo, createSignal } from 'solid-js';
+import { For, Index, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import { euro0 } from '../../kern/werttext';
 import { BLEIBT, INNENTEILE, INNEN_RICHTWERTE, VORHABEN, innenEigenschaft, innenSchichten, innenteile, istInnen, raeumeVorschlag, umfangAus, type Innenteil } from '../../module/gebaeudewissen/innen';
@@ -69,10 +69,11 @@ const aussage = (w: WissenRechnung, raum: string, eigenschaft: string, wert: num
 /** Eine Wohnung – oder die Räume des ganzen Hauses – aus Fläche und Zahl der Zimmer (Plan-Dokument: „Räume aus wenigen Angaben bleiben Annahmen der Stufe D“). Was
  *  in der Tabelle geändert wird, hat jemand gesagt: Es bekommt den Beleg der eigenen Angabe. */
 function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung: boolean; zone: string | null; onZu: (zone?: string) => void }) {
-  const { gebaeude, geschosse, zonen, aussagen } = w, g = () => gebaeude()!.werte, ueberErde = () => geschosse().filter((x) => (aussagen()?.geschosse ?? []).some((y) => y.ebene === Number(x.werte.ebene) && !y.neu)), alle = () => (ueberErde().length ? ueberErde() : geschosse());
+  const { gebaeude, geschosse, zonen, aussagen } = w, g = () => gebaeude()!.werte, ueberErde = () => geschosse().filter((x) => Number(x.werte.ebene) >= 0 && (aussagen()?.geschosse ?? []).some((y) => y.ebene === Number(x.werte.ebene) && !y.neu));
+  // weiß niemand, ob das Dachgeschoss ausgebaut ist, bekommt es keine Räume: Sie stünden sonst in einem Geschoss, das es vielleicht nicht gibt
+  const einzeln = wohnung || !!zone, dachOffen = () => !w.dachOben() && ueberErde().some((x) => x.werte.name === 'Dachgeschoss'), alle = () => { const l = ueberErde().filter((x) => einzeln || !dachOffen() || x.werte.name !== 'Dachgeschoss'); return l.length ? l : geschosse(); };   // eine Wohnung liegt in einem Geschoss, ein Haus in allen
   const einheiten = Number(g().einheiten) || 0, wohnflaeche = Number(g().wohnflaeche) || 0;
   const [name, setName] = createSignal(`Wohnung ${zonen().length + 1}`), [geschoss, setGeschoss] = createSignal(alle()[0]?.id ?? ''), [flaeche, setFlaeche] = createSignal(!wohnung && !zone && wohnflaeche ? zahl(wohnflaeche) : wohnung && einheiten && wohnflaeche ? zahl(wohnflaeche / einheiten, 0) : ''), [zimmer, setZimmer] = createSignal('');
-  const einzeln = wohnung || !!zone;   // eine Wohnung liegt in einem Geschoss, ein Haus in allen
   const vorschlag = createMemo(() => { const m = lies(flaeche()), n = lies(zimmer()), orte = einzeln ? alle().filter((x) => x.id === geschoss()) : alle(); return m && n && orte.length ? raeumeVorschlag(m, n, orte.map((x) => ({ id: x.id, anteil: Number(x.werte.flaeche) || 1 }))).map((r) => ({ ...r, wert: zahl(r.flaeche) })) : []; });
   // von Hand geänderte Zeilen – ein neuer Vorschlag (andere Fläche, andere Zahl der Zimmer) beginnt von vorn
   const [eigen, setEigen] = createSignal<{ zu: unknown; zeilen: { name: string; geschoss: string; flaeche: number; wert: string }[] } | null>(null), zeilen = () => (eigen()?.zu === vorschlag() ? eigen()!.zeilen : vorschlag()), setZeilen = (l: ReturnType<typeof zeilen>) => setEigen({ zu: vorschlag(), zeilen: l });
@@ -96,11 +97,11 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
         {feld('Wohnfläche', flaeche, setFlaeche, 'm²', 90)}{feld('Zimmer', zimmer, setZimmer, 'mit Wohnzimmer, ohne Küche und Bad', 90)}</div>
       <Show when={zeilen().length} fallback={<p class="still-text">Aus Fläche und Zahl der Zimmer entsteht ein Vorschlag für die Räume. Du kannst ihn hier ändern.</p>}>
         <table class="tabelle nr-tabelle as-programm"><thead><tr><th scope="col"><span>Raum</span></th><Show when={!einzeln}><th scope="col"><span>Geschoss</span></th></Show><th scope="col" class="zahl"><span>m²</span></th><th scope="col"><span class="nur-vorlesen">Zeile entfernen</span></th></tr></thead>
-          <tbody><For each={zeilen()}>{(z, i) => { const aendern = (x: Partial<typeof z>) => setZeilen(zeilen().map((y, j) => (j === i() ? { ...y, ...x } : y))); return <tr><td><input type="text" aria-label={`Raum, Zeile ${i() + 1}`} value={z.name} onChange={(e) => aendern({ name: e.currentTarget.value })} /></td><Show when={!einzeln}><td>{geschossName(z.geschoss)}</td></Show>
-            <td class="zahl"><input type="text" inputmode="decimal" aria-label={`m², Zeile ${i() + 1}`} value={z.wert} onChange={(e) => aendern({ wert: e.currentTarget.value })} /></td><td><button type="button" class="knopf klein" aria-label={`${z.name} entfernen`} onClick={() => setZeilen(zeilen().filter((_, j) => j !== i()))}>–</button></td></tr>; }}</For></tbody>
+          <tbody><Index each={zeilen()}>{(z, i) => { const aendern = (x: Partial<ReturnType<typeof z>>) => setZeilen(zeilen().map((y, j) => (j === i ? { ...y, ...x } : y))); return <tr><td><input type="text" aria-label={`Raum, Zeile ${i + 1}`} value={z().name} onChange={(e) => aendern({ name: e.currentTarget.value })} /></td><Show when={!einzeln}><td>{geschossName(z().geschoss)}</td></Show>
+            <td class="zahl"><input type="text" inputmode="decimal" aria-label={`m², Zeile ${i + 1}`} value={z().wert} onChange={(e) => aendern({ wert: e.currentTarget.value })} /></td><td><button type="button" class="knopf klein" aria-label={`${z().name} entfernen`} onClick={() => setZeilen(zeilen().filter((_, j) => j !== i))}>–</button></td></tr>; }}</Index></tbody>
           <tfoot><tr><td>Zusammen</td><Show when={!einzeln}><td /></Show><td class="zahl"><b>{zahl(m2())}</b></td><td /></tr></tfoot></table>
         <button type="button" class="knopf klein" onClick={() => setZeilen([...zeilen(), { name: '', geschoss: einzeln ? geschoss() : alle()[0]!.id, flaeche: 0, wert: '' }])}>+ Raum</button>
-        <p class="still-text klein-text">Die Aufteilung ist geschätzt (Stufe D, ohne Quelle), der Umfang als Rechteck angenommen. Was du in der Tabelle änderst, gilt als deine Angabe. Der Name zählt: „Bad“ und „WC“ bekommen Fliesen und Sanitär, ein „Flur“ keinen Heizkörper.</p></Show></Show>
+        <p class="still-text klein-text">Die Aufteilung ist geschätzt (Stufe D, ohne Quelle), der Umfang als Rechteck angenommen. Was du in der Tabelle änderst, gilt als deine Angabe. Der Name zählt: „Bad“ und „WC“ bekommen Fliesen und Sanitär, ein „Flur“ keinen Heizkörper.{!einzeln && dachOffen() ? ' Ob das Dachgeschoss ausgebaut ist, hat noch niemand gesagt – es bekommt hier keine Räume.' : ''}</p></Show></Show>
   </Dialog>;
 }
 
@@ -108,7 +109,7 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
 export function InnenErgebnis({ e }: { e: () => Durchstich }) {
   const teile = createMemo(() => e().bauteile.filter((b) => istInnen(b.element)));
   return <Show when={teile().length}><section class="gw-kasten"><h4>Innen <span class="still-text klein-text">Mittelwerte netto, mit Rückbau</span></h4>
-    <table class="tabelle nr-tabelle as-haus"><thead><tr><th scope="col"><span>Teil</span></th><th scope="col"><span>Was gemacht wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
+    <table class="tabelle nr-tabelle as-haus"><colgroup><col style={{ width: '24%' }} /><col /><col style={{ width: '16%' }} /></colgroup><thead><tr><th scope="col"><span>Teil</span></th><th scope="col"><span>Was gemacht wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
       <tbody><For each={teile()}>{(b) => <tr><td>{b.name}</td><td>{[...new Set(b.neu!.stuecke.map((s) => s.name))].join(' · ')}</td><td class="zahl">{euro0(gerundet(kostenVon(b)))}</td></tr>}</For></tbody>
       <tfoot><tr><td colSpan={2}>Zusammen</td><td class="zahl"><b>{euro0(gerundet(teile().reduce((s, b) => s + kostenVon(b), 0)))}</b></td></tr></tfoot></table>
     <p class="still-text klein-text">Nicht enthalten: Küche und Fliesenspiegel, neue oder versetzte Innenwände, Steigleitungen für Wasser, Abwasser und Strom, Innentreppen, Schutz und Reinigung im bewohnten Haus. Einzelnes kommt über den Raum dazu (Nach Raum → Hinzufügen).</p></section></Show>;

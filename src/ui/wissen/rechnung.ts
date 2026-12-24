@@ -26,6 +26,7 @@ import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from '../unterbau/abgle
 import { GENERATOR, istGefuehrt } from '../../module/gebaeudewissen/gefuehrt';
 import { WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import { NEUBAU_VORLAGEN, istNeubau } from '../../module/gebaeudewissen/neubau';
+import { ANBAU_VORLAGEN, istAnbau, type Anbau } from '../../module/gebaeudewissen/anbau';
 import { INNEN_VORLAGEN, innenAus, type Innenstand } from '../../module/gebaeudewissen/innen';
 import { PLANARTEN, eigeneArten, istPlanteil, planSchichten, planVon, planmasse, zeigtGanzes } from '../../module/gebaeudewissen/plan';
 import { rufOhneUhr } from '../unterbau/api';
@@ -34,6 +35,8 @@ import type { LandesHaus } from '../../kern/landeshaus';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+/** Woran eine Aussage hängt, die nicht für das ganze Gebäude gilt. */
+export interface Ort { art: 'zone' | 'geschoss' | 'gebaeudeteil'; id: string }
 /** An welchem Gebäude der Assistent gerade arbeitet, je Version – ohne Wahl am ersten; „neu“: eines kommt dazu. */
 const [gewaehlt, setGewaehlt] = createSignal<{ version: string; id: string } | null>(null);
 export function wissenRechnung(p: Mitte) {
@@ -68,8 +71,8 @@ export function wissenRechnung(p: Mitte) {
   };
   /** Antworten setzen (leer: zurück auf „unbekannt“), alle in einem Schritt. Die Aussage zu dieser Eigenschaft wird geändert, nicht gelöscht und neu angelegt:
    *  Am Server ist das ein Befehl – die Bauteile im Gebäudemodell folgen dem Stand danach, einen Zwischenstand „unbekannt“ gibt es nicht.
-   *  `an`: Sie gelten nicht für das ganze Gebäude, sondern hängen an einer Wohnung oder einem Geschoss. */
-  function setzeAlle(antworten: [eigenschaft: string, wert: string | number][], o: { zustand?: 'ziel'; stufe: Stufe; methode: string; quelle: string; titel: string; einheit?: string; an?: { art: 'zone' | 'geschoss'; id: string }; /** eine Aussage, die mit der alten Wahl hinfällig ist (die Leistung der anderen Heizung) */ hinfaellig?: string }): void {
+   *  `an`: Sie gelten nicht für das ganze Gebäude, sondern hängen an einer Wohnung, einem Geschoss oder einem Anbau. */
+  function setzeAlle(antworten: [eigenschaft: string, wert: string | number][], o: { zustand?: 'ziel'; stufe: Stufe; methode: string; quelle: string; titel: string; einheit?: string; an?: Ort; /** eine Aussage, die mit der alten Wahl hinfällig ist (die Leistung der anderen Heizung) */ hinfaellig?: string }): void {
     const g = gebaeude(); if (!g) return;
     const z = { projekt: g.werte.projekt ?? null, version: version() }, zustand = o.zustand ?? 'bestand', alteFolge = o.hinfaellig ? eigene(o.hinfaellig, zustand) : undefined, beleg = belegFuer(o);
     const befehle = antworten.flatMap(([eig, wert]): Vorlage[] => {
@@ -113,9 +116,9 @@ export function wissenRechnung(p: Mitte) {
   // Bauteilvorlagen und Bestandsaufbauten aus den Katalogen; die Positionen dazu (Preise, Zeitansätze) über dieselben Bausteine wie die
   // Kostenberechnung: Positionsdatenbank nach Nummer, Preise auf heute und die Region umgerechnet (Baupreisindex, Regionalfaktor des Projekts
   // oder Büros, Verrechnungslöhne) – so kosten die Bauteile im Gebäudemodell in den Baukosten, was hier gerechnet wird
-  // … ein Neubau braucht dazu die Vorlagen, aus denen er entstehen kann, ein Haus im Bestand die für den Ausbau innen
+  // … ein Neubau braucht dazu die Vorlagen, aus denen er entstehen kann, ein Haus im Bestand die für den Ausbau innen und für einen Anbau
   const [kataloge] = vomServer(() => (neubau() ? 'neubau' : 'bestand'), async (wofuer) => {
-    const mehr = wofuer === 'neubau' ? NEUBAU_VORLAGEN : INNEN_VORLAGEN;
+    const mehr = wofuer === 'neubau' ? NEUBAU_VORLAGEN : [...new Set([...INNEN_VORLAGEN, ...ANBAU_VORLAGEN])];
     // alle Einträge, Seite für Seite (der Server gibt höchstens eine Seite auf einmal)
     const eintraege = async (liste: string, frage = '') => { const aus: Werte[] = [];
       for (;;) { const s = await rufOhneUhr<{ gesamt: number; zeilen: { werte: Werte }[] }>(`/api/nachschlagen/${liste}?von=${aus.length}${frage}`); aus.push(...s.zeilen.map((z) => z.werte)); if (!s.zeilen.length || aus.length >= s.gesamt) return aus; } };
@@ -159,8 +162,10 @@ export function wissenRechnung(p: Mitte) {
   const zieleAn = (traeger: string) => lebendeMit('angabe', 'traeger', traeger).filter((z) => z.werte.zustand === 'ziel' && String(z.werte.eigenschaft).startsWith('innen_'));
   const innen = createMemo((): Innenstand => innenAus(hid(), { wohnung: gebaeude()?.werte.nutzung === 'wohnung', raeume: raeume(), zonen: zonen(), geschosse: geschosse(), aussagen: aussagenAusZeilen([...gespeichert().filter((z) => z.werte.zustand === 'ziel'), ...[...zonen(), ...geschosse()].flatMap((x) => zieleAn(x.id))], belege()),
     flaechen: raeume().flatMap((r) => lebendeMit('beziehung', 'von', r.id).filter((z) => z.werte.art === 'hat_aufbau').map((z) => ({ raum: r.id, rolle: String(z.werte.rolle ?? ''), zustand: String(z.werte.zustand), gefuehrt: z.herkunft?.nach === GENERATOR }))) }));
-  // Neubau: die Vorlagen und was schon als eigenes Bauteil dasteht; Bestand: was innen neu wird
-  const stand = createMemo((): Neubaustand => { if (!neubau()) return { vorlagen: preise()?.vorlagen?.bau, innen: innen() }; const v = version(); return { vorlagen: preise()?.vorlagen?.bau, arten: eigeneArten(lebendeMit('bauteil', 'version', v), lebendeMit('geschoss', 'version', v), hid(), gebaeudeDa().length === 1) }; });
+  // Anbauten an dieses Haus: Gebäudeteile mit ihrem Raumprogramm und dem, was an ihnen gesagt ist
+  const anbauten = createMemo((): Anbau[] => lebendeMit('gebaeudeteil', 'version', version()).filter((t) => t.werte.gebaeude === hid() && istAnbau(t.werte)).map((t) => ({ id: t.id, name: String(t.werte.name ?? '') || 'Anbau', werte: t.werte, zeilen: lebendeMit('angabe', 'traeger', t.id) })));
+  // Neubau: die Vorlagen und was schon als eigenes Bauteil dasteht; Bestand: was innen neu wird und was angebaut wird
+  const stand = createMemo((): Neubaustand => { if (!neubau()) return { vorlagen: preise()?.vorlagen?.bau, innen: innen(), anbauten: anbauten() }; const v = version(); return { vorlagen: preise()?.vorlagen?.bau, arten: eigeneArten(lebendeMit('bauteil', 'version', v), lebendeMit('geschoss', 'version', v), hid(), gebaeudeDa().length === 1) }; });
   // Weiß niemand, ob das Dachgeschoss ausgebaut oder der Keller beheizt ist, sind mehrere Häuser möglich (faelle.ts): jedes für sich, das häufigste zuerst – es wird gezeigt
   const haeuser = createMemo(() => { const g = gebaeude(); return g ? faelleAus(g.werte, gespeichert(), !!bestand()?.unten, haeufigkeiten()).flatMap((fall) => { const haus = hausAus(g.werte, hid(), amGebaeude(), belege(), bestand(), haeufigkeiten(), plan(), fall.wahl, stand()); return haus ? [{ fall, haus }] : []; }) : []; });
   const aussagen = createMemo((): Haus | null => haeuser()[0]?.haus ?? null);
@@ -224,11 +229,11 @@ export function wissenRechnung(p: Mitte) {
   const pruefung = createMemo((): Prueffall[] => { const g = gebaeude(), h = aussagen(); if (!g || !h) return [];
     return prueffaelle(h.aussagen, [...angenommenFuer(g.werte, hid(), gespeichert(), bestand(), haeufigkeiten()), ...h.aussagen.filter((x) => x.eigenschaft === FLAECHE || x.eigenschaft === BRUTTO)]); });
   const teilName = (id: string) => (id === hid() ? '' : `${(aussagen()?.elemente ?? []).find((e) => e.id === id)?.name ?? ''}: `);
-  const feste = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.gewicht == null && !/^(neu_)?innen[_.]/.test(x.eigenschaft)));   // was innen neu wird, steht in seinem eigenen Kasten
+  const feste = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.gewicht == null && !/^(neu_|innen_)/.test(x.eigenschaft)));   // was innen neu wird und der Anbau stehen in ihrem eigenen Kasten
   /** Warum gerade nichts gerechnet ist. */
   const warum = (): string => !neubau() && !baujahr() ? 'Bitte zuerst das Baujahr eintragen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : haeuser().some((h) => h.haus.fehlend.length) && katalog() ? 'Die Annahmen aus den Bibliotheken (Häufigkeiten der Bauzeit, Bestandsaufbauten) werden am Gebäude nachgeführt …' : aussagen() ? (preiseKommen() || datenbankGefragt.loading ? 'Preise aus den Baudaten werden geholt …' : datenbankFehlt() ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Assistent nicht.' : preise()?.veraltet ? 'Der Bauteil-Baukasten auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Bauteil-Baukasten → Einspielen). Erst ab Fassung 2 sagt jede Rückbau-Variante, welche Schichten sie abdeckt.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Assistent die Außenwand nicht (Verwaltung → Updates).` : !haeufigkeiten().length ? 'Auf diesem Server ist der Katalog „Baualtersklassen“ nicht eingespielt (Verwaltung → Updates → Baualtersklassen → Einspielen) – aus ihm kommen die Häufigkeiten für Bauart, Dämmung, Fenster und Heizung.' : !neubau() && !Object.keys(preise()?.bestand.wand ?? {}).length ? 'Auf diesem Server ist der Katalog „Bestandsaufbauten nach Baualter“ nicht eingespielt (Verwaltung → Updates → Bestandsaufbauten nach Baualter → Einspielen) – aus ihm kommt, wie die Außenwand gebaut ist.' : !neubau() && !zeit() ? 'Das gespeicherte Baujahr ist keine Baualtersklasse – bitte im ersten Schritt eintragen.' : !Object.keys(baustoffe()).length ? 'Auf diesem Server ist der Katalog „Baustoffe (Wärmeschutz)“ nicht eingespielt (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen) – aus ihm kommen die Rechenwerte der Schichten des Bestands.' : baustoffeVeraltet(baustoffe()) ? 'Der Katalog „Baustoffe (Wärmeschutz)“ auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen). Ihm fehlen Rechenwerte für vorhandene Dämmung.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Assistent nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).';
   /** Der Beleg dieser Quelle im Projekt, wenn es ihn schon gibt. */
   const belegIm = (projekt: string, q: { stufe: string; methode: string; quelle: string }): string | undefined => lebendeMit('beleg', 'projekt', projekt).find((b) => b.werte.quelle === q.quelle && b.werte.methode === q.methode && b.werte.stufe === q.stufe)?.id;
-  return { setzeAlle, belegFuer, innen, geschosse, zonen, raeume, zieleAn, neubau, haeufigkeiten, gebaeudeDa, gebaeudeWaehlen, warum, belegIm, antwortBeleg, gebaeude, zwecke, version, hid, belegZeilen, belege, amGebaeude, gespeichert, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, ziel, vomLand, geantwortet, setze, landFenster, setLandFenster, landZeilen, landWert, anlageVon, groesseAus, landUebernehmen, landEntfernen, vorOrt, preise, preiseKommen, datenbankFehlt, staerken, bestand, katalog, haeuser, aussagen, elemente, planSagt, dachAusPlan, ausPlan, teilplan, fensterAusPlan, mitFenster, rahmen, dachOben, dachform, daecher, ausbau, schraegen, dachWahl, keller, kellerFrage, decken, anlagen, neueAnlage, wohnhaus, geschaetzt, ungenutzt, d, raumhoehe, verdacht, dachwege, spanne, pruefung, teilName, feste };
+  return { setzeAlle, belegFuer, innen, anbauten, geschosse, zonen, raeume, zieleAn, neubau, haeufigkeiten, gebaeudeDa, gebaeudeWaehlen, warum, belegIm, antwortBeleg, gebaeude, zwecke, version, hid, belegZeilen, belege, amGebaeude, gespeichert, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, ziel, vomLand, geantwortet, setze, landFenster, setLandFenster, landZeilen, landWert, anlageVon, groesseAus, landUebernehmen, landEntfernen, vorOrt, preise, preiseKommen, datenbankFehlt, staerken, bestand, katalog, haeuser, aussagen, elemente, planSagt, dachAusPlan, ausPlan, teilplan, fensterAusPlan, mitFenster, rahmen, dachOben, dachform, daecher, ausbau, schraegen, dachWahl, keller, kellerFrage, decken, anlagen, neueAnlage, wohnhaus, geschaetzt, ungenutzt, d, raumhoehe, verdacht, dachwege, spanne, pruefung, teilName, feste };
 }
 export type WissenRechnung = ReturnType<typeof wissenRechnung>;

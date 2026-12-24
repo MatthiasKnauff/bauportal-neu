@@ -17,6 +17,9 @@ import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
 import { appOeffnen } from '../sprung';
 import { appErlaubt, zustand } from '../unterbau/api';
+import { AnbauTafel } from './anbau';
+import { anbauLesen } from '../../module/gebaeudewissen/anbau';
+import { istInnen } from '../../module/gebaeudewissen/innen';
 import { InnenErgebnis } from './innen';
 import type { WissenRechnung } from './rechnung';
 
@@ -30,7 +33,12 @@ const APPS = [{ id: 'baukosten', titel: 'Kosten' }, { id: 'waermeschutz', titel:
 /** Was an den Außenwänden kostet – nur daran hängt die Wandfläche. */
 const wandkosten = (e: Durchstich) => e.bauteile.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand').reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0);
 export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
-  const { ziel, setze, landZeilen, anlageVon, groesseAus, preise, aussagen, dachAusPlan, ausPlan, teilplan, fensterAusPlan, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage, wohnhaus, geschaetzt, ungenutzt, raumhoehe, verdacht, dachwege, spanne, pruefung, teilName, feste } = w;
+  const { ziel, setze, landZeilen, anlageVon, groesseAus, preise, aussagen, dachAusPlan, ausPlan, teilplan, fensterAusPlan, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage, wohnhaus, geschaetzt, ungenutzt, raumhoehe, verdacht, dachwege, spanne, pruefung, teilName, feste, belegZeilen } = w;
+  /** Was für das LV noch fehlt: ein Beleg – oder, wo etwas geplant ist (Anbau), eine Entscheidung. Gibt es nur einen Weg, ist nichts zu entscheiden. */
+  const zuBelegen = (s: string): string[] => { const [n, ...rest] = s.split(' '), eig = n!.split('.').at(-1)!, geplant = /^ziel_(neu_.+)$/.exec(eig)?.[1]; if (!geplant) return [`${NAME[eig] ?? eig} ${rest.join(' ')}`];
+    const x = anbauLesen(geplant), an = w.anbauten().find((t) => t.id === x.teil); return e().offen.some((o) => o.name === n) ? [`${NAME[x.name] ?? x.name}${an ? ` (${an.name})` : ''} ist noch nicht entschieden`] : []; };
+  // geplant ist entschieden – oder noch nicht gewählt: Dann steht die Vorgabe des Programms da (ohne Beleg), und die ist keine Entscheidung
+  const bekannt = () => feste().filter((x) => x.zustand !== 'ziel'), entschieden = () => feste().filter((x) => x.zustand === 'ziel' && !!x.beleg && x.stufe <= 'B'), festgelegt = (beleg?: string) => belegZeilen().find((b) => b.id === beleg)?.werte.methode === 'entscheidung';
   return <>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{zahl(e().varianten)} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             {/* Entscheidung von Matthias, 23.12.2026: Für geschätzte Maße gibt es noch keine belegte Zahl – das steht am Ergebnis, sonst wirkte die Spanne genauer, als sie ist */}
@@ -74,6 +82,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
             </>}</Show>
           </section>
           <InnenErgebnis e={e} />
+          <AnbauTafel w={w} e={e} fehlt />
           <Show when={e().luecken.length}><p class="gw-warn klein-text">Nicht alle möglichen Gebäude ließen sich rechnen ({zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): {e().luecken.join('; ')}.</p></Show>
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – damit lässt sich das Ergebnis nicht rechnen.</p></Show>
           <For each={e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt' || !anlageVon(x.bauteil)) /* eine Anlage steht hier erst, wenn sich an ihr etwas ändert */}>{(x) => (
@@ -129,11 +138,16 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                 : <button type="button" class="knopf klein" onClick={() => setze('dach_verfahren', w.wie === 'innen' ? schraegen()[0]?.wert ?? 'innen' : w.wie, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })}>Diesen Weg nehmen</button>}</p>}</For>
               <p class="still-text klein-text">Gerechnet auf der ganzen Dachfläche. Von innen bleibt der Sparren als Wärmebrücke und die Räume sind während der Arbeit nicht nutzbar; von außen kommt eine neue Deckung dazu. Anschlüsse, Gauben, Dachfenster und Dachrinnen sind nicht enthalten.</p>
             </section>)}</Show>
-          <section class="gw-kasten"><h4>Aussagen mit Beleg</h4>
-            <For each={aussagen()?.elemente ?? []}>{(el) => (<Show when={feste().some((x) => x.element === el.id)}>
+          {/* zwei Listen (Entscheidung von Matthias, 24.12.2026): Was über das Haus bekannt ist, hat eine Belegstufe – was entschieden ist, ist festgelegt */}
+          <section class="gw-kasten" aria-label="Was wir über das Haus wissen"><h4>Was wir über das Haus wissen <span class="still-text klein-text">A gemessen · B aus Unterlagen · C aus Regeln abgeleitet · D geschätzt</span></h4>
+            <For each={aussagen()?.elemente ?? []}>{(el) => (<Show when={bekannt().some((x) => x.element === el.id)}>
               <p class="gw-zeile klein-text"><b>{el.name}</b></p>
-              <For each={feste().filter((x) => x.element === el.id)}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.stufe}`} title={STUFE[x.stufe]}>{x.stufe}</span> {nameDer(x.eigenschaft, x.zustand)}: <b>{typeof x.wert === 'number' ? `${zahl(x.wert, 1)} ${EINHEIT[x.eigenschaft] ?? ''}` : WERT[String(x.wert)] ?? String(x.wert)}</b> <span class="still-text klein-text">{x.quelle}</span></p>}</For>
+              <For each={bekannt().filter((x) => x.element === el.id)}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.stufe}`} title={STUFE[x.stufe]}>{x.stufe}</span> {nameDer(x.eigenschaft, x.zustand)}: <b>{typeof x.wert === 'number' ? `${zahl(x.wert, 1)} ${EINHEIT[x.eigenschaft] ?? ''}` : WERT[String(x.wert)] ?? String(x.wert)}</b> <span class="still-text klein-text">{x.quelle}</span></p>}</For>
             </Show>)}</For>
+          </section>
+          <section class="gw-kasten" aria-label="Was du entschieden hast"><h4>Was du entschieden hast</h4>
+            <For each={entschieden()} fallback={<p class="still-text klein-text">Noch nichts – was neu werden soll, wählst du in Schritt 3.</p>}>{(x) => <p class="gw-zeile">{teilName(x.element)}{nameDer(x.eigenschaft, 'ziel').replace(/ \(Ziel\)$/, '')}: <b>{wertText(x.eigenschaft, x.wert)}</b> <span class="still-text klein-text">{festgelegt(x.beleg) ? 'festgelegt' : x.quelle}</span></p>}</For>
+            <Show when={w.anbauten().length || e().bauteile.some((b) => istInnen(b.element))}><p class="still-text klein-text">Was innen und am Anbau gebaut wird, steht oben in seinem eigenen Kasten.</p></Show>
           </section>
           <Show when={pruefung().length}>
             <section class="gw-kasten"><h4>Angenommen und festgestellt <span class="still-text klein-text">{(() => { const mit = pruefung().filter((x) => getroffen(x) !== null), gut = mit.filter((x) => getroffen(x)).length; return mit.length ? `${gut} von ${mit.length} ${mit.length === 1 ? 'Annahme' : 'Annahmen'} trafen zu` : ''; })()}</span></h4>
@@ -144,13 +158,16 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
           </Show>
           <section class="gw-kasten"><h4>LV-Entwurf <span class={e().lv.verbindlich ? 'gw-gut klein-text' : 'gw-warn klein-text'}>{e().lv.verbindlich ? 'Grundlagen belegt' : 'nur Entwurf – noch nicht ausschreibungsreif'}</span></h4>
             <Show when={e().lv.amBauteil.length} fallback={<p class="still-text klein-text">Ohne Maßnahme keine Positionen.</p>}>
+              {/* mit Innenausbau oder Anbau sind es schnell hundert: Dann steht die Liste zugeklappt */}
+              <details class="as-weitere" open={e().lv.amBauteil.length <= 60}><summary>{e().lv.amBauteil.length} Positionen</summary>
               <For each={e().lv.amBauteil}>{(q) => <p class="gw-zeile">{zahl(q.menge, 1)} {q.einheit === 'm2' ? 'm²' : q.einheit} · {q.kurz} <span class="still-text klein-text">{q.code}{(() => { const k = preise()?.je.get(q.code); return k ? ` · ${zahl(k.von, 2)} / ${zahl(k.mittel, 2)} / ${zahl(k.bis, 2)} € · Genauigkeit ${k.genauigkeit}${GENAU[k.genauigkeit] ? ` (${GENAU[k.genauigkeit]})` : ''}` : ''; })()}</span></p>}</For>
+              </details>
               <p class="still-text klein-text">Die Positionen gelten für das wahrscheinlichste Gebäude. Auf verputztem einschaligem Mauerwerk wird der Altputz geprüft und grundiert, ein vorhandenes WDVS wird vorher zurückgebaut.
                 Bei zweischaligem Mauerwerk ist statt des WDVS auch eine Kerndämmung möglich – das ist eine Entscheidung und hier noch nicht gerechnet.</p>
               <p class="still-text klein-text">Arbeitsschritte: {e().wahrscheinlichste?.schritte.map((s) => `${s.name} (${zahl(s.tage, 1)} Tage)`).join(' → ')}</p>
               <p class="still-text klein-text">Hängt an keinem Bauteil und kommt von Hand dazu: {e().lv.ohneBauteil.join(', ')}.</p>
             </Show>
-            <Show when={!e().lv.verbindlich}><p class="klein-text">Noch zu belegen: {[...new Set(e().lv.schranke.map((s) => { const [n, ...rest] = s.split(' '); const teile = n!.split('.'), eig = teile.at(-1)!; return `${NAME[eig] ?? eig} ${rest.join(' ')}`; }))].join('; ')}.</p></Show>
+            <Show when={!e().lv.verbindlich}><p class="klein-text">Noch zu belegen: {[...new Set(e().lv.schranke.flatMap(zuBelegen))].join('; ')}.</p></Show>
           </section>
           <section class="gw-kasten"><h4>Weiter damit <span class="still-text klein-text">dieselben Bauteile, dieselben Leistungen</span></h4>
             <div class="reihe as-knoepfe"><For each={APPS.filter((a) => appErlaubt(a.id) && zustand()?.module.some((m) => m.id === a.id))}>{(a) => <button type="button" class="knopf" onClick={() => appOeffnen(a.id)}>{a.titel}</button>}</For>
