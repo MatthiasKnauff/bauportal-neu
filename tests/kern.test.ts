@@ -5705,6 +5705,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       assert.deepEqual([nach(/^gw:fenster\..+:ziel$/).length, f(/^gw:fenster\..+:herstellen$/).map((l) => l.kostengruppe), f(/^gw:fenster\..+:rueckbau$/).map((l) => l.kostengruppe)], [3, [kg['334'], kg['334'], kg['334']], [kg['394'], kg['394'], kg['394']]]);
       const fv = (await ersetzt()).filter((e) => String(kennungVon(e.von)).startsWith('gw:fenster.'));
       assert.deepEqual([fv.length, fv.every((e) => e.beleg === beleg && kennungVon(e.nach) === String(kennungVon(e.von)).replace(':bestand', ':ziel'))], [3, true]);
+      // ersetzt: Das alte Fenster gibt es geplant ausdrücklich nicht mehr – als Aussage mit dem Beleg der Entscheidung; die gedämmte Wand bleibt
+      const gehtWeg = async () => (await db.query("select a.traeger, a.beleg, b.kennung, b.zustand from o_angabe a join o_bauteil b on b.id = a.traeger where a.version = $1 and not a.geloescht and a.eigenschaft = 'gibt_es' and a.wort = 'nein' and a.zustand = 'ziel' order by b.kennung", [v])).rows as Z[];
+      assert.deepEqual((await gehtWeg()).map((x) => [String(x.kennung).replace(/\..+:/, ':'), x.zustand, x.beleg === beleg]), [0, 1, 2].map(() => ['gw:fenster:bestand', 'abbruch', true]));
       const eg = randomUUID(), pw = randomUUID(), pf = randomUUID();
       await vorgangAusfuehren(db, register, leitung, ([
         { objekt: 'geschoss', art: 'anlegen', objektId: eg, herkunft: 'ifc', beleg, werte: { projekt: p, version: v, name: 'EG', ebene: 0, gebaeude: g } },
@@ -5714,11 +5717,14 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const neu = m.bauteile.find((b) => b.kennung === `gw:fenster.eg:ziel:${pf}`) ?? m.bauteile.find((b) => String(b.kennung).endsWith(`:ziel:${pf}`))!;
       assert.deepEqual([neu.geschoss, neu.laenge, neu.hoehe, Number(neu.menge), neu.wand, nach(/^gw:fenster\..+:bestand$/).length, (await ersetzt()).find((e) => e.nach === neu.id)?.von], [eg, 1.25, 1.6, 2, pw, 2, pf]);
       assert.equal(m.leistungen.find((l) => String(l.kennung).endsWith(`:rueckbau:${pf}`))!.bauteil, pf);
+      // auch das Fenster aus dem Plan entfällt – sein Ausbau steht einmal da, nicht noch einmal als Abbruch
+      assert.deepEqual([(await gehtWeg()).find((x) => x.traeger === pf)?.zustand, (await db.query('select count(*)::int n from o_leistung where version = $1 and bauteil = $2 and not geloescht', [v, pf])).rows[0].n], ['abbruch', 1]);
       // zurück: ohne die Bauteile aus dem Plan und ohne die Entscheidung steht alles wie vorher
       for (const objektId of [pf, pw]) await tun(db, leitung, { objekt: 'bauteil', art: 'loeschen', objektId });
       await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: wahl.objektId! });
       m = await gefuehrt();
-      assert.deepEqual([nach(/^gw:fenster\./).map((b) => String(b.kennung).endsWith(':bestand')), m.leistungen.filter((l) => String(l.kennung).startsWith('gw:fenster.')).length, m.aufbauten.some((a) => a.kennung === 'gw:fenster:ziel')], [[true, true, true], 0, false]); }
+      assert.deepEqual([nach(/^gw:fenster\./).map((b) => String(b.kennung).endsWith(':bestand')), m.leistungen.filter((l) => String(l.kennung).startsWith('gw:fenster.')).length, m.aufbauten.some((a) => a.kennung === 'gw:fenster:ziel')], [[true, true, true], 0, false]);
+      assert.deepEqual([(await gehtWeg()).length, nach(/^gw:fenster\..+:bestand$/).every((b) => b.zustand === 'bestand')], [0, true]); }
 
     // 6) die Dämmung der Wand wird zurückgenommen: Was dafür im Modell stand, geht – Bestand und Dach bleiben
     await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: zielWand.objektId! });

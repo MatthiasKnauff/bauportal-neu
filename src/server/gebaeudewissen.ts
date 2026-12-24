@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { abgleich, type Vorhanden } from '../kern/abgleich';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { BIBLIOTHEK, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
+import { BIBLIOTHEK, GIBT_ES, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { GW, geometrie, sollAus, type Belege } from '../module/gebaeudewissen/generator';
 import { GENERATOR } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
@@ -14,6 +14,7 @@ import { VARIANTEN, VORLAGEN, annahmeSchluessel, annahmeWerte, annahmenAus, best
 import { PLANARTEN, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
 import { geschossEbene } from '../module/gebaeudemodell/wohnflaeche';
+import { istAnlage } from '../module/gebaeudewissen/technik';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
 import { belegBefehle, belegeJeFeld } from './darstellung';
@@ -88,6 +89,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const istAufbauten = await lies('select * from o_aufbau where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   // „wird ersetzt durch“ zwischen den geführten Bauteilen (Bestand → geplant)
   const istErsetzt = istBauteile.length ? await lies("select * from o_beziehung where version = $1 and not geloescht and art = 'ersetzt' and nach = any($2)", [version, istBauteile.map((x) => x.id)]) : [];
+  // „gibt es geplant nicht“ an dem, was ersetzt wird (altes Fenster, alte Heizung): die Aussagen, die der Generator dazu geschrieben hat
+  const istWeg = (await lies("select * from o_angabe where version = $1 and not geloescht and eigenschaft = $2 and zustand = 'ziel' and traeger_art = 'bauteil'", [version, GIBT_ES]));
   const istLeistungen = await lies('select * from o_leistung where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   // die Geschosse der Version: geführte, und die, die jemand angelegt oder ein Plan gebracht hat – jede Ebene gibt es einmal
   const alleGeschosse = await lies("select * from o_geschoss where version = $1 and not geloescht order by ebene, id", [version]), istGeschosse = alleGeschosse.filter((x) => String(x.kennung ?? '').startsWith(GW));
@@ -112,6 +115,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const loeschen = (objekt: string, id: string): Befehl => ({ ...kopf, id: randomUUID(), objekt, art: 'loeschen', objektId: id });
   const schichtenWeg = (aufbau: string) => istSchichten.filter((x) => x.aufbau === aufbau).map((x) => loeschen('aufbau_schicht', String(x.id)));
 
+  const vonGenerator = (z: Zeile) => ((z._stand ?? {}) as Record<string, { herkunft?: string }>).wort?.herkunft === GENERATOR;
   const leben = new Set(huellen.map((h) => String(h.id)));
   for (const h of huellen) {
     const id = String(h.id), zeilen = [...jeGebaeude.get(id)!], eigen = eigeneZeilen(zeilen, belege);
@@ -197,11 +201,11 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     // „wird ersetzt durch“ (Plan-Dokument, Zustände: „Ändert es sich, steht das geplante neben dem Bestand und ist mit ihm über ‚wird ersetzt durch‘
     // verbunden“): je Bauteil, das im Bestand und geplant dasteht, eine Beziehung für den geplanten Zustand – mit dem Beleg der Aussage, aus
     // der die Änderung folgt (Entscheidung von Matthias, 23.12.2026): die jüngste Aussage zum geplanten Zustand, die diesen Teil betrifft
-    const teilVon = (eigenschaft: string) => (eigenschaft.startsWith('dach') ? 'dach' : eigenschaft.startsWith('ogd') ? 'decke' : eigenschaft === 'fenster' ? 'fenster' : 'aussenwand');
-    const ausloeser = (art: string) => eigen.filter((z) => z.werte.zustand === 'ziel' && teilVon(String(z.werte.eigenschaft)) === art).at(-1)?.werte.beleg as string | undefined;
+    const teilVon = (eigenschaft: string) => (/^dach/.test(eigenschaft) ? 'dach' : /^ogd/.test(eigenschaft) ? 'decke_oben' : /^kellerdecke/.test(eigenschaft) ? 'kellerdecke' : eigenschaft === 'fenster' ? 'fenster' : istAnlage(eigenschaft.replace(/_leistung$/, '')) ? eigenschaft.replace(/_leistung$/, '') : 'wand');
+    const ausloeser = (kennung: string) => eigen.filter((z) => z.werte.zustand === 'ziel' && teilVon(String(z.werte.eigenschaft)) === /^gw:([a-z_]+)/.exec(kennung)?.[1]).at(-1)?.werte.beleg as string | undefined;
     // … von einem geführten Bauteil im Bestand (`…:bestand`) – oder von dem aus dem Plan, neben das das Geplante tritt
     const vonId = (x: (typeof soll.bauteile)[number]) => x.ersetzt ?? (x.kennung.endsWith(':ziel') ? bauteilId.get(x.kennung.replace(/:ziel$/, ':bestand')) : undefined);
-    const sollErsetzt = soll.bauteile.flatMap((x) => { const von = vonId(x), beleg = ausloeser(String(x.werte.art)); return von && beleg ? [{ von, nach: bauteilId.get(x.kennung)!, beleg }] : []; });
+    const sollErsetzt = soll.bauteile.flatMap((x) => { const von = vonId(x), beleg = ausloeser(x.kennung); return von && beleg ? [{ von, nach: bauteilId.get(x.kennung)!, beleg, statt: !!x.statt }] : []; });
     // alle Verbindungen zu geführten Bauteilen dieses Gebäudes – auch zu denen, die gleich gehen (ihre Verbindung geht mit)
     const meine = new Set([...bauteilId.values(), ...istBauteile.filter((x) => x.gebaeude === id).map((x) => String(x.id))]), daErsetzt = istErsetzt.filter((z) => meine.has(String(z.nach)));
     for (const e of sollErsetzt) {
@@ -210,11 +214,23 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
       else if (da.von !== e.von || da.beleg !== e.beleg) befehle.push(aendern('beziehung', String(da.id), { von: e.von, beleg: e.beleg }));
     }
     for (const z of daErsetzt) if (!sollErsetzt.some((e) => e.nach === z.nach)) befehle.push(loeschen('beziehung', String(z.id)));
+    // Was ersetzt wird, gibt es geplant nicht mehr: eine Aussage am alten Teil mit demselben Beleg. Hat jemand (oder ein Plan) dazu selbst etwas gesagt, gilt das.
+    const geht = new Map(sollErsetzt.filter((e) => e.statt).map((e) => [e.von, e.beleg]));
+    for (const [von, beleg] of geht) {
+      const dort = istWeg.filter((z) => z.traeger === von), da = dort.find(vonGenerator);
+      if (!dort.length) befehle.push(anlegen('angabe', randomUUID(), h.projekt, { traeger: von, traeger_art: 'bauteil', eigenschaft: GIBT_ES, wort: 'nein', zustand: 'ziel', beleg }));
+      else if (da && da.beleg !== beleg) befehle.push(aendern('angabe', String(da.id), { beleg }));
+    }
+    const hier = new Set([...meine, ...planZeilen.map((z) => String(z.id))]);
+    for (const z of istWeg) if (vonGenerator(z) && hier.has(String(z.traeger)) && !geht.has(String(z.traeger))) befehle.push(loeschen('angabe', String(z.id)));
     for (const x of b.loeschen) befehle.push(loeschen('bauteil', x));
     for (const x of a.loeschen) zuletzt.push(...schichtenWeg(x), loeschen('aufbau', x));
   }
   // was zu keinem Gebäude mit Angaben (mehr) gehört
-  { const tot = new Set(istBauteile.filter((z) => !leben.has(String(z.gebaeude))).map((z) => String(z.id))); for (const z of istErsetzt) if (tot.has(String(z.nach))) befehle.push(loeschen('beziehung', String(z.id))); }
+  { const tot = new Set(istBauteile.filter((z) => !leben.has(String(z.gebaeude))).map((z) => String(z.id))); for (const z of istErsetzt) if (tot.has(String(z.nach))) befehle.push(loeschen('beziehung', String(z.id)));
+    // … und „gibt es geplant nicht“ an einem Bauteil, das selbst nicht mehr dasteht
+    const da = new Set([...istBauteile, ...planZeilen].map((z) => String(z.id)));
+    for (const z of istWeg) if (vonGenerator(z) && (tot.has(String(z.traeger)) || !da.has(String(z.traeger)))) befehle.push(loeschen('angabe', String(z.id))); }
   for (const x of istLeistungen.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('leistung', String(x.id)));
   for (const x of istBauteile.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('bauteil', String(x.id)));
   for (const x of istGeschosse.filter((z) => !leben.has(String(z.gebaeude)) && !benutzt.has(String(z.id)))) zuletzt.push(loeschen('geschoss', String(x.id)));

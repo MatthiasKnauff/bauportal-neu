@@ -30,8 +30,10 @@ export interface SollSchicht { kennung: string; werte: Werte }
 export type Belege = Record<string, string | null>;
 export interface SollAufbau { kennung: string; werte: Werte; belege?: Belege; schichten: SollSchicht[] }
 /** `aufbau`: Kennung des Aufbaus (ohne: Bauteil ohne Aufbau); `kg`: Nummer der Kostengruppe, wenn sie nicht aus Art und Lage folgt. */
-/** `ersetzt`: das Bauteil (seine Kennung in der Datenbank, nicht die des Generators), neben das dieses geplante tritt – eine Wand aus dem Plan. */
-export interface SollBauteil { kennung: string; aufbau: string | null; kg: string | null; werte: Werte; ersetzt?: string; belege?: Belege }
+/** `ersetzt`: das Bauteil (seine Kennung in der Datenbank, nicht die des Generators), neben das dieses geplante tritt – eine Wand aus dem Plan.
+ *  `statt`: Es tritt an die Stelle des bisherigen – geplant gibt es das alte Fenster, die alte Heizung nicht mehr (Entscheidung von Matthias, 24.12.2026); eine
+ *  gedämmte Wand dagegen bleibt. */
+export interface SollBauteil { kennung: string; aufbau: string | null; kg: string | null; werte: Werte; ersetzt?: string; statt?: boolean; belege?: Belege }
 /** Eine Leistung aus dem Vergleich der Zustände: `aufbau` trägt ihre Positionen, `bauteil` ist die Kennung des Bauteils, aus dem die Menge kommt. */
 /** … `bauteilId`: dasselbe für ein Bauteil, das nicht der Generator führt (eine Wand aus dem Plan). */
 export interface SollLeistung { kennung: string; aufbau: string | null; kg: string | null; bauteil: string | null; bauteilId?: string; belege?: Belege; werte: Werte }
@@ -96,10 +98,10 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   type Baustelle = ReturnType<typeof teileVon>[number];
   const flaecheVon = (t: Baustelle) => `Fläche von „${t.name}“${t.woher}: ${de(t.flaeche)} m²`;
   /** Das Bauteil im Bestand – nur, wenn es nicht schon dasteht. */
-  const imBestand = (b: Bauteilbild, t: Baustelle, aufbau: string | null, werte: Werte, belege: Belege = {}) => { if (!t.id) bauteile.push({ kennung: k(b.element, 'bestand'), aufbau, kg: null, belege: { ...t.mehr.belege, ...belege }, werte: { ...werte, menge: rund(t.flaeche), name: t.name, zustand: 'bestand', gebaeude } }); };
+  const imBestand = (b: Bauteilbild, t: Baustelle, aufbau: string | null, werte: Werte, belege: Belege = {}, geht = false) => { if (!t.id) bauteile.push({ kennung: k(b.element, 'bestand'), aufbau, kg: null, belege: { ...t.mehr.belege, ...belege }, werte: { ...werte, menge: rund(t.flaeche), name: t.name, zustand: geht ? 'abbruch' : 'bestand', gebaeude } }); };
   /** Das geplante Bauteil neben dem im Bestand, und was an ihm herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
-  const geplant = (b: Bauteilbild, t: Baustelle, aufbau: string, kg: string, name: string, teil: string, werte: Werte, belege: Belege = {}) => {
-    bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...t.ort, ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
+  const geplant = (b: Bauteilbild, t: Baustelle, aufbau: string, kg: string, name: string, teil: string, werte: Werte, belege: Belege = {}, statt = false) => {
+    bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), ...(statt ? { statt } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...t.ort, ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
     leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, art: 'herstellen', teil, menge: rund(t.flaeche), einheit: String(werte.einheit), rechenweg: werte.einheit === 'm2' ? flaecheVon(t) : 'eine Anlage für das Haus' }, t.mehr);
   };
   const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[], belege: Belege = {}) => aufbauten.push({ kennung, werte: { moeglich: '', folgt: '', ...werte, gebaeude }, belege, schichten });
@@ -141,8 +143,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     if (ab.length) aufbau(kAusbau, { name: 'Ausbau der Fenster', art: 'fenster', einheit: 'm2' }, ab.map((x, i) => schicht(x.lage, `Ausbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
     for (const f of fenster) for (const t of teileVon(f)) {
       if (!(t.flaeche > 0)) continue;
-      imBestand(f, t, kBestand, kopf, { aufbau: wissen.fenster?.beleg ?? null });
-      if (neu) geplant(f, t, kZiel, '334', `${t.name}: ${neu.text}`, 'aussenwand', kopf, { aufbau: wissen.fenster?.belegZiel ?? null });
+      imBestand(f, t, kBestand, kopf, { aufbau: wissen.fenster?.beleg ?? null }, !!neu);
+      if (neu) geplant(f, t, kZiel, '334', `${t.name}: ${neu.text}`, 'aussenwand', kopf, { aufbau: wissen.fenster?.belegZiel ?? null }, true);
       if (ab.length) leistung(k(f.element, 'rueckbau', ...t.nr), kAusbau, '394', t.id ? null : k(f.element, 'bestand'),
         { name: `${t.name}: Ausbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
     }
@@ -170,8 +172,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     if (neu.length) aufbau(k(b.element, 'ziel'), { name: `${anlage} geplant: ${neu[0]!.text}`, art, einheit: 'stk', folgt: folgtText(w?.ausZiel) }, neu.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: w?.belegZiel ?? null });
     if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: `${anlage}: ${ab[0]!.variante}`, art, einheit: 'stk' }, ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text} (${x.variante})`, i + 1, { teile: json(x.teile) })));
     for (const t of teileVon(b)) {
-      if (heute.length) imBestand(b, t, k(b.element, 'bestand'), kopf, { aufbau: w?.beleg ?? null });
-      if (neu.length) geplant(b, t, k(b.element, 'ziel'), kg, `${t.name}: ${neu[0]!.text}`, '', kopf, { aufbau: w?.belegZiel ?? null });
+      if (heute.length) imBestand(b, t, k(b.element, 'bestand'), kopf, { aufbau: w?.beleg ?? null }, neu.length > 0);
+      if (neu.length) geplant(b, t, k(b.element, 'ziel'), kg, `${t.name}: ${neu[0]!.text}`, '', kopf, { aufbau: w?.belegZiel ?? null }, heute.length > 0);
       if (ab.length) leistung(k(b.element, 'rueckbau'), k(b.element, 'rueckbau'), '494', k(b.element, 'bestand'), { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: '', menge: 1, einheit: 'stk', rechenweg: 'eine Anlage für das Haus' }, { ...t.mehr, belege: { menge: w?.beleg ?? null } });
     }
   }

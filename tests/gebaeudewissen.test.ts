@@ -973,6 +973,8 @@ test('Heizung (24.12.2026, technischer Generator): womit geheizt wird, ist angen
   const soll = sollAus('H', oel.bauteile, stoffquelle(k), new Map(), oel.bestand), nur = <T extends { kennung: string }>(l: T[]) => l.filter((x) => /heizung/.test(x.kennung));
   assert.deepEqual(nur(soll.bauteile).map((x) => [x.kennung, x.werte.art, x.werte.einheit, x.werte.menge, x.werte.name]), [['gw:heizung:bestand', 'heizung', 'stk', 1, 'Heizung'], ['gw:heizung:ziel', 'heizung', 'stk', 1, 'Heizung: Monoblock 12 kW im Bestand']]);
   assert.deepEqual(nur(soll.leistungen).map((x) => [x.kennung, x.kg, x.werte.einheit]), [['gw:heizung:herstellen', '421', 'stk'], ['gw:heizung:rueckbau', '494', 'stk']]);
+  // die alte Heizung gibt es geplant nicht mehr – die neue tritt an ihre Stelle
+  assert.deepEqual(nur(soll.bauteile).map((x) => [x.werte.zustand, !!x.statt]), [['abbruch', false], ['', true]]);
   assert.deepEqual(nur(soll.aufbauten).map((x) => x.werte.name), ['Heizung im Bestand: Ölkessel (Zentralheizung)', 'Heizung geplant: Monoblock 12 kW im Bestand', 'Heizung: Ölkessel und Öltank bis 5.000 l entsorgen']);
   assert.ok(Math.abs(kostenDerZeilen(soll, k, oel) - oel.wahrscheinlichste!.kosten.mittel) < 1);
 });
@@ -1172,6 +1174,7 @@ test('„gibt es“ je Zustand (Entscheidung 7 vom 23.12.2026): das Feld „Zust
   // im Bestand da und geplant nichts gesagt: bleibt (geerbt); geplant „nein“: Abbruch; nur geplant „ja“: neu; nichts gesagt: das Feld bleibt, wie es ist
   assert.equal(zustandAusGibtEs([a('ja', 'bestand')], 'w')!.wert, 'bestand');
   assert.deepEqual([zustandAusGibtEs([a('ja', 'bestand'), a('nein', 'ziel', 'B', 'plan')], 'w')!.wert, zustandAusGibtEs([a('ja', 'bestand'), a('nein', 'ziel', 'B', 'plan')], 'w')!.aussage.beleg], ['abbruch', 'plan']);
+  assert.equal(zustandAusGibtEs([a('nein', 'ziel')], 'w')!.wert, 'abbruch');   // nur gesagt, dass es ihn geplant nicht gibt: heute gibt es ihn
   assert.equal(zustandAusGibtEs([a('ja', 'ziel')], 'w')!.wert, '');
   assert.equal(zustandAusGibtEs([], 'w'), undefined);
   assert.deepEqual([gibtEs([a('ja', 'ziel')], 'w', 'bestand'), gibtEs([a('ja', 'ziel')], 'w', 'fertig')?.ja, gibtEs([a('ja', 'bestand'), a('nein', 'ziel')], 'w', 'fertig')?.ja], [null, true, false]);
@@ -1266,7 +1269,7 @@ test('Fenster: Bestand aus Verglasung und Rahmen mit amtlichem U-Wert, Tausch un
   const v = neu.aenderungen.find((x) => x.bauteil === 'Fenster')!.vergleich;
   assert.deepEqual([v.schichten.find((s) => s.id === 'fenster')!.aenderung, ohne.aenderungen.find((x) => x.bauteil === 'Fenster')!.vergleich.bauteil], ['ersetzt', 'bleibt']);
   const soll = sollAus('h', neu.bauteile, stoffquelle(k), new Map(), neu.bestand), f = soll.bauteile.filter((x) => x.werte.art === 'fenster');
-  assert.deepEqual(f.map((x) => [x.kennung, x.werte.menge, x.werte.zustand]).slice(0, 2), [['gw:f.w0:bestand', 6, 'bestand'], ['gw:f.w0:ziel', 6, '']]);
+  assert.deepEqual(f.map((x) => [x.kennung, x.werte.menge, x.werte.zustand]).slice(0, 2), [['gw:f.w0:bestand', 6, 'abbruch'], ['gw:f.w0:ziel', 6, '']]);
   assert.deepEqual(soll.leistungen.filter((l) => l.kennung.startsWith('gw:f.w0')).map((l) => [l.kennung, l.kg, l.werte.art, l.werte.menge, l.bauteil]), [['gw:f.w0:herstellen', '334', 'herstellen', 6, 'gw:f.w0:ziel'], ['gw:f.w0:rueckbau', '394', 'rueckbau', 6, 'gw:f.w0:bestand']]);
   assert.ok(Math.abs(kostenDerZeilen(soll, k, neu) - neu.wahrscheinlichste!.kosten.mittel) < 0.5, 'die Zeilen kosten, was die Rechnung sagt');
   const heute = soll.aufbauten.find((x) => x.kennung === 'gw:fenster:bestand')!, m = moeglichLesen(heute.werte.moeglich)!;

@@ -59,6 +59,10 @@ const ohneRueckbau = kosten(t);
 await wahl('Außenwand schon gedämmt?', 'ja'); t = await text();
 ok(/entfällt Wärmedämmung außen WDVS, Dämmung [\d,]+ cm wird zurückgebaut/.test(t) && /Rückbau nach der Vorlage „Rückbau WDVS\/Fassade“: WDVS abbrechen/.test(t), 'schon gedämmt: altes WDVS entfällt, Rückbau aus der Vorlage');
 ok(kosten(t) > ohneRueckbau, `mit Rückbau teurer (${ohneRueckbau} → ${kosten(t)})`);
+// Schadstoff: aus der Bauzeit folgt der Verdacht – neben den Kosten; erst der Befund ändert den Rückbau
+{ const vorher = kosten(t); ok(/Schadstoffe beim Rückbau/.test(t) && /Außenwand: HBCD im Dämmstoff (ist möglich|war damals die Regel)/.test(t) && /Analyse rund [\d.]+ €\. Bestätigt sie ihn, kostet der Rückbau [\d.]+ € bis [\d.]+ € mehr/.test(t), 'altes WDVS: Verdacht auf HBCD mit Analyse und möglichem Mehrpreis');
+  await wahl('Befund', 'nachgewiesen'); t = await text(); ok(kosten(t) > vorher && /In den Kosten stecken dafür/.test(t), `nachgewiesen: Der Rückbau wird teurer (${vorher} → ${kosten(t)})`);
+  await wahl('Befund', 'ausgeräumt'); t = await text(); ok(kosten(t) === vorher && /HBCD im Dämmstoff ausgeräumt/.test(t), 'ausgeräumt: die Kosten wie vorher'); await wahl('Befund', 'offen'); t = await text(); }
 await wahl('Außenwand schon gedämmt?', 'nein'); t = await text();
 ok(nachher < vorher && nachher > 1, `nach den Antworten zu Bauart und Dämmung bleiben wenige Gebäude – Stein und Dicke sind noch offen (${vorher} → ${nachher})`);
 // die Fenster (24.12.2026): Verglasung nach der Erhebung offen, Rahmen nach dem Katalog – der U-Wert heute ist eine Spanne aus den amtlichen Pauschalwerten
@@ -67,7 +71,7 @@ await wahl('Fenster heute: Verglasung', 'Wärmeschutzglas (ab 1995)'); await wah
 ok(/Fenster heute 1,9 W/.test(t), 'Verglasung und Rahmen festgestellt: ein U-Wert');
 // nachgesehen: Kalksand-Lochstein, 24 cm – ein Gebäude, ein U-Wert
 await wahl('Wandbaustoff', 'Kalksand-Lochstein'); await wahl('Dicke des Mauerwerks', '24 cm'); t = await text();
-ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 180 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen ist nur noch die Technik (zehn Heizungen × drei Lüftungen × drei Solarthermien × zwei Photovoltaik)');
+ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 360 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen sind nur noch die Technik (zehn Heizungen × drei Lüftungen × drei Solarthermien × zwei Photovoltaik) und ob der Keller beheizt ist (zwei Fälle)');
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
 // gespeichert: als Angaben mit Beleg am Gebäude – nach dem Neuladen steht alles wieder da; Rückgängig nimmt die letzte Antwort zurück
@@ -91,7 +95,7 @@ ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 
 const gw = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), mit = (rx) => gw.filter((x) => rx.test(x.werte.kennung));
 ok(mit(/^gw:wand\..+:bestand$/).length === 3 && mit(/^gw:wand\..+:bestand$/).every((x) => x.werte.zustand === 'bestand') && mit(/^gw:wand\..+:ziel$/).length === 3 && mit(/^gw:wand\..+:ziel$/).every((x) => !x.werte.zustand && Number(x.werte.menge) > 0),
   'im Gebäudemodell: je Wand eine Zeile im Bestand und eine für die Dämmung');
-ok(mit(/^gw:dach:bestand$/).length === 1 && mit(/^gw:fenster\..+:bestand$/).length === 3 && mit(/^gw:heizung:bestand$/).length === 1 && mit(/^gw:decke\..+:bestand$/).length === 3 && gw.length === 14, `dazu die Fenster je Wand, die Decken, das Dach und die Heizung im Bestand – vierzehn Bauteile (${gw.length})`);
+ok(mit(/^gw:dach:bestand$/).length === 1 && mit(/^gw:fenster\..+:bestand$/).length === 3 && mit(/^gw:heizung:bestand$/).length === 1 && mit(/^gw:decke\..+:bestand$/).length === 2 && mit(/^gw:kellerdecke:bestand$/).length === 1 && gw.length === 14, `dazu die Fenster je Wand, die Decken (über dem Keller, angenommen unbeheizt, die Kellerdecke), das Dach und die Heizung im Bestand – vierzehn Bauteile (${gw.length})`);
 // Gerüst und Fensterbänke sind Leistungen, keine Bauteile (Plan-Dokument, Punkt 9): mit Kostengruppe-Feld, Rechenweg und ihrer Position als Aufbau
 { const alleGl = (o.leistung ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), gl = alleGl.filter((x) => x.werte.art !== 'herstellen');
   // die Dämmung je Wand ist eine Leistung „herstellen“ am geplanten Bauteil (Plan-Dokument, Punkt 21)

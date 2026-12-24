@@ -106,6 +106,8 @@ export function zustandAusGibtEs(alle: Aussage[], element: string): { wert: '' |
   const b = gibtEs(alle, element, 'bestand'), z = gibtEs(alle, element, 'ziel');
   if (!b && !z) return undefined;
   if (b?.ja) return z && !z.ja ? { wert: 'abbruch', aussage: z.aussage } : { wert: 'bestand', aussage: b.aussage };
+  // nur „geplant gibt es ihn nicht“ gesagt: Dann gibt es ihn heute – sonst wäre nichts zu sagen
+  if (!b && z && !z.ja) return { wert: 'abbruch', aussage: z.aussage };
   return { wert: '', aussage: (z ?? b)!.aussage };
 }
 /** Was über „gibt es“ zu sagen ist, damit das Feld „Zustand“ den Wert bekommt: je Zustand ja, nein – oder null (dazu nichts sagen). */

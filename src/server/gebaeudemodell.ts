@@ -126,8 +126,10 @@ export async function abbruchNachfuehren(c: Pick<PoolClient, 'query'>, version: 
   type Z = Werte & { id: string };
   const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Z[];
   const alle = (await lies("select * from o_bauteil where version = $1 and not geloescht and zustand = 'abbruch' order by id", [version])).filter((b) => !istGefuehrt(b.kennung));
+  // wird es ersetzt (das alte Fenster aus dem Plan durch ein neues), führt das Gebäudewissen seinen Ausbau schon als eigene Leistung
+  const ersetzt = new Set(alle.length ? (await lies("select bauteil as id from o_leistung where version = $1 and not geloescht and art = 'rueckbau' and kennung like 'gw:%' and bauteil = any($2)", [version, alle.map((b) => b.id)])).map((x) => x.id) : []);
   const aufbauten = alle.length ? new Map((await lies('select id, vorlage from o_aufbau where id = any($1)', [alle.map((b) => b.aufbau).filter(Boolean)])).map((a) => [a.id, String(a.vorlage ?? '')])) : new Map<string, string>();
-  const bauteile = alle.filter((b) => !/^39/.test(aufbauten.get(String(b.aufbau ?? '')) ?? ''));
+  const bauteile = alle.filter((b) => !ersetzt.has(b.id) && !/^39/.test(aufbauten.get(String(b.aufbau ?? '')) ?? ''));
   const projekt = (bauteile[0]?.projekt ?? null) as string | null;
   const schichten = bauteile.length ? await lies('select id, aufbau, material, dicke, reihe, teile from o_aufbau_schicht where aufbau = any($1) and not geloescht order by reihe, id', [bauteile.map((b) => b.aufbau).filter(Boolean)]) : [];
   const vorlagen = bauteile.length ? await rueckbauVorlagen(c, VORLAGEN_ABBRUCH) : [];
@@ -211,6 +213,9 @@ export function gebaeudemodellRegelnAnmelden(): void {
     return (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v.version)))).flat(); } } : null) });
   regelAnmelden('bauteil', 'abbruch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
     return w.version && (w.zustand === 'abbruch' || vorher?.zustand === 'abbruch') && !istGefuehrt(w.kennung) ? abbruchArbeit(w.version) : null; } });
+  // … oder wenn das Gebäudewissen seinen Ausbau nicht mehr führt (das Fenster wird doch nicht ersetzt), das Bauteil aber trotzdem entfällt
+  regelAnmelden('leistung', 'abbruch', { amEnde: (b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
+    return b.art !== 'aendern' && w.version && w.art === 'rueckbau' && String(w.kennung ?? '').startsWith('gw:') ? abbruchArbeit(w.version) : null; } });
   regelAnmelden('aufbau_schicht', 'abbruch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version; return b.herkunft === 'raumbuch' || b.herkunft === 'gebaeudewissen' || !v ? null : abbruchArbeit(v); } });
   // … wenn sich der Bereich einer Maßnahme ändert: Rückbau und Herstellen stehen je Maßnahme getrennt da
   regelAnmelden('massnahme', 'raumbuch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version;
