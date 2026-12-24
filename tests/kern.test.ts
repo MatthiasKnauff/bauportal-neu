@@ -5396,7 +5396,7 @@ test('Bodenaufbau einer Wohnung (24.12.2026): Aus dem Vergleich von Bestand und 
   } finally { await weg(); }
 });
 
-test('Ein neuer Katalog stößt eine Neuberechnung an: was das Programm in den Gebäudemodellen führt, folgt dem neuen Stand – einmal, als ein Vorgang des Systems', async () => {
+test('Ein neuer Katalog und ein neues Programm stoßen eine Neuberechnung an: was das Programm in den Gebäudemodellen führt, folgt – einmal, als ein Vorgang des Systems; was der frühere Assistent geschätzt hat, geht', async () => {
   const { db, weg } = await frischeDb();
   try {
     const { leitung } = await leute(db);
@@ -5419,8 +5419,26 @@ test('Ein neuer Katalog stößt eine Neuberechnung an: was das Programm in den G
     const eins = await haus('Haus 1'), zwei = await haus('Haus 2');
     const putz = async (v: string) => Number((await db.query("select s.dicke from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where a.version = $1 and a.kennung = 'gw:wand:bestand' and s.kennung = 'aussenputz' and not s.geloescht", [v])).rows[0]?.dicke);
     assert.deepEqual([await putz(eins), await putz(zwei)], [2, 2]);
-    const gemeldet: string[] = [], rechnen = () => modelleNachrechnen(db, register, { nachBefehlen: () => gemeldet.push('befehle'), fehler: (v, grund) => gemeldet.push(`${v}: ${String(grund)}`) });
-    assert.equal(await rechnen(), 0, 'kein neuer Katalog: nichts zu rechnen');
+    // Was der frühere Assistent geschätzt hat, steht in Haus 1 noch da (Kennung „assistent:…“, Marke „geschätzt“): eine Wand und ihr Aufbau, unberührt;
+    // ein Fenster, dessen Menge jemand selbst eingetragen hat, mit seinem Aufbau; ein Geschoss
+    const [p1, g1] = (await db.query("select projekt, id from o_gebaeude where version = $1", [eins])).rows.map((r) => [r.projekt, r.id])[0] as [string, string], alt = { projekt: p1, version: eins };
+    const [wand, fenster, wandAufbau, fensterAufbau, geschoss, schicht] = Array.from({ length: 6 }, () => randomUUID()) as string[];
+    const an = (objekt: string, objektId: string, werte: Werte) => ({ id: randomUUID(), objekt, art: 'anlegen' as const, objektId, herkunft: 'geschaetzt', werte: { ...alt, ...werte } });
+    await vorgangAusfuehren(db, register, { id: leitung.id, name: leitung.name }, [an('geschoss', geschoss!, { gebaeude: g1, name: 'Erdgeschoss (geschätzt)', ebene: 7, kennung: `assistent:${g1}:geschoss:7` }),
+      an('aufbau', wandAufbau!, { name: 'Mauerwerk', kennung: `assistent:${g1}:aufbau:wand` }), an('aufbau_schicht', schicht!, { aufbau: wandAufbau!, reihe: 1, material: 'Mauerwerk', dicke: 24, kennung: `assistent:${g1}:schicht:wand:1` }),
+      an('aufbau', fensterAufbau!, { name: 'Kunststofffenster', kennung: `assistent:${g1}:aufbau:fenster` }),
+      an('bauteil', wand!, { name: 'Außenwand', art: 'aussenwand', menge: 90, einheit: 'm2', aufbau: wandAufbau!, kennung: `assistent:${g1}:aussenwand:0` }),
+      an('bauteil', fenster!, { name: 'Fenster', art: 'fenster', menge: 20, einheit: 'm2', aufbau: fensterAufbau!, kennung: `assistent:${g1}:fenster:0` })]);
+    await tun(db, leitung, { objekt: 'bauteil', art: 'aendern', objektId: fenster!, werte: { menge: 18 } });
+    const da = async () => (await Promise.all([['bauteil', wand], ['aufbau', wandAufbau], ['aufbau_schicht', schicht], ['bauteil', fenster], ['aufbau', fensterAufbau], ['geschoss', geschoss]].map(([o, id]) => db.query(`select geloescht from o_${o} where id = $1`, [id])))).map((r) => !r.rows[0].geloescht);
+    let programm = 'v1';
+    const gemeldet: string[] = [], rechnen = () => modelleNachrechnen(db, register, { programm, nachBefehlen: () => gemeldet.push('befehle'), fehler: (v, grund) => gemeldet.push(`${v}: ${String(grund)}`) });
+    // ein neues Programm: beide Häuser werden gerechnet, das Geschätzte ohne Handgriff geht mit seinem Aufbau – danach ist nichts mehr zu tun
+    assert.deepEqual([await rechnen(), gemeldet.splice(0), await da()], [2, ['befehle', 'befehle', 'befehle'], [false, false, false, true, true, true]]);
+    assert.equal(await rechnen(), 0, 'dasselbe Programm, kein neuer Katalog: nichts zu rechnen');
+    // zurückgeholt bleibt zurückgeholt, auch nach dem nächsten Update
+    await tun(db, leitung, { objekt: 'aufbau', art: 'wiederherstellen', objektId: wandAufbau! }); await tun(db, leitung, { objekt: 'aufbau_schicht', art: 'wiederherstellen', objektId: schicht! }); await tun(db, leitung, { objekt: 'bauteil', art: 'wiederherstellen', objektId: wand! });
+    programm = 'v2'; assert.deepEqual([await rechnen(), gemeldet.splice(0), await da()], [2, ['befehle', 'befehle'], [true, true, true, true, true, true]]);
     await einspielen('gewerke'); assert.equal(await rechnen(), 0, 'ein Katalog, aus dem im Gebäudemodell nichts folgt');
     // der neue Stand des Katalogs: ein dickerer Außenputz – beide Häuser folgen, ohne dass jemand etwas an ihnen ändert
     await katalog('bestandsaufbau', aussen(3)); await einspielen('bestandsaufbauten');

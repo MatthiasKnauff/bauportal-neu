@@ -513,9 +513,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   telefonRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   altdatenRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   altdbRouten(app, { db, register, nurAngemeldet });
-  // Ein neuer Katalog stößt eine Neuberechnung der Gebäudemodelle an – nach dem Einspielen, und beim Start, falls der letzte Lauf unterbrochen wurde
-  const nachrechnen = () => void modelleNachrechnen(db, register, { nachBefehlen: () => void verteilen(), fehler: (version, grund) => app.log.error({ version, grund }, 'Gebäudemodell nach neuem Katalog nicht nachgerechnet') })
-    .catch((grund: unknown) => app.log.error({ grund }, 'Nachrechnen nach neuem Katalog'));
+  // Ein neuer Katalog und ein neues Programm stoßen eine Neuberechnung der Gebäudemodelle an – nach dem Einspielen und beim Start
+  const nachrechnen = () => void modelleNachrechnen(db, register, { programm: `${e.version} ${e.stand ?? ''}`, nachBefehlen: () => void verteilen(), fehler: (version, grund) => app.log.error({ version, grund }, 'Gebäudemodell nicht nachgerechnet') })
+    .catch((grund: unknown) => app.log.error({ grund }, 'Gebäudemodelle nachrechnen'));
   app.addHook('onListen', async () => nachrechnen());
   updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet, eingespielt: nachrechnen });
   sicherungRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
