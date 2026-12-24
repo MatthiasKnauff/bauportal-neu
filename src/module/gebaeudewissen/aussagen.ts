@@ -140,7 +140,7 @@ export function prueffaelle(alle: Aussage[], zustand: Zustand = 'bestand'): { el
 }
 
 /** Was die Rechnung von einem Beleg braucht (Objekt „beleg“). */
-export interface BelegDaten { stufe: Stufe; quelle: string; vonKi?: boolean; kennung?: string; loestAb?: string[] }
+export interface BelegDaten { stufe: Stufe; quelle: string; vonKi?: boolean; kennung?: string; loestAb?: string[]; /** zeigt die Quelle das ganze Gebäude oder einen Teil (ohne: nicht gesagt) */ umfang?: 'ganz' | 'teil' }
 /** So beginnt die Kennung eines Belegs, den das Programm für eine Bibliothek führt (Häufigkeiten, Katalog, Regel) – dahinter die Prüfsumme
  *  ihres Inhalts. Ändert sich die Bibliothek, entsteht ein neuer Beleg; die Annahmen des alten bleiben daneben stehen (Entscheidung 38). */
 export const BIBLIOTHEK = 'bibliothek:';
@@ -150,7 +150,7 @@ export function belegeAusZeilen(zeilen: Iterable<{ id: string; werte: Record<str
   const vor = new Map<string, string>();
   for (const { id, werte: w } of zeilen) {
     if (!['A', 'B', 'C', 'D'].includes(String(w.stufe))) continue;
-    je.set(id, { stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), ...(w.von_ki === true ? { vonKi: true } : {}), ...(typeof w.kennung === 'string' && w.kennung ? { kennung: w.kennung } : {}) });
+    je.set(id, { stufe: w.stufe as Stufe, quelle: String(w.quelle ?? ''), ...(w.von_ki === true ? { vonKi: true } : {}), ...(typeof w.kennung === 'string' && w.kennung ? { kennung: w.kennung } : {}), ...(w.umfang === 'ganz' || w.umfang === 'teil' ? { umfang: w.umfang } : {}) });
     if (typeof w.loest_ab === 'string' && w.loest_ab) vor.set(id, w.loest_ab);
   }
   // die Kette der älteren Stände je Beleg (Index D löst C ab, C löst B ab …)

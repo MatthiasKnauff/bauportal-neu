@@ -29,7 +29,7 @@ interface Gelesen {
   gebaeude: { kennung: string; name: string }[];
   geschosse: { kennung: string; name: string; ebene: number; hoehe: number | null; gebaeude: string | null }[];
   raeume: { kennung: string; nummer: string; name: string; nutzung: string; flaeche: number | null; hoehe: number | null; umfang?: number | null; geschoss: string | null; punkt?: [number, number] }[];
-  bauteile: { kennung: string; art: string; name: string; geschoss: string | null; lage: string; menge: number | null; einheit: string; abmessung: string; schichten?: Schicht[]; gewerk?: string; tragend?: boolean | null; wand?: string | null; bruestung?: number | null; raum?: string | null }[];
+  bauteile: { kennung: string; art: string; name: string; geschoss: string | null; lage: string; menge: number | null; einheit: string; abmessung: string; breite?: number | null; hoehe?: number | null; schichten?: Schicht[]; gewerk?: string; tragend?: boolean | null; wand?: string | null; bruestung?: number | null; raum?: string | null }[];
   uebersprungen: Record<string, number>;
   flaechen_aus_geometrie: number;
   lage_aus_geometrie?: number;
@@ -138,7 +138,8 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     const da = belege.find((b) => b.kennung === IFC_BELEG + wie.pruefsumme), beleg = da?.id ?? randomUUID();
     const loestAb = da ? ((da.loest_ab as string | null) ?? null) : wie.loestAb && belege.some((b) => b.id === wie.loestAb) ? wie.loestAb : null;
     if (!da) liste.push({ id: randomUUID(), herkunft: 'ifc', objekt: 'beleg', art: 'anlegen', objektId: beleg, gesehen: 0,
-      werte: { projekt, quelle: wie.name || 'IFC-Datei', methode: 'plan', stufe: 'B', datum: new Date().toISOString().slice(0, 10), kennung: IFC_BELEG + wie.pruefsumme, ...(loestAb ? { loest_ab: loestAb } : {}) } } as Befehl);
+      werte: { projekt, quelle: wie.name || 'IFC-Datei', methode: 'plan', stufe: 'B', datum: new Date().toISOString().slice(0, 10), kennung: IFC_BELEG + wie.pruefsumme, umfang: wie.umfang, ...(loestAb ? { loest_ab: loestAb } : {}) } } as Befehl);
+    else if (da.umfang !== wie.umfang) liste.push({ id: randomUUID(), herkunft: 'ifc', objekt: 'beleg', art: 'aendern', objektId: beleg, gesehen: 0, werte: { umfang: wie.umfang } } as Befehl);
     const staende = [...(da ? [beleg] : []), ...kette(belege, loestAb)];   // was diese Datei in ihren Ständen schon gesagt hat – der neueste zuerst
     const gesagtA = staende.length ? (await c.query('select * from o_angabe where version = $1 and beleg = any($2) and not geloescht', [version, staende])).rows as Zeile[] : [];
     const gesagtB = staende.length ? (await c.query('select * from o_beziehung where version = $1 and beleg = any($2) and not geloescht', [version, staende])).rows as Zeile[] : [];
@@ -159,11 +160,14 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
         if (typeof f.errechnet === 'object') {
           const e = f.errechnet, alt = neuester(gesagtB.filter((z) => z.von === id && z.art === e.beziehung && String(z.rolle ?? '') === (e.rolle ?? '') && z.nach_art === f.ziel && z.zustand === wie.zustand));
           if (alt?.nach === w) continue;
-          liste.push({ ...kopf(), objekt: 'beziehung', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, von: id, von_art: objekt, art: e.beziehung, ...(e.rolle ? { rolle: e.rolle } : {}), nach: w, nach_art: f.ziel!, zustand: wie.zustand, beleg } } as Befehl);
+          if (alt?.beleg === beleg) liste.push({ ...kopf(), objekt: 'beziehung', art: 'aendern', objektId: alt.id, werte: { nach: w } } as Befehl);
+          else liste.push({ ...kopf(), objekt: 'beziehung', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, von: id, von_art: objekt, art: e.beziehung, ...(e.rolle ? { rolle: e.rolle } : {}), nach: w, nach_art: f.ziel!, zustand: wie.zustand, beleg } } as Befehl);
         } else {
           const wert = alsWert(f, w), alt = neuester(gesagtA.filter((z) => z.traeger === id && z.eigenschaft === f.name && z.zustand === wie.zustand));
           if (alt && ('zahl' in wert ? alt.zahl != null && Number(alt.zahl) === wert.zahl : (alt.wort ?? '') === wert.wort)) continue;
-          liste.push({ ...kopf(), objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, traeger: id, traeger_art: objekt, eigenschaft: f.name, ...wert, zustand: wie.zustand, beleg } } as Befehl);
+          // dieselbe Datei noch einmal, nur anders gelesen (z. B. die Ebene jetzt aus dem Geschossnamen): derselbe Beleg ändert dieselbe Aussage
+          if (alt?.beleg === beleg) liste.push({ ...kopf(), objekt: 'angabe', art: 'aendern', objektId: alt.id, werte: 'zahl' in wert ? { zahl: wert.zahl, wort: '' } : { wort: wert.wort, zahl: null } } as Befehl);
+          else liste.push({ ...kopf(), objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, traeger: id, traeger_art: objekt, eigenschaft: f.name, ...wert, zustand: wie.zustand, beleg } } as Befehl);
         }
         merke(objekt, id);
       }
@@ -217,7 +221,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
         aufbau: (ab.von.has(b.kennung) && ort.aufbau!.get(ab.von.get(b.kennung)!)) || null,
         material: ohneDicke ? (b.schichten ?? []).map((s) => s.material).filter(Boolean).join(', ') : '',
         wand: (b.wand && ort.bauteil!.get(b.wand)) || null,
-        ...(b.art === 'fenster' || b.art === 'tuer' ? { bruestung: b.bruestung ?? null, raum: (b.raum && ort.raum!.get(b.raum)) || null } : {}),
+        ...(b.art === 'fenster' || b.art === 'tuer' ? { laenge: b.breite ?? null, hoehe: b.hoehe ?? null, bruestung: b.bruestung ?? null, raum: (b.raum && ort.raum!.get(b.raum)) || null } : {}),
       }) };
     }));
     // Die Datei zeigt das ganze Gebäude im geplanten Zustand: Was es im Bestand gibt und hier fehlt, wird abgebrochen (Entscheidung 3) –
@@ -234,12 +238,13 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
 
     const ohneGeschoss = d.raeume.length - mitGeschoss.length;
     const ersetzt = vorher.filter((x) => !x.geloescht && String(x.kennung).startsWith(ASSISTENT)).length;
-    const nurBeleg = liste.length === 1 && liste[0]!.objekt === 'beleg';
+    const nurBeleg = liste.length === 1 && liste[0]!.objekt === 'beleg' && liste[0]!.art === 'anlegen';
     if (nurBeleg) liste.length = 0;   // die Datei sagt nichts Neues: Dann braucht es auch ihren Beleg nicht
     const alt = loestAb ? String(belege.find((b) => b.id === loestAb)?.quelle ?? '') : '';
     const hinweise = [
       !liste.length && 'Der Plan stimmt mit dem Gebäudemodell überein – es gibt nichts zu übernehmen.',
       `Die Datei gilt für: ${wie.zustand === 'bestand' ? 'Bestand heute' : 'Geplanter Zustand'}. Sie zeigt ${wie.umfang === 'ganz' ? 'das ganze Gebäude' : 'einen Teil des Gebäudes'}.`,
+      da && da.umfang !== wie.umfang && liste.length === 1 && 'Die Datei ist schon eingelesen; neu ist nur die Angabe, was sie zeigt.',
       alt && `Neuer Stand von „${alt}“: Was sich geändert hat, steht als neue Aussage daneben; der bisherige Stand gilt dort als überholt. Was im neuen Stand fehlt, wird entfernt (zurückholbar).`,
       abbruch > 0 && `${abbruch} Bauteile des Bestands stehen nicht im Plan – sie gelten im geplanten Zustand als Abbruch.`,
       ersetzt && `${ersetzt} geschätzte Bauteile aus dem Assistenten werden durch die Bauteile aus dem Plan ersetzt.`,

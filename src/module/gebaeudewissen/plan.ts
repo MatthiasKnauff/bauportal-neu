@@ -6,7 +6,7 @@
 import type { Werte } from '../../kern/modell';
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
 import { GW } from './generator';
-import type { Stufe } from './aussagen';
+import type { BelegDaten, Stufe } from './aussagen';
 
 /** Kennung der Zeilen, die der bisherige Assistent geschätzt hat – sie sind selbst Schätzung und zählen nicht als Plan. */
 const ASSISTENT = 'assistent:';
@@ -17,20 +17,31 @@ export type Planmasse = Map<number, PlanEbene>;
 export interface PlanZeile { id: string; werte: Werte; /** Beleg je Feld (Zeile.beleg) */ beleg?: Record<string, string> }
 
 const zahl = (w: unknown): number | null => (typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : null);
+/** Die Belege, die das ganze Gebäude zeigen – mit den älteren Ständen derselben Datei: Was der neue Stand unverändert lässt, steht am alten
+ *  Beleg (Punkt 48); was die Datei zeigt, sagt ihr neuester Stand. */
+export function zeigtGanzes(belege: Map<string, BelegDaten>): Set<string> {
+  const abgeloest = new Set([...belege.values()].flatMap((b) => b.loestAb ?? [])), aus = new Set<string>();
+  for (const [id, b] of belege) if (!abgeloest.has(id) && b.umfang === 'ganz') for (const x of [id, ...(b.loestAb ?? [])]) aus.add(x);
+  return aus;
+}
+/** Eine Außenwand des Bestands, die als Bauteil dasteht: nicht vom Programm geführt, nicht vom Assistenten geschätzt. */
+export const istPlanteil = (w: Werte): boolean => { const k = String(w.kennung ?? ''); return !k.startsWith(GW) && !k.startsWith(RAUMBUCH) && !k.startsWith(ASSISTENT) && !!w.zustand; };   // Bestand oder Abbruch: beides gibt es heute
 /** Die Außenwände und Fenster des Bestands je Ebene – aus den Bauteilen einer Version, die nicht das Programm führt und nicht geschätzt sind.
- *  Eine Ebene zählt nur, wenn zu jeder ihrer Außenwände eine Fläche dasteht (sonst wäre die Summe zu klein). */
-export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte: Werte }[]): Planmasse {
-  const ebeneVon = new Map(geschosse.map((g) => [g.id, Number(g.werte.ebene)])), aus: Planmasse = new Map(), unvollstaendig = new Set<number>();
-  const eigen = bauteile.filter((b) => { const k = String(b.werte.kennung ?? ''); return !k.startsWith(GW) && !k.startsWith(RAUMBUCH) && !k.startsWith(ASSISTENT) && b.werte.zustand !== ''; });   // was es im Bestand gibt (Bestand oder Abbruch)
+ *  Eine Ebene zählt nur, wenn ihre Außenwände vollständig sind: Eine Quelle, die das ganze Gebäude zeigt (`ganze`), hat dort Wände – die Wände
+ *  einer einzelnen Wohnung oder eine von Hand eingetragene Wand sind nicht alle Wände des Geschosses – und zu jeder steht eine Fläche da. */
+export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte: Werte }[], ganze: Set<string>): Planmasse {
+  const ebeneVon = new Map(geschosse.map((g) => [g.id, Number(g.werte.ebene)])), aus: Planmasse = new Map(), unvollstaendig = new Set<number>(), vollstaendig = new Set<number>();
+  const eigen = bauteile.filter((b) => istPlanteil(b.werte));
   const ebene = (b: PlanZeile) => { const e = ebeneVon.get(String(b.werte.geschoss ?? '')); return e != null && Number.isFinite(e) && e >= 0 ? e : null; };
   const eintrag = (e: number) => aus.get(e) ?? aus.set(e, { ebene: e, waende: [], aussenwand: 0, fenster: null, fensterBeleg: null }).get(e)!;
   for (const b of eigen.filter((x) => x.werte.art === 'aussenwand')) {
     const e = ebene(b); if (e == null) continue;
     const einheit = String(b.werte.einheit ?? ''), f = zahl(b.werte.flaeche) ?? (einheit === 'm2' || einheit === '' ? zahl(b.werte.menge) : null);
     if (f == null) { unvollstaendig.add(e); continue; }
-    const x = eintrag(e); x.waende.push({ id: b.id, name: String(b.werte.name ?? ''), flaeche: f, beleg: b.beleg?.flaeche ?? b.beleg?.menge ?? null }); x.aussenwand += f;
+    const x = eintrag(e), beleg = b.beleg?.flaeche ?? b.beleg?.menge ?? null; x.waende.push({ id: b.id, name: String(b.werte.name ?? ''), flaeche: f, beleg }); x.aussenwand += f;
+    if (beleg && ganze.has(beleg)) vollstaendig.add(e);
   }
-  for (const e of unvollstaendig) aus.delete(e);
+  for (const e of [...aus.keys()]) if (unvollstaendig.has(e) || !vollstaendig.has(e)) aus.delete(e);
   // Fenster: Breite × Höhe × Anzahl – nur, wenn jedes Fenster der Ebene seine Maße hat
   const offen = new Set<number>();
   for (const b of eigen.filter((x) => x.werte.art === 'fenster' && x.werte.lage !== 'innen')) {

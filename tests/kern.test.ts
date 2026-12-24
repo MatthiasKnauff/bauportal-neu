@@ -5512,6 +5512,10 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     { const eg = randomUUID(), pw = randomUUID(), bestandVorher = nach(/^gw:wand\..+:bestand$/).map((b) => b.kennung);
       await tun(db, leitung, { objekt: 'geschoss', art: 'anlegen', objektId: eg, herkunft: 'ifc', beleg, werte: { projekt: p, version: v, name: 'EG', ebene: 0, gebaeude: g } });
       await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: pw, herkunft: 'ifc', beleg, werte: { projekt: p, version: v, kennung: 'ifc-wand-1', name: 'Außenwand Süd (Plan)', art: 'aussenwand', lage: 'aussen', geschoss: eg, flaeche: 50, menge: 50, einheit: 'm2', zustand: 'bestand' } });
+      // solange die Quelle nicht das ganze Gebäude zeigt, bleibt die geschätzte Wand des Geschosses – eine Wand ist nicht alle Wände
+      m = await gefuehrt();
+      assert.deepEqual([m.bauteile.filter((b) => String(b.kennung).includes(':ziel:')).length, nach(/^gw:wand\..+:bestand$/).length], [0, bestandVorher.length]);
+      await tun(db, leitung, { objekt: 'beleg', art: 'aendern', objektId: beleg, werte: { umfang: 'ganz' } });
       m = await gefuehrt();
       const geplant = m.bauteile.filter((b) => String(b.kennung).endsWith(':ziel:' + pw));
       assert.deepEqual([geplant.length, Number(geplant[0]?.menge), m.leistungen.find((l) => l.bauteil === geplant[0]?.id && l.art === 'herstellen')?.kostengruppe, nach(/^gw:wand\..+:bestand$/).length], [1, 50, kg['335'], bestandVorher.length - 1], 'das Geplante hängt an der Wand aus dem Plan; ihre geschätzte Schwester gibt es nicht mehr');

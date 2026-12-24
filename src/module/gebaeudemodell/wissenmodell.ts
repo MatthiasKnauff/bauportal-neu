@@ -56,6 +56,9 @@ export const beleg: ObjektModell = {
     { name: 'methode', titel: 'Wie ermittelt', art: 'auswahl', pflicht: true, inListe: true, breite: 190, gruppe: 'Beleg', optionen: METHODEN },
     { name: 'stufe', titel: 'Belegstufe', art: 'auswahl', pflicht: true, inListe: true, breite: 250, gruppe: 'Beleg', optionen: STUFEN },
     { name: 'datum', titel: 'Stand der Quelle', art: 'datum', inListe: true, breite: 120, gruppe: 'Beleg' },
+    // was die Quelle zeigt (IFC: im Fenster „Plan einlesen“ gewählt). Nur ein Plan des ganzen Gebäudes löst die geschätzten Wände eines Geschosses
+    // ab (module/gebaeudewissen/plan.ts) – die Wände einer Wohnung sind nicht alle Wände ihres Geschosses.
+    { name: 'umfang', titel: 'Zeigt', art: 'auswahl', gruppe: 'Beleg', spalte: true, breite: 150, optionen: wahl(['', 'ohne Angabe'], ['ganz', 'das ganze Gebäude'], ['teil', 'einen Teil des Gebäudes']) },
     { name: 'von_ki', titel: 'von der KI gelesen', art: 'ja_nein', gruppe: 'Beleg', spalte: true, breite: 110 },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Beleg' },
     // Belege, die das Programm selbst führt (ein Eingang, „berechnet“ je Stufe), findet es an ihrer Kennung wieder

@@ -17,7 +17,7 @@ import { Wahl } from './fensterbau';
 import { positionenGeholt, positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
-import { planmasse } from '../module/gebaeudewissen/plan';
+import { istPlanteil, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
@@ -101,9 +101,11 @@ export function Gebaeudewissen(p: Mitte) {
   const plan = createMemo(() => { const v = String(p.fest().version ?? '');
     if (!v || lebendeMit('gebaeude', 'version', v).length !== 1) return undefined;
     const teile = lebendeMit('bauteil', 'version', v).filter((b) => b.werte.art === 'aussenwand' || b.werte.art === 'fenster');
-    return teile.length ? planmasse(teile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg })), lebendeMit('geschoss', 'version', v)) : undefined; });
+    return teile.length ? planmasse(teile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg })), lebendeMit('geschoss', 'version', v), zeigtGanzes(belege())) : undefined; });
   const aussagen = createMemo((): Haus | null => { const g = gebaeude(); return g ? hausAus(g.werte, hid(), amGebaeude(), belege(), bestand(), plan()) : null; });
   const ausPlan = createMemo(() => [...(aussagen()?.planWaende.values() ?? [])].reduce((n, w) => n + w.length, 0));
+  // Außenwände, die dastehen, mit denen aber nicht gerechnet wird – das steht am Ergebnis, sonst sähe es aus, als wirkte der Plan
+  const ungenutzt = createMemo(() => lebendeMit('bauteil', 'version', String(p.fest().version ?? '')).filter((b) => b.werte.art === 'aussenwand' && istPlanteil(b.werte)).length - ausPlan());
   // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
   const merk = merker();
   const d = createMemo(() => { const x = aussagen(), k = katalog(); return x && k && !x.fehlend.length ? durchstich(x.elemente, x.aussagen, k, {}, zweck(), VARIANTEN, merk) : null; });
@@ -173,7 +175,8 @@ export function Gebaeudewissen(p: Mitte) {
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             {/* Entscheidung von Matthias, 23.12.2026: Für geschätzte Maße gibt es noch keine belegte Zahl – das steht am Ergebnis, sonst wirkte die Spanne genauer, als sie ist */}
             <p class="still-text klein-text gw-masshinweis"><Show when={ausPlan()} fallback="Die Flächen von Wand und Dach sind aus Wohnfläche und Geschossen geschätzt. Ihr Spielraum ist in den Spannen noch nicht enthalten – die wahre Spanne ist weiter.">
-              Gerechnet wird mit {ausPlan()} {ausPlan() === 1 ? 'Außenwand' : 'Außenwänden'} aus dem Gebäudemodell (Plan) – ihre Flächen lösen die Schätzung ab. Geschosse ohne Wände im Plan und das Dach bleiben geschätzt; deren Spielraum ist in den Spannen noch nicht enthalten.</Show></p>
+              Gerechnet wird mit {ausPlan()} {ausPlan() === 1 ? 'Außenwand' : 'Außenwänden'} aus dem Gebäudemodell (Plan) – ihre Flächen lösen die Schätzung ab. Geschosse ohne Wände im Plan und das Dach bleiben geschätzt; deren Spielraum ist in den Spannen noch nicht enthalten.</Show>
+              <Show when={ungenutzt() > 0}>{' '}{ungenutzt()} {ungenutzt() === 1 ? 'Außenwand' : 'Außenwände'} im Gebäudemodell {ungenutzt() === 1 ? 'zählt' : 'zählen'} hier nicht: Ein Geschoss löst die Schätzung erst ab, wenn ein Plan des ganzen Gebäudes seine Wände mit Fläche zeigt und es im Haus dieses Geschoss gibt.</Show></p>
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K{e().uAmtlich != null ? ` · amtlich pauschal ${zahl(e().uAmtlich!, 2)}` : ''}</span></div>
               <div><span class="still-text klein-text">U-Wert danach</span><b>{spanne(e().uZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>

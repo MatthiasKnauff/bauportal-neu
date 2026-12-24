@@ -10,7 +10,7 @@ import { BIBLIOTHEK, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeu
 import { GW, sollAus } from '../module/gebaeudewissen/generator';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
-import { planmasse } from '../module/gebaeudewissen/plan';
+import { planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
 import type { Verbindung } from './db';
@@ -90,7 +90,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   // Außenwände und Fenster, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
   const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art in ('aussenwand', 'fenster') and coalesce(kennung, '') not like $2", [version, GW + '%']) : [];
   const plan = planZeilen.length ? planmasse(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: Object.fromEntries(Object.entries((z._stand ?? {}) as Record<string, { beleg?: string }>).flatMap(([feld, x]) => (x.beleg ? [[feld, x.beleg]] : []))) })),
-    (await lies('select id, ebene from o_geschoss where version = $1 and not geloescht', [version])).map((z) => ({ id: String(z.id), werte: z as Werte }))) : undefined;
+    (await lies('select id, ebene from o_geschoss where version = $1 and not geloescht', [version])).map((z) => ({ id: String(z.id), werte: z as Werte })), zeigtGanzes(belege)) : undefined;
   const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
 
   const befehle: Befehl[] = [], zuletzt: Befehl[] = [];   // zuletzt: Aufbauten gehen erst, wenn kein Bauteil mehr auf sie zeigt
@@ -187,6 +187,11 @@ export function gebaeudewissenRegelnAnmelden(): void {
   // führt, stößt nichts an.
   regelAnmelden('bauteil', 'wissen', { amEnde: (_b, vorher, werte) => { const w = { ...vorher, ...werte };
     return ['aussenwand', 'fenster'].includes(String(w.art ?? '')) && !String(w.kennung ?? '').startsWith(GW) ? nachfuehren(w.version) : null; } });
+  // … auf welcher Ebene sie stehen, und ob ihre Quelle das ganze Gebäude zeigt: Davon hängt ab, welche geschätzten Wände sie ablösen
+  regelAnmelden('geschoss', 'wissen', { amEnde: (b, vorher, werte) => (b.art === 'loeschen' || 'ebene' in (b.werte ?? {}) ? nachfuehren(werte?.version ?? vorher?.version) : null) });
+  regelAnmelden('beleg', 'wissen', { amEnde: (b) => (b.art === 'aendern' && ('umfang' in (b.werte ?? {}) || 'stufe' in (b.werte ?? {})) ? { schluessel: `gebaeudewissen:beleg:${b.objektId}`, tun: async (c) => {
+    const versionen = (await c.query('select distinct version from o_angabe where beleg = $1 and not geloescht and version is not null', [b.objektId])).rows as { version: string }[];
+    const aus: Befehl[] = []; for (const v of versionen) aus.push(...await bauteileNachfuehren(c, v.version)); return aus; } } : null) });
   // ein Umriss muss ein geschlossenes Vieleck sein – an der Wohnung wie am Geschoss
   for (const objekt of ['zone', 'geschoss']) regelAnmelden(objekt, 'umriss', {
     async vor(_c, b, _vorher, werte) {

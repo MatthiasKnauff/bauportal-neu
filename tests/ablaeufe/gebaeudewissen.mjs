@@ -134,6 +134,7 @@ ok(/Dämmung oberste Geschossdecke begehbar, 160 mm/.test(t), 'schon gedämmt (i
   const eg = crypto.randomUUID(), pw = crypto.randomUUID(), sende = (b) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, herkunft: 'ifc', beleg, ...b }] } });
   const vorher = o1.bauteil.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).length;
   await sende({ objekt: 'geschoss', art: 'anlegen', objektId: eg, werte: { projekt: p.id, version: v.id, name: 'EG (Plan)', ebene: 0, gebaeude: haus.id } });
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'beleg', art: 'aendern', objektId: beleg, werte: { umfang: 'ganz' } }] } });   // die Quelle zeigt das ganze Gebäude
   const r = await (await sende({ objekt: 'bauteil', art: 'anlegen', objektId: pw, werte: { projekt: p.id, version: v.id, kennung: 'ifc-wand-1', name: 'Außenwand Süd (Plan)', art: 'aussenwand', lage: 'aussen', geschoss: eg, flaeche: 50, menge: 50, einheit: 'm2', zustand: 'bestand' } })).json();
   await a.waitForTimeout(1500); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});
   const o2 = await S(), meine = o2.bauteil.filter((x) => !x.geloescht && x.werte.version === v.id);

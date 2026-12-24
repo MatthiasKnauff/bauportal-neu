@@ -132,7 +132,19 @@ def raumdatei(pfad: str, mit_raum: bool = False) -> None:
     f.write(pfad)
 
 
+def ebenen_pruefen() -> None:
+    """Die Ebene kommt aus dem Namen, wo er sie eindeutig nennt (24.12.2026: eine Datei nur mit dem „2. OG“ galt als Erdgeschoss)."""
+    aus = [dienst._ebene_aus_name(n) for n in ("EG", "Erdgeschoß", "2. OG", "OG 1", "3.Obergeschoss", "KG", "Keller", "2. UG", "1. Kellergeschoss", "Obergeschoss", "DG", "Ebene 3", "0. OG", "", None)]
+    assert aus == [0, 0, 2, 1, 3, -1, -1, -2, -1, None, None, None, None, None, None], aus
+    assert dienst._ebenen([(None, "2. OG")], 0) == [2]                                             # nur dieses Geschoss in der Datei
+    assert dienst._ebenen([(None, "KG"), (None, "EG"), (None, "OG"), (None, "DG")], 0) == [-1, 0, 1, 2]   # die übrigen zählen mit
+    assert dienst._ebenen([(None, "EG"), (None, "2. OG")], 0) == [0, 2]                            # ein Geschoss dazwischen fehlt
+    assert dienst._ebenen([("Ebene A", "x"), ("Ebene B", "y")], 0) == [0, 1]                       # keine Aussage im Namen: nächst ±0,00 wie bisher
+    assert dienst._ebenen([(None, "1. OG"), (None, "EG"), (None, "Dach")], 1) == [-1, 0, 1]        # Namen widersprechen der Höhenlage: wie bisher
+
+
 def main() -> None:
+    ebenen_pruefen()
     with tempfile.TemporaryDirectory() as ordner:
         pfad = f"{ordner}/test.ifc"
         testdatei(pfad)
@@ -163,6 +175,7 @@ def main() -> None:
         assert d["flaechen_aus_geometrie"] == 2
         assert (b["Decke über EG"]["art"], b["Decke über EG"]["menge"]) == ("decke", 96.5)
         assert (b["Fenster 1,26 x 1,38"]["art"], b["Fenster 1,26 x 1,38"]["abmessung"], b["Fenster 1,26 x 1,38"]["menge"]) == ("fenster", "1,26 × 1,38 m", 1)
+        assert (b["Fenster 1,26 x 1,38"]["breite"], b["Fenster 1,26 x 1,38"]["hoehe"]) == (1.26, 1.38) and b["Außenwand Nord"]["breite"] is None, "Breite und Höhe auch als Zahlen"
         assert d["uebersprungen"] == {"IfcFurniture": 1}
         r = c.post("/auswerten", content=b"das ist keine IFC-Datei", headers={"X-Schluessel": "test"})
         assert r.status_code == 400 and "nicht als IFC lesen" in r.json()["fehler"]

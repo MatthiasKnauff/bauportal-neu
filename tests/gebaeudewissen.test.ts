@@ -749,7 +749,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
 });
 
 test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Außenwände aus dem Plan lösen die Schätzung ab, die Schätzung bleibt als überholt; das Geplante hängt an der Wand aus dem Plan', async () => {
-  const { planmasse, wandBeleg } = await import('../src/module/gebaeudewissen/plan');
+  const { planmasse, wandBeleg, zeigtGanzes } = await import('../src/module/gebaeudewissen/plan');
   const { geltung } = await import('../src/module/gebaeudewissen/aussagen');
   const b = (id: string, werte: Werte, beleg: Record<string, string> = { flaeche: 'ifc', menge: 'ifc', laenge: 'ifc' }) => ({ id, werte, beleg });
   const geschosse = [{ id: 'eg', werte: { ebene: 0 } }, { id: 'og', werte: { ebene: 1 } }, { id: 'kg', werte: { ebene: -1 } }];
@@ -760,7 +760,14 @@ test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Au�
     b('g1', { art: 'aussenwand', geschoss: 'eg', flaeche: 99, zustand: 'bestand', kennung: 'gw:wand.eg:bestand' }), b('s1', { art: 'aussenwand', geschoss: 'eg', flaeche: 99, zustand: 'bestand', kennung: 'assistent:aw' }),   // geführt, geschätzt: kein Plan
     b('n1', { art: 'aussenwand', geschoss: 'eg', flaeche: 99, zustand: '' }), b('k1', { art: 'aussenwand', geschoss: 'kg', flaeche: 40, zustand: 'bestand' }),   // nur geplant; Keller
   ];
-  const plan = planmasse(teile, geschosse);
+  const plan = planmasse(teile, geschosse, new Set(['ifc']));
+  // zeigt die Quelle nur einen Teil (die Wände einer Wohnung) oder ist es eine einzelne Wand von Hand, bleibt die Schätzung: nicht alle Wände des Geschosses
+  assert.equal(planmasse(teile, geschosse, new Set()).size, 0);
+  assert.equal(planmasse([b('h1', { art: 'aussenwand', geschoss: 'eg', flaeche: 12, zustand: 'bestand' }, { flaeche: 'hand' })], geschosse, new Set(['ifc'])).size, 0);
+  // „das ganze Gebäude“ sagt der neueste Stand einer Datei – auch für das, was unverändert am älteren steht
+  { const bel = belegeAusZeilen([{ id: 'alt', werte: { stufe: 'B', quelle: 'a.ifc', umfang: 'teil' } }, { id: 'neu', werte: { stufe: 'B', quelle: 'a2.ifc', umfang: 'ganz', loest_ab: 'alt' } }, { id: 'hand', werte: { stufe: 'A', quelle: 'Aufmaß' } },
+      { id: 'x1', werte: { stufe: 'B', quelle: 'b.ifc', umfang: 'ganz' } }, { id: 'x2', werte: { stufe: 'B', quelle: 'b2.ifc', umfang: 'teil', loest_ab: 'x1' } }]);
+    assert.deepEqual([...zeigtGanzes(bel)].sort(), ['alt', 'neu']); }
   assert.deepEqual([...plan.keys()], [0]);
   const eg = plan.get(0)!;
   assert.deepEqual([eg.waende.map((w) => [w.id, w.flaeche, w.beleg]), eg.aussenwand, Math.round(eg.fenster! * 100) / 100, eg.fensterBeleg], [[['w1', 26, 'ifc'], ['w2', 30, 'ifc']], 56, 5.04, 'ifc']);

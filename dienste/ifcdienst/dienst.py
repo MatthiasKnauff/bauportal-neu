@@ -6,6 +6,7 @@ Planstand mit dem vorhandenen Modell verglichen werden kann. Mengen kommen aus d
 fehlen sie, werden Wand- und Deckenflächen aus der Geometrie gerechnet.
 """
 import os
+import re
 import tempfile
 import time
 
@@ -358,6 +359,39 @@ def _zahl(x: float) -> str:
     return f"{x:.2f}".replace(".", ",")
 
 
+_OBER = r"(?:o\.?\s?g\.?|obergescho(?:ss|ß))"
+_UNTER = r"(?:u\.?\s?g\.?|untergescho(?:ss|ß)|k\.?\s?g\.?|kellergescho(?:ss|ß))"
+
+
+def _ebene_aus_name(name: str | None) -> int | None:
+    """Die Ebene, die ein Geschossname eindeutig nennt: EG = 0, „2. OG“/„OG 2“ = 2, „1. UG“, KG, Keller = -1. Sonst None –
+    ein Name ohne Zahl („Obergeschoss“, „Dachgeschoss“, „Ebene 3“) legt die Ebene nicht fest."""
+    n = re.sub(r"\s+", " ", (name or "").strip().lower())
+    if re.fullmatch(r"e\.?\s?g\.?|erdgescho(?:ss|ß)", n):
+        return 0
+    if re.fullmatch(_UNTER + r"|keller", n):
+        return -1
+    for muster, vorzeichen in ((_OBER, 1), (_UNTER, -1)):
+        m = re.fullmatch(rf"(\d{{1,2}})\.?\s?{muster}|{muster}\s?(\d{{1,2}})", n)
+        if m and int(m.group(1) or m.group(2)) > 0:
+            return vorzeichen * int(m.group(1) or m.group(2))
+    return None
+
+
+def _ebenen(namen: list[tuple[str | None, str | None]], unten: int) -> list[int]:
+    """Die Ebene je Geschoss (von unten nach oben geordnet). Nennen die Namen sie eindeutig, gelten die Namen: Eine Datei mit nur dem
+    „2. OG“ zeigt Ebene 2, nicht das Erdgeschoss. Sonst ist das Geschoss nächst ±0,00 (`unten`) Ebene 0, und es wird durchgezählt."""
+    genannt = []
+    for lang, kurz in namen:
+        e = _ebene_aus_name(lang)
+        genannt.append(e if e is not None else _ebene_aus_name(kurz))
+    if genannt and all(e is not None for e in genannt) and all(b > a for a, b in zip(genannt, genannt[1:])):
+        return genannt
+    versatz = {e - i for i, e in enumerate(genannt) if e is not None}   # wo jedes genannte Geschoss dieselbe Zählung ergibt, zählen die übrigen mit
+    start = versatz.pop() if len(versatz) == 1 else -unten
+    return [i + start for i in range(len(namen))]
+
+
 class _Uhr:
     """Zeit je Schritt – steht am Ende als eine Zeile im Protokoll des Dienstes (wo bleibt die Zeit bei großen Plänen?)."""
     def __init__(self, was: str):
@@ -425,11 +459,12 @@ def auswerten(pfad: str) -> dict:
                 etagen.insert(etagen.index(davor) + 1 if davor is not None else 0, s)
     leer = {s.id() for s in etagen if belegt and not inhalt[s.id()]}
     unten = min((i for i in range(len(etagen)) if etagen[i].id() not in leer), key=lambda i: abs(lage_z[etagen[i].id()]), default=0)   # das Geschoss nächst ±0,00 ist Ebene 0
+    ebene_von = _ebenen([(s.LongName, s.Name) for s in etagen], unten)
     geschosse = []
     for i, s in enumerate(etagen):
         eltern = el.get_aggregate(s)
         hoehe = round(lage_z[etagen[i + 1].id()] - lage_z[s.id()], 3) if i + 1 < len(etagen) and s.id() not in leer and etagen[i + 1].id() not in leer else None
-        geschosse.append({"kennung": s.GlobalId, "name": s.LongName or s.Name or f"Geschoss {i + 1}", "ebene": i - unten, "hoehe": hoehe if hoehe and hoehe > 0 else None,
+        geschosse.append({"kennung": s.GlobalId, "name": s.LongName or s.Name or f"Geschoss {i + 1}", "ebene": ebene_von[i], "hoehe": hoehe if hoehe and hoehe > 0 else None,
                           "gebaeude": eltern.GlobalId if eltern is not None and eltern.is_a("IfcBuilding") else None})
 
     raeume, raum_gerechnet = [], 0
@@ -502,6 +537,7 @@ def auswerten(pfad: str) -> dict:
         ort = el.get_container(e)
         typname = getattr(el.get_type(e), "Name", None)
         menge, mass, abmessung = None, "stk", ""
+        breite = hoch = None   # Fenster und Türen: Breite und Höhe in m als Zahlen (die Abmessung ist der Text dazu)
         if art in ("aussenwand", "innenwand", "decke", "dach", "bodenplatte"):
             mass = "m2"
             m = _menge(e, FLAECHE)
@@ -514,6 +550,7 @@ def auswerten(pfad: str) -> dict:
             menge = 1
             b, h = getattr(e, "OverallWidth", None), getattr(e, "OverallHeight", None)
             if b and h:
+                breite, hoch = round(b * laenge, 3), round(h * laenge, 3)
                 abmessung = f"{_zahl(b * laenge)} × {_zahl(h * laenge)} m"
         elif art == "fundament":
             mass = "m3"
@@ -535,7 +572,7 @@ def auswerten(pfad: str) -> dict:
         lage = "" if aussen is None else ("aussen" if aussen else "innen")
         lage_von[e.id()] = lage
         bauteile.append({"kennung": e.GlobalId, "art": art, "name": name(e, typname or klasse[3:]), "geschoss": ort.GlobalId if ort is not None and ort.is_a("IfcBuildingStorey") else None,
-                         "lage": lage, "menge": menge, "einheit": mass, "abmessung": abmessung, "schichten": _schichten(e, laenge), "gewerk": gewerk(e),
+                         "lage": lage, "menge": menge, "einheit": mass, "abmessung": abmessung, "breite": breite, "hoehe": hoch, "schichten": _schichten(e, laenge), "gewerk": gewerk(e),
                          "tragend": _aus_psets(e, ("LoadBearing",)), "wand": None})
 
     # Fenster und Türen ohne eigene Klasse: Manche Programme (Allplan) schreiben nur die Öffnung in der Wand und die
@@ -569,7 +606,7 @@ def auswerten(pfad: str) -> dict:
         mass = f"{_zahl(breite)} × {_zahl(hoehe)} m"
         bauteile.append({"kennung": o.GlobalId, "art": art, "name": f"{'Tür' if art == 'tuer' else 'Fenster'} {mass}", "geschoss": ort.GlobalId if ort is not None and ort.is_a("IfcBuildingStorey") else None,
                          "lage": lage_von.get(wirt.id(), ""), "menge": 1, "einheit": "stk", "abmessung": mass + (f", Brüstung {_zahl(bruestung)} m" if art == "fenster" and bruestung >= 0.15 else ""),
-                         "schichten": [], "gewerk": next((gewerk(e) for e in teile if gewerk(e)), ""), "tragend": None, "wand": wirt.GlobalId})
+                         "breite": round(breite, 3), "hoehe": round(hoehe, 3), "schichten": [], "gewerk": next((gewerk(e) for e in teile if gewerk(e)), ""), "tragend": None, "wand": wirt.GlobalId})
     # Fenster und Türen mit eigener Klasse liegen so außen oder innen wie ihre Wand
     kennung_wand = {}
     for o in f.by_type("IfcOpeningElement"):
