@@ -67,5 +67,10 @@ r = await bef([{ objekt: 'massnahme', art: 'aendern', objektId: mass, werte: { h
 { const t = await text(m);
   ok(!r[0].fehler && t.some((x) => /^Fassadengerüst .*180 m²/.test(x)) && /Bereich: Außenwände, Bad, Flur/.test((await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')) && await a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }).count() === 0,
     'Bereich „Außenwände“: das Gerüst gehört von selbst zur Maßnahme · ' + (await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')); }
+// 5) Fenster, Kellerdecke und Anlagen sind eigene Bereiche (Entscheidung 24.12.2026): Neue Fenster gehören nicht zu „Außenwände“, sondern zu „Fenster“
+r = await bef([{ objekt: 'leistung', art: 'anlegen', objektId: crypto.randomUUID(), herkunft: 'gebaeudewissen', werte: { ...z, kennung: 'gw:fenster.eg:herstellen', name: 'Neue Fenster', art: 'herstellen', teil: 'fenster', menge: 21, einheit: 'm2' } }]); await a.waitForTimeout(900);
+ok(!r[0].fehler && (await text(a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }))).some((x) => /^Neue Fenster/.test(x)), 'neue Fenster: „Außenwände“ reicht nicht, sie sind ein eigener Bereich');
+r = await bef([{ objekt: 'massnahme', art: 'aendern', objektId: mass, werte: { huelle: 'aussenwand,fenster' } }]); await a.waitForTimeout(900);
+ok(!r[0].fehler && (await text(m)).some((x) => /^Neue Fenster/.test(x)) && /Bereich: Außenwände, Fenster, Bad, Flur/.test((await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')), 'Bereich „Fenster“: jetzt gehören sie zur Maßnahme');
 ok(!fehler.length, 'keine Fehler auf der Seite ' + fehler.join(' | '));
 await br.close();

@@ -973,6 +973,7 @@ test('Heizung (24.12.2026, technischer Generator): womit geheizt wird, ist angen
   const soll = sollAus('H', oel.bauteile, stoffquelle(k), new Map(), oel.bestand), nur = <T extends { kennung: string }>(l: T[]) => l.filter((x) => /heizung/.test(x.kennung));
   assert.deepEqual(nur(soll.bauteile).map((x) => [x.kennung, x.werte.art, x.werte.einheit, x.werte.menge, x.werte.name]), [['gw:heizung:bestand', 'heizung', 'stk', 1, 'Heizung'], ['gw:heizung:ziel', 'heizung', 'stk', 1, 'Heizung: Monoblock 12 kW im Bestand']]);
   assert.deepEqual(nur(soll.leistungen).map((x) => [x.kennung, x.kg, x.werte.einheit]), [['gw:heizung:herstellen', '421', 'stk'], ['gw:heizung:rueckbau', '494', 'stk']]);
+  assert.deepEqual([...new Set(nur(soll.leistungen).map((x) => x.werte.teil))], ['technik']);   // der Bereich, über den sie zu einer Maßnahme gehört
   // die alte Heizung gibt es geplant nicht mehr – die neue tritt an ihre Stelle
   assert.deepEqual(nur(soll.bauteile).map((x) => [x.werte.zustand, !!x.statt]), [['abbruch', false], ['', true]]);
   assert.deepEqual(nur(soll.aufbauten).map((x) => x.werte.name), ['Heizung im Bestand: Ölkessel (Zentralheizung)', 'Heizung geplant: Monoblock 12 kW im Bestand', 'Heizung: Ölkessel und Öltank bis 5.000 l entsorgen']);

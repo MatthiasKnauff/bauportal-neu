@@ -15,7 +15,7 @@ import { lebendeMit, sicht } from './unterbau/abgleich';
 
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 export interface Posten { id: string; was: string; wo: string; menge: string; aufbau: string; zeile: Zeile; feld: string; beleg?: string; raum?: boolean;
-  im: 'neu' | 'entfällt'; raumId: string; geschossId: string; /** Bauteilart (leer: eine Fläche am Raum) */ art: string }
+  im: 'neu' | 'entfällt'; raumId: string; geschossId: string }
 const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
 const raumName = (id: unknown) => { const r = sicht.raum?.[String(id ?? '')]; return r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : ''; };
 /** Was sich in einer Version vom Zustand davor zum Zustand z ändert: Bauteile (Feld „Zustand“) und je Raum Boden, Wand, Decke – auch für die
@@ -27,13 +27,13 @@ export function aenderungen(bauteile: Zeile[], version: unknown, z: Zustand): Po
     // die Sammelzeilen aus dem Raumbuch (je Aufbau eine, über alle Räume) stehen hier je Raum – sonst zählte dieselbe Fläche doppelt
     if ((im !== 'neu' && im !== 'entfällt') || String(b.werte.kennung ?? '').startsWith(RAUMBUCH)) continue;
     const a = sicht.aufbau?.[String(b.werte.aufbau ?? '')];
-    aus.push({ im, art: String(b.werte.art ?? ''), raumId: String(b.werte.raum ?? ''), geschossId: String(b.werte.geschoss ?? ''), id: b.id, was: String(b.werte.name ?? ''), wo: [geschoss(b.werte.geschoss), raumName(b.werte.raum)].filter(Boolean).join(' · '),
+    aus.push({ im, raumId: String(b.werte.raum ?? ''), geschossId: String(b.werte.geschoss ?? ''), id: b.id, was: String(b.werte.name ?? ''), wo: [geschoss(b.werte.geschoss), raumName(b.werte.raum)].filter(Boolean).join(' · '),
       menge: b.werte.menge != null && b.werte.menge !== '' ? `${mengeText(b.werte.menge)} ${EINHEIT[String(b.werte.einheit ?? '')] ?? ''}` : '', aufbau: String((a && !a.geloescht ? a.werte.name : b.werte.abmessung) ?? ''), zeile: b, feld: 'menge' });
   }
   for (const r of lebendeMit('raum', 'version', version)) for (const f of flaechenVon(alleAussagen('raum', r.id), r.id, z)) {
     if (f.im === 'bleibt') continue;
     const m = raumFlaeche(r.werte, f.teil);
-    aus.push({ im: f.im, art: '', raumId: r.id, geschossId: String(r.werte.geschoss ?? ''), id: r.id, was: f.titel.replace(', bisher', ''), wo: [geschoss(r.werte.geschoss), raumName(r.id)].filter(Boolean).join(' · '),
+    aus.push({ im: f.im, raumId: r.id, geschossId: String(r.werte.geschoss ?? ''), id: r.id, was: f.titel.replace(', bisher', ''), wo: [geschoss(r.werte.geschoss), raumName(r.id)].filter(Boolean).join(' · '),
       menge: m == null ? '' : `${mengeText(Math.round(m * 100) / 100)} m²`, aufbau: String(sicht.aufbau?.[f.aufbau]?.werte.name ?? ''), zeile: r, feld: f.teil, beleg: f.beleg ?? '', raum: true });
   }
   return aus.sort((a, b) => a.wo.localeCompare(b.wo, 'de', { numeric: true }) || a.was.localeCompare(b.was, 'de', { numeric: true }));

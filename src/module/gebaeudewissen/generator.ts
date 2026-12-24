@@ -144,9 +144,9 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     for (const f of fenster) for (const t of teileVon(f)) {
       if (!(t.flaeche > 0)) continue;
       imBestand(f, t, kBestand, kopf, { aufbau: wissen.fenster?.beleg ?? null }, !!neu);
-      if (neu) geplant(f, t, kZiel, '334', `${t.name}: ${neu.text}`, 'aussenwand', kopf, { aufbau: wissen.fenster?.belegZiel ?? null }, true);
+      if (neu) geplant(f, t, kZiel, '334', `${t.name}: ${neu.text}`, 'fenster', kopf, { aufbau: wissen.fenster?.belegZiel ?? null }, true);
       if (ab.length) leistung(k(f.element, 'rueckbau', ...t.nr), kAusbau, '394', t.id ? null : k(f.element, 'bestand'),
-        { name: `${t.name}: Ausbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
+        { name: `${t.name}: Ausbau`, art: 'rueckbau', teil: 'fenster', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
     }
   }
 
@@ -159,8 +159,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: `${b.name}: Dämmung ausbauen`, art: kopf.art, einheit: 'm2' }, ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
     for (const t of teileVon(b)) {
       imBestand(b, t, k(b.element, 'bestand'), kopf, { aufbau: w?.beleg ?? null });
-      if (neu) geplant(b, t, k(b.element, 'ziel'), '354', `${t.name}: ${neu.text}`, '', kopf, { aufbau: w?.belegZiel ?? null });
-      if (ab.length) leistung(k(b.element, 'rueckbau'), k(b.element, 'rueckbau'), '394', k(b.element, 'bestand'), { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: '', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, t.mehr);
+      if (neu) geplant(b, t, k(b.element, 'ziel'), '354', `${t.name}: ${neu.text}`, 'unten', kopf, { aufbau: w?.belegZiel ?? null });
+      if (ab.length) leistung(k(b.element, 'rueckbau'), k(b.element, 'rueckbau'), '394', k(b.element, 'bestand'), { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: 'unten', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, t.mehr);
     }
   }
 
@@ -173,8 +173,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: `${anlage}: ${ab[0]!.variante}`, art, einheit: 'stk' }, ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text} (${x.variante})`, i + 1, { teile: json(x.teile) })));
     for (const t of teileVon(b)) {
       if (heute.length) imBestand(b, t, k(b.element, 'bestand'), kopf, { aufbau: w?.beleg ?? null }, neu.length > 0);
-      if (neu.length) geplant(b, t, k(b.element, 'ziel'), kg, `${t.name}: ${neu[0]!.text}`, '', kopf, { aufbau: w?.belegZiel ?? null }, heute.length > 0);
-      if (ab.length) leistung(k(b.element, 'rueckbau'), k(b.element, 'rueckbau'), '494', k(b.element, 'bestand'), { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: '', menge: 1, einheit: 'stk', rechenweg: 'eine Anlage für das Haus' }, { ...t.mehr, belege: { menge: w?.beleg ?? null } });
+      if (neu.length) geplant(b, t, k(b.element, 'ziel'), kg, `${t.name}: ${neu[0]!.text}`, 'technik', kopf, { aufbau: w?.belegZiel ?? null }, heute.length > 0);
+      if (ab.length) leistung(k(b.element, 'rueckbau'), k(b.element, 'rueckbau'), '494', k(b.element, 'bestand'), { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: 'technik', menge: 1, einheit: 'stk', rechenweg: 'eine Anlage für das Haus' }, { ...t.mehr, belege: { menge: w?.beleg ?? null } });
     }
   }
 

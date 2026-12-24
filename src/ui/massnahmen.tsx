@@ -8,6 +8,8 @@ import { mengeText } from '../kern/werttext';
 import { ZUSTAENDE, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { HUELLE_TEILE } from '../module/gebaeudemodell/wissenmodell';
 import { inFolge, raumImBereich } from '../module/gebaeudewissen/raumvergleich';
+import { istAnlage } from '../module/gebaeudewissen/technik';
+import type { Werte } from '../kern/modell';
 import type { Mitte } from './baukasten/anpassung';
 import { Belegstufe } from './baukasten/belegstufe';
 import { setNeuAuftrag } from './baukasten/neuimfenster';
@@ -18,8 +20,9 @@ import { aenderungen, type Posten } from './vergleich';
 
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch', h: 'h' };
 const liste = (w: unknown): string[] => (Array.isArray(w) ? w.map(String) : typeof w === 'string' && w ? w.split(',') : []);
-/** In welchem Teil der Hülle ein Bauteil liegt: Außenwände (mit ihren Fenstern, wie in Kostengruppe 330) – oder Dach und oberste Geschossdecke. */
-const teilVon = (art: string, lage: unknown): string => (art === 'aussenwand' || (art === 'fenster' && lage !== 'innen') ? 'aussenwand' : art === 'dach' || (art === 'decke' && lage !== 'innen') ? 'dach' : '');
+/** In welchem Teil der Hülle ein Bauteil liegt (HUELLE_TEILE): Außenwände, Fenster, Dach und oberste Geschossdecke, Kellerdecke und Boden – oder ob es zu den Anlagen des Hauses gehört. */
+const teilVon = ({ art, lage, kennung }: Werte): string => (art === 'aussenwand' ? 'aussenwand' : art === 'fenster' && lage !== 'innen' ? 'fenster' : art === 'dach' || (art === 'decke' && lage !== 'innen') ? 'dach'
+  : art === 'bodenplatte' || /^gw:kellerdecke:/.test(String(kennung ?? '')) ? 'unten' : art === 'heizung' || art === 'lueftung' || istAnlage(/^gw:([a-z]+):/.exec(String(kennung ?? ''))?.[1] ?? '') ? 'technik' : '');
 /** Gehört ein Posten zum Bereich der Maßnahme? Über seinen Raum, dessen Wohnung oder sein Geschoss – oder den Teil der Hülle. */
 export function imBereich(m: Zeile, x: { raumId: string; geschossId: string; teil?: string }): boolean {
   const huelle = liste(m.werte.huelle);
@@ -34,7 +37,7 @@ export function Massnahmen(p: Mitte) {
     const je = new Map<string, Posten[]>(), frei: Posten[] = [], bauteile = lebendeMit('bauteil', 'version', p.fest().version);
     const zustaende = new Set<Zustand>(massnahmen().map(nach)); if (!zustaende.size) zustaende.add('ziel');
     for (const z of zustaende) for (const x of aenderungen(bauteile, p.fest().version, z)) {
-      const m = massnahmen().find((k) => nach(k) === z && imBereich(k, { ...x, teil: x.raum ? '' : teilVon(x.art, x.zeile.werte.lage) }));
+      const m = massnahmen().find((k) => nach(k) === z && imBereich(k, { ...x, teil: x.raum ? '' : teilVon(x.zeile.werte) }));
       if (m) (je.get(m.id) ?? je.set(m.id, []).get(m.id)!).push(x); else frei.push(x);
     }
     return { je, frei };
@@ -62,7 +65,7 @@ export function Massnahmen(p: Mitte) {
   // Hülle, ihrem Raum oder dem Bauteil, aus dem ihre Menge kommt
   const ohneMassnahme = createMemo(() => { const je = new Map<string, Zeile[]>(), frei: Zeile[] = [];
     for (const l of lebendeMit('leistung', 'version', p.fest().version).filter((x) => !x.werte.massnahme)) { const b = sicht.bauteil?.[String(l.werte.bauteil ?? '')];
-      const ort = { raumId: String(l.werte.raum ?? b?.werte.raum ?? ''), geschossId: String(b?.werte.geschoss ?? ''), teil: String(l.werte.teil ?? '') || (b ? teilVon(String(b.werte.art ?? ''), b.werte.lage) : '') };
+      const ort = { raumId: String(l.werte.raum ?? b?.werte.raum ?? ''), geschossId: String(b?.werte.geschoss ?? ''), teil: String(l.werte.teil ?? '') || (b ? teilVon(b.werte) : '') };
       // fällt sie in mehreren Räumen an, gehört sie zu der Maßnahme, in deren Bereich alle liegen
       const raeume = leistungsRaeume(l), m = massnahmen().find((k) => (raeume.length ? raeume.every((id) => imBereich(k, { ...ort, raumId: id, geschossId: String(sicht.raum?.[id]?.werte.geschoss ?? '') })) : imBereich(k, ort)));
       if (m) (je.get(m.id) ?? je.set(m.id, []).get(m.id)!).push(l); else frei.push(l); }

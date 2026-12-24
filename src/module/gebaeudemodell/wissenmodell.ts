@@ -133,8 +133,8 @@ export const beziehung: ObjektModell = {
 
 /** Maßnahme: der Unterschied zweier Zustände – mit ihrem Bereich (Entscheidungen von Matthias, 23.12.2026: von Hand angelegt, mehrere je Version;
  *  was sich in ihren Räumen, Wohnungen und Geschossen zwischen den Zuständen ändert, gehört von selbst zu ihr). Ohne Bereich: nichts. */
-/** Teile des Gebäudes, die in keinem Raum liegen – im Bereich einer Maßnahme wählbar (Entscheidung von Matthias, 23.12.2026). */
-export const HUELLE_TEILE = wahl(['aussenwand', 'Außenwände'], ['dach', 'Dach und oberste Geschossdecke'], ['gebaeude', 'Ganzes Gebäude']);
+/** Teile des Gebäudes, die in keinem Raum liegen – im Bereich einer Maßnahme wählbar (Entscheidung von Matthias, 23.12.2026; Fenster, Kellerdecke und Anlagen einzeln seit 24.12.2026). */
+export const HUELLE_TEILE = wahl(['aussenwand', 'Außenwände'], ['fenster', 'Fenster'], ['dach', 'Dach und oberste Geschossdecke'], ['unten', 'Kellerdecke und Boden'], ['technik', 'Heizung, Lüftung, Solar'], ['gebaeude', 'Ganzes Gebäude']);
 const MASSNAHME_ZUSTAND = wahl(['bestand', 'Bestand heute'], ['ziel', 'Geplanter Zustand'], ['ausfuehrung', 'Ausführung'], ['fertig', 'Fertiggestellt']);
 export const massnahme: ObjektModell = {
   ...basis, name: 'massnahme', titel: 'Maßnahme', titelMehrzahl: 'Maßnahmen', anzeigeFeld: 'name',
