@@ -10,5 +10,11 @@ export const istGefuehrt = (kennung: unknown): boolean => { const k = String(ken
 
 /** Herkunft der Felder, die der Generator aus den Angaben zum Gebäude schreibt. */
 export const GENERATOR = 'gebaeudewissen';
-/** Ist der Wert nur geschätzt – vom Programm geschrieben, ohne einen Beleg? Wo nur belegte Maße zählen (Berechnungen zum Bauantrag), bleibt er weg. */
-export const nurGeschaetzt = (z: { herkunft?: Record<string, string>; beleg?: Record<string, string> }, feld: string): boolean => [GENERATOR, 'geschaetzt'].includes(z.herkunft?.[feld] ?? '') && !z.beleg?.[feld];
+type Marken = { herkunft?: Record<string, string>; beleg?: Record<string, string> };
+/** Ist der Wert nur geschätzt oder angenommen – vom Programm geschrieben, ohne einen Beleg der Stufe A oder B? Wo nur belegte Maße zählen (Berechnungen zum
+ *  Bauantrag), bleibt er weg. `stufe`: die Stufe eines Belegs. */
+export const nurGeschaetzt = (z: Marken, feld: string, stufe: (beleg: string) => unknown): boolean => [GENERATOR, 'geschaetzt'].includes(z.herkunft?.[feld] ?? '') && !['A', 'B'].includes(String(stufe(z.beleg?.[feld] ?? '') ?? ''));
+/** Ein Maß, das das Programm nach eigenen Richtwerten geschätzt hat: Es hat keine Quelle, also auch keinen Beleg – das ist Stufe D (Entscheidung von Matthias,
+ *  24.12.2026). Angezeigt wird sie an Flächen und Höhen, gespeichert ist sie nicht (Punkt 45). */
+export const ohneQuelle = (z: Marken & { werte: Record<string, unknown> }, feld: string): boolean => z.herkunft?.[feld] === GENERATOR && !z.beleg?.[feld] && z.werte[feld] != null && z.werte[feld] !== ''
+  && (['flaeche', 'hoehe'].includes(feld) || (feld === 'menge' && z.werte.einheit === 'm2'));

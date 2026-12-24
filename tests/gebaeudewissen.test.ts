@@ -810,7 +810,7 @@ test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Au�
   assert.deepEqual([gl.gilt!.wert, gl.gilt!.stufe, gl.gilt!.quelle, gl.gilt!.beleg, gl.ueberholt.map((x) => x.stufe), go.gilt!.wert, go.gilt!.stufe], [56, 'B', 'Bestand.ifc', 'ifc', ['C'], 5.04, 'B']);
   assert.ok(!mit.aussagen.some((x) => x.element === eid && ['laenge', 'hoehe'].includes(x.eigenschaft)), 'nach Länge und Höhe fragt die Rechnung hier nicht mehr');
   assert.deepEqual([[...ohne.planTeile.keys()], [...mit.planTeile.keys()], mit.planTeile.get(eid)!.map((w) => w.id)], [[], [eid], ['w1', 'w2']]);
-  assert.equal(geltung(mit.aussagen, mit.elemente.filter((e) => e.art === 'aussenwand')[1]!.id, 'laenge', 'bestand').gilt!.stufe, 'C');   // das Obergeschoss bleibt geschätzt
+  assert.equal(geltung(mit.aussagen, mit.elemente.filter((e) => e.art === 'aussenwand')[1]!.id, 'geschossanteil', 'bestand').gilt!.stufe, 'C');   // das Obergeschoss folgt weiter aus der Wohnfläche
 });
 
 test('Generator mit Wänden aus dem Plan: kein eigenes Bestands-Bauteil – das geplante Bauteil und der Rückbau je Wand aus dem Plan, mit ihrer Fläche', () => {
@@ -849,8 +849,9 @@ test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Gie
   assert.equal(haus(plan).elemente.filter((e) => e.art === 'dachwand').length, 1);
   assert.deepEqual([dachbild(mit).flaeche, mit.bauteile.find((x) => x.art === 'dachwand')!.flaeche], [120, 45]);
   const frei = (d: typeof mit) => d.offen.map((o) => o.name.split('.').at(-1));
-  assert.ok(frei(ohne).includes('drempel_m') && !frei(mit).includes('drempel_m'), 'die Drempelhöhe ist keine offene Frage mehr');
-  assert.ok(ohne.lv.schranke.some((x) => /dachneigung/.test(x)) && !mit.lv.schranke.some((x) => /dachneigung|drempel|laenge|hoehe/.test(x.replace(/haus_laenge/, ''))));
+  // ohne Plan hängt die Wand des Dachgeschosses an den Nachbarhäusern (Flächenschätzverfahren), nach dem Drempel fragt dabei niemand; die Fläche des Dachs ist nur angenommen
+  assert.ok(frei(ohne).includes('nachbarn') && ![...frei(ohne), ...frei(mit)].includes('drempel_m'));
+  assert.ok(ohne.lv.schranke.some((x) => /dach\.flaeche_m2/.test(x)) && !mit.lv.schranke.some((x) => /dach\.flaeche_m2|dachneigung|drempel/.test(x)));
   const soll = sollAus('H', mit.bauteile, stoffquelle(k), haus(plan).planTeile), von = (rx: RegExp) => soll.bauteile.filter((x) => rx.test(x.kennung)).map((x) => [x.kennung, x.werte.menge, x.ersetzt, x.belege?.menge]);
   assert.deepEqual(von(/^gw:dach:/), [['gw:dach:ziel:d1', 62, 'd1', 'ifc'], ['gw:dach:ziel:d2', 58, 'd2', 'ifc']]);   // kein „Dach im Bestand“ daneben
   assert.deepEqual(soll.leistungen.filter((l) => l.werte.teil === 'dach').map((l) => [l.kennung, l.kg, l.bauteil]), [['gw:dach:herstellen:d1', '363', 'gw:dach:ziel:d1'], ['gw:dach:rueckbau:d1', '394', null], ['gw:dach:herstellen:d2', '363', 'gw:dach:ziel:d2'], ['gw:dach:rueckbau:d2', '394', null], ['gw:dach:fang', '392', null]]);
@@ -872,11 +873,11 @@ test('Maße aus dem 3D-Gebäudemodell des Landes (24.12.2026): Fassade, Giebel, 
   const netto = bild(mit.d, 'aussenwand').map((x) => x.flaeche), schaetzung = bild(ohne.d, 'aussenwand').map((x) => x.flaeche), offen = (x: typeof mit, el: string) => Number(x.h.aussagen.find((y) => y.element === el && y.eigenschaft === 'oeffnungen_m2')!.wert);
   assert.ok(Math.abs(netto[0]! - (87 - offen(mit, w0))) < 0.05 && Math.abs(offen(mit, w0) / 87 - offen(ohne, w0) / (schaetzung[0]! + offen(ohne, w0))) < 0.005, 'der Anteil der Fenster bleibt geschätzt');
   assert.equal(bild(mit.d, 'dach')[0]!.flaeche, 135.8);
-  // nach dem Drempel wird nicht mehr gefragt, und fürs LV fehlen keine Maße der Wände mehr
-  assert.ok(ohne.d.offen.some((o) => /drempel/.test(o.name)) && !mit.d.offen.some((o) => /drempel/.test(o.name)) && !mit.d.lv.schranke.some((x) => /wand.*(laenge|hoehe)/.test(x)));
-  // im Gebäudemodell: die Dachfläche zeigt auf ihren Beleg; die Wand nicht – ihre Nettofläche hängt an geschätzten Fenstern
+  // nach den Nachbarhäusern wird nicht mehr gefragt, und fürs LV fehlen keine Maße der Wände mehr
+  assert.ok(ohne.d.offen.some((o) => /nachbarn/.test(o.name)) && !mit.d.offen.some((o) => /nachbarn/.test(o.name)) && !mit.d.lv.schranke.some((x) => /wand.*geschossanteil/.test(x)));
+  // im Gebäudemodell: die Dachfläche zeigt auf ihren Beleg; die Wand auf das Flächenschätzverfahren (C) – ihre Nettofläche hängt am üblichen Anteil der Fenster
   const soll = sollAus('H', mit.d.bauteile, stoffquelle(k), mit.h.planTeile, mit.d.bestand, mit.h.flaechenBeleg), beleg = (kennung: string) => soll.bauteile.find((x) => x.kennung === kennung)?.belege?.menge ?? null;
-  assert.deepEqual([beleg('gw:dach:bestand'), beleg('gw:dach:ziel'), beleg(`gw:${w0}:bestand`)], ['land', 'land', null]);
+  assert.deepEqual([beleg('gw:dach:bestand'), beleg('gw:dach:ziel'), beleg(`gw:${w0}:bestand`)], ['land', 'land', ohne.h.flaechenBeleg.get(w0)]);
   // vor Ort gemessen (A) geht vor: Die Aussage vom Land bleibt daneben stehen, gerechnet und nachgeschlagen wird die geltende – gleich, welche zuerst dasteht
   const vorOrt = { id: 'mess', werte: { ...a('dachform', 'walm', 'messung').werte } }, zweimal = [a('dachform', 'sattel'), vorOrt], bel = belegeAusZeilen([{ id: 'land', werte: { stufe: 'B', quelle: 'Land', methode: 'plan' } }, { id: 'messung', werte: { stufe: 'A', quelle: 'Ortstermin', methode: 'gemessen' } }]);
   assert.deepEqual([eigeneZeilen(zweimal, bel).map((z) => z.id), gespeichertes(eigeneZeilen(zweimal, bel)).wort('dachform')], [['mess', 'dachformbestand'], 'walm']);
@@ -1284,4 +1285,42 @@ test('Fenster: Bestand aus Verglasung und Rahmen mit amtlichem U-Wert, Tausch un
   // mit neuer Dämmung zählt die Fensterbank einmal – beim WDVS
   const beides = rechne(fel, [...basis.filter((x) => x.id !== 'z'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel'), ziel('Kunststoff')], k, {}, 'kosten', 256);
   assert.ok(beides.wahrscheinlichste!.teile.some((x) => x.art === 'fensterbank') && !beides.wahrscheinlichste!.teile.some((x) => x.preis.code === 'FBANK'));
+});
+
+test('Flächen eines Wohngebäudes nach dem Flächenschätzverfahren des IWU (24.12.2026): Stufe C mit Quelle, die Außenwand hängt an den Nachbarhäusern; andere Gebäude bleiben bei den eigenen Richtwerten, Stufe D', async () => {
+  const { wohnhausFlaechen, QUELLE_FLAECHEN } = await import('../src/module/gebaeudewissen/flaechen');
+  // Tabelle 14 und Gleichungen 7 bis 13, nachgerechnet: 140 m² auf zwei Vollgeschossen; dieselbe Größe aus der Grundfläche und der Brutto-Grundfläche
+  const r = (x: number) => Math.round(x * 10) / 10, haus = { vollgeschosse: 2, dachgeschoss: false, kellerBeheizt: false, keller: true };
+  const f = wohnhausFlaechen({ ...haus, wohnflaeche: 140 })!;
+  assert.deepEqual([r(f.fassade.frei), r(f.fassade.eins), r(f.fassade.zwei), r(f.fenster), r(f.boden)], [96.2, 76.2, 56.2, 28, 93.1]);
+  assert.deepEqual([wohnhausFlaechen({ ...haus, grundflaeche: 93.1 })!, wohnhausFlaechen({ ...haus, bgf: 3 * 93.1 })!].map((x) => r(x.fassade.frei)), [96.2, 96.2]);
+  assert.deepEqual([r(wohnhausFlaechen({ ...haus, dachgeschoss: true, wohnflaeche: 165 })!.schraege), r(wohnhausFlaechen({ ...haus, wohnflaeche: 140, raumhoehe: 3 })!.fassade.frei), r(wohnhausFlaechen({ ...haus, wohnflaeche: 140, raumhoehe: 2.6 })!.fassade.frei)], [90, 115.4, 96.2]);
+  assert.equal(wohnhausFlaechen(haus), null);
+
+  const k = katalogGanz('1958–1968'), a = (eigenschaft: string, w: string | number) => ({ id: eigenschaft, werte: { gebaeude: 'H', eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand: 'bestand', beleg: 'hand' } as Werte });
+  const rech = (g: Werte, ...mehr: ReturnType<typeof a>[]) => { const belege = belegeAusZeilen([{ id: 'hand', werte: { stufe: 'A', quelle: 'vor Ort', methode: 'gemessen' } }]), z = [a('baujahr', '1958–1968'), ...mehr]; annahmenSpeichern(g, 'H', z, belege, k.bestand);
+    const h = hausAus(g, 'H', z, belege, k.bestand)!; assert.deepEqual(h.fehlend, []); return { h, belege, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256) }; };
+  const wand = (x: ReturnType<typeof rech>) => r(x.d.bauteile.filter((b) => ['aussenwand', 'dachwand'].includes(b.art)).reduce((m, b) => m + b.flaeche, 0));
+  const g = { nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel', keller: 'ohne' };
+  // freistehend ist am häufigsten: gezeigt wird das, gefragt wird danach – jede Antwort nimmt die übrigen Möglichkeiten weg
+  const offen = rech(g), mitte = rech(g, a('nachbarn', 'zwei')), angabe = rech({ ...g, nachbarn: 'zwei' });
+  assert.deepEqual([wand(offen), wand(mitte), wand(angabe)], [164.4, 84.4, 84.4]);
+  const n = offen.d.offen.find((o) => /nachbarn/.test(o.name))!;
+  assert.deepEqual([n.moeglich.map((m) => [m.wert, Math.round(m.gewicht * 1000) / 10]), mitte.d.offen.some((o) => /nachbarn/.test(o.name))], [[['frei', 65], ['eins', 25.6], ['zwei', 9.4]], false]);
+  // im Gebäudemodell steht die Menge mit dem Beleg des Verfahrens da
+  const beleg = (x: ReturnType<typeof rech>, el: string) => { const b = x.belege.get(x.h.flaechenBeleg.get(el) ?? ''); return b ? [b.stufe, b.quelle] : null; };
+  for (const el of offen.h.elemente.filter((e) => ['aussenwand', 'fenster', 'decke_oben', 'boden'].includes(e.art)).map((e) => e.id)) assert.deepEqual([el, beleg(offen, el)], [el, ['C', QUELLE_FLAECHEN]]);
+  assert.deepEqual(beleg(rech({ ...g, geschosszahl: null }), 'decke_oben')?.[0], 'D', 'ohne Geschosszahl ist auch das nur geschätzt');
+
+  // ausgebautes Dach: die festgestellte Neigung gilt für die Dachfläche; sind Neigung und Drempel festgestellt, folgt die Wand des Dachgeschosses aus der
+  // Geometrie – am Nachbarhaus steht ein Giebel, der keine Außenwand ist
+  const dg = { ...g, dach_oben: 'ausgebaut' }, dach = (x: ReturnType<typeof rech>) => r(x.d.bauteile.find((b) => b.art === 'dach')!.flaeche), dachwand = (x: ReturnType<typeof rech>) => r(x.d.bauteile.find((b) => b.art === 'dachwand')!.flaeche);
+  const boden = 1.33 * 140 / 2.75, steil = rech(dg, a('dachneigung', 45)), genau = rech(dg, a('dachneigung', 45), a('drempel_m', 1), a('nachbarn', 'frei')), reihe = rech(dg, a('dachneigung', 45), a('drempel_m', 1), a('nachbarn', 'zwei'));
+  assert.deepEqual([dach(rech(dg)), Math.abs(dach(steil) - boden * Math.SQRT2) < 0.1], [r(1.5 * 140 / 2.75), true]);
+  const b = Math.sqrt(boden / 1.5);   // Hausbreite am Giebel; über 1 m Drempel zwei Giebeldreiecke bei 45°
+  assert.ok(Math.abs(dachwand(genau) - dachwand(reihe) - 2 * b * (b / 4 + 1)) < 0.3, `${dachwand(genau)} ${dachwand(reihe)}`);
+
+  // ein Bürogebäude: keine Untersuchung, eigene Richtwerte – kein Beleg an der Menge, Stufe D in der Rechnung
+  const buero = rech({ ...g, nutzung: 'buero', dach_oben: 'nichts', dachform: 'flach' });
+  assert.deepEqual([buero.h.flaechenBeleg.size, buero.h.aussagen.filter((x) => ['laenge', 'hoehe', 'oeffnungen_m2'].includes(x.eigenschaft)).every((x) => x.stufe === 'D')], [0, true]);
 });

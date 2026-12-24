@@ -94,6 +94,8 @@ export const gebaeude: ObjektModell = {
     { name: 'wohnflaeche', titel: 'Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Größe' },
     { name: 'einheiten', titel: 'Einheiten (Wohnungen, Mieteinheiten)', art: 'zahl', gruppe: 'Größe' },
     { name: 'geschosszahl', titel: 'Geschosse (ohne Keller und Dach)', art: 'zahl', gruppe: 'Größe' },
+    // danach richtet sich, wie viel Außenwand ein Wohngebäude hat (module/gebaeudewissen/flaechen.ts)
+    { name: 'nachbarn', titel: 'Nachbarhäuser direkt angebaut', art: 'auswahl', gruppe: 'Größe', wenn: { nutzung: ['efh', 'mfh'] }, optionen: wahl(['frei', 'keins – freistehend'], ['eins', 'eins (Doppelhaus, Reihenende)'], ['zwei', 'zwei (Reihenmitte, Baulücke)']) },
     { name: 'bgf', titel: 'Brutto-Grundfläche in m²', art: 'zahl', inListe: true, breite: 150, gruppe: 'Größe' },
     { name: 'bri', titel: 'Brutto-Rauminhalt in m³', art: 'zahl', inListe: true, breite: 150, gruppe: 'Größe' },
     { name: 'raumhoehe', titel: 'Raumhöhe in m', art: 'zahl', gruppe: 'Größe' },

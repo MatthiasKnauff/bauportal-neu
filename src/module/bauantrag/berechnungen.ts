@@ -186,17 +186,17 @@ const alsTabelle = (b: Berechnung): DruckTabelle[] => [{ titel: b.titel, spalten
 
 // Gebäudemodell in der gültigen Version des Projekts (wie die Kenndaten des Antrags) – Geschosse und Räume über ihr Gebäude bzw. Geschoss
 const BRAUCHT: Druckquelle['braucht'] = [{ objekt: 'projekt', feld: 'id', wert: 'projekt' }, { objekt: 'version', feld: 'projekt', wert: 'projekt' },
-  { objekt: 'gebaeude', feld: 'version', aus: { objekt: 'version', feld: 'id' } }, { objekt: 'geschoss', feld: 'gebaeude', aus: { objekt: 'gebaeude', feld: 'id' } }, { objekt: 'raum', feld: 'geschoss', aus: { objekt: 'geschoss', feld: 'id' } }];
+  { objekt: 'gebaeude', feld: 'version', aus: { objekt: 'version', feld: 'id' } }, { objekt: 'geschoss', feld: 'gebaeude', aus: { objekt: 'gebaeude', feld: 'id' } }, { objekt: 'raum', feld: 'geschoss', aus: { objekt: 'geschoss', feld: 'id' } }, { objekt: 'beleg', feld: 'projekt', wert: 'projekt' }];
 // Nur belegte Maße: Was das Programm geschätzt hat (Geschosse aus den Angaben zum Gebäude, ohne Plan), steht hier leer da – die Berechnung sagt, dass es fehlt.
-const lebend = (z: Geholt[]): Werte[] => z.filter((x) => !x.werte.geloescht).map((x) => ({ ...Object.fromEntries(Object.entries(x.werte).filter(([feld]) => !nurGeschaetzt(x, feld) || !MASSE.has(feld))), id: x.id }));
+const lebend = (z: Geholt[], stufe: (beleg: string) => unknown = () => null): Werte[] => z.filter((x) => !x.werte.geloescht).map((x) => ({ ...Object.fromEntries(Object.entries(x.werte).filter(([feld]) => !nurGeschaetzt(x, feld, stufe) || !MASSE.has(feld))), id: x.id }));
 const MASSE = new Set(['flaeche', 'hoehe', 'bgf', 'bri', 'grundflaeche', 'wohnflaeche']);
 /** Die gültige Gebäudemodell-Version des Projekts (sonst die erste). */
 export const modellVersion = (hole: Hole, projekt: string): string | undefined => {
   const v = lebend(hole('version', 'projekt', projekt)).filter((x) => x.bereich === 'gebaeudemodell'); return s((v.find((x) => x.gueltig) ?? v[0])?.id) || undefined;
 };
 export const modelldaten = (hole: Hole, projekt: string): Modelldaten => {
-  const p = hole('projekt', 'id', projekt)[0]?.werte ?? {}, v = modellVersion(hole, projekt), gebaeude = v ? lebend(hole('gebaeude', 'version', v)) : [];
-  const geschosse = gebaeude.flatMap((g) => lebend(hole('geschoss', 'gebaeude', s(g.id)))), raeume = geschosse.flatMap((x) => lebend(hole('raum', 'geschoss', s(x.id))));
+  const p = hole('projekt', 'id', projekt)[0]?.werte ?? {}, v = modellVersion(hole, projekt), stufen = new Map(hole('beleg', 'projekt', projekt).map((b) => [b.id, b.werte.stufe])), stufe = (id: string) => stufen.get(id), gebaeude = v ? lebend(hole('gebaeude', 'version', v), stufe) : [];
+  const geschosse = gebaeude.flatMap((g) => lebend(hole('geschoss', 'gebaeude', s(g.id)), stufe)), raeume = geschosse.flatMap((x) => lebend(hole('raum', 'geschoss', s(x.id)), stufe));
   return { projekt: p, gebaeude, geschosse, raeume };
 };
 export const DRUCKQUELLEN: Record<string, Druckquelle> = Object.fromEntries(BERECHNUNGEN.map((b) => [`bauantrag.${b.id}`, {

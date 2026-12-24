@@ -42,6 +42,7 @@ import { seiteBauen } from '../src/server/druck';
 import { kiText } from '../src/server/ki';
 import { katalogPlanen, katalogePlanen } from '../src/server/updates';
 import { modelleNachrechnen } from '../src/server/nachrechnen';
+import { QUELLE_FLAECHEN } from '../src/module/gebaeudewissen/flaechen';
 import { wetterFuer, wetterlage } from '../src/server/wetter';
 import { fotoAblegen } from '../src/server/foto';
 import { aufbauText } from '../src/server/aufbau';
@@ -5506,9 +5507,10 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.ok(waende.every((b) => b.aufbau === wandHeute.id && b.kostengruppe === kg['330']));   // die Kostengruppe im Bestand folgt Art und Lage (Regel des Gebäudemodells)
     assert.deepEqual(m.schichten.filter((x) => x.aufbau === wandHeute.id).map((x) => [x.kennung, Number(x.dicke), x.baustoff, x.teile || null]), [['aussenputz', 2, null, null], ['trag', 30, stoffId.hb, null], ['innenputz', 1.5, null, null]]);
     // im Protokoll: jede Zeile einmal angelegt, nichts gelöscht – die Regel schlug achtmal an und lief einmal. Dazu je einmal der Beleg des Aufbaus: an den
-    // drei Wänden, den Fenstern darin, der Heizung und an ihren Bezeichnungen (ein Befehl trägt einen Beleg)
+    // drei Wänden, den Fenstern darin, der Heizung und an ihren Bezeichnungen, und der Beleg der Fläche (Flächenschätzverfahren) an Wänden, Fenstern, Decken und Dach
+    // (ein Befehl trägt einen Beleg)
     const befehle = async (objekt: string, ver = v) => Object.fromEntries((await db.query(`select b.art, count(*)::int n from kern_befehl b join o_${objekt} o on o.id = b.objekt_id where b.objekt = $1 and b.herkunft = 'gebaeudewissen' and o.version = $2 group by b.art`, [objekt, ver])).rows.map((r) => [r.art, r.n]));
-    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 11, aendern: 7 }, { anlegen: 3, aendern: 3 }, { anlegen: 5 }]);
+    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 11, aendern: 17 }, { anlegen: 3, aendern: 3 }, { anlegen: 5 }]);
     // geführt ist jedes Feld, das der Generator geschrieben hat – auch ein leeres (das Dach hat im Bestand noch keinen Aufbau); die Kostengruppe im Bestand führt er nicht
     const dach = m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!;
     assert.deepEqual([dach.aufbau, woher(dach, 'aufbau'), woher(dach, 'menge'), woher(dach, 'kennung'), woher(dach, 'kostengruppe')], [null, 'gebaeudewissen', 'gebaeudewissen', 'gebaeudewissen', undefined]);
@@ -5611,7 +5613,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     // die ihn haben) – der Generator selbst hatte danach nichts zu tun
     const aenderungen = (zeilen: Z[]) => zeilen.reduce((n, z) => n + 1 + new Set(Object.values(z._stand as Record<string, { beleg?: string }>).flatMap((x) => x.beleg ?? [])).size, 0);
     assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: aenderungen(kopie.bauteile) }, { aendern: aenderungen(kopie.aufbauten) }, { aendern: kopie.schichten.length }]);
-    assert.deepEqual([aenderungen(kopie.bauteile), aenderungen(kopie.aufbauten)], [kopie.bauteile.length + 11, kopie.aufbauten.length + 5]);
+    assert.deepEqual([aenderungen(kopie.bauteile), aenderungen(kopie.aufbauten)], [kopie.bauteile.length + 24, kopie.aufbauten.length + 5]);
     // auch die Annahmen sind mitgewandert – mit denselben Belegen (die gehören zum Projekt, nicht zur Version); in der Kopie entsteht keine neu
     const kopiert = await annahmen(v2);
     assert.deepEqual([kopiert.length, [...new Set(kopiert.map((x) => x.beleg))].sort()], [an2.length, [...new Set(an2.map((x) => x.beleg))].sort()]);
@@ -5678,9 +5680,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const geplant = m.bauteile.filter((b) => String(b.kennung).endsWith(':ziel:' + pw));
       assert.deepEqual([geplant.length, Number(geplant[0]?.menge), m.leistungen.find((l) => l.bauteil === geplant[0]?.id && l.art === 'herstellen')?.kostengruppe, nach(/^gw:wand\..+:bestand$/).length], [1, 50, kg['335'], bestandVorher.length - 1], 'das Geplante hängt an der Wand aus dem Plan; ihre geschätzte Schwester gibt es nicht mehr');
       assert.ok(/^Außenwand Süd \(Plan\): /.test(String(geplant[0]!.name)));
-      // die Menge kommt aus der Wand des Plans: Ihr Beleg steht am geplanten Bauteil und an der Leistung – an einer geschätzten Fläche keiner
+      // die Menge kommt aus der Wand des Plans: Ihr Beleg steht am geplanten Bauteil und an der Leistung – an den übrigen Wänden der des Flächenschätzverfahrens
       const belegAn = (z: Z | undefined) => (z?._stand as Record<string, { beleg?: string }>)?.menge?.beleg ?? null;
-      assert.deepEqual([belegAn(geplant[0]), belegAn(m.leistungen.find((l) => l.bauteil === geplant[0]!.id)), belegAn(m.bauteile.find((b) => /^gw:wand\..+:ziel$/.test(String(b.kennung))))], [beleg, beleg, null]);
+      assert.deepEqual([belegAn(geplant[0]), belegAn(m.leistungen.find((l) => l.bauteil === geplant[0]!.id)), (await db.query('select stufe, quelle from o_beleg where id = $1', [belegAn(m.bauteile.find((b) => /^gw:wand\..+:ziel$/.test(String(b.kennung))))])).rows[0]], [beleg, beleg, { stufe: 'C', quelle: QUELLE_FLAECHEN }]);
       assert.deepEqual((await ersetzt()).filter((e) => e.nach === geplant[0]!.id).map((e) => [e.von, e.zustand, e.beleg]), [[pw, 'ziel', beleg]]);
       // offener Aufbau: die Möglichkeiten stehen am Aufbau der Wand im Bestand, der schwächste Beleg seiner Eingänge an ihm und an den Bauteilen, die ihn haben
       { const { moeglichLesen } = await import('../src/module/gebaeudewissen/generator');

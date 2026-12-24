@@ -45,9 +45,12 @@ test('Nur belegte Maße: Was das Programm am Geschoss geschätzt hat, zählt nic
     projekt: [{ id: 'p', werte: { flaeche: 600 } }], version: [{ id: 'v', werte: { bereich: 'gebaeudemodell', gueltig: true } }], gebaeude: [{ id: 'g', werte: { name: 'Haus' } }], raum: [],
     geschoss: [
       { id: 'eg', werte: { gebaeude: 'g', name: 'Erdgeschoss', ebene: 0, hoehe: 2.9, flaeche: 95 }, herkunft: { hoehe: 'gebaeudewissen', flaeche: 'gebaeudewissen', ebene: 'gebaeudewissen' } },
-      { id: 'og', werte: { gebaeude: 'g', name: '1. OG', ebene: 1, hoehe: 3, flaeche: 100 }, herkunft: { hoehe: 'aussage', flaeche: 'gebaeudewissen' }, beleg: { hoehe: 'b1', flaeche: 'b2' } }],
+      { id: 'og', werte: { gebaeude: 'g', name: '1. OG', ebene: 1, hoehe: 3, flaeche: 100 }, herkunft: { hoehe: 'aussage', flaeche: 'gebaeudewissen' }, beleg: { hoehe: 'b1', flaeche: 'b2' } },
+      // nach einem statistischen Verfahren angenommen (Stufe C): mit Quelle, aber nicht belegt
+      { id: '2og', werte: { gebaeude: 'g', name: '2. OG', ebene: 2, hoehe: 3, flaeche: 100 }, herkunft: { hoehe: 'aussage', flaeche: 'gebaeudewissen' }, beleg: { hoehe: 'b1', flaeche: 'b3' } }],
+    beleg: [{ id: 'b1', werte: { stufe: 'A' } }, { id: 'b2', werte: { stufe: 'B' } }, { id: 'b3', werte: { stufe: 'C' } }],
   };
   const d2 = modelldaten((objekt) => je[objekt] ?? [], 'p');
-  assert.deepEqual(d2.geschosse.map((x) => [x.name, x.ebene, x.hoehe, x.flaeche]), [['Erdgeschoss', 0, undefined, undefined], ['1. OG', 1, 3, 100]]);
+  assert.deepEqual(d2.geschosse.map((x) => [x.name, x.ebene, x.hoehe, x.flaeche]), [['Erdgeschoss', 0, undefined, undefined], ['1. OG', 1, 3, 100], ['2. OG', 2, 3, undefined]]);
   const b = bri(d2); assert.equal(letzte(b)[3], '300,00'); assert.match(b.hinweise.join(' '), /Erdgeschoss: Brutto-Grundfläche fehlt – zählt nicht mit/);
 });

@@ -169,3 +169,9 @@ export function vorwissenDrempel(element: string, baujahr: number): Aussage[] {
 /** Wie oft das Dachgeschoss beheizt ist (IWU, Datenerhebung Wohngebäudebestand 2016, Tabelle 26, S. 56; Anteile der Wohngebäude in %). „Voll beheizt“ enthält
  *  dort auch Gebäude ohne eigenes Dachgeschoss (Flachdach) – deshalb steht das hier nur als Auskunft neben der Frage, gerechnet wird damit nicht. */
 export const DACHGESCHOSS = { altbau: { unbeheizt: 42.1, teilbeheizt: 19.7, vollbeheizt: 38.2 }, alle: { unbeheizt: 38.0, teilbeheizt: 16.5, vollbeheizt: 45.5 } } as const;
+
+// Tabelle 13: Bauweise in Prozent (freistehend; ein direkt angrenzendes Nachbargebäude; zwei oder mehr). Ein-/Zweifamilienhäuser: Doppelhaushälfte
+// (16,9) und die Endhäuser einer Zeile (47,9 % von 18,1) haben eines, die Mittelhäuser (52,1 % von 18,1) zwei; Mehrfamilienhäuser: 51,9 und 48,1 % von 52,6
+const BAUWEISE = { efh: { frei: 65, eins: 16.9 + 18.1 * 0.479, zwei: 18.1 * 0.521 }, mfh: { frei: 47.4, eins: 52.6 * 0.519, zwei: 52.6 * 0.481 } } as const;
+/** Vorwissen, wie viele Nachbarhäuser direkt angrenzen – danach richtet sich, wie viel Außenwand ein Haus hat. */
+export const vorwissenNachbarn = (element: string, hausart: 'efh' | 'mfh'): Aussage[] => verteilt(element, 'nachbarn', Object.entries(BAUWEISE[hausart]) as [string, number][]);
