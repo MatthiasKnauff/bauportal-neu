@@ -557,6 +557,8 @@ test('IFC, mehrere Gebäude in einer Version: gefragt wird, zu welchem die Datei
     const stand = async () => { const x = await o(); return { gebaeude: x.gebaeude!.filter((g) => !g.geloescht).map((g) => g.werte.name).sort(), geschosse: x.geschoss!.filter((g) => !g.geloescht).map((g) => [g.werte.kennung, g.werte.gebaeude]).sort(), waende: Object.fromEntries(x.bauteil!.filter((b) => !b.geloescht).map((b) => [b.werte.kennung, b.werte.zustand])) }; };
     assert.deepEqual(await stand(), { gebaeude: ['Hinterhaus', 'Vorderhaus'], geschosse: [['h0', hinten], ['v0', vorn]], waende: { v0a: 'bestand', v0b: 'bestand', h0a: 'bestand' } }, 'kein drittes Gebäude, die Namen bleiben');
     assert.deepEqual(await frage(plan('v', 'v0a')), [vorn, ['Hinterhaus', 'Vorderhaus']], 'beim nächsten Stand: Vorschlag nach den Geschossen in der Datei');
+    // neu erzeugte Datei mit anderen Kennungen: Wer sie als neuen Stand wählt, wird nicht noch einmal nach dem Gebäude gefragt
+    const neu = await staendeZu(db, wer, p, v, plan('w', 'w0a'), 'x'); assert.equal(neu.gehoertZu, ''); assert.deepEqual(neu.staende.map((x) => [x.quelle, x.gebaeude]).sort(), [['hinten.ifc', hinten], ['vorn.ifc', vorn]]);
     // die Planung des Vorderhauses zeigt eine Wand weniger: Das Hinterhaus bleibt, wie es ist
     await einlesen(plan('v', 'v0a'), wie('vorn-neu', { zustand: 'ziel', gebaeude: vorn }));
     assert.deepEqual((await stand()).waende, { v0a: 'bestand', v0b: 'abbruch', h0a: 'bestand' });

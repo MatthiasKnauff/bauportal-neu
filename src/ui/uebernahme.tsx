@@ -22,7 +22,7 @@ export async function vorschauZeigen(q: Quelle, holen: () => Promise<Vorschau>):
 
 // IFC einlesen (Entscheidungen von Matthias, 23.12.2026): erst die Datei lesen, dann fragen – für welchen Zustand gilt sie, zeigt sie das
 // ganze Gebäude, ist sie der neue Stand einer schon eingelesenen (mit Vorschlag nach den Kennungen in der Datei) –, dann die Vorschau.
-interface IfcGelesen { projekt: string; version: string; name: string; token: string; bekannt: boolean; staende: { beleg: string; quelle: string; datum: string; anteil: number; zustand: string }[]; gebaeude: { id: string; name: string }[]; gehoertZu: string }
+interface IfcGelesen { projekt: string; version: string; name: string; token: string; bekannt: boolean; staende: { beleg: string; quelle: string; datum: string; anteil: number; zustand: string; gebaeude: string }[]; gebaeude: { id: string; name: string }[]; gehoertZu: string }
 const [ifcWahl, setIfcWahl] = createSignal<IfcGelesen | null>(null);
 export function ifcEinlesen(projekt: string, version: string): void {
   dateiWaehlen('.ifc', (datei) => void ruf<Omit<IfcGelesen, 'projekt' | 'version' | 'name'>>(`/api/gebaeudemodell/ifc/lesen?projekt=${projekt}&version=${version}&name=${encodeURIComponent(datei.name)}`, datei)
@@ -34,8 +34,9 @@ function IfcWahlFenster(p: { g: IfcGelesen }) {
   // der neue Stand des Bestandsplans, auch bei gleichen Kennungen)
   const vorschlag = () => p.g.staende.find((s) => s.anteil >= 0.5 && s.zustand === zustand())?.beleg ?? '';
   const [gewaehlt, setStand2] = createSignal<string | null>(null), stand = () => gewaehlt() ?? vorschlag();
-  // Zu welchem Gebäude gehört die Datei? Gefragt wird nur, wenn es nicht klar ist (Entscheidung 24.12.2026)
-  const [gebaeude, setGebaeude] = createSignal(p.g.gehoertZu);
+  // Zu welchem Gebäude gehört die Datei? Gefragt wird nur, wenn es nicht klar ist (Entscheidung 24.12.2026) – ein neuer Stand gehört zu dem des bisherigen
+  const [gewaehltesGebaeude, setGebaeude] = createSignal(p.g.gehoertZu);
+  const vomStand = () => (p.g.bekannt ? '' : p.g.staende.find((s) => s.beleg === stand())?.gebaeude ?? ''), gebaeude = () => vomStand() || gewaehltesGebaeude();
   const zu = () => setIfcWahl(null);
   const weiter = () => {
     if (!zustand() || !umfang()) { hinweis('Bitte wählen, für welchen Zustand die Datei gilt und ob sie das ganze Gebäude zeigt.', { art: 'fehler' }); return; }
@@ -60,19 +61,19 @@ function IfcWahlFenster(p: { g: IfcGelesen }) {
         {karte(umfang() === 'ganz', 'Das ganze Gebäude', 'Im geplanten Zustand gilt: Was im Bestand steht und hier fehlt, wird abgebrochen.', () => setUmfang('ganz'))}
         {karte(umfang() === 'teil', 'Nur einen Teil', 'Zum Beispiel einen Anbau oder ein Geschoss. Was hier fehlt, bleibt.', () => setUmfang('teil'))}
       </div>
-      <Show when={p.g.gebaeude.length}>
-        <p class="feld-titel">Zu welchem Gebäude gehört die Datei?</p>
-        <div class="beleg-wahl" role="radiogroup" aria-label="Gebäude">
-          <For each={p.g.gebaeude}>{(x) => karte(gebaeude() === x.id, x.name, x.id === p.g.gehoertZu ? 'Vorschlag – nach den Kennungen in der Datei.' : 'Schon im Gebäudemodell.', () => setGebaeude(x.id))}</For>
-          {karte(gebaeude() === 'neu', 'Ein weiteres Gebäude', 'Es kommt neu dazu.', () => setGebaeude('neu'))}
-        </div>
-      </Show>
       <Show when={!p.g.bekannt} fallback={<p class="still-text">Genau diese Datei wurde schon eingelesen – es wird nur übernommen, was noch fehlt.</p>}>
         <p class="feld-titel">Ist das ein neuer Stand einer schon eingelesenen Datei?</p>
         <div class="beleg-wahl" role="radiogroup" aria-label="Stand">
           <For each={p.g.staende}>{(s) => karte(stand() === s.beleg, `Neuer Stand von „${s.quelle}“`,
             `${s.datum ? `eingelesen am ${s.datum.split('-').reverse().join('.')} · ` : ''}${Math.round(s.anteil * 100)} % von dem, was diese Datei zeigt, stammt schon daraus${s.beleg === vorschlag() ? ' – Vorschlag' : ''}${s.zustand ? ` · eingelesen für „${s.zustand === 'bestand' ? 'Bestand heute' : 'Geplanter Zustand'}“` : ''}. Was sich geändert hat, steht danach neu daneben; was fehlt, wird entfernt (zurückholbar).`, () => setStand2(s.beleg))}</For>
           {karte(stand() === '', 'Eine weitere Datei', 'Kein neuer Stand: Die Datei kommt dazu, nichts wird entfernt.', () => setStand2(''))}
+        </div>
+      </Show>
+      <Show when={p.g.gebaeude.length && !vomStand()}>
+        <p class="feld-titel">Zu welchem Gebäude gehört die Datei?</p>
+        <div class="beleg-wahl" role="radiogroup" aria-label="Gebäude">
+          <For each={p.g.gebaeude}>{(x) => karte(gebaeude() === x.id, x.name, x.id === p.g.gehoertZu ? 'Vorschlag – nach den Kennungen in der Datei.' : 'Schon im Gebäudemodell.', () => setGebaeude(x.id))}</For>
+          {karte(gebaeude() === 'neu', 'Ein weiteres Gebäude', 'Es kommt neu dazu.', () => setGebaeude('neu'))}
         </div>
       </Show>
     </Dialog>

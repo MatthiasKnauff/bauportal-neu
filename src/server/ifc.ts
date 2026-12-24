@@ -105,7 +105,7 @@ function kette(belege: Zeile[], von: string | null): string[] {
 }
 /** Die Dateien, die im Projekt schon eingelesen sind (je Datei ihr neuester Stand) – und wie viel von dem, was diese Datei zeigt, schon an
  *  ihnen hängt: der Vorschlag für „neuer Stand von …“. */
-export async function staendeZu(db: Db, wer: Benutzer, projekt: string, version: string, d: Gelesen, pruefsumme: string): Promise<{ bekannt: boolean; staende: { beleg: string; quelle: string; datum: string; anteil: number; zustand: string }[]; /** leer: Es ist klar, zu welchem Gebäude die Datei gehört */ gebaeude: { id: string; name: string }[]; gehoertZu: string }> {
+export async function staendeZu(db: Db, wer: Benutzer, projekt: string, version: string, d: Gelesen, pruefsumme: string): Promise<{ bekannt: boolean; staende: { beleg: string; quelle: string; datum: string; anteil: number; zustand: string; /** das Gebäude, von dem die Datei gesagt hat – ein neuer Stand gehört dazu */ gebaeude: string }[]; /** leer: Es ist klar, zu welchem Gebäude die Datei gehört */ gebaeude: { id: string; name: string }[]; gehoertZu: string }> {
   return alsBenutzer(db, wer, async (c) => {
     const belege = (await c.query('select * from o_beleg where projekt = $1 and not geloescht and kennung like $2', [projekt, IFC_BELEG + '%'])).rows as Zeile[];
     const abgeloest = new Set(belege.map((b) => b.loest_ab).filter(Boolean));
@@ -118,7 +118,9 @@ export async function staendeZu(db: Db, wer: Benutzer, projekt: string, version:
       // für welchen Zustand die Datei eingelesen wurde – ein neuer Stand wird nur für denselben Zustand vorgeschlagen (eine Planung ist nicht der
       // neue Stand des Bestandsplans, auch wenn die Kennungen dieselben sind)
       const zustand = String((await c.query('select zustand from (select zustand from o_angabe where beleg = any($1) and not geloescht union all select zustand from o_beziehung where beleg = any($1) and not geloescht) t limit 1', [k])).rows[0]?.zustand ?? '');
-      aus.push({ zustand, beleg: b.id, quelle: String(b.quelle ?? ''), datum: b.datum ? String(b.datum instanceof Date ? b.datum.toISOString().slice(0, 10) : b.datum) : '', anteil: kennungen.length ? n / kennungen.length : 0 });
+      const haeuser = (await c.query(`select distinct t.gebaeude as id from o_geschoss t join o_gebaeude g on g.id = t.gebaeude and not g.geloescht where t.version = $1 and not t.geloescht
+        and (exists (select 1 from o_angabe a where a.traeger = t.id and a.beleg = any($2) and not a.geloescht) or exists (select 1 from o_beziehung z where z.von = t.id and z.beleg = any($2) and not z.geloescht))`, [version, k])).rows as { id: string }[];
+      aus.push({ gebaeude: haeuser.length === 1 ? haeuser[0]!.id : '', zustand, beleg: b.id, quelle: String(b.quelle ?? ''), datum: b.datum ? String(b.datum instanceof Date ? b.datum.toISOString().slice(0, 10) : b.datum) : '', anteil: kennungen.length ? n / kennungen.length : 0 });
     }
     // Zu welchem Gebäude gehört die Datei? (Entscheidung von Matthias, 24.12.2026: beim Einlesen fragen) – Vorschlag: das, dessen Geschosse sie zeigt, sonst das mit
     // ihrer Kennung, sonst das einzige, das jemand von Hand angelegt hat. Eine Datei mit mehreren Gebäuden bringt sie selbst mit.
