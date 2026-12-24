@@ -30,11 +30,11 @@ ok(/sind aus Wohnfläche und Geschossen geschätzt/.test(await hinweis()) && bes
 // die Karte nennt Spanne und Möglichkeiten
 { await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(600);
   const z = a.locator('.platz-mitte tbody tr').filter({ hasText: 'Außenwand Erdgeschoss' }).first(), offen = z.locator('.wert-offen');
-  const t = await offen.first().innerText().catch(() => '');
-  ok(/^Außenwand im Bestand: .+ · \d+ %$/.test(t), 'offener Aufbau grau mit Trefferchance · ' + t);
+  const t = (await offen.first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+  ok(/^Außenwand im Bestand: .+ · \d+ % ?D$/.test(t), 'offener Aufbau grau mit Trefferchance · ' + t);
   await z.locator('.belegstufe').last().click(); const k = (await a.locator('.eigenschaftskarte').innerText()).replace(/\s+/g, ' ');
   ok(/offen/.test(k) && /Trefferchance \d+ %/.test(k) && /Spanne Wandstärke [\d,]+ bis [\d,]+ cm/.test(k) && /Möglichkeiten .+ \d+ % .+ \d+ %/.test(k) && /Belegstufe D/.test(k) && /Folgt aus .*C ?Bauart der Außenwand: /.test(k), 'die Karte: Trefferchance, Spanne, Möglichkeiten, schwächste Stufe D, und woraus er folgt · ' + k.slice(0, 260));
-  await a.screenshot({ path: '/tmp/pruef/offen.png' }); }
+  await a.screenshot({ path: '/tmp/pruef/wissen-offen.png' }); }
 const lies = async (umfang, datei = 'haus.ifc') => {
   await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(500);
   const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC\) einlesen|IFC einlesen|Plan einlesen/ }).first().click()]); await w.setFiles(`${DATEIEN}/${datei}`);

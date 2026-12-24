@@ -31,5 +31,7 @@ export const beiOffen = (f: typeof chance): void => { chance = f; };
  *  Matthias zum Entwurf, 23.12.2026). Spanne und Möglichkeiten zeigt die Karte, die ein Klick auf die Stufe öffnet. */
 export function WertMitBeleg(p: { zeile: Zeile; feld: string; children: JSX.Element }) {
   const c = () => chance?.(p.zeile, p.feld) ?? null;
-  return <><span classList={{ 'wert-offen': c() !== null }} title={c() !== null ? 'Noch offen: der wahrscheinlichste Wert mit seiner Trefferchance' : undefined}>{p.children}<Show when={c() !== null}> · {Math.round(c()! * 100)} %</Show></span><Belegstufe zeile={p.zeile} feld={p.feld} /></>;
+  // ein langer Wert wird gekürzt, Trefferchance und Stufe bleiben stehen
+  return <span class="wert-beleg" classList={{ 'wert-offen': c() !== null }}><span class="wb-text" title={c() !== null ? 'Noch offen: der wahrscheinlichste Wert mit seiner Trefferchance' : undefined}>{p.children}</span>
+    <Show when={c() !== null}><span class="wb-chance">· {Math.round(c()! * 100)} %</span></Show><Belegstufe zeile={p.zeile} feld={p.feld} /></span>;
 }
