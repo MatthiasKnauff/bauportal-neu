@@ -7,7 +7,8 @@ import { vonInnen } from '../../module/gebaeudewissen/dachbau';
 import { ANLAGEN } from '../../module/gebaeudewissen/technik';
 import { BEFUNDTEILE, befundEigenschaft } from '../../module/gebaeudewissen/schadstoffe';
 import { SCHADSTOFFE } from '../../module/gebaeudewissen/schichtarten';
-import { KOLONNE, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
+import { LEUTE } from '../../module/bauzeitenplan/arbeiten';
+import { VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
 import { getroffen } from '../../module/gebaeudewissen/pruefung';
 import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
 
@@ -69,7 +70,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
               </Show>
               <For each={anlagen()}>{({ art, a }) => <Show when={e().bestand[art]}>{(h) => <div><span class="still-text klein-text">{a.name} heute</span><b>{h().moeglich[0]!.text}</b><span class="klein-text">{h().moeglich.length > 1 ? `angenommen, trifft zu ${zahl(h().moeglich[0]!.gewicht * 100)} % zu` : 'festgestellt'}</span></div>}</Show>}</For>
               <div><span class="still-text klein-text">Kosten netto</span><b>{e().kostenMarkt ? `${euro0(e().kostenMarkt!.von)} bis ${euro0(e().kostenMarkt!.bis)}` : '–'}</b><span class="klein-text">mittel {euro0(e().kosten?.mitte)}</span></div>
-              <div><span class="still-text klein-text">Dauer ({KOLONNE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage</span></div>
+              <div><span class="still-text klein-text">Dauer ({LEUTE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage</span></div>
             </div>
             <Show when={!preise()?.markt}><p class="gw-warn klein-text">Der Katalog „Streuung der Angebotspreise“ ist auf diesem Server nicht eingespielt (Verwaltung → Updates → Einspielen) – ohne ihn gibt es keine Spanne der Kosten.</p></Show>
             <Show when={e().kosten && e().kostenMarkt && e().kosten!.mitte > 0 && preise()?.markt}>{(m) => <>

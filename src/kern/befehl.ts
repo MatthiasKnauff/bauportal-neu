@@ -55,6 +55,9 @@ export interface Zeile { id: string; geloescht: boolean; werte: Werte; herkunft?
 
 export type Vorlage = Pick<Befehl, 'objekt' | 'art' | 'objektId' | 'werte' | 'herkunft' | 'herkunftFelder' | 'beleg' | 'vorgang'>;
 
+/** Mehrere Befehle als ein Vorgang: Der Server führt sie zusammen aus, alle oder keiner – und was daraus an anderer Stelle folgt (Nachlauf), rechnet erst mit dem fertigen Stand. */
+export const einVorgang = (vs: Vorlage[], neueKennung: () => string): Vorlage[] => { if (vs.length < 2) return vs; const vorgang = neueKennung(); return vs.map((v) => ({ ...v, vorgang })); };
+
 /** Wendet einen Befehl auf eine Zeile an (ohne Prüfung – geprüft wird auf dem Server). */
 export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId' | 'werte' | 'herkunft' | 'beleg'> & { herkunftFelder?: string[] }): Zeile | undefined {
   // Herkunft und Beleg: Ein Befehl kennzeichnet seine Felder mit dem, was er mitbringt – eine Eingabe von Hand ohne Beleg nimmt beides wieder weg.

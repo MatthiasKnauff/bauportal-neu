@@ -2,18 +2,17 @@
 // ihre Vorgänger, rechts ihre Nachfolger; Klick auf eine Kiste holt sie in die Mitte. „＋ Vorgänger …“ / „＋ Nachfolger …“
 // oder eine Leistung aus der Katalogspalte (erste Spalte, vom Suchfeld oben gefiltert) auf eine Seite ziehen = neue Abhängigkeit; ✕ löst sie; Klick auf den Pfeil
 // wechselt Ende → Anfang / Anfang → Anfang, daneben der Abstand. Kreise lehnt die Ansicht ab. Darunter die Probe: die
-// Gesamtbauzeit für ein Beispielgebäude mit dem Katalog, wie er jetzt ist – und wie er beim Öffnen war.
-// Neu geschrieben; gespeichert wird in „folgt auf“ der Leistung (dieselbe Schreibweise, die der Planungsassistent liest).
-import { For, Show, createMemo, createSignal } from 'solid-js';
+// Bauzeit des gewählten Projekts, aus seinem Gebäudemodell gerechnet, mit dem Katalog, wie er jetzt ist – und wie er beim Öffnen war.
+// Neu geschrieben; gespeichert wird in „folgt auf“ der Leistung (dieselbe Schreibweise, die der Terminplan liest).
+import { For, Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { assistent, katalogAus, type Katalog } from '../module/bauzeitenplan/assistent';
-import { planAus } from '../module/bauzeitenplan/plan';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { ausfuehren, lebende } from './unterbau/abgleich';
+import { ausfuehren } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { Knopfreihe } from './baukasten/knopfreihe';
+import { projektId } from './projekt';
+import { tageAusModell } from './planmodell';
 
 type Art = 'ea' | 'aa';
 interface Bezug { id: string; art: Art; abstand: number }
@@ -24,23 +23,6 @@ const lesen = (w: unknown): Bezug[] => String(w ?? '').split(/\s+/).filter(Boole
 });
 const schreiben = (l: Bezug[]) => l.map((b) => (b.art === 'ea' && !b.abstand ? b.id : `${b.id}:${b.art}${b.abstand ? `:${b.abstand}` : ''}`)).join(' ');
 const PFEIL: Record<Art, string> = { ea: 'Ende → Anfang', aa: 'Anfang → Anfang' };
-
-// Beispielgebäude der Probe – Gebäudeart, Maßnahme und Größe aus den Regeln des Assistenten
-const PROBEN = [
-  { k: 'efh', titel: 'Einfamilienhaus 160 m²', groesse: 'efh', basis: 'neubau_efh', flaeche: 160, einheiten: 1 },
-  { k: 'mfh', titel: 'Mehrfamilienhaus 6 WE', groesse: 'mfh', basis: 'neubau_mfh', flaeche: 480, einheiten: 6 },
-  { k: 'san', titel: 'Sanierung EFH', groesse: 'efh', basis: 'kern_efh', flaeche: 140, einheiten: 1 },
-];
-function bauzeit(k: Katalog, probe: typeof PROBEN[number]): number | null {
-  const geb = k.kombi.geb.find((g) => g.groesse === probe.groesse), mass = k.kombi.mass.find((m) => m.base?.[probe.groesse] === probe.basis);
-  if (!geb || !mass) return null;
-  const as = assistent(k, { geb: geb.k, mass: [mass.k], ber: [], denkmal: false, flaeche: probe.flaeche, einheiten: probe.einheiten, geschosse: 0, dg: '', takt: 'versetzt', wahl: {} });
-  if (!as) return null;
-  const p = as.plan();
-  const plan = planAus({ vorgaenge: p.zeilen.map((z) => ({ id: z.kennung, werte: z.werte })), links: p.links.map((l) => ({ id: l.kennung, werte: { ...l.werte, von: l.von, nach: l.nach } })),
-    frei: [], land: 'DE', heute: '2026-01-05' });
-  return plan.erg.ende;
-}
 
 /** Erste Spalte der Mitte (Entscheidung 02.12.2026, Variante A): alle Leistungen nach Abschnitt, gefiltert vom Suchfeld darüber (Matthias 03.12.: die Suche gehört zum Katalog) –
  *  anklicken holt sie in die Mitte, per Drag & Drop auf eine Seite verknüpft. */
@@ -105,7 +87,7 @@ export function KatalogNetz(p: Mitte) {
     if (seite === 'vor') verbinden(z, m); else verbinden(m, z);
   };
   const optionen = () => p.alle().filter((z) => z.id !== mitte()?.id).map((z) => ({ wert: z.id, titel: name(z) })).sort((a, b) => a.titel.localeCompare(b.titel, 'de'));
-  const art = (z: Zeile) => (z.werte.meilenstein ? 'Meilenstein' : z.werte.fest ? 'feste Dauer' : 'wächst mit der Fläche');
+  const art = (z: Zeile) => (z.werte.meilenstein ? 'Meilenstein' : z.werte.wartezeit ? 'Wartezeit' : '');
 
   const Kiste = (q: { z: Zeile; b: Bezug; ziel: Zeile; id: string }) => (
     <div class="kn-bezug">
@@ -123,11 +105,9 @@ export function KatalogNetz(p: Mitte) {
   );
 
   // Probe: Gesamtbauzeit mit dem Katalog jetzt – und wie er beim Öffnen war
-  const katalog = createMemo(() => katalogAus(lebende('leistungsvorlage'), lebende('planregel')));
-  const [probe, setProbe] = createSignal(PROBEN[0]!);
-  const jetzt = createMemo(() => bauzeit(katalog(), probe()));
-  const anfang = new Map<string, number | null>();
-  const vorher = () => { const k = probe().k; if (!anfang.has(k)) anfang.set(k, jetzt()); return anfang.get(k); };
+  const jetzt = createMemo(() => tageAusModell(projektId() ?? ''));
+  const anfang = new Map<string, number>();
+  const vorher = () => { const k = projektId() ?? '', j = jetzt(); if (j !== null && !anfang.has(k)) anfang.set(k, j); return anfang.get(k) ?? null; };
 
   return (
     <div class="kn">
@@ -146,15 +126,10 @@ export function KatalogNetz(p: Mitte) {
               <p class="still-text klein-text">{[m().werte.abschnitt, m().werte.gewerk].filter(Boolean).join(' · ')}</p>
               <label class="kn-feld">Richtdauer <input type="number" min="0" value={Number(m().werte.dauer ?? 0)} disabled={!schreibenDarf()} aria-label="Richtdauer in Arbeitstagen"
                 onChange={(e) => ausfuehren({ objekt: 'leistungsvorlage', art: 'aendern', objektId: m().id, werte: { dauer: Number(e.currentTarget.value) || 0 } }, `Richtdauer von „${name(m())}“`)} /> AT</label>
-              <Knopfreihe titel="Art der Dauer" optionen={[{ wert: 'flaeche', titel: 'wächst mit der Fläche' }, { wert: 'fest', titel: 'feste Dauer' }]} wert={m().werte.fest === true ? 'fest' : 'flaeche'} gesperrt={!schreibenDarf()}
-                  onWert={(w) => ausfuehren({ objekt: 'leistungsvorlage', art: 'aendern', objektId: m().id, werte: { fest: w === 'fest' } }, `Art der Dauer von „${name(m())}“`)} />
-              <p class="still-text klein-text">Die Richtdauer gilt für ein Einfamilienhaus mit {katalog().ref.bau} m²; mit „wächst mit der Fläche“ passt das Programm sie der Größe an.</p>
+              <p class="still-text klein-text">Gilt für Leistungen, die nicht im Gebäudemodell stehen. Was dort steht, dauert so lange, wie die Stunden seiner Positionen sagen.</p>
             </section>
-            <div class="kn-probe">
-              <b>Probe</b>
-              <Knopfreihe titel="Beispielgebäude" optionen={PROBEN.map((x) => ({ wert: x.k, titel: x.titel }))} wert={probe().k} onWert={(w) => setProbe(PROBEN.find((x) => x.k === w)!)} />
-              <span>{jetzt() === null ? 'für diese Gebäudeart fehlen Regeln' : <>Gesamtbauzeit <b>{jetzt()} AT</b><Show when={vorher() !== null && vorher() !== jetzt()}> (vorher {vorher()} AT)</Show></>}</span>
-            </div>
+            <Show when={jetzt() !== null}><div class="kn-probe"><b>Probe an diesem Projekt</b>
+              <span>Bauzeit <b>{jetzt()} Arbeitstage</b><Show when={vorher() !== null && vorher() !== jetzt()}> (vorher {vorher()})</Show></span></div></Show>
           </div>
           <section class="kn-seite" onDragOver={(e) => e.preventDefault()} onDrop={(e) => fallen(e, 'nach')} aria-label="Nachfolger">
             <h3>Nachfolger</h3>

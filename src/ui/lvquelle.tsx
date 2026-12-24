@@ -2,7 +2,7 @@
 // geänderte Mengen und Texte anpassen, weggefallene auf Menge 0, dann nummerieren. Die Rechnung steht in module/ava/lvplan.ts.
 // Über dem LV zeigt die Leiste, welche Quellen es speisen und ob es auf ihrem Stand ist.
 import type { Meldung } from './baukasten/meldesymbol';
-import type { Vorlage, Zeile } from '../kern/befehl';
+import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import { naechsteLaufnummer, type Werte } from '../kern/modell';
 import { abgleichen, quelleVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
 import { zeilenBefehle } from '../module/ava/lvzeilen';
@@ -140,7 +140,7 @@ export function lvAbgleichen(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, dav
   if (q.bereit && !q.bereit()) { hinweis('Die Positionen aus der Positionsdatenbank werden noch geholt – bitte gleich noch einmal.'); return false; }
   const { abgleich: a, befehle: b } = lvAbgleichBefehle(lv, q, gewaehlt);
   if (!b.length && !davor.length) { hinweis(`Das LV ist schon auf dem Stand ${q.titel}.`); return false; }
-  ausfuehrenMehrere([...davor, ...b], `LV an ${q.titel} angleichen`);
+  ausfuehrenMehrere(einVorgang([...davor, ...b], neueKennung), `LV an ${q.titel} angleichen`);
   const pos = a.neu.filter((z) => z.art === 'normal').length;
   hinweis(`LV ${lvName(lv)}: ${pos} ${pos === 1 ? 'Position' : 'Positionen'} neu, ${a.aendern.length} angepasst${a.null.length ? `, ${a.null.length} auf Menge 0 (nicht mehr in ${q.titel})` : ''}.`);
   return true;

@@ -9,7 +9,7 @@ import { STUFE, type Wert } from '../../module/gebaeudewissen/aussagen';
 import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import { GRENZE, massVon, rangliste, type Rangfrage } from '../../module/gebaeudewissen/fragen';
 import { innenwandKennwert } from '../../module/gebaeudewissen/haeufigkeiten';
-import { KOLONNE } from '../../module/gebaeudewissen/haus';
+import { LEUTE } from '../../module/bauzeitenplan/arbeiten';
 import { NAME, WERT } from '../../module/gebaeudewissen/namen';
 import { NEUTEILE, RICHTWERTE, fehltImNeubau, neuEigenschaft, programmFlaeche, programmLesen, schichtenEigenschaft, type Bereich, type Neubaustueck, type Programmzeile } from '../../module/gebaeudewissen/neubau';
 import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
@@ -157,7 +157,7 @@ export function NeubauErgebnis({ w, e }: { w: WissenRechnung; e: () => Durchstic
       <div class="gw-zahlen">
         <div><span class="still-text klein-text">Kosten netto</span><b>{e().kostenMarkt ? `${euro0(gerundet(e().kostenMarkt!.von))} bis ${euro0(gerundet(e().kostenMarkt!.bis))}` : '–'}</b><span class="klein-text">mittel {euro0(gerundet(e().kosten?.mitte ?? 0))}</span></div>
         <div><span class="still-text klein-text">je m² {wohnen() ? 'Wohnfläche' : 'Nutzfläche'}</span><b>{e().kosten ? euro0(gerundet(e().kosten!.mitte / flaeche())) : '–'}</b><span class="klein-text">bei {zahl(flaeche())} m²</span></div>
-        <div><span class="still-text klein-text">Arbeit ({KOLONNE} Leute)</span><b>{w.spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage nacheinander</span></div></div>
+        <div><span class="still-text klein-text">Arbeit ({LEUTE} Leute)</span><b>{w.spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage nacheinander</span></div></div>
       <Show when={!w.preise()?.markt}><p class="gw-warn klein-text">Der Katalog „Streuung der Angebotspreise“ ist auf diesem Server nicht eingespielt (Verwaltung → Updates → Einspielen) – ohne ihn gibt es keine Spanne der Kosten.</p></Show>
       <Show when={e().kosten && w.preise()?.markt}>{(m) => <p class="klein-text gw-zeile"><b>Woher die Spanne kommt:</b> {e().offen.length ? `noch nicht entschieden: ${euro0(gerundet(e().kosten!.von))} bis ${euro0(gerundet(e().kosten!.bis))}` : 'entschieden ist alles'}; Preis am Markt: {spanneAmMarkt(m()).map((f) => euro0(gerundet(e().kosten!.mitte * f))).join(' bis ')} <span class="still-text">– {m().quelle}</span></p>}</Show>
     </section>

@@ -8,6 +8,7 @@ import type { ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
 import { GRUNDLAGEN, GRUNDLAGE_UEBLICH } from './besprechung';
 import { AG_ARTEN } from './vertrag';
+import { FOLGT_MODELL } from '../gebaeudewissen/gefuehrt';
 import { NACHTRAGSABLAEUFE } from './nachtragsablauf';
 import { vorgabeFelder } from '../../kern/erben';
 import { ABGABEORTE, AUFFORDERUNGEN, AUSTAUSCHFORMATE, ENERGIE, NACHUNTERNEHMER, NACHWEISE, RECHNUNGSSTELLUNG, UHRZEITEN, VERGABEARTEN, VEREINBARUNGEN, ZAHLUNGSFRISTEN } from './ausschreibungsdaten';
@@ -33,10 +34,10 @@ export const FRISTARTEN = [{ wert: 'kt', titel: 'Kalendertagen (Mo–So)' }, { w
 export const ONLINE_AENDERN = [{ wert: 'fertig', titel: 'bis sie „Fertig“ sagt' }, { wert: 'frist', titel: 'bis zur Angebotsfrist (der letzte Stand gilt)' }];
 /** Online-Angebot: Bedarfspositionen Pflicht wie im LV (zählt in die Summe), nie oder immer. */
 export const ONLINE_BEDARF = [{ wert: 'lv', titel: 'wie im LV' }, { wert: 'nie', titel: 'nie Pflicht' }, { wert: 'immer', titel: 'immer Pflicht' }];
-/** Folgt ein LV dem Gebäudemodell? Leer (ab Werk): von selbst. */
-export const FOLGT_MODELL = [{ wert: 'selbst', titel: 'von selbst' }, { wert: 'knopf', titel: 'auf Knopfdruck' }];
 /** Abschnitte der Ausschreibungsdaten – am LV und am Projekt dieselben (15.12.2026) */
 export const LV_ABSCHNITTE = ['Ausschreibung', 'Angebotsaufforderung', 'Vertragsbedingungen', 'Ausführung'];
+/** Am Projekt und im Büro gilt die Vorgabe zum Folgen für das LV und den Terminplan (24.12.2026: „umstellbar wie die automatische Verknüpfung“). */
+const FOLGEN = (f: ObjektModell['felder'][number]) => (f.name === 'lv_folgt_modell' ? { ...f, titel: 'LV und Terminplan folgen dem Gebäudemodell' } : f);
 export const lv: ObjektModell = {
   name: 'lv', titel: 'Leistungsverzeichnis', titelMehrzahl: 'Leistungsverzeichnisse', anzeigeFeld: 'name', ersatzName: ['nummer'], sortierFeld: 'nummer',
   projektFeld: 'projekt', rechte,
@@ -641,8 +642,8 @@ export const ava: Beipackzettel = {
   ergaenzt: [
     // nur unter „Ausschreibungsdaten“ in der Ausschreibung – nicht noch einmal in den Projektdaten
     // dieselben Abschnitte wie am LV (Wunsch 15.12.2026: zwei Register „Fürs gesamte Projekt“ / „LV …“ mit möglichst gleichem Inhalt) – Termine nicht
-    { objekt: 'projekt', felder: vorgabeFelder(lv, (f) => f.gruppe ?? 'Ausschreibung').map((f) => (f.name === 'lv_abgabe_zeit' ? { ...f, verborgen: true } : f)), eigeneFenster: LV_ABSCHNITTE, erben: { praefix: '', ebenen: [{ objekt: 'buero', titel: 'vom Büro' }] } },
-    { objekt: 'buero', felder: [...vorgabeFelder(lv, 'Vorgaben für Ausschreibungen'),
+    { objekt: 'projekt', felder: vorgabeFelder(lv, (f) => f.gruppe ?? 'Ausschreibung').map((f) => (f.name === 'lv_abgabe_zeit' ? { ...f, verborgen: true } : f)).map(FOLGEN), eigeneFenster: LV_ABSCHNITTE, erben: { praefix: '', ebenen: [{ objekt: 'buero', titel: 'vom Büro' }] } },
+    { objekt: 'buero', felder: [...vorgabeFelder(lv, 'Vorgaben für Ausschreibungen').map(FOLGEN),
       // Grundlagen der Angebotsbesprechung als Vorgabe des Büros (wie bisher „als Vorgabe des Büros merken“) – leer: ab Werk
       { name: 'nachtrag_grenze', titel: 'Nachträge mit Prüfablauf ab Auftragssumme netto in € (leer: nie automatisch)', art: 'zahl', gruppe: 'Vorgaben für Ausschreibungen' },
       ...GRUNDLAGEN.map(([n, t]): ObjektModell['felder'][number] => ({ name: `bv_${n}`, titel: t, art: 'text', gruppe: 'Vorgaben für Angebotsbesprechungen' }))],

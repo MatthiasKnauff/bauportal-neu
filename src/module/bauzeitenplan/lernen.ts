@@ -1,17 +1,19 @@
 // Leistungskatalog lernt aus den Plänen des Büros (wie im bisherigen Bauportal, Mock „Leistungskatalog: Abhängigkeiten“ K3-A, K7):
-// Leistungen des Planungsassistenten (Kennung „assistent:<Katalog>@…“), deren Dauer von Hand geändert wurde oder die später fertig
+// Leistungen aus dem Katalog (Kennung „modell:<Leistung>[@…]“, in Plänen des früheren Planungsassistenten „assistent:<Leistung>@…“), deren Dauer von Hand geändert wurde oder die später fertig
 // wurden, weil es an der Leistung lag (Grund „leistung“ – Wetter, Firma, Bauherrschaft zählen nicht). Je Plan ein Verhältnis
-// Ist ÷ Vorschlag des Assistenten; ab MIN_PLAENE Plänen ein Vorschlag für die Richtdauer – übernommen wird nur von Hand, nie
+// Ist ÷ Richtdauer; was aus dem Gebäudemodell kommt, hat seine Dauer aus den Stunden der Positionen und zählt hier nicht; ab MIN_PLAENE Plänen ein Vorschlag für die Richtdauer – übernommen wird nur von Hand, nie
 // automatisch. Reine Rechnung, ohne KI – im Browser und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
+import { ARBEITEN } from './arbeiten';
 
 type E = { id: string; werte: Werte };
 export const MIN_PLAENE = 2;
 const zahl = (w: unknown) => (typeof w === 'number' ? w : Number(String(w ?? '').replace(',', '.')) || 0);
 
-/** Katalog-Kennung einer Leistung des Assistenten (ohne Gruppen, Start, Einheiten) – sonst null. */
+/** Katalog-Kennung einer Leistung (ohne Gruppen, Start, Einheiten) – bei einer Arbeit aus dem Gebäudemodell die ihrer Hauptleistung –, sonst null. */
 export function katalogVon(v: E): string | null {
-  const m = /^assistent:([^@]+)@/.exec(String(v.werte.kennung ?? ''));
+  const k = String(v.werte.kennung ?? ''), aus = /^modell:([^@]+)/.exec(k)?.[1]; if (aus) return ARBEITEN[aus]?.kat[0] ?? aus;
+  const m = /^assistent:([^@]+)@/.exec(k);
   return m && !m[1]!.startsWith('_') ? m[1]! : null;
 }
 
@@ -21,7 +23,7 @@ export function dauerGelernt(vorgaenge: E[], plan: (v: E) => string | null, soll
   const aus = new Map<string, { plan: string; f: number }[]>(), gesehen = new Set<string>();
   for (const v of vorgaenge) {
     const k = katalogVon(v), p = plan(v), vs = soll?.(v) || zahl(v.werte.vorschlag);   // wie bisher (SI-7): Ist ÷ Soll, sonst ÷ Vorschlag
-    if (!k || !p || vs <= 0 || gesehen.has(`${p}|${k}`)) continue;
+    if (!k || !p || vs <= 0 || zahl(v.werte.stunden) > 0 || gesehen.has(`${p}|${k}`)) continue;
     const ist = zahl(v.werte.dauer) + (v.werte.ueberzug_grund === 'leistung' ? zahl(v.werte.ueberzug) : 0);
     if (ist <= 0 || Math.abs(ist - vs) < 0.5) continue;
     gesehen.add(`${p}|${k}`);
@@ -42,7 +44,7 @@ export function richtdauerVorschlag(richtdauer: number, gelernt: { plan: string;
   return dauer === Math.round(richtdauer) ? null : { dauer, faktor: Math.round(faktor * 100) / 100, plaene: faktoren.length, aus: neu.map((x) => x.plan) };
 }
 
-/** Von Hand dazugehängte Vorgänger (Verknüpfung ohne Kennung des Assistenten) zwischen zwei Katalog-Leistungen:
+/** Von Hand dazugehängte Vorgänger (Verknüpfung ohne Kennung des Programms) zwischen zwei Katalog-Leistungen:
  *  je Nachfolger die Vorgänger mit der Zahl der Pläne, in denen das so war – wie bisher, ab MIN_PLAENE Plänen ein Vorschlag. */
 export function vorgaengerGelernt(vorgaenge: E[], links: E[], plan: (v: E) => string | null): Map<string, Map<string, number>> {
   const v = new Map(vorgaenge.map((x) => [x.id, x])), gesehen = new Set<string>(), aus = new Map<string, Map<string, number>>();

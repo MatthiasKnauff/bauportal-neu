@@ -15,7 +15,6 @@ import { bgfVon, rahmenVon } from './kostenrahmen';
 import type { Projektgroesse } from '../module/gebaeudemodell/kosten';
 import { modellOeffnungen, lvAbgleichen, modellBauteile, modellPosten, modellVersion, type LvQuelle } from './lvquelle';
 import { Unterliste } from './baukasten/unterliste';
-import { Planung } from './planung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
@@ -559,8 +558,8 @@ const knoepfe = (z: Record<string, string | number | boolean | null> = {}) => [
     { titel: 'Aus Excel …', zeichen: 'import', gruppe: 'Neu', tun: excelEinlesen }] : []),
   { titel: 'Bauteile im Modell', zeichen: 'gebaeude', gruppe: 'Modell', tun: () => appOeffnen('gebaeudemodell', 'bauteile') },
 ];
-/** Rechts wie bisher: Reiter „Bauteile“ (die Bauteile des Gebäudemodells – Name, Menge, Aufbau, Kostengruppe; neue von Hand) und
- *  „Planung“ (Planungsassistent mit dem gültigen Bauzeitenplan) – dieselben Bausteine wie im Gebäudemodell und im LV. */
+/** Rechts wie bisher: Reiter „Bauteile“ (die Bauteile des Gebäudemodells – Name, Menge, Aufbau, Kostengruppe; neue von Hand) –
+ *  derselbe Baustein wie im Gebäudemodell und im LV. */
 const [rechtsReiter, setRechtsReiter] = createSignal<string | null>('Bauteile');
 const BauteileRechts = () => {
   const pr = () => projektId() ?? '', v = () => modellVersion(pr());
@@ -569,8 +568,7 @@ const BauteileRechts = () => {
       neben={['menge', 'einheit', 'aufbau', 'kostengruppe']} platzhalter="Bauteil von Hand eingeben und Enter" />}</Show>;
 };
 export const BAUKOSTEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Kosten', menueMitte: () => <></>, knoepfe,
-  detailsReiter: () => ({ reiter: [{ titel: 'Bauteile', inhalt: () => <BauteileRechts /> },
-    { titel: 'Planung', inhalt: () => <Planung projekt={projektId() ?? ''} version={aktuelleVersion(projektId() ?? '')?.id} /> }], wahl: rechtsReiter, onWahl: setRechtsReiter, ohneHinweis: true }) };
+  detailsReiter: () => ({ reiter: [{ titel: 'Bauteile', inhalt: () => <BauteileRechts /> }], wahl: rechtsReiter, onWahl: setRechtsReiter, ohneHinweis: true }) };
 export const BAUKOSTEN_MITTE: Record<string, Anpassung> = {
   'baukosten.uebersicht': { mitte: (p) => <Uebersicht {...p} /> },
   'baukosten.bauteile': { mitte: (p) => <Bauteile {...p} /> },

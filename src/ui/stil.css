@@ -680,7 +680,7 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .bzp-zug-linie span { position: absolute; left: calc(36 * var(--px)); top: calc(-11 * var(--px)); background: var(--akzent); color: var(--auf-akzent); font-size: calc(11.5 * var(--px)); padding: 1px calc(8 * var(--px)); border-radius: calc(10 * var(--px)); white-space: nowrap; }
 .bzp-zug-linie.kopie { background: var(--gut); } .bzp-zug-linie.kopie span { background: var(--gut); }
 .bzp-zeile.kritisch .bzp-zelle:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--gefahr); }
-.bzp-name { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); }
+.bzp-name { display: flex; align-items: center; gap: calc(4 * var(--px)); }
 .bzp-farbe { width: calc(8 * var(--px)); height: calc(8 * var(--px)); border-radius: 50%; flex: none; margin-right: 2px; }
 .bzp-eingabe { width: 100%; height: calc(26 * var(--px)); border: 1px solid var(--akzent); border-radius: calc(calc(4 * var(--px)) * var(--rund)); padding: 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
 .bzp-neu { color: var(--text-still); cursor: text; }
@@ -730,34 +730,12 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 @media (max-width: 760px) { .plandruck { flex-direction: column; } .plandruck-optionen { width: auto; } }
 .planliste { list-style: none; margin: calc(8 * var(--px)) 0 0; padding: 0; max-height: calc(340 * var(--px)); overflow: auto; border-top: 1px solid var(--rand); }
 .planliste li { display: flex; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); padding: calc(6 * var(--px)) 0; border-bottom: 1px solid var(--rand); font-size: calc(14 * var(--px)); }
-/* Planungsassistent (Reiter „Planung“ rechts, wie im bisherigen Bauportal) */
-.pa { display: flex; flex-direction: column; gap: calc(10 * var(--px)); font-size: calc(14 * var(--px)); }
-.pa .pa-h { margin: 0; font-size: calc(13 * var(--px)); color: var(--text-still); line-height: 1.4; }
-.pa .pa-h b { color: var(--text); }
-.pa-nav { display: flex; gap: calc(8 * var(--px)); align-items: center; }
-.pa-nav > span { flex: 1; }
-.pa-sec { display: flex; flex-direction: column; gap: calc(8 * var(--px)); border-top: 1px solid var(--rand); padding-top: calc(10 * var(--px)); }
-.pa-sec h4 { margin: 0; font-size: calc(15 * var(--px)); }
-.pa-anpassen > summary { cursor: pointer; display: flex; gap: calc(8 * var(--px)); align-items: baseline; }
-.pa-anpassen[open] > summary { margin-bottom: calc(8 * var(--px)); }
-.pa-lk { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)) calc(12 * var(--px)); align-items: center; font-size: calc(13 * var(--px)); }
-.pa-lk input { width: calc(56 * var(--px)); text-align: right; }
-.pa-q { position: sticky; top: 0; z-index: 2; width: 100%; box-sizing: border-box; }
-.pa-ph { border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(4 * var(--px)) calc(10 * var(--px)); }
-.pa-ph summary { display: flex; gap: calc(8 * var(--px)); align-items: center; cursor: pointer; min-height: calc(30 * var(--px)); }
-.pa-ph summary b { flex: 1; font-size: calc(13 * var(--px)); }
-.pa-z { display: inline-block; min-width: 1.4em; text-align: center; border-radius: 1em; padding: 0 .5em; font-size: calc(12 * var(--px)); background: var(--still-hell); }
-.pa-l { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; gap: calc(8 * var(--px)); align-items: baseline; padding: calc(3 * var(--px)) 0; font-size: calc(13 * var(--px)); cursor: pointer; }
-.pa-l.aus { opacity: .65; }
-.pa-l.ziel { box-shadow: 0 -2px 0 var(--akzent); }
-.pa-grip { cursor: grab; color: var(--text-still); user-select: none; }
-.pa-l i { font-style: normal; font-size: calc(12 * var(--px)); color: var(--text-still); white-space: nowrap; }
-.pa-dz { white-space: nowrap; font-size: calc(12 * var(--px)); color: var(--text-still); }
-.pa-d { width: calc(52 * var(--px)); min-height: calc(24 * var(--px)); text-align: right; border: 1px solid var(--rand-stark); border-radius: calc(calc(6 * var(--px)) * var(--rund)); padding: 0 calc(4 * var(--px)); }
-.pa-d.mod { background: #fff4c2; }
-.pa-ei { display: flex; gap: calc(6 * var(--px)); flex-wrap: wrap; } .pa-ei input { flex: 1 1 10rem; min-width: 0; } .pa-ei input.k { flex: 0 0 4.5rem; }
-.pa-eig { font-size: calc(11 * var(--px)); border: 1px solid var(--rand); border-radius: 1em; padding: 0 .4em; margin-left: calc(4 * var(--px)); }
-.pa-vs { display: flex; gap: calc(8 * var(--px)); align-items: center; padding: calc(6 * var(--px)) 0; border-bottom: 1px solid var(--rand); } .pa-vs span { flex: 1; }
+/* Terminplan aus dem Gebäudemodell (Reiter rechts, Karte der Leistung) */
+.pam { display: flex; flex-direction: column; gap: calc(8 * var(--px)); align-items: flex-start; } .pam > p { margin: 0; } .pam h4 { margin: calc(8 * var(--px)) 0 0; font-size: calc(15 * var(--px)); }
+.pam > details, .pam-suche { width: 100%; box-sizing: border-box; } .pam details[open] > summary { margin-bottom: calc(6 * var(--px)); } .pam details .haken { display: flex; }
+.pam-zeile { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)); align-items: center; } .pam-zeile input { width: calc(52 * var(--px)); text-align: right; }
+.pam-q { width: 100%; border-collapse: collapse; } .pam-q td { padding: calc(2 * var(--px)) calc(6 * var(--px)) calc(2 * var(--px)) 0; vertical-align: baseline; } .pam-q td.rechts { text-align: right; white-space: nowrap; } .pam-q tr.summe td { border-top: 1px solid var(--rand); font-weight: 600; }
+.lvf-tabelle tr.plf-weg td:first-child { text-decoration: line-through; } .lvf-tabelle tr.plf-weg td:last-child { text-decoration: none; }
 .bzp-woche.frei { fill: var(--gefahr); }
 .bzp-pct { font-size: calc(9 * var(--px)); fill: rgba(0,0,0,.65); pointer-events: none; }
 .bzp-status { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(16 * var(--px)); padding: calc(5 * var(--px)) calc(12 * var(--px)); border-top: 1px solid var(--rand); font-size: calc(12 * var(--px)); color: var(--text-still); background: var(--still-hell); }

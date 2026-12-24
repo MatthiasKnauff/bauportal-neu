@@ -4,6 +4,7 @@
 // des Gebäudemodells aus dem Gebäudewissen nachführt) rufen dieselben auf – so rechnen beide mit demselben Haus.
 // Die Flächen eines Wohngebäudes kommen aus dem Flächenschätzverfahren des IWU (flaechen.ts, Stufe C), die anderer Gebäude aus den eigenen
 // Richtwerten der Größenschätzung (schaetzung.ts, Stufe D: ohne Quelle) – ein Plan und das 3D-Gebäudemodell des Landes gehen vor.
+import { LEUTE, STUNDEN_JE_TAG } from '../bauzeitenplan/arbeiten';   // Annahme für die Dauer, dieselbe wie im Terminplan – der Zeitansatz (h je Einheit) kommt aus der Position
 import type { Werte } from '../../kern/modell';
 import { SEITEN } from '../../kern/massenmodell';
 import { pruefsumme } from '../../kern/pruefsumme';
@@ -45,7 +46,6 @@ export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAG
 export const DACH_INNEN = { rueckbau: '039.06.004.01003' };
 export const DACH_AUSSEN = { fang: '001.01.007.01001', rueckbau: '394.06.001', daemmung: '016.03.004.01003', konterlattung: '016.02.003.01003', lattung: '020.01.003.01002', eindeckung: '020.02.001.01020' };
 export const OGD: Record<number, string> = { 16: '016.03.006.01001', 24: '016.03.006.02001' };   // Dämmung oberste Geschossdecke begehbar, 160 / 240 mm
-export const KOLONNE = 3, STUNDEN_JE_TAG = 8;   // Annahme für die Dauer: drei Leute, acht Stunden – der Zeitansatz (h je Einheit) kommt aus der Position
 /** So viele plausible Gebäude werden je Bereich höchstens durchgerechnet – in der Ansicht und am Server dieselbe Zahl: Beide führen dann
  *  dasselbe Gebäude als das wahrscheinlichste. */
 export const VARIANTEN = 256;
@@ -115,7 +115,7 @@ export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
 export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befunde = {}, neubau = false): Katalog | null {
   const q = d.positionen, vorlagen = d.vorlagen, geruest = q.get(GERUEST), schmal = q.get(BANK_SCHMAL), breit = q.get(BANK_BREIT), bestand = neubau ? (d.vorlagen?.bau ? { wand: {} } : null) : bestandFuer(d.bestand, zeit);
   if (!vorlagen || baukastenVeraltet(vorlagen) || !geruest || !schmal || !bestand || baustoffeVeraltet(d.baustoffe) || !d.haeufigkeiten.length) return null;
-  const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (KOLONNE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
+  const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (LEUTE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
   const preis = (code: string): Preis | null => { const x = q.get(code); return x ? { ...x, jeTag: jeTag(x.stunden) || undefined } : null; };
   const mitTag = <T extends Record<string, string>>(codes: T): { [K in keyof T]: Preis } | null => {
     const aus: Record<string, Preis> = {};

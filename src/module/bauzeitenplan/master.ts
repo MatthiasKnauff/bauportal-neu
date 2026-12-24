@@ -1,7 +1,7 @@
 // Master und Kopien im Bauzeitenplan: Eine Änderung am Master geht auf Nachfrage in alle Kopien – reine Rechnung
 // (vorher im Balkenplan selbst). Seit 16.12.2026 auch die Änderung in einer Kopie (in den Master und die übrigen Kopien) und in
 // Gruppen, die es gleich aufgebaut mehrfach gibt, ohne dass sie per Duplizieren entstanden sind (Gebäude, Geschosse, Wohnungen –
-// z. B. aus dem Planungsassistenten oder der Übernahme): gleiche Ebene, darunter dieselben Leistungen in derselben Folge. Übernommen wird nur, was in einer Kopie noch so steht wie vorher im Master (von Hand
+// z. B. aus der Übernahme): gleiche Ebene, darunter dieselben Leistungen in derselben Folge. Übernommen wird nur, was in einer Kopie noch so steht wie vorher im Master (von Hand
 // Geändertes bleibt); der Name der obersten Zeile bleibt in jeder Kopie ihr eigener. Neue Zeilen im Master kommen an die
 // entsprechende Stelle jeder Kopie, gelöschte nehmen ihre Gegenstücke mit (Kette überbrückt wie bei Entf).
 import type { Wert } from '../../kern/modell';

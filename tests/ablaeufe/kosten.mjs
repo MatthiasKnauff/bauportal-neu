@@ -51,13 +51,10 @@ await dv.getByRole('button', { name: /Schließen|Abbrechen/ }).first().click(); 
     const t = await g.locator('main').innerText();
     ok(/300 Bauwerk – Baukonstruktionen/.test(t) && /Summe brutto/.test(t) && /Stand vom/.test(t) && /€/.test(t), 'Bauherr:in sieht den Kostenstand ohne Anmeldung');
     await g.screenshot({ path: '/tmp/pruef/kosten-bauherr.png' }); await g.close(); } }
-// rechts wie bisher: Reiter „Bauteile“ (des Gebäudemodells) und „Planung“
+// rechts: die Bauteile des Gebäudemodells (den Reiter „Planung“ des früheren Planungsassistenten gibt es seit 24.12.2026 nicht mehr)
 { const r = a.locator('.platz-rechts');
-  ok(JSON.stringify(await r.getByRole('tab').allInnerTexts()) === JSON.stringify(['Bauteile', 'Planung']), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
-  ok(/Gebäudemodell „Vorentwurf“/i.test(await r.innerText()) && /Aufbau/.test(await r.innerText()), 'Reiter „Bauteile“: die Bauteile des Gebäudemodells – ' + (await r.innerText()).replace(/\s+/g, ' ').slice(0, 160));
-  await r.getByRole('tab', { name: 'Planung' }).click(); await a.waitForTimeout(300);
-  ok(await r.locator('.pa [data-pa-sec="gebaeude"]').count() === 1, 'Reiter „Planung“: der Planungsassistent');
-  await r.getByRole('tab', { name: 'Bauteile' }).click(); }
+  ok(!(await r.getByRole('tab', { name: 'Planung' }).count()), 'Reiter rechts: ' + (await r.getByRole('tab').allInnerTexts()).join(' · '));
+  ok(/Gebäudemodell „Vorentwurf“/i.test(await r.innerText()) && /Aufbau/.test(await r.innerText()), 'Reiter „Bauteile“: die Bauteile des Gebäudemodells – ' + (await r.innerText()).replace(/\s+/g, ' ').slice(0, 160)); }
 // Bauteile: Preis von Hand
 await a.locator('.platz-links').getByText('Bauteile', { exact: true }).click();
 const zeile = M.locator('.kos-zeilen tbody tr[data-schluessel]').first(); await zeile.waitFor();

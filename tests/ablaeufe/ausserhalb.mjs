@@ -34,8 +34,8 @@ await pop.waitForTimeout(800);
 ok(await pop.locator('.schwebefenster.draussen').count() === 1 && await a.locator('.schwebefenster').count() === 0, '„Loslösen“: das Fenster steht als freies Fenster außerhalb, in der Seite nicht mehr');
 ok(await pop.evaluate(() => getComputedStyle(document.querySelector('.schwebefenster')).position) === 'static', 'draußen füllt es sein Fenster (Stil der Seite übernommen)');
 // bedienbar: ein Reiter im herausgezogenen Fenster (Klicks laufen über das Dokument der Oberfläche)
-const reiter = pop.getByRole('tab', { name: 'Planung' });
-if (await reiter.count()) { await reiter.click(); await pop.waitForTimeout(500); ok(await reiter.getAttribute('aria-selected') === 'true', 'draußen bedienbar: Reiter „Planung“ gewählt'); }
+const reiter = pop.getByRole('tab', { name: 'Gebäudemodell' });
+if (await reiter.count()) { await reiter.click(); await pop.waitForTimeout(500); ok(await reiter.getAttribute('aria-selected') === 'true', 'draußen bedienbar: Reiter „Gebäudemodell“ gewählt'); }
 // eine Auswahlliste im herausgezogenen Fenster klappt dort auf (nicht in der Seite)
 const knopf = pop.locator('.auswahlliste-knopf').first();
 if (await knopf.count()) { await knopf.click(); await pop.waitForTimeout(300); ok(await pop.locator('.auswahlliste-fenster').count() === 1 && await a.locator('.auswahlliste-fenster').count() === 0, 'Auswahlliste klappt im herausgezogenen Fenster auf'); await pop.keyboard.press('Escape'); }

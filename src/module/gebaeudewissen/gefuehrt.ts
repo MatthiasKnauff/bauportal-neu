@@ -8,6 +8,8 @@ export const GW = 'gw:';
 export const ABBRUCH = 'abbruch:';
 export const istGefuehrt = (kennung: unknown): boolean => { const k = String(kennung ?? ''); return k.startsWith(GW) || k.startsWith(RAUMBUCH) || k.startsWith(ABBRUCH); };
 
+/** Folgt etwas dem Gebäudemodell (LV vor dem Versand, Terminplan)? Leer (ab Werk): von selbst. */
+export const FOLGT_MODELL = [{ wert: 'selbst', titel: 'von selbst' }, { wert: 'knopf', titel: 'auf Knopfdruck' }];
 /** Herkunft der Felder, die der Generator aus den Angaben zum Gebäude schreibt. */
 export const GENERATOR = 'gebaeudewissen';
 type Marken = { herkunft?: Record<string, string>; beleg?: Record<string, string> };

@@ -526,9 +526,11 @@ async function senden(): Promise<void> {
   try {
     for (;;) {
       const offen = wartend.filter((w) => !gesendet.has(w.id));
-      // ein Vorgang (Befehle mit derselben Kennung hintereinander) geht ganz in eine Sendung
-      let n = Math.min(200, offen.length);
-      while (n < offen.length && n < 500 && offen[n]!.vorgang && offen[n]!.vorgang === offen[n - 1]!.vorgang) n++;
+      // ein Vorgang (Befehle mit derselben Kennung hintereinander) geht ganz in eine Sendung – passt er nicht mehr dazu, in die nächste
+      let n = Math.min(200, offen.length), anfang = n;
+      while (n < offen.length && offen[n]!.vorgang && offen[n]!.vorgang === offen[n - 1]!.vorgang) n++;
+      while (anfang > 0 && offen[anfang - 1]!.vorgang && offen[anfang - 1]!.vorgang === offen[n - 1]!.vorgang) anfang--;
+      if (n > 500 && anfang > 0) n = anfang;
       const paket = offen.slice(0, n);
       if (!paket.length) break;
       const r = await rufOhneUhr<{ ergebnis: { id: string; seq?: number; fehler?: string }[] }>('/api/befehle', { befehle: paket });

@@ -1144,7 +1144,7 @@ test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog au
   const daten = (codes: string[]) => ({ positionen: new Map(codes.map((c) => [c, pos(c)])), vorlagen, bestand: { wand: reich }, haeufigkeiten: HK, baustoffe: { vz: stoff('Vollziegel', 0.81), ...RECHENWERTE } });
   assert.equal(katalogAus(daten([BANK_SCHMAL]), zeit), null);
   const kat = katalogAus(daten([GERUEST, BANK_SCHMAL]), zeit)!;
-  assert.ok(kat.bestand.wand.einschalig && !kat.dach && kat.preis(GERUEST)!.jeTag === 24 / 0.2);
+  assert.ok(kat.bestand.wand.einschalig && !kat.dach && kat.preis(GERUEST)!.jeTag === 16 / 0.2);
   assert.ok(katalogAus(daten(positionsnummern(vorlagen)), zeit)!.dach); assert.equal(VORLAGE_WDVS, '335.01');
   assert.equal(katalogAus({ ...daten([GERUEST, BANK_SCHMAL]), baustoffe: {} }, zeit), null);
   assert.equal(katalogAus({ ...daten([GERUEST, BANK_SCHMAL]), haeufigkeiten: [] }, zeit), null, 'ohne den Katalog „Baualtersklassen“ wird nicht gerechnet');

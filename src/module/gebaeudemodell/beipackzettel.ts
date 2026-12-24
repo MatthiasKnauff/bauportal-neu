@@ -57,7 +57,7 @@ export const BEREICHE = [
 ];
 
 // Das Gebäude trägt auch Angaben zu Größe, Bauweise, Technik und Bestand (früher Antworten des Assistenten, der am 24.12.2026 weggefallen ist).
-// „Wissen“ rechnet aus Größe, Dach und Keller die Hülle (schaetzung.ts), der Planungsassistent des Bauzeitenplans liest die Maßnahme.
+// „Wissen“ rechnet aus Größe, Dach und Keller die Hülle (schaetzung.ts).
 export const gebaeude: ObjektModell = {
   ...basis, name: 'gebaeude', titel: 'Gebäude', titelMehrzahl: 'Gebäude', anzeigeFeld: 'name',
   felder: [

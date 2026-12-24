@@ -35,7 +35,7 @@ export function ausProjektenVorschlaege() {
         let g = i - 1; while (g >= 0 && Number(l[g]!.werte.ebene ?? 0) >= e) g--;
         const pr = sicht.projekt?.[String(v.werte.projekt)]?.werte;
         const x = m.get(k) ?? { name: String(v.werte.name).trim(), gewerk: String(v.werte.gewerk ?? ''), abschnitt: g >= 0 ? String(l[g]!.werte.name ?? '') : '', dauer: Number(v.werte.dauer ?? 0), projekte: new Set(), eigen: true };
-        if (String(v.werte.kennung ?? '').startsWith('assistent:')) x.eigen = false;
+        if (/^(assistent|modell):/.test(String(v.werte.kennung ?? ''))) x.eigen = false;
         x.projekte.add(projektTitel(pr));
         m.set(k, x);
       });
@@ -43,7 +43,7 @@ export function ausProjektenVorschlaege() {
     return [...m.values()].sort((a, b) => a.abschnitt.localeCompare(b.abschnitt, 'de') || a.name.localeCompare(b.name, 'de'));
 }
 
-/** Eigene Leistung (nicht vom Planungsassistenten) aus mindestens zwei Projekten. */
+/** Eigene Leistung (nicht vom Programm angelegt) aus mindestens zwei Projekten. */
 const mehrfach = (x: { projekte: Set<string>; eigen: boolean }) => x.eigen && x.projekte.size >= 2;
 
 /** Hinweis über dem Leistungskatalog (wie bisher gelernt): eigene Leistungen, die in mindestens zwei Projekten vorkommen. */
@@ -62,7 +62,7 @@ function Fenster() {
   const umschalten = (i: number) => { const s = new Set(gewaehlt()); if (s.has(i)) s.delete(i); else s.add(i); setGewaehlt(s); };
   const los = () => {
     const b: Vorlage[] = [...gewaehlt()].map((i) => vorschlaege()[i]!).map((x) => ({ objekt: 'leistungsvorlage', art: 'anlegen', objektId: neueKennung(),
-      werte: { name: x.name, gewerk: x.gewerk, abschnitt: x.abschnitt, dauer: x.dauer, bezug: 'bau', kennung: '' } }));
+      werte: { name: x.name, gewerk: x.gewerk, abschnitt: x.abschnitt, dauer: x.dauer, kennung: '' } }));
     if (b.length) ausfuehrenMehrere(b, `${b.length} ${b.length === 1 ? 'Leistung' : 'Leistungen'} aus Projekten in den Katalog`);
     zu();
   };

@@ -4,7 +4,7 @@
 // Alles läuft als ein Schritt (ein Rückgängig). Die Rechnung steckt in module/ava/modellplan.ts (aufteilung je Zeile).
 import { naechsteLaufnummer } from '../kern/modell';
 import { For, Show, createMemo, createSignal } from 'solid-js';
-import type { Vorlage, Zeile } from '../kern/befehl';
+import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
 import { MODELL, gliederungText } from '../module/ava/modellplan';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -79,9 +79,9 @@ export function aufteilenAnlegen(projekt: string): Aufteilen {
         return q.plan(lv).filter((z) => im.has(z.schluessel)).map((z) => z.herkunft.join(',') + '|' + (z.katalog ?? z.kurztext)); }));
       const gewaehlt = new Set(q.plan(x.lv).filter((z) => z.art === 'normal' && x.gruppen.has(z.aufteilung || 'ohne Zuordnung') && !fremd.has(z.herkunft.join(',') + '|' + (z.katalog ?? z.kurztext))).map((z) => z.schluessel));
       if (!gewaehlt.size && !x.neu) continue;
-      if (x.neu) befehle.push({ objekt: 'lv', art: 'anlegen', objektId: id, werte: x.lv.werte });
       const b = lvAbgleichBefehle(x.lv, q, gewaehlt);
-      befehle.push(...b.befehle); pos += b.abgleich.neu.filter((z) => z.art === 'normal').length; betroffen.push(id);
+      // das LV und seine Positionen in einem Vorgang: Der Server führt es dem Modell nach, sobald es da ist – ein halbes hielte er für unvollständig
+      befehle.push(...einVorgang([...(x.neu ? [{ objekt: 'lv', art: 'anlegen' as const, objektId: id, werte: x.lv.werte }] : []), ...b.befehle], neueKennung)); pos += b.abgleich.neu.filter((z) => z.art === 'normal').length; betroffen.push(id);
     }
     if (!befehle.length) { hinweis('Nichts Neues – alles Gewählte steht schon in den LVs.'); return []; }
     ausfuehrenMehrere(befehle, 'Gebäudemodell auf LVs aufteilen');

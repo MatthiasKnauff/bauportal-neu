@@ -15,11 +15,8 @@ import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Befehl } from '../kern/befehl';
 import { altplanLesen, type Altplan } from '../module/bauzeitenplan/austausch';
-import { assistent, katalogAus, type Angaben } from '../module/bauzeitenplan/assistent';
-import { planMitTeilen, type TeilArt } from '../module/bauzeitenplan/teile';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
 import { heuteIso } from '../kern/datum';
-import { jsonAus } from '../kern/werttext';
 
 export async function planLaden(db: Db, register: Modulregister, wer: Absender, version: string): Promise<{ plan: Plan; projekt: string; projektName: string; versionName: string; buero: string; projektdaten: Projektdaten; nummer: string }> {
   if (!KENNUNG.test(version)) throw new Ablehnung('Version fehlt');
@@ -44,9 +41,6 @@ export const plandaten = (l: Awaited<ReturnType<typeof planLaden>>): Plandaten =
 
 export const optionen = (o: unknown): Druckoptionen => ({ ...STANDARD, ...((o && typeof o === 'object' ? o : {}) as Partial<Druckoptionen>) });
 export const dateiname = (l: Awaited<ReturnType<typeof planLaden>>) => `Bauzeitenplan ${l.projektName} ${l.versionName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');
-
-/** Notizen je Abschnitt des Planungsassistenten bleiben beim Übernehmen erhalten (sie stehen nur am Kalender, nicht in den Angaben). */
-function alteNotizen(json: unknown): unknown { return jsonAus<{ notizen?: unknown }>(json, {}).notizen; }
 
 export function bauzeitenplanRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
   app.post('/api/bauzeitenplan/pdf', { preHandler: e.nurAngemeldet }, async (req, reply) => {
@@ -116,70 +110,4 @@ export function planEinlesenRouten(app: FastifyInstance, e: { db: Db; register: 
     });
     return merken(req.benutzer!.id, plan);
   });
-}
-
-/**
- * Planungsassistent: die Angaben (aus dem Gebäudemodell, im Dialog ergänzt) → Leistungen, Dauern, Abfolge → Übernahme
- * in die Version. Wiederholbar: Was der Assistent angelegt hat, passt sich an; was von Hand geändert wurde, bleibt.
- */
-export function planAssistentRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
-  app.post('/api/bauzeitenplan/assistent', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau> => {
-    const b = (req.body ?? {}) as { version?: string; angaben?: Angaben };
-    if (!KENNUNG.test(b.version ?? '') || !b.angaben || typeof b.angaben !== 'object') throw new Ablehnung('Version und Angaben fehlen');
-    const a = angabenPruefen(b.angaben);
-    const plan = await alsBenutzer(e.db, req.benutzer!, async (c) => {
-      const v = await versionZumSchreiben(c, b.version!);
-      const vorlagen = (await c.query('select * from o_leistungsvorlage where not geloescht')).rows.map((z) => ({ werte: werteAus(e.register.modell('leistungsvorlage')!, z) }));
-      const regeln = (await c.query('select * from o_planregel where not geloescht')).rows.map((z) => ({ werte: werteAus(e.register.modell('planregel')!, z) }));
-      if (!vorlagen.length || !regeln.length) throw new Ablehnung('Der Assistent braucht die Kataloge „Leistungen für den Bauzeitenplan“ und „Regeln des Planungsassistenten“ – bitte unter Verwaltung → Updates einspielen');
-      const kat = katalogAus(vorlagen, regeln), as = assistent(kat, a), p = planMitTeilen(kat, a);
-      if (!as || !p) throw new Ablehnung('Diese Gebäudeart kennt der Katalog nicht');
-      // Firma aus den Beteiligten des Projekts, wenn deren Aufgabe zum Gewerk passt
-      const firmen = (await c.query('select pk.kontakt, pk.aufgabe, k.name from o_projekt_kontakt pk join o_kontakt k on k.id = pk.kontakt where pk.projekt = $1 and not pk.geloescht and not k.geloescht', [v.projekt])).rows as { kontakt: string; aufgabe: string; name: string }[];
-      const firma = (gw: string) => (gw ? firmen.find((f) => f.aufgabe && (f.aufgabe.toLowerCase() === gw.toLowerCase() || f.aufgabe.toLowerCase().includes(gw.toLowerCase()))) : undefined);
-      const zp = (await c.query('select * from o_zeitplan where version = $1 and not geloescht order by id limit 1', [b.version])).rows[0];
-      const alt: Altplan = {
-        name: as.bauart.n, zeitplan: { anfang: zp?.anfang ? String(zp.anfang).slice(0, 10) : heuteIso(), arbeitswoche: String(zp?.arbeitswoche ?? '5'), bundesland: String(zp?.bundesland ?? '') },
-        frei: [], bt: null, hinweise: [],
-        vorgaenge: p.zeilen.map((z) => { const f = firma(String(z.werte.gewerk ?? '')); return { kennung: z.kennung, werte: { ...z.werte, ...(f ? { firma: f.kontakt, unternehmer: f.name } : {}) } }; }),
-        links: p.links,
-      };
-      const r = await planUebernehmen(c, e.register, { projekt: v.projekt, version: b.version! }, alt, 'assistent:');
-      // die Angaben bleiben am Kalender der Version – der Assistent öffnet beim nächsten Mal mit ihnen
-      const merk = JSON.stringify({ geb: a.geb, mass: a.mass, ber: a.ber, denkmal: a.denkmal, flaeche: a.flaeche, einheiten: a.einheiten, geschosse: a.geschosse, dg: a.dg, takt: a.takt, wahl: a.wahl, auswahl: a.auswahl, dauern: a.dauern, faktor: a.faktor, eigene: a.eigene, reihenfolge: a.reihenfolge, geschossweise: a.geschossweise, planung: a.planung, zusammenfassen: a.zusammenfassen, notizen: alteNotizen(zp?.assistent) });
-      const zpBefehl = r.liste.find((x) => x.objekt === 'zeitplan');
-      if (zpBefehl?.werte) zpBefehl.werte.assistent = merk;
-      else if (zp && zp.assistent !== merk) r.liste.unshift({ id: randomUUID(), objekt: 'zeitplan', art: 'aendern', objektId: zp.id, werte: { assistent: merk } });
-      return { ...r, hinweise: [
-        (a.teile?.length ?? 0) > 1 ? `Bauart: ${as.bauart.n} · ${a.teile!.length} Gebäudeteile (${a.teile!.map((t) => t.n).join(', ')}) mit je eigenem Ablauf, dazu „Gemeinsames“. Die Dauern sind Richtwerte aus Mengen und Fläche – im Plan änderbar.`
-          : `Bauart: ${as.bauart.n} · ${as.auswahl().size} Leistungen${as.einheiten > 1 ? ` in ${as.einheiten} Einheiten (${a.takt === 'versetzt' ? 'im Takt' : 'parallel'})` : ''}. Die Dauern sind Richtwerte aus Mengen und Fläche – im Plan änderbar.`,
-        ...(firmen.length ? [] : ['Firmen kommen aus den Beteiligten des Projekts (Aufgabe = Gewerk) – noch ist niemand beteiligt.']),
-        ...r.hinweise.filter((h) => !h.startsWith('Alles Übernommene')),
-        'Was der Assistent anlegt, trägt die Marke „übernommen“. Erneut aufrufen passt den Plan an; von Hand Geändertes bleibt.',
-      ] };
-    });
-    return merken(req.benutzer!.id, plan);
-  });
-}
-
-const TEIL_ARTEN: TeilArt[] = ['haupt', 'bestand', 'anbau', 'aufstock', 'neu'];
-/** Angaben aus dem Browser: nur bekannte Felder, Zahlen als Zahlen; Gebäudeteile je mit ihren eigenen Angaben (höchstens 12). */
-function angabenPruefen(x: Angaben, tiefe = 0): Angaben {
-  const liste = (v: unknown) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === 'string' && s.length < 60).slice(0, 400) : []);
-  const zahl = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0);
-  const obj = <T,>(v: unknown, f: (w: unknown) => T): Record<string, T> => (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v as Record<string, unknown>).slice(0, 400).map(([k, w]) => [k.slice(0, 60), f(w)])) : {});
-  return {
-    geb: String(x.geb ?? 'ef').slice(0, 10), mass: liste(x.mass), ber: liste(x.ber), denkmal: x.denkmal === true,
-    flaeche: zahl(x.flaeche), einheiten: Math.min(200, zahl(x.einheiten)), geschosse: Math.min(60, zahl(x.geschosse)), dg: String(x.dg ?? '').slice(0, 10), takt: x.takt === 'parallel' ? 'parallel' : 'versetzt',
-    wahl: obj(x.wahl, (w) => String(w).slice(0, 20)), mengen: obj(x.mengen, zahl) as Angaben['mengen'],
-    ...(Array.isArray(x.auswahl) ? { auswahl: liste(x.auswahl) } : {}), ...(x.dauern ? { dauern: obj(x.dauern, zahl) } : {}),
-    ...(Array.isArray(x.reihenfolge) ? { reihenfolge: liste(x.reihenfolge) } : {}),
-    ...(zahl(x.faktor) > 0 ? { faktor: Math.min(5, Math.max(0.2, zahl(x.faktor))) } : {}),
-    ...(Array.isArray(x.eigene) ? { eigene: x.eigene.slice(0, 100).filter((e) => e && typeof e === 'object' && typeof e.id === 'string' && e.id.startsWith('eigen:') && typeof e.n === 'string' && e.n.trim())
-      .map((e) => ({ id: e.id.slice(0, 60), n: e.n.trim().slice(0, 120), ph: String(e.ph ?? '').slice(0, 60), d: Math.min(999, Math.max(1, Math.round(zahl(e.d)) || 1)), gw: String(e.gw ?? '').slice(0, 60) })) } : {}),
-    ...(zahl(x.abGeschoss) > 0 ? { abGeschoss: Math.min(30, Math.round(zahl(x.abGeschoss))) } : {}),
-    ...(x.geschossweise === true ? { geschossweise: true } : {}), ...(x.planung === false ? { planung: false } : {}), ...(x.zusammenfassen === false ? { zusammenfassen: false } : {}),
-    ...(!tiefe && Array.isArray(x.teile) ? { teile: x.teile.slice(0, 12).filter((t) => t && typeof t === 'object' && typeof t.k === 'string' && t.angaben && typeof t.angaben === 'object')
-      .map((t) => { const { takt: _t, teile: _x, ...an } = angabenPruefen({ ...(t.angaben as Angaben) }, 1); return { k: t.k.slice(0, 60), n: String(t.n ?? '').slice(0, 120), art: TEIL_ARTEN.includes(t.art) ? t.art : 'neu', angaben: an }; }) } : {}),
-  };
 }

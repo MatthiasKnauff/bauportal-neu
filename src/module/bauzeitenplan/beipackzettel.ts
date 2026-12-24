@@ -5,6 +5,7 @@ import type { ObjektModell } from '../../kern/modell';
 import { ALLE, OHNE_GAST } from '../../kern/rechte';
 import { BUNDESLAENDER } from './kalender';
 import { ARTEN } from './rechnung';
+import { FOLGT_MODELL } from '../gebaeudewissen/gefuehrt';
 
 const rechte = { lesen: ALLE, schreiben: ['bueroleitung', 'bauleitung'], loeschen: ['bueroleitung', 'bauleitung'] };
 const basis = { projektFeld: 'projekt', versionsBereich: 'bauzeitenplan', rechte };
@@ -16,6 +17,7 @@ const zusammenhang = [
 /** Angaben zum Plan einer Version: Projektanfang und Kalender. Je Version genau einer (legt die Oberfläche an). */
 export const zeitplan: ObjektModell = {
   ...basis, name: 'zeitplan', titel: 'Kalender', titelMehrzahl: 'Kalender', anzeigeFeld: 'anfang',
+  erben: { praefix: 'lv_', ebenen: [{ objekt: 'projekt', ueber: 'projekt', titel: 'vom Projekt' }, { objekt: 'buero', titel: 'vom Büro' }] },   // nur, ob er dem Gebäudemodell folgt – dieselbe Vorgabe wie fürs LV
   felder: [
     ...zusammenhang,
     { name: 'anfang', titel: 'Projektanfang', art: 'datum', pflicht: true, inListe: true, gruppe: 'Plan' },
@@ -23,7 +25,10 @@ export const zeitplan: ObjektModell = {
       optionen: [{ wert: '5', titel: '5 Tage (Mo–Fr)' }, { wert: '6', titel: '6 Tage (Mo–Sa)' }, { wert: '7', titel: '7 Tage' }] },
     { name: 'bundesland', titel: 'Feiertage', art: 'auswahl', inListe: true, gruppe: 'Arbeitszeit', optionen: [{ wert: '', titel: 'wie die Baustelle' }, ...BUNDESLAENDER] },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
-    { name: 'assistent', titel: 'Angaben des Planungsassistenten', art: 'langtext', verborgen: true },
+    // Terminplan aus dem Gebäudemodell (24.12.2026, planfolgen.ts): folgt er von selbst, was aus dem Leistungskatalog dazukommt, was entfallen ist, bis es jemand gesehen hat
+    { name: 'folgt_modell', titel: 'Folgt dem Gebäudemodell', art: 'auswahl', optionen: FOLGT_MODELL, erbt: true, verborgen: true },
+    { name: 'dazu', titel: 'Aus dem Leistungskatalog dazu', art: 'langtext', verborgen: true },
+    { name: 'modell_entfallen', titel: 'Mit dem Gebäudemodell entfallen', art: 'langtext', verborgen: true },
     { name: 'gewerkfarben', titel: 'Farben der Gewerke', art: 'langtext', verborgen: true },   // {Gewerk: Farbe} – „Gewerke & Farben“
   ],
 };
@@ -46,6 +51,10 @@ export const vorgang: ObjektModell = {
     ...zusammenhang,
     { name: 'name', titel: 'Leistung', art: 'text', pflicht: true, vorschlagen: true, inListe: true, breite: 280, gruppe: 'Leistung' },
     { name: 'dauer', titel: 'Dauer in Arbeitstagen', art: 'zahl', inListe: true, breite: 90, gruppe: 'Termine' },
+    // aus dem Gebäudemodell: Stunden der Positionen; Dauer = Stunden ÷ (Leute × 8), angefangene Tage zählen ganz (24.12.2026)
+    // zu sehen als Spalten im Balkenplan und an der Leistung unter „Woher die Dauer kommt“ – dort rechnen andere Leute die Dauer gleich mit
+    { name: 'stunden', titel: 'Stunden', art: 'zahl', verborgen: true },
+    { name: 'leute', titel: 'Leute', art: 'zahl', verborgen: true },
     { name: 'anfang_nicht_vor', titel: 'Anfang nicht früher als', art: 'datum', gruppe: 'Termine' },
     { name: 'unterbrechung', titel: 'Abschnitte (z. B. 3+(2)+4: 3 Tage, 2 Tage Pause, 4 Tage)', art: 'text', gruppe: 'Termine' },
     { name: 'fortschritt', titel: '% abgeschlossen', art: 'zahl', inListe: true, breite: 80, gruppe: 'Termine' },
@@ -65,7 +74,9 @@ export const vorgang: ObjektModell = {
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'ebene', titel: 'Gliederungsebene', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (Übernahme, Assistent)', art: 'text', verborgen: true },
-    { name: 'vorschlag', titel: 'Dauer laut Planungsassistent', art: 'zahl', verborgen: true },   // für das Lernen des Leistungskatalogs (lernen.ts)
+    { name: 'aus_modell', titel: 'Woher die Stunden kommen', art: 'langtext', verborgen: true },
+    { name: 'modell_vorher', titel: 'Vor der Änderung am Gebäudemodell', art: 'langtext', verborgen: true },
+    { name: 'vorschlag', titel: 'Richtdauer laut Katalog', art: 'zahl', verborgen: true },   // für das Lernen des Leistungskatalogs (lernen.ts)
     { name: 'master', titel: 'Master (hat Kopien)', art: 'ja_nein', verborgen: true },
     { name: 'kopie_von', titel: 'Kopie von (Gegenstück im Master)', art: 'text', verborgen: true },
   ],
@@ -81,11 +92,12 @@ export const verknuepfung: ObjektModell = {
     { name: 'abstand', titel: 'Zeitabstand in Arbeitstagen', art: 'zahl', inListe: true, gruppe: 'Verknüpfung' },
     { name: 'von_abschnitt', titel: 'ab Abschnitt des Vorgängers', art: 'zahl', verborgen: true },
     { name: 'nach_abschnitt', titel: 'zum Abschnitt des Nachfolgers', art: 'zahl', verborgen: true },
+    { name: 'grund', titel: 'Warum', art: 'text', verborgen: true },
     { name: 'kennung', titel: 'Kennung', art: 'text', verborgen: true },
   ],
 };
 
-// Leistungskatalog des Planungsassistenten: über den Katalog-Kanal, vom Büro ergänzbar (eigene Leistungen, eigene Dauern).
+// Leistungskatalog: über den Katalog-Kanal, vom Büro ergänzbar. Der Terminplan nimmt von ihm Gewerk, Bauphase und Reihenfolge – und was nicht im Gebäudemodell steht (Trocknung, Abnahmen), mit seiner Dauer.
 const katalogRechte = { lesen: ALLE, schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
 export const leistungsvorlage: ObjektModell = {
   name: 'leistungsvorlage', titel: 'Leistung im Katalog', titelMehrzahl: 'Leistungskatalog', anzeigeFeld: 'name', rechte: katalogRechte,
@@ -94,46 +106,19 @@ export const leistungsvorlage: ObjektModell = {
     { name: 'abschnitt', titel: 'Abschnitt', art: 'text', inListe: true, breite: 200, gruppe: 'Leistung' },
     { name: 'gewerk', titel: 'Gewerk', art: 'text', inListe: true, breite: 150, gruppe: 'Leistung' },
     { name: 'din', titel: 'VOB/C (ATV DIN)', art: 'text', inListe: true, breite: 110, gruppe: 'Leistung' },
-    { name: 'bezug', titel: 'Bezug', art: 'auswahl', inListe: true, breite: 130, gruppe: 'Leistung', optionen: [{ wert: 'bau', titel: 'je Gebäude' }, { wert: 'we', titel: 'je Einheit' }] },
     { name: 'dauer', titel: 'Richtdauer in Arbeitstagen', art: 'zahl', inListe: true, breite: 100, gruppe: 'Dauer' },
-    { name: 'fest', titel: 'Dauer nicht hochrechnen', art: 'ja_nein', gruppe: 'Dauer' },
     { name: 'meilenstein', titel: 'Meilenstein', art: 'ja_nein', gruppe: 'Dauer' },
     { name: 'nicht_lernen', titel: 'Aus den Plänen keine Dauer mehr vorschlagen', art: 'ja_nein', gruppe: 'Dauer' },
-    { name: 'bezugsgroesse', spalte: true, titel: 'Menge aus', art: 'auswahl', gruppe: 'Dauer', optionen: [{ wert: '', titel: '–' }, { wert: 'wf', titel: 'Wohnfläche' }, { wert: 'bgf', titel: 'Brutto-Grundfläche' }, { wert: 'gr', titel: 'Grundfläche' }, { wert: 'fas', titel: 'Fassadenfläche' }, { wert: 'dach', titel: 'Dachfläche' }, { wert: 'wand', titel: 'Wandfläche innen' }, { wert: 'u', titel: 'Umfang' }, { wert: 'g', titel: 'Geschosse' }] },
-    { name: 'leistungswert', spalte: true, titel: 'Leistung je Kolonne und Tag', art: 'zahl', gruppe: 'Dauer' },
-    { name: 'kolonnen', titel: 'höchstens Kolonnen', art: 'zahl', gruppe: 'Dauer' },
-    { name: 'wartezeit', titel: 'Wartezeit (läuft in allen Einheiten zugleich)', art: 'ja_nein', gruppe: 'Dauer' },
+    { name: 'wartezeit', titel: 'Wartezeit (Trocknung)', art: 'ja_nein', gruppe: 'Dauer' },
     { name: 'vorgaenger', titel: 'folgt auf (Kennungen, z. B. „mauer dach:aa:2“)', art: 'text', gruppe: 'Ablauf' },
     { name: 'gelernt_aus', titel: 'Pläne, aus denen die Richtdauer schon übernommen ist', art: 'text', verborgen: true },
     { name: 'nicht_lernen_vor', titel: 'nicht mehr als Vorgänger vorschlagen (Kennungen)', art: 'text', verborgen: true },
     { name: 'ohne_bruecke', titel: 'nicht überbrücken, wenn nicht gewählt', art: 'ja_nein', gruppe: 'Ablauf' },
-    { name: 'voraussetzung', titel: 'setzt voraus (Kennung)', art: 'text', gruppe: 'Ablauf' },
     { name: 'info', titel: 'Hinweis', art: 'langtext', gruppe: 'Hinweis' },
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung', art: 'text', gruppe: 'Aus dem Katalog' },
   ],
 };
-/** Regeln des Assistenten: Abschnitte, Gebäudetypen, Bauweisen, Gebäudearten und Maßnahmen – Daten, kein Programm. */
-// Eigene Vorlagen des Planungsassistenten (wie bisher „Vorlage speichern … / Vorlage laden ▾“): Bauweise, Auswahl, Dauern und Faktor –
-// für alle Projekte des Büros; Größe und Baubeginn bleiben beim Laden die des Projekts.
-export const planvorlage: ObjektModell = {
-  name: 'planvorlage', titel: 'Vorlage des Planungsassistenten', titelMehrzahl: 'Vorlagen des Planungsassistenten', anzeigeFeld: 'name', rechte,
-  felder: [
-    { name: 'name', titel: 'Name der Vorlage', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Vorlage' },
-    { name: 'daten', titel: 'Angaben', art: 'langtext', verborgen: true },
-  ],
-};
-export const planregel: ObjektModell = {
-  name: 'planregel', titel: 'Regel des Planungsassistenten', titelMehrzahl: 'Regeln des Planungsassistenten', anzeigeFeld: 'name', rechte: katalogRechte,
-  felder: [
-    { name: 'art', titel: 'Art', art: 'text', inListe: true, breite: 140, gruppe: 'Regel' },
-    { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Regel' },
-    { name: 'daten', titel: 'Daten', art: 'langtext', gruppe: 'Regel' },
-    { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
-    { name: 'kennung', titel: 'Kennung', art: 'text', gruppe: 'Aus dem Katalog' },
-  ],
-};
-
 /** Festgehaltenes Soll eines Plans (wie im bisherigen Bauzeitenplan): der Stand der Termine an einem Tag, blass unter dem
  *  laufenden Plan (Ist). Je Version gilt höchstens eines; ein neues ersetzt es (das alte bleibt, nicht mehr gültig).
  *  Festhalten und Zurücknehmen darf jede Rolle außer Gästen – in den Rechten der Rolle einschränkbar. Nicht Teil des
@@ -161,7 +146,7 @@ export const bauzeitenplan: Beipackzettel = {
   version: '0.2.0',
   beschreibung: 'Balkenplan eines Projekts: Leistungen mit Dauer in Arbeitstagen, Verknüpfungen, Gruppen, Unterbrechungen, Arbeitskalender mit Feiertagen, kritischer Weg – in benannten Versionen.',
   braucht: ['projekte', 'kataloge', 'adressen'],
-  objekte: [zeitplan, freierTag, vorgang, verknuepfung, soll, leistungsvorlage, planregel, planvorlage],
+  objekte: [zeitplan, freierTag, vorgang, verknuepfung, soll, leistungsvorlage],
   ansichten: [
     { id: 'plan', titel: 'Balkenplan', abschnitt: 'Terminplan', zeichen: 'plan', objekt: 'vorgang', brauchtProjekt: true, hilfe: `Links die Leistungen, rechts die Balken. Anfang und Ende rechnet das Bauportal aus Projektanfang, Arbeitswoche, Feiertagen und den Vorgängern.
 
@@ -171,7 +156,9 @@ Einfg fügt unter der Markierung ein, ebenso „Leistung“ in der Menüleiste; 
 
 Mit der Maus: Balken ziehen verschiebt, rechte Kante ziehen ändert die Dauer, den Punkt am Balkenende auf eine andere Leistung ziehen verknüpft. Rechtsklick auf einen Balken: unterbrechen, Anfang wieder automatisch; auf einen Pfeil: Art ändern, löschen. Strg+Mausrad zoomt.
 
-„✦ Assistent“ macht einen Plan aus dem Gebäudemodell; „Drucken / PDF“ bis A0; „Export / Import“ für Excel, MS Project und Sicherungen.` },
+„Gebäudemodell“ macht den Plan aus dem Gebäudemodell: je Arbeit eines Gewerks ein Balken, die Dauer aus den Stunden der Positionen (zwei Leute, acht Stunden am Tag – änderbar). Ändert sich das Modell, folgt der Plan; was du selbst setzt, bleibt.
+
+ „Drucken / PDF“ bis A0; „Export / Import“ für Excel, MS Project und Sicherungen.` },
     { id: 'ablauf', titel: 'Ablauf der Teile', abschnitt: 'Terminplan', zeichen: 'ablauf', objekt: 'vorgang', brauchtProjekt: true, hilfe: 'Je Gebäudeteil eine Kiste mit Zeitraum und Leistungen; Pfeile zeigen, welcher Teil auf welchen folgt. Vom Punkt rechts an einer Kiste auf eine andere ziehen verknüpft sie (Ende → Anfang), Rechtsklick auf einen Pfeil löst ihn. Klick auf eine Kiste zeigt ihre erste Leistung.' },
     { id: 'beteiligte', titel: 'Gewerke & Firmen', abschnitt: 'Beteiligte', zeichen: 'personen', objekt: 'projekt_kontakt', brauchtProjekt: true },
     { id: 'leistungen', titel: 'Leistungskatalog', abschnitt: 'Vorlagen', zeichen: 'katalog', objekt: 'leistungsvorlage', baum: ['abschnitt'] },
@@ -181,6 +168,6 @@ Mit der Maus: Balken ziehen verschiebt, rechte Kante ziehen ändert die Dauer, d
     { id: 'projektinfo', titel: 'Projektinformationen', abschnitt: 'Projekt', zeichen: 'info', brauchtProjekt: true, fenster: true },
     { id: 'frei', titel: 'Arbeitszeit & Feiertage', abschnitt: 'Projekt', zeichen: 'arbeitszeit', brauchtProjekt: true, fenster: true },
   ],
-  kataloge: [{ id: 'leistungen', titel: 'Leistungen für den Bauzeitenplan', objekt: 'leistungsvorlage' }, { id: 'planregeln', titel: 'Regeln des Planungsassistenten', objekt: 'planregel' }],
+  kataloge: [{ id: 'leistungen', titel: 'Leistungen für den Bauzeitenplan', objekt: 'leistungsvorlage' }],
   versionen: [{ bereich: 'bauzeitenplan', titel: 'Bauzeitenplan', wege: ['kopie', 'leer', 'projekt'] }],
 };

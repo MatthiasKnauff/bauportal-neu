@@ -37,7 +37,7 @@ export const tabelle = (objekt: string) => `"o_${objekt}"`;
 /** Objekte, die es nicht mehr gibt: Ihre Tabellen gehen bei der Umstellung der Datenbank, und ein Projektpaket von früher wird ohne sie
  *  eingespielt. Umstellung 22.12.2026 (Gebäudemodell nach dem Konzept): Die eigenen Wissens-Elemente sind in den Bausteinen des
  *  Gebäudemodells aufgegangen – Angaben mit Beleg hängen jetzt an Gebäude, Geschoss, Wohnung, Raum, Bauteil, Aufbau und Schicht. */
-export const ENTFALLENE_OBJEKTE = ['wissen_element', 'wissen_beziehung', 'wissen_aussage', 'wissen_massnahme'];
+export const ENTFALLENE_OBJEKTE = ['wissen_element', 'wissen_beziehung', 'wissen_aussage', 'wissen_massnahme', 'planregel', 'planvorlage'];
 export const spalte = (feld: string) => `"${feld}"`;
 
 function spaltentyp(f: Feld): string {
@@ -462,6 +462,12 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         alter table o_kostenansatz drop column menge;
         update o_kostenansatz set _stand = _stand - 'menge' where _stand ? 'menge';
       end if; end $u$`);
+    // Der Planungsassistent auf den Antwortfeldern ist weg (24.12.2026): der Terminplan entsteht aus dem Gebäudemodell. Mit ihm gehen seine Angaben am Kalender und am Leistungskatalog
+    await c.query(`alter table if exists o_zeitplan drop column if exists assistent;
+      alter table if exists o_leistungsvorlage drop column if exists bezug, drop column if exists fest, drop column if exists bezugsgroesse, drop column if exists leistungswert, drop column if exists kolonnen, drop column if exists voraussetzung;
+      do $$ begin if to_regclass('o_leistungsvorlage') is not null then
+        update o_leistungsvorlage set _stand = _stand - array['bezug', 'fest', 'bezugsgroesse', 'leistungswert', 'kolonnen', 'voraussetzung'] where _stand ?| array['bezug', 'fest', 'bezugsgroesse', 'leistungswert', 'kolonnen', 'voraussetzung'];
+        update o_zeitplan set _stand = _stand - 'assistent' where _stand ? 'assistent'; end if; end $$`);
     // Objekte, die es nicht mehr gibt (ENTFALLENE_OBJEKTE): Ihre Tabellen gehen und mit ihnen ihre Einträge im Protokoll – niemand könnte sie mehr lesen
     await c.query(`drop table if exists ${ENTFALLENE_OBJEKTE.map(tabelle).join(', ')}`);
     await c.query('delete from kern_befehl where objekt = any($1)', [ENTFALLENE_OBJEKTE]);

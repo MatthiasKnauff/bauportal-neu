@@ -2,7 +2,7 @@
 // geändert?“, „Gesehen“), oder, wenn es nicht von selbst folgt oder schon versandt ist, worin das Modell abweicht, mit dem Knopf zum Übernehmen bzw. als Ergänzung.
 // An der Position: woher sie kommt, wo man sie ändert, und „Dein Text und das Modell“, wo im LV etwas Eigenes steht.
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import { einVorgang, type Zeile } from '../kern/befehl';
 import { alsFreie, eigenerStimmt, entfallenLesen, folgtVonSelbst, gesehen, lvFolgen, modellNehmen, sagtLesen, vorherLesen, type Folge, type LvStand, type Sagt } from '../module/ava/lvfolgen';
 import { quelleVon, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL } from '../module/ava/modellplan';
@@ -68,7 +68,7 @@ export function LvFolgeBand(p: { lv: Zeile }): JSX.Element {
   const kommt = createMemo(() => (folge() ? anstehend(folge()!) : [])), schreiben = () => darf('lv_position', 'schreiben');
   const eigene = createMemo(() => positionen().filter((x) => x.werte.modell_sagt).length);
   const uebernehmen = () => { const f = folge(); if (!f) return; const ergaenzung = lvVersandt(p.lv), was = inWorten(kommt());   // vorher gezählt: danach weicht nichts mehr ab
-    ausfuehrenMehrere(f.befehle({ neueKennung, jetzt: new Date().toISOString(), ergaenzung }), ergaenzung ? 'Ergänzung aus dem Gebäudemodell' : 'LV dem Gebäudemodell nachziehen'); setOffen(null);
+    ausfuehrenMehrere(einVorgang(f.befehle({ neueKennung, jetzt: new Date().toISOString(), ergaenzung }), neueKennung), ergaenzung ? 'Ergänzung aus dem Gebäudemodell' : 'LV dem Gebäudemodell nachziehen'); setOffen(null);
     hinweis(ergaenzung ? `LV ${lvName(p.lv)}: ${was} – als Ergänzung gekennzeichnet. Die Bieter:innen erfahren es über eine Nachfrage (Versand).` : `LV ${lvName(p.lv)}: ${was}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
   const alleGesehen = () => { ausfuehrenMehrere(gesehen(positionen(), p.lv), 'Änderungen aus dem Gebäudemodell gesehen'); setOffen(null); };
   return <>

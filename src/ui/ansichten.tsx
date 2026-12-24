@@ -78,7 +78,7 @@ import { BauzeitenplanHandy } from './planhandy';
 import { ifcEinlesen } from './uebernahme';
 import { wohnflaechenEinlesen } from './wohnflaechen';
 import { druckOeffnen, layoutNeuOeffnen, layoutOeffnen } from './druck';
-import { Planung, planungsReiter, setPlanungsReiter } from './planung';
+import { PLAN_REITER, PlanAusModell, PlanFolgeBand, VorgangAusModell, planReiter, setPlanReiter } from './planmodell';
 import { LayoutBearbeiten } from './layouteditor';
 import { handy, nurAnsehen } from './unterbau/geraet';
 import { ansehen } from './baukasten/ansehen';
@@ -526,9 +526,6 @@ const ANPASSUNG: Record<string, Anpassung> = {
       ...(o === 'raum' ? [{ titel: 'Raumbuch: Vorschläge', zeichen: 'assistent', gruppe: 'Planen', tun: () => void raumbuchVorschlaege(String(z.projekt), String(z.version)) },
         { titel: 'Wohnflächen einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => wohnflaechenEinlesen(String(z.projekt), String(z.version)) }] : [])] : []),
 ],
-    // derselbe Reiter „Planung“ wie im Bauzeitenplan (statt eigener Schritte): die Angaben zum Gebäude dieser Version, mit dem gültigen Bauzeitenplan auch Leistungen und Baubeginn
-    detailsReiter: (m) => ({ reiter: [{ titel: 'Planung', inhalt: () => <Planung projekt={String(m.fest().projekt ?? '')} gebaeudeVersion={String(m.fest().version ?? '')}
-      version={lebende('version').find((v) => v.werte.projekt === m.fest().projekt && v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig)?.id} /> }], wahl: planungsReiter, onWahl: setPlanungsReiter }),
     // mehrere wählen und gemeinsam ändern (ein Feld für alle setzen), Excel der Auswahl
     // die Gebäudekarte: Plan einlesen, Kostenrahmen und weitere Gebäudeteile
     ...(o === 'gebaeude' ? {
@@ -655,7 +652,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     rechenSpalten: [{ feld: { name: 'projekte', titel: 'Projekte', art: 'text', inListe: true, breite: 160 },
       wert: (z) => (beteiligungen().get(z.id) ?? []).map((x) => String(x.projekt.werte.nummer || x.projekt.werte.name || '')).join(', ') || null }],
   },
-  vorgang: { mitte: (m) => <Balkenplan {...m} />, kartenEinschub: { Termine: (z) => <Abhaengigkeiten vorgang={z} /> },
+  vorgang: { mitte: (m) => <Balkenplan {...m} />, kartenOben: (z) => <VorgangAusModell vorgang={z} />, kartenEinschub: { Termine: (z) => <Abhaengigkeiten vorgang={z} /> },
     // Doppelklick: „Leistungsinformationen“ wie bisher (bisher 640 × 520 bei kleineren Feldern – hier 720 × 640, Reiter Allgemein · Vorgänger · Abschnitte · Notizen)
     fensterGroesse: { breite: 720, hoehe: 640 }, fensterReiter: (z) => leistungReiter(z) },
   leistungsvorlage: { kartenEinschub: { dauer: (z) => <DauerGelernt vorlage={z} />, vorgaenger: (z) => <VorgaengerGelernt vorlage={z} /> } },   // gelernte Dauer gleich unter der Richtdauer
@@ -773,8 +770,9 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
     ...(darf('leistungsvorlage', 'schreiben') ? [{ titel: 'Import', zeichen: 'datei_hoch', gruppe: 'Datei', rechts: true, tun: () => tabelleEinlesen({ modell: modell('leistungsvorlage'),
       felder: modell('leistungsvorlage').felder.filter((f) => !f.verborgen && f.name !== 'kennung'), fest: { kennung: '' }, vorschau: ['name', 'abschnitt', 'gewerk', 'dauer'] }) }] : []),
   ] },
-  // wie bisher: rechts neben „Details“ der Reiter „Planung“ mit dem Planungsassistenten
-  'bauzeitenplan.plan': { detailsReiter: (m) => ({ reiter: [{ titel: 'Planung', inhalt: () => <Planung projekt={String(m.fest().projekt ?? '')} version={String(m.fest().version ?? '')} /> }], wahl: planungsReiter, onWahl: setPlanungsReiter }),
+  // rechts neben „Details“ der Reiter „Gebäudemodell“ (Terminplan daraus erzeugen, folgen, dazunehmen), über dem Plan das Band, was dem Modell gefolgt ist
+  'bauzeitenplan.plan': { oben: (z) => <Show when={z.projekt && z.version}><PlanFolgeBand projekt={String(z.projekt)} version={String(z.version)} /></Show>,
+    detailsReiter: (m) => ({ reiter: [{ titel: PLAN_REITER, inhalt: () => <PlanAusModell projekt={String(m.fest().projekt ?? '')} version={String(m.fest().version ?? '')} /> }], wahl: planReiter, onWahl: setPlanReiter }),
     detailsHinweis: 'Im Plan eine Leistung anklicken – hier stehen dann Bezeichnung, Gewerk, Firma, Termine, Fortschritt und Abhängigkeiten, direkt änderbar.' },
   'bauzeitenplan.ablauf': { mitte: (m) => <PlanAblauf {...m} />, ohneNeu: true, detailsHinweis: 'Eine Kiste anklicken – hier steht dann ihre erste Leistung.' },
   // oben kein Suchfeld: es suchte in den Projektbeteiligten, die Tabelle zeigt Gewerke – gefiltert wird wie immer in der Filterzeile der Tabelle

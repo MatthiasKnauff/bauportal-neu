@@ -53,9 +53,10 @@ import { uebernahmeRouten } from './uebernahme';
 import { druckRouten } from './druck';
 import { LISTEN_NACHLAUF } from './fensterliste';
 import { LV_NACHLAUF } from './lvfolgen';
+import { PLAN_NACHLAUF } from './planfolgen';
 import { nachlaufEinrichten } from './nachlauf';
 import { modelleNachrechnen } from './nachrechnen';
-import { planAssistentRouten, bauzeitenplanRouten, planEinlesenRouten } from './bauzeitenplan';
+import { bauzeitenplanRouten, planEinlesenRouten } from './bauzeitenplan';
 import { kiRouten } from './ki';
 import { updateRouten } from './updates';
 import { sicherungRouten } from './sicherung';
@@ -186,7 +187,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     nachlauf.anstossen();
   });
   // hat sich am Gebäudemodell etwas geändert, ziehen die LVs nach (lvfolgen.ts)
-  const nachlauf = nachlaufEinrichten({ db, register, nachBefehlen: () => void verteilen(), fehler: (name, projekt, grund) => app.log.error({ nachlauf: name, projekt, grund }, 'Nachlauf') }, [LISTEN_NACHLAUF, LV_NACHLAUF]);
+  const nachlauf = nachlaufEinrichten({ db, register, nachBefehlen: () => void verteilen(), fehler: (name, projekt, grund) => app.log.error({ nachlauf: name, projekt, grund }, 'Nachlauf') }, [LISTEN_NACHLAUF, LV_NACHLAUF, PLAN_NACHLAUF]);
   const puls = setInterval(() => { for (const g of geraete) g.r.write(': puls\n\n'); }, 25000);
   app.addHook('onClose', async () => { clearInterval(puls); for (const g of geraete) g.r.end(); });
 
@@ -380,9 +381,10 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     return { kennung: dbKennung, ...(await schnappschuss(db, register, req.benutzer!, q.projekt ? { projekt: q.projekt } : q.teil === 'grund' ? 'grund' : undefined)) };
   });
 
-  app.post('/api/befehle', { preHandler: nurAngemeldet }, async (req) => {
+  // ein Vorgang kommt ganz in einer Sendung (ein LV mit allen Positionen, ein Terminplan) – dafür ist hier Platz
+  app.post('/api/befehle', { preHandler: nurAngemeldet, bodyLimit: 16 * 1024 * 1024 }, async (req) => {
     const liste = ((req.body ?? {}) as { befehle?: unknown[] }).befehle;
-    if (!Array.isArray(liste) || liste.length > 500) throw new Ablehnung('Befehle fehlen');
+    if (!Array.isArray(liste) || liste.length > 5000) throw new Ablehnung('Befehle fehlen');
     const { ergebnis, rechteGeaendert } = await befehleAnnehmen(db, register, req.benutzer!, liste);
     void verteilen(rechteGeaendert);
     return { ergebnis };
@@ -497,7 +499,6 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   druckRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bauzeitenplanRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   planEinlesenRouten(app, { db, register, nurAngemeldet });
-  planAssistentRouten(app, { db, register, nurAngemeldet });
   kiRouten(app, { db, nurAngemeldet });
   wetterRouten(app, { db, nurAngemeldet });
   orteRouten(app, { db, nurAngemeldet });

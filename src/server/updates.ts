@@ -92,7 +92,9 @@ export async function katalogPlanen(db: Db, register: Modulregister, wer: Benutz
     // Zurücksetzen (wie bisher „↺ Zurücksetzen …“ im Leistungskatalog): auch vom Büro geänderte Werte gehen zurück auf ab Werk
     const { liste, je, abgleichen } = abgleicher(c, register, {}, 'katalog', zuruecksetzen ? ['katalog', ''] : ['katalog']);
     // Zum Katalog gehört, was eine Kennung hat; eigene Einträge des Büros (ohne Kennung) bleiben unberührt.
-    await abgleichen(objekt, eintraege.map((e) => ({ kennung: e.schluessel, werte: e.werte })), () => true);
+    // Eine Katalogdatei gilt für mehrere Stände des Programms: genommen werden die Felder, die es hier gibt (wie bei den Nachschlagelisten).
+    const felder = new Set(register.modell(objekt)!.felder.map((f) => f.name));
+    await abgleichen(objekt, eintraege.map((e) => ({ kennung: e.schluessel, werte: Object.fromEntries(Object.entries(e.werte).filter(([k2]) => felder.has(k2))) })), () => true);
     const z = je[objekt]!;
     const hinweise = [
       !liste.length && (zuruecksetzen ? 'Nichts weicht vom Stand ab Werk ab – es gibt nichts zurückzusetzen.' : 'Der Katalog im Bauportal entspricht schon diesem Stand – es gibt nichts zu übernehmen.'),

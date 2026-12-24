@@ -41,7 +41,8 @@ import { hinweis } from './unterbau/meldungen';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { PlanDrucken } from './plandruck';
 import { zuNachDetail, type Detailstufe } from '../module/bauzeitenplan/druck';
-import { setPlanungsReiter } from './planung';
+import { PLAN_REITER, setPlanReiter } from './planmodell';
+import { alsGefuehrt, leuteSetzen } from '../module/bauzeitenplan/planfolgen';
 import { holen, merken } from './unterbau/speicher';
 import { herunterladen } from './unterbau/herunterladen';
 import { csvAus, mspdiAus, planJsonAus } from '../module/bauzeitenplan/austausch';
@@ -59,13 +60,13 @@ import { Haken } from './baukasten/haken';
 
 // Zeilen- und Kopfhöhe wie in stil.css (.bzp-zeile, .bzp-kopf) – mit dem Maßstab der Oberfläche (Schriftgröße · Dichte)
 const H = () => masz(30), KOPF = () => masz(46);
-type Spalte = { id: 'nr' | 'name' | 'dauer' | 'anfang' | 'ende' | 'vorg' | 'gewerk' | 'pct'; titel: string; breite: number; rechts?: boolean };
+type Spalte = { id: 'nr' | 'name' | 'dauer' | 'anfang' | 'ende' | 'vorg' | 'gewerk' | 'stunden' | 'leute' | 'pct'; titel: string; breite: number; rechts?: boolean };
 const SPALTEN: Spalte[] = [
   { id: 'nr', titel: 'Nr.', breite: 40, rechts: true }, { id: 'name', titel: 'Leistung', breite: 260 }, { id: 'dauer', titel: 'Dauer', breite: 70, rechts: true },
   { id: 'anfang', titel: 'Anfang', breite: 88 }, { id: 'ende', titel: 'Ende', breite: 88 }, { id: 'vorg', titel: 'Vorgänger', breite: 96 },
-  { id: 'gewerk', titel: 'Gewerk', breite: 120 }, { id: 'pct', titel: '%', breite: 46, rechts: true },
+  { id: 'gewerk', titel: 'Gewerk', breite: 120 }, { id: 'stunden', titel: 'Stunden', breite: 74, rechts: true }, { id: 'leute', titel: 'Leute', breite: 56, rechts: true }, { id: 'pct', titel: '%', breite: 46, rechts: true },
 ];
-const BEARBEITBAR = new Set(['name', 'dauer', 'anfang', 'vorg', 'gewerk', 'pct']);
+const BEARBEITBAR = new Set(['name', 'dauer', 'anfang', 'vorg', 'gewerk', 'leute', 'pct']);
 const ZOOM = [3, 6, 12, 24, 40];   // Bildpunkte je Kalendertag
 const naechsterMontag = () => montag(heuteIso());
 
@@ -153,7 +154,7 @@ export function Balkenplan(p: Mitte) {
       { titel: 'Unterbrechen', zeichen: 'unterbrechen', gruppe: 'Planen', an: teilen(), gesperrt: !vorgaenge().length, tun: () => setTeilen(!teilen()) },
       { titel: 'Aufräumen', zeichen: 'aufraeumen', gruppe: 'Planen', gesperrt: !links().length, tun: aufraeumen },
       { titel: 'In einem Satz', zeichen: 'satz', gruppe: 'Planen', gesperrt: !vorgaenge().length, tun: () => setSatz(true) },   // wie bisher „Fragen und Antworten“: „Fliesen 1 Woche später“ …
-      { titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => { setPlanungsReiter('Planung'); p.detailsZeigen?.(); } },
+      { titel: PLAN_REITER, zeichen: 'bausteine', gruppe: 'Planen', tun: () => { setPlanReiter(PLAN_REITER); p.detailsZeigen?.(); } },
       { titel: 'Auto', zeichen: 'ablauf', gruppe: 'Planen', an: autom(), tun: () => setAutom(!autom()) }] : []),
     // Fortschritt der gewählten Leistungen: Stufen und Schieber (Baustein Prozent) wie bisher (bei einer Gruppe: alle Leistungen darunter)
     ...(schreiben() ? [{ titel: fortschrittIds().length ? `Fortschritt ${fortschrittJetzt()} %` : 'Fortschritt – erst eine Leistung markieren', gruppe: 'Fortschritt', tun: () => {},
@@ -371,6 +372,8 @@ export function Balkenplan(p: Mitte) {
       case 'ende': return kurz(t?.ende ?? '');
       case 'vorg': return vorgaengerText(v.id);
       case 'gewerk': return String(v.werte.gewerk ?? '');
+      case 'stunden': return v.werte.stunden ? Number(v.werte.stunden).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '';
+      case 'leute': return v.werte.leute ? String(v.werte.leute) : '';
       case 'pct': return v.werte.fortschritt ? `${v.werte.fortschritt}` : '';
     }
   };
@@ -399,6 +402,8 @@ export function Balkenplan(p: Mitte) {
     switch (e.spalte) {
       case 'name': if (!text) return fehler('Die Leistung braucht eine Bezeichnung'); if (text !== name) aendern({ name: text }, 'Bezeichnung'); break;
       case 'gewerk': if (text !== String(v.werte.gewerk ?? '')) aendern({ gewerk: text }, 'Gewerk'); break;
+      // andere Leute: Die Dauer rechnet aus den Stunden gleich mit, solange sie niemand selbst gesetzt hat
+      case 'leute': { const n = Number(text); if (t.gruppe || !text || !Number.isInteger(n) || n < 1 || n > 50) return fehler('Leute: eine ganze Zahl von 1 bis 50'); if (n !== Number(v.werte.leute ?? 0)) ausfuehren(leuteSetzen(alsGefuehrt(v, (f) => v.herkunft?.[f]), n), `Leute von „${name}“ ändern`); break; }
       case 'pct': { const n = text ? Number(text.replace(',', '.').replace('%', '')) : 0; if (!Number.isFinite(n) || n < 0 || n > 100) return fehler('% abgeschlossen: eine Zahl von 0 bis 100'); if (n !== Number(v.werte.fortschritt ?? 0)) aendern({ fortschritt: Math.round(n) }, '% abgeschlossen'); break; }
       case 'dauer': {
         if (t.gruppe) return fehler('Die Dauer einer Gruppe ergibt sich aus ihren Leistungen');
