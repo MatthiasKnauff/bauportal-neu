@@ -12,7 +12,7 @@ await belegVorgeben(a, B); await a.locator('.st-raster').waitFor();
 const bef = async (b, art = 'anlegen') => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, art, objektId: crypto.randomUUID(), ...x })) } }); if (!r.ok()) console.log(await r.text()); };
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const pr = (await snap()).projekt.find((p) => /Musterprojekt/.test(p.werte.name));
-const gm = crypto.randomUUID(), wv = crypto.randomUUID(), auf = crypto.randomUUID(), mw = crypto.randomUUID(), ks = crypto.randomUUID(), putz = crypto.randomUUID();
+const gm = crypto.randomUUID(), wv = crypto.randomUUID(), auf = crypto.randomUUID(), mw = crypto.randomUUID(), ks = crypto.randomUUID(), putz = crypto.randomUUID(), nord = crypto.randomUUID(), alt = crypto.randomUUID(), altAuf = crypto.randomUUID(), beleg = crypto.randomUUID();
 await bef([{ objekt: 'baustoff', objektId: mw, werte: { name: 'Mineralwolle WLG 035', kategorie: 'Dämmstoffe', lambda: 0.035, rho: 30, mu: 1, c: 1030 } },
   { objekt: 'baustoff', objektId: ks, werte: { name: 'Kalksandstein 1800', kategorie: 'Mauerwerk', lambda: 0.99, rho: 1800, mu: 15, c: 1000 } },
   { objekt: 'baustoff', objektId: putz, werte: { name: 'Kalkgipsputz', kategorie: 'Putze & Mörtel', lambda: 0.7, rho: 1400, mu: 10, c: 1000 } },
@@ -22,8 +22,13 @@ await bef([{ objekt: 'aufbau', objektId: auf, werte: { projekt: pr.id, version: 
 await bef([{ objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: auf, material: 'Dämmung', dicke: 16, baustoff: mw, reihe: 1 } },
   { objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: auf, material: 'Mauerwerk', dicke: 17.5, baustoff: ks, reihe: 2 } },
   { objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: auf, material: 'Innenputz', dicke: 1.5, baustoff: putz, reihe: 3 } },
-  { objekt: 'bauteil', werte: { projekt: pr.id, version: gm, name: 'Außenwand Nord', art: 'aussenwand', lage: 'aussen', menge: 80, einheit: 'm2', aufbau: auf } },
+  { objekt: 'bauteil', objektId: nord, werte: { projekt: pr.id, version: gm, name: 'Außenwand Nord', art: 'aussenwand', lage: 'aussen', menge: 80, einheit: 'm2', aufbau: auf } },
   { objekt: 'bauteil', werte: { projekt: pr.id, version: gm, name: 'Außenwand Süd', art: 'aussenwand', lage: 'aussen', menge: 40, einheit: 'm2', aufbau: auf } }]);
+// die Wand, wie sie heute ist, steht mit ihrem eigenen Aufbau daneben („wird ersetzt durch“), dazu eine Wand, die abgebrochen wird: beides gehört nicht in den Nachweis
+await bef([{ objekt: 'aufbau', objektId: altAuf, werte: { projekt: pr.id, version: gm, name: 'AW ungedämmt', art: 'aussenwand' } }, { objekt: 'beleg', objektId: beleg, werte: { projekt: pr.id, quelle: 'Bestandsplan', methode: 'plan', stufe: 'B' } }]);
+await bef([{ objekt: 'bauteil', objektId: alt, werte: { projekt: pr.id, version: gm, name: 'Außenwand Nord heute', art: 'aussenwand', lage: 'aussen', menge: 80, einheit: 'm2', aufbau: altAuf, zustand: 'bestand' } },
+  { objekt: 'bauteil', werte: { projekt: pr.id, version: gm, name: 'Anbau', art: 'aussenwand', lage: 'aussen', menge: 20, einheit: 'm2', aufbau: altAuf, zustand: 'abbruch' } }]);
+await bef([{ objekt: 'beziehung', werte: { projekt: pr.id, version: gm, von: alt, von_art: 'bauteil', art: 'ersetzt', nach: nord, nach_art: 'bauteil', zustand: 'ziel', beleg } }]);
 
 await a.goto(B + '/?app=waermeschutz&ansicht=grundlagen'); await a.waitForTimeout(1200);
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(800);
@@ -37,7 +42,7 @@ await a.goto(B + '/?app=waermeschutz&ansicht=bauteile'); await a.waitForTimeout(
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus dem Gebäudemodell' }).click(); await a.waitForTimeout(800);
 let S = await snap();
 const wb = S.ws_bauteil.filter((b) => !b.geloescht && b.werte.version === wv);
-ok(wb.length === 1 && wb[0].werte.aufbau === auf && wb[0].werte.typ === 'wand' && wb[0].werte.kurz === 'AW 1' && wb[0].werte.massnahme === '1a', `ein Bauteil je Aufbau: AW 1, Außenwand, Nr. 1a (${JSON.stringify(wb[0]?.werte)})`);
+ok(wb.length === 1 && wb[0].werte.aufbau === auf && wb[0].werte.typ === 'wand' && wb[0].werte.kurz === 'AW 1' && wb[0].werte.massnahme === '1a', `ein Bauteil je Aufbau dessen, was nachher dasteht: AW 1, Außenwand, Nr. 1a (${JSON.stringify(wb[0]?.werte)})`);
 await a.locator('.platz-mitte tbody tr', { hasText: 'AW WDVS' }).click(); await a.waitForTimeout(800);
 const rechts = async () => (await a.locator('.platz-rechts').innerText()).replace(/\s+/g, ' ');
 let R = await rechts();

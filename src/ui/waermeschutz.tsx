@@ -22,7 +22,7 @@ import { hinweis } from './unterbau/meldungen';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { druckOeffnen } from './druck';
 import { appOeffnen } from './sprung';
-import { modellBauteile, modellVersion } from './lvquelle';
+import { bauteileNachher, modellVersion } from './lvquelle';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { Waermeschutz3d } from './waermeschutz3d';
 
@@ -301,7 +301,7 @@ function BauteilBauphysik(p: { b: Zeile }) {
 /** Für jeden Aufbau der Hüllbauteile (Außenwand, Dach, Bodenplatte oder Lage außen) ein Bauteil im Nachweis – was schon drin ist, bleibt. */
 export function ausDemModell(projekt: string, version: string, vorhanden: Zeile[], neubau: boolean) {
   const da = new Set(vorhanden.map((b) => String(b.werte.aufbau ?? '')));
-  const huelle = modellBauteile(projekt).filter((b) => b.werte.aufbau && !['fenster', 'tuer'].includes(String(b.werte.art)) && (['aussenwand', 'dach', 'bodenplatte'].includes(String(b.werte.art)) || b.werte.lage === 'aussen'));
+  const huelle = bauteileNachher(modellVersion(projekt)?.id).filter((b) => b.werte.aufbau && !['fenster', 'tuer'].includes(String(b.werte.art)) && (['aussenwand', 'dach', 'bodenplatte'].includes(String(b.werte.art)) || b.werte.lage === 'aussen'));
   const dachform = lebende('gebaeude').find((g) => g.werte.projekt === projekt && g.werte.version === modellVersion(projekt)?.id)?.werte.dachform;
   const neu: Werte[] = [], liste = [...vorhanden] as { werte: Werte }[];
   for (const a of [...new Set(huelle.map((b) => String(b.werte.aufbau)))].filter((a) => !da.has(a))) {

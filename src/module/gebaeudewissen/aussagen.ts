@@ -3,6 +3,7 @@
 // nebeneinander; eine gilt. Nichts wird gelöscht – eine überholte Annahme bleibt als Prüffall stehen (lag der spätere Messwert
 // in der angenommenen Spanne?). Reine Rechnung ohne Datenbank und ohne KI: läuft im Browser, auf dem Server und in den Tests.
 // (Im Programm heißt die Angabe für die Rechnung „Aussage“; gespeichert wird sie als Objekt „angabe“ mit ihrem Beleg.)
+import type { Werte } from '../../kern/modell';
 
 /** Die vier Informationsklassen im Wortlaut des Konzepts: A gemessen oder dokumentiert · B aus Plänen oder Unterlagen übernommen ·
  *  C aus Regeln und Typologien abgeleitet · D geschätzt oder unbekannt. */
@@ -147,6 +148,12 @@ export function schwaechster(eingaenge: (string | null | undefined)[], stufe: (b
   let aus: string | null = null, rang = -1;
   for (const id of eingaenge) { const s = id ? stufe(id) : undefined; if (!id || !s) return null; if (RANG[s] > rang) { rang = RANG[s]; aus = id; } }
   return aus;
+}
+/** Was nach der Maßnahme dasteht, jedes Bauteil einmal: ohne Abbruch, und ohne den Bestand, neben dem sein geplanter Nachfolger steht
+ *  (`ersetzt`: die Beziehungen „wird ersetzt durch“) – eine gedämmte Wand ist eine Wand, nicht zwei. */
+export function nachherDa<Z extends { id: string; werte: Werte }>(bauteile: Z[], ersetzt: { werte: Werte }[]): Z[] {
+  const alt = new Set(ersetzt.map((z) => z.werte.von));
+  return bauteile.filter((b) => b.werte.zustand !== 'abbruch' && !alt.has(b.id));
 }
 /** So beginnt die Kennung eines Belegs, den das Programm für eine Bibliothek führt (Häufigkeiten, Katalog, Regel) – dahinter die Prüfsumme
  *  ihres Inhalts. Ändert sich die Bibliothek, entsteht ein neuer Beleg; die Annahmen des alten bleiben daneben stehen (Entscheidung 38). */

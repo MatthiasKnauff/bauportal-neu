@@ -10,7 +10,7 @@ import { angabenAusGebaeude, assistent, katalogAus, type Angaben, type KLeistung
 import { teileAus } from '../module/bauzeitenplan/teile';
 import { gilt, type Feld } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
 import { darf, istAdmin, modell, neueKennung, ruf } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
@@ -18,6 +18,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 import { appOeffnen } from './sprung';
+import { bauteileNachher } from './lvquelle';
 import { jsonAus } from '../kern/werttext';
 import { Knopfreihe } from './baukasten/knopfreihe';
 
@@ -37,7 +38,8 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   // das Gebäude aus der gültigen Version des Gebäudemodells
   const gmVersion = () => lebende('version').find((x) => (p.gebaeudeVersion ? x.id === p.gebaeudeVersion : x.werte.projekt === p.projekt && x.werte.bereich === 'gebaeudemodell' && x.werte.gueltig));
   const geb = (): Zeile | undefined => { const v = gmVersion(); return v ? lebende('gebaeude').find((x) => x.werte.version === v.id) : undefined; };
-  const bauteile = () => { const v = gmVersion(); return v ? lebendeMit('bauteil', 'version', v.id) : []; };
+  // die Mengen für die Dauern: was nach der Maßnahme dasteht – eine Wand, die gedämmt wird, zählt einmal
+  const bauteile = createMemo(() => bauteileNachher(gmVersion()?.id));
   const geschosse = () => { const v = gmVersion(); return v ? lebende('geschoss').filter((x) => x.werte.version === v.id && Number(x.werte.ebene) >= 0).length : 0; };
   const gm = modell('gebaeude');
   const darfGeb = () => darf('gebaeude', 'schreiben');

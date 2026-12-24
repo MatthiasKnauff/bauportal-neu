@@ -12,6 +12,7 @@ import { postenAus } from '../module/baukosten/rechnen';
 import { positionenGeholt, positionenZu } from './positionen';
 import { gattungVon, insLvArt, quellenId, tuerenInsLv, type Gattung } from '../module/ava/tueren';
 import type { Gebaeudedaten } from '../module/ava/fensterzubehoer';
+import { nachherDa } from '../module/gebaeudewissen/aussagen';
 import { traufhoehe } from '../module/gebaeudemodell/schaetzung';
 import { geltendeVersion } from './projekt';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
@@ -38,6 +39,11 @@ export function modellVersion(projekt: string): Zeile | undefined {
 export function modellBauteile(projekt: string): Zeile[] {
   const version = modellVersion(projekt);
   return lebende('bauteil').filter((b) => b.werte.projekt === projekt && (!version || b.werte.version === version.id));
+}
+/** … davon, was nach der Maßnahme dasteht, jedes Bauteil einmal (ohne Abbruch; die gedämmte Wand statt der ungedämmten daneben) – für alles,
+ *  was Flächen und Aufbauten des fertigen Hauses braucht: Wärmeschutz, Dauern im Terminplan, Fensterliste. */
+export function bauteileNachher(version: string | undefined): Zeile[] {
+  return version ? nachherDa(lebendeMit('bauteil', 'version', version), lebendeMit('beziehung', 'version', version).filter((z) => z.werte.art === 'ersetzt')) : [];
 }
 /** Bauteile und Leistungen der gewählten (sonst gültigen) Version – was Kosten und Ausschreibung aus dem Gebäudemodell lesen. */
 export function modellPosten(projekt: string): Zeile[] {

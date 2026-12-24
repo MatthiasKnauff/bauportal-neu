@@ -8,7 +8,7 @@ import type { Auswahl } from './baukasten/auswahl';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Schwebefenster } from './baukasten/schwebefenster';
-import { lvAbgleichen, lvName, lvOffen, modellBauteile, neuesLv, offenIm, positionenVon, tuerPlan, tuerQuelle } from './lvquelle';
+import { lvAbgleichen, lvName, lvOffen, bauteileNachher, modellVersion, neuesLv, offenIm, positionenVon, tuerPlan, tuerQuelle } from './lvquelle';
 import { springeZu } from './sprung';
 import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
@@ -45,7 +45,7 @@ function masse(t: unknown): { b?: number; h?: number; bruestung?: number } {
 interface ModellZeile { bauteil: string; name: string; werte: Zeile['werte']; hinweis: string }
 const [vorschlag, setVorschlag] = createSignal<{ projekt: string; liste?: string; g: Gattung; zeilen: ModellZeile[] } | null>(null);
 export function ausDemModell(projekt: string, listeGewaehlt: string | undefined, g: Gattung): void {
-  const bauteile = modellBauteile(projekt).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
+  const bauteile = bauteileNachher(modellVersion(projekt)?.id).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
   if (!bauteile.length) { hinweis(`Im Gebäudemodell gibt es keine ${NAME[g].eintraege} (IFC einlesen oder Bauteile anlegen).`, { art: 'fehler' }); return; }
   const liste = listeGewaehlt ?? listenVon(projekt)[0]?.id;
   const schon = new Set(liste ? lebendeMit('tuer', 'liste', liste).map((t) => t.werte.bauteil) : []);

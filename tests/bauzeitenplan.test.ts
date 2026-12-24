@@ -171,6 +171,11 @@ test('Planungsassistent: Empfehlung, Bauweise, Überbrücken, Dauern aus Mengen,
   // Dauer aus Menge: Bodenplatte mit echter Grundfläche aus dem Gebäudemodell
   const g = angabenAusGebaeude({ nutzung: 'efh', massnahme: 'neubau', wohnflaeche: 140, einheiten: 3, bgf: 200 } as never, [{ werte: { art: 'bodenplatte', menge: 100, einheit: 'm2' } }] as never, 2);
   assert.deepEqual([g.geb, g.mass, g.mengen?.gr, g.geschosse], ['ef', ['nb'], 100, 2]);
+  // eine Wand, die gedämmt wird, steht im Gebäudemodell zweimal (Bestand und geplant, „wird ersetzt durch“) – für die Dauer zählt sie einmal, Abbruch gar nicht
+  { const { nachherDa } = await import('../src/module/gebaeudewissen/aussagen');
+    const w = (id: string, zustand: string, menge: number) => ({ id, werte: { art: 'aussenwand', einheit: 'm2', zustand, menge } });
+    const da = nachherDa([w('alt', 'bestand', 100), w('neu', '', 100), w('bleibt', 'bestand', 40), w('weg', 'abbruch', 25)], [{ werte: { von: 'alt', nach: 'neu', art: 'ersetzt' } }]);
+    assert.deepEqual([da.map((b) => b.id), angabenAusGebaeude({ nutzung: 'efh' }, da, 2).mengen?.fas], [['neu', 'bleibt'], 140]); }
   const m = assistent(kat, { ...g, takt: 'versetzt', geschossweise: true })!;   // Rohbau je Geschoss nur auf Wunsch (seit 05.12.2026)
   assert.equal(m.dauer('grund'), 10, '100 m² ÷ 10 m²/Tag');
   // drei Einheiten im Takt: Maler der Einheit 2 wartet auf den Maler der Einheit 1, das Trocknen läuft überall zugleich
