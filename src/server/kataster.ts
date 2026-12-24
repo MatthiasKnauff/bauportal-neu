@@ -5,7 +5,8 @@
 import { inflateSync } from 'node:zlib';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { KENNUNG } from '../kern/modell';
-import { geoAusUtm32, hoehenAus, inModell, umgebungAus, type GebaeudeHoehe, type UmgebungsTeil } from '../kern/umgebung';
+import { hausAusLandesmodell } from '../kern/landeshaus';
+import { geoAusUtm32, hoehenAus, inModell, umgebungAus, type CityJson, type GebaeudeHoehe, type UmgebungsTeil } from '../kern/umgebung';
 import { netzLage } from './netz';
 import { flurstueckeDerBaustelle, flurstueckeLesen, nutzungLesen, inNrw, katasterWerte, utm32, type Flurstueck } from '../kern/kataster';
 import { xmlLesen, type XmlKnoten } from '../kern/xml';
@@ -22,6 +23,7 @@ const WMS = () => process.env.WMS_NRW_URL ?? 'https://www.wms.nrw.de';   // Kart
 const WMTS = () => process.env.WMTS_NRW_URL ?? 'https://www.wmts.nrw.de';   // fertige Kacheln von NRW (Karte, Luftbild)
 const BKG = () => process.env.BKG_URL ?? 'https://sgx.geodatenzentrum.de';   // Bund: Hinweiskarte Starkregengefahren (Entscheidung 04.12.2026)
 const LOD2 = () => process.env.LOD2_URL ?? 'https://ogc-api.nrw.de/3dg/v1';   // 3D-Gebäudemodell LoD2 von Geobasis NRW (Umgebung im 3D-Modell)
+const LOD2_QUELLE = 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0';
 const EPSG = 'urn:ogc:def:crs:EPSG::25832';
 
 async function holen(adresse: string, accept: string): Promise<Buffer> {
@@ -31,6 +33,12 @@ async function holen(adresse: string, accept: string): Promise<Buffer> {
   catch { throw new Ablehnung(`${host} ist gerade nicht erreichbar`); }
   if (!r.ok) throw new Ablehnung(`${host} meldet Fehler ${r.status}`);
   return Buffer.from(await r.arrayBuffer());
+}
+
+/** Die Gebäude aus dem 3D-Gebäudemodell des Landes im Quadrat ±umkreis Meter um den Punkt (CityJSON) – hinaus gehen nur Koordinaten. */
+async function gebaeudeUm(p: { e: number; n: number }, umkreis: number, limit: number): Promise<CityJson> {
+  const a = geoAusUtm32(p.e - umkreis, p.n - umkreis), b = geoAusUtm32(p.e + umkreis, p.n + umkreis);
+  return JSON.parse((await holen(`${LOD2()}/collections/building/items?f=cityjson&limit=${limit}&bbox=${[a.lon, a.lat, b.lon, b.lat].map((x) => x.toFixed(6)).join(',')}`, 'application/city+json, application/json')).toString('utf8')) as CityJson;
 }
 
 /** Flurstücke im Quadrat ±umkreis Meter um den Punkt. */
@@ -305,11 +313,9 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     if (!umgebungen.has(k)) {
       const laden = (async () => {
         const boden = await hoehe(p.e, p.n).catch(() => null);
-        const a = geoAusUtm32(p.e - 80, p.n - 80), b = geoAusUtm32(p.e + 80, p.n + 80);
-        const u = `${LOD2()}/collections/building/items?f=cityjson&limit=1000&bbox=${[a.lon, a.lat, b.lon, b.lat].map((x) => x.toFixed(6)).join(',')}`;
-        const j = JSON.parse((await holen(u, 'application/city+json, application/json')).toString('utf8'));
+        const j = await gebaeudeUm(p, 80, 1000);
         // ohne Geländehöhe: die tiefste Grundfläche ringsum als Gelände
-        const tief = boden ?? Math.min(...(j.vertices as number[][]).map((v) => v[2]! * (j.transform?.scale?.[2] ?? 1) + (j.transform?.translate?.[2] ?? 0)));
+        const tief = boden ?? Math.min(...j.vertices.map((v) => v[2]! * (j.transform?.scale?.[2] ?? 1) + (j.transform?.translate?.[2] ?? 0)));
         return { teile: umgebungAus(j, p, tief), boden: tief };
       })();
       umgebungen.set(k, laden); laden.catch(() => umgebungen.delete(k));
@@ -322,7 +328,13 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     const r = 80, ecken: UmgebungsTeil = { k: 'boden', t: 'u', g: '', v: [-r, -r, r, -r, r, r, -r, r].flatMap((x, i) => (i % 2 ? [x * 100, 0] : [x * 100])), i: [] };
     const bodenEcken = (m ? inModell([ecken], p, boden, m.lage, m.umriss)[0]! : ecken).v;
     return { teile: m ? inModell(teile, p, boden, m.lage, m.umriss) : teile, boden: { bbox: [p.e - r, p.n - r, p.e + r, p.n + r], ecken: bodenEcken },
-      quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
+      quelle: LOD2_QUELLE };
+  });
+  // Maße des Hauses an der Baustelle – ein Eingang ins Gebäudemodell (24.12.2026): Umriss, Fassade, Dach; die Nachbarn ringsum, weil Wände an ihnen
+  // keine Fassade sind. Steht an der Stelle kein Haus, wird nichts geraten.
+  app.post('/api/grundstueck/haus', { preHandler: e.nurAngemeldet }, async (req) => {
+    const p = await punktVon(e.db, req.benutzer!, wo(req));
+    return { haus: hausAusLandesmodell(await gebaeudeUm(p, 60, 1000), p), quelle: LOD2_QUELLE };
   });
   // Gebäudehöhen für die App „Karte“ (Wunsch 05.12.2026): die Gebäude aus LoD2 bis 250 m um die Mitte der Karte (auf 100 m gerundet,
   // gemerkt, solange der Server läuft) – hinaus gehen nur Koordinaten
@@ -334,13 +346,11 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     const k = `${me}|${mn}`;
     if (!hoehen.has(k)) {
       const laden = (async () => {
-        const a = geoAusUtm32(me - 250, mn - 250), z = geoAusUtm32(me + 250, mn + 250);
-        const j = JSON.parse((await holen(`${LOD2()}/collections/building/items?f=cityjson&limit=2000&bbox=${[a.lon, a.lat, z.lon, z.lat].map((x) => x.toFixed(6)).join(',')}`, 'application/city+json, application/json')).toString('utf8'));
-        return hoehenAus(j);
+        return hoehenAus(await gebaeudeUm({ e: me, n: mn }, 250, 2000));
       })();
       hoehen.set(k, laden); laden.catch(() => hoehen.delete(k));
     }
-    return { gebaeude: await hoehen.get(k)!, quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2 – Datenlizenz Deutschland Zero 2.0' };
+    return { gebaeude: await hoehen.get(k)!, quelle: LOD2_QUELLE };
   });
   // Links aus den Karten (Wunsch 04.12.2026): an der Stelle je eingeschalteter Ebene die Sachabfrage (HTML) – was darin verlinkt ist
   // (z. B. das PDF eines Bebauungsplans), kommt als Link zurück; Ebenen ohne Antwort fallen still weg

@@ -4024,6 +4024,13 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .gw-zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(170 * var(--px)), 1fr)); gap: calc(10 * var(--px)); }
 .gw-zahlen div { display: flex; flex-direction: column; } .gw-zahlen b { font-size: calc(17 * var(--px)); }
 .gw-zeile { margin: calc(4 * var(--px)) 0; }
+.gw-kasten .fb-zeile { margin-top: calc(8 * var(--px)); }
+.gw-masse { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)) calc(10 * var(--px)); }
+/* „Maße vom Land holen“: Umriss von oben neben den Werten */
+.lh-reihe { margin-bottom: calc(10 * var(--px)); display: flex; flex-wrap: wrap; gap: calc(16 * var(--px)); align-items: flex-start; }
+.lh-umriss { margin: 0; flex: 0 0 calc(190 * var(--px)); text-align: center; } .lh-umriss svg { width: 100%; max-height: calc(200 * var(--px)); }
+.lh-umriss polygon { fill: color-mix(in srgb, var(--akzent) 14%, var(--flaeche)); stroke: var(--akzent); stroke-width: 1.5; }
+.lh-werte { flex: 1 1 calc(300 * var(--px)); } .lh-werte th, .lh-werte td { text-align: left; white-space: normal; }
 .gw-stufe { display: inline-block; min-width: calc(18 * var(--px)); text-align: center; border-radius: calc(4 * var(--px)); font-size: calc(12 * var(--px)); font-weight: 600; color: #fff; }
 .gw-A { background: #2b8a3e; } .gw-B { background: #1971c2; } .gw-C { background: #e67700; } .gw-D { background: #868e96; }
 .gw-warn { color: #c92a2a; } .gw-gut { color: #2b8a3e; }

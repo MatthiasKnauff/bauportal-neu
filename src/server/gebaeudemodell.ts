@@ -143,6 +143,10 @@ export async function abbruchNachfuehren(c: Pick<PoolClient, 'query'>, version: 
 const RAUM = gebaeudemodell.objekte.find((m) => m.name === 'raum')!;
 const RAUMBUCH_FELDER = ['boden', 'wand', 'wand_rest', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name', 'zustand', 'geschoss', 'zone'];
 
+/** Das Raumbuch einer Version nachführen – einmal, am Ende des Vorgangs. */
+export const raumbuchArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'raumbuch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v)))).flat() });
+/** Der Rückbau der Bauteile, die entfallen – einmal, am Ende des Vorgangs, wenn an einem solchen Bauteil oder an seinen Schichten etwas anders ist. */
+export const abbruchArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'abbruch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => abbruchNachfuehren(c, v)))).flat() });
 export function gebaeudemodellRegelnAnmelden(): void {
   // Beleg je Wert: Der Kern trägt nur die Kennung – hier steht, was sie bedeutet. Ein Beleg an einem Wert des Gebäudemodells muss ein Beleg
   // desselben Projekts sein (sonst zeigte ein Wert auf nichts oder auf die Unterlagen eines anderen Bauherrn).
@@ -190,8 +194,6 @@ export function gebaeudemodellRegelnAnmelden(): void {
       }
     },
   });
-  /** Das Raumbuch einer Version nachführen – einmal, am Ende des Vorgangs. */
-  const nachfuehren = (version: unknown): Nacharbeit => ({ schluessel: 'raumbuch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v)))).flat() });
   // Raumbuch: ändert sich an einem Raum, was die Bauteile aus dem Raumbuch bestimmt (oder der Name eines Aufbaus), werden sie nachgeführt
   regelAnmelden('raum', 'raumbuch', {
     async nach(c, b, vorher, werte) {
@@ -202,22 +204,20 @@ export function gebaeudemodellRegelnAnmelden(): void {
   // … und wenn an einem Raum gesagt wird, welchen Aufbau Boden, Wand oder Decke in einem Zustand haben (auch ohne dass sich sein Feld ändert:
   // ein Boden im Bestand neben dem geplanten) – einmal am Ende des Vorgangs
   regelAnmelden('beziehung', 'raumbuch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
-    return w.art === 'hat_aufbau' && w.von_art === 'raum' && w.version ? nachfuehren(w.version) : null; } });
+    return w.art === 'hat_aufbau' && w.von_art === 'raum' && w.version ? raumbuchArbeit(w.version) : null; } });
   // … und wenn ein Beleg eine andere Stufe bekommt: Dann kann ein anderer der schwächste sein
   regelAnmelden('beleg', 'raumbuch', { amEnde: (b) => (b.art === 'aendern' && 'stufe' in (b.werte ?? {}) ? { schluessel: `raumbuch:beleg:${b.objektId}`, tun: async (c) => {
     const versionen = (await c.query("select distinct version from o_angabe where beleg = $1 and not geloescht and traeger_art = 'raum' union select distinct version from o_beziehung where beleg = $1 and not geloescht and von_art = 'raum'", [b.objektId])).rows as { version: string }[];
     return (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v.version)))).flat(); } } : null) });
-  /** Der Rückbau der Bauteile, die entfallen – einmal, am Ende des Vorgangs, wenn an einem solchen Bauteil oder an seinen Schichten etwas anders ist. */
-  const abbruch = (version: unknown): Nacharbeit => ({ schluessel: 'abbruch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => abbruchNachfuehren(c, v)))).flat() });
   regelAnmelden('bauteil', 'abbruch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
-    return w.version && (w.zustand === 'abbruch' || vorher?.zustand === 'abbruch') && !istGefuehrt(w.kennung) ? abbruch(w.version) : null; } });
-  regelAnmelden('aufbau_schicht', 'abbruch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version; return b.herkunft === 'raumbuch' || b.herkunft === 'gebaeudewissen' || !v ? null : abbruch(v); } });
+    return w.version && (w.zustand === 'abbruch' || vorher?.zustand === 'abbruch') && !istGefuehrt(w.kennung) ? abbruchArbeit(w.version) : null; } });
+  regelAnmelden('aufbau_schicht', 'abbruch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version; return b.herkunft === 'raumbuch' || b.herkunft === 'gebaeudewissen' || !v ? null : abbruchArbeit(v); } });
   // … wenn sich der Bereich einer Maßnahme ändert: Rückbau und Herstellen stehen je Maßnahme getrennt da
   regelAnmelden('massnahme', 'raumbuch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version;
-    return !v || (b.art === 'aendern' && !['raeume', 'zonen', 'geschosse', 'huelle', 'nach', 'name'].some((k) => k in (b.werte ?? {}))) ? null : nachfuehren(v); } });
+    return !v || (b.art === 'aendern' && !['raeume', 'zonen', 'geschosse', 'huelle', 'nach', 'name'].some((k) => k in (b.werte ?? {}))) ? null : raumbuchArbeit(v); } });
   // … und wenn sich eine Schicht ändert: Was an einer Raumfläche zurückgebaut wird, folgt aus den Schichten des Aufbaus, der dort liegt
   regelAnmelden('aufbau_schicht', 'raumbuch', { amEnde: (b, vorher, werte) => { const v = werte?.version ?? vorher?.version;
-    return b.herkunft === 'raumbuch' || b.herkunft === 'gebaeudewissen' || !v ? null : nachfuehren(v); } });
+    return b.herkunft === 'raumbuch' || b.herkunft === 'gebaeudewissen' || !v ? null : raumbuchArbeit(v); } });
   regelAnmelden('aufbau', 'raumbuch', {
     async nach(c, b, vorher, werte) {
       // die Aufbauten, die das Raumbuch selbst führt, und ein neuer Aufbau (ihn hat noch kein Raum) stoßen nichts an

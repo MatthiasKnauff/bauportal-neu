@@ -7,7 +7,7 @@ import { optionText, standardWahl, type Teil as Position, type VorlageDaten } fr
 import { komma, wandUrsprung, type Wandlage } from './bestand';
 import type { Regel } from './netz';
 import { rueckbauAus } from './vergleich';
-import type { Element, Katalog, Teilelement } from './wand';
+import { flaecheRegel, type Element, type Katalog, type Teilelement } from './wand';
 
 /** Eine Dämmung der Vorlage: Dicke und Rechenwert stehen in ihrem Text („EPS WLS 035 …, 100 mm“). Ohne beides lässt sie sich nicht rechnen und fehlt. */
 export interface Kellerwahl { wert: string; text: string; cm: number; lambda: number }
@@ -35,11 +35,11 @@ export function kellerweg(k: Katalog, bestand: Wandlage[], u: number, wie: strin
 }
 
 /** Die Regeln der unteren Grenze; `e.art`: Kellerdecke oder Boden (der bleibt, wie er ist). */
-export function untenRegeln(e: Element, h: string, k: Katalog): Regel<unknown>[] {
+export function untenRegeln(e: Element, h: string, k: Katalog, gemessen = false): Regel<unknown>[] {
   const n = (x: string) => `${e.id}.${x}`, hn = (x: string) => `${h}.${x}`, z = (x: unknown) => Number(x), decke = e.art === 'kellerdecke';
   const bau = decke ? [hn('kellerdecke'), hn('kd_gedaemmt'), hn('kd_daemmung_cm')] : [];
   return [
-    { ziel: n('flaeche'), aus: [n('haus_laenge'), n('haus_breite')], rechne: (v) => z(v[n('haus_laenge')]) * z(v[n('haus_breite')]), text: 'Hauslänge × Hausbreite' },
+    flaecheRegel(e.id, gemessen),
     { ziel: hn('unten_lagen'), aus: bau, rechne: (v): Wandlage[] | null => {
       const r = wandUrsprung(decke ? k.bestand.unten?.kellerdecke : k.bestand.unten?.boden, (x) => v[hn(x)] as string);
       if (typeof r === 'string' || r[0]?.uAmtlich == null) { k.luecke?.(`${e.name} – ${typeof r === 'string' ? r : 'kein Pauschalwert'}`); return null; }

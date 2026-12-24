@@ -51,6 +51,7 @@ import { maildateiRouten } from './maildatei';
 import { onlineEingangRouten } from './onlineeingang';
 import { uebernahmeRouten } from './uebernahme';
 import { druckRouten } from './druck';
+import { modelleNachrechnen } from './nachrechnen';
 import { planAssistentRouten, bauzeitenplanRouten, planEinlesenRouten } from './bauzeitenplan';
 import { kiRouten } from './ki';
 import { updateRouten } from './updates';
@@ -512,7 +513,11 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   telefonRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   altdatenRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   altdbRouten(app, { db, register, nurAngemeldet });
-  updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet });
+  // Ein neuer Katalog stößt eine Neuberechnung der Gebäudemodelle an – nach dem Einspielen, und beim Start, falls der letzte Lauf unterbrochen wurde
+  const nachrechnen = () => void modelleNachrechnen(db, register, { nachBefehlen: () => void verteilen(), fehler: (version, grund) => app.log.error({ version, grund }, 'Gebäudemodell nach neuem Katalog nicht nachgerechnet') })
+    .catch((grund: unknown) => app.log.error({ grund }, 'Nachrechnen nach neuem Katalog'));
+  app.addHook('onListen', async () => nachrechnen());
+  updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet, eingespielt: nachrechnen });
   sicherungRouten(app, { db, umgebung: e.umgebung, nurAngemeldet });
   projektpaketRouten(app, { db, register, nurAngemeldet, rechteVerteilen: () => void verteilen(true) });
   onedriveRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });

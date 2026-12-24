@@ -76,8 +76,9 @@ export const folgtLesen = (text: unknown): Eingang[] => { if (typeof text !== 's
  *  `planTeile`: je Wand und fürs Dach des Rechenmodells die Bauteile, die schon im Gebäudemodell stehen (aus einem Plan) – ein Bauteil gibt
  *  es einmal: Für sie führt der Generator kein Bauteil im Bestand; das Geplante und der Rückbau hängen an ihnen.
  *  `wissen`: was Wand und Fenster heute sein können, solange Angaben offen sind – die Möglichkeiten stehen am Aufbau, sein schwächster Beleg an ihm und
- *  an den Bauteilen, die ihn haben. */
-export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planTeile: Map<string, PlanTeil[]> = new Map(), wissen: Durchstich['bestand'] = { wand: null, fenster: null, dach: null, unten: null, heizung: null }): Soll {
+ *  an den Bauteilen, die ihn haben.
+ *  `flaechenBeleg`: woher die Fläche eines Teils kommt, das der Generator selbst führt (3D-Gebäudemodell des Landes) – der Beleg steht an der Menge. */
+export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planTeile: Map<string, PlanTeil[]> = new Map(), wissen: Durchstich['bestand'] = { wand: null, fenster: null, dach: null, unten: null, heizung: null }, flaechenBeleg: Map<string, string> = new Map()): Soll {
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [];
   const de = (x: number) => rund(x).toLocaleString('de-DE');
   const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belege?: Belege; bauteilId?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { ...werte, gebaeude } });
@@ -87,12 +88,12 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   const teileVon = (b: Bauteilbild) => {
     const plan = planTeile.get(b.element);
     return plan?.length ? plan.map((t) => ({ name: t.name || b.name, flaeche: t.flaeche, id: t.id, nr: [t.id], woher: ' aus dem Plan', ort: t.ort, mehr: { belege: (t.beleg ? { menge: t.beleg } : {}) as Belege } }))
-      : [{ name: b.name, flaeche: b.flaeche, id: null, nr: [], woher: '', ort: {} as Werte, mehr: { belege: {} as Belege } }];
+      : [{ name: b.name, flaeche: b.flaeche, id: null, nr: [], woher: '', ort: {} as Werte, mehr: { belege: (flaechenBeleg.has(b.element) ? { menge: flaechenBeleg.get(b.element)! } : {}) as Belege } }];
   };
   type Baustelle = ReturnType<typeof teileVon>[number];
   const flaecheVon = (t: Baustelle) => `Fläche von „${t.name}“${t.woher}: ${de(t.flaeche)} m²`;
   /** Das Bauteil im Bestand – nur, wenn es nicht schon dasteht. */
-  const imBestand = (b: Bauteilbild, t: Baustelle, aufbau: string | null, werte: Werte, belege: Belege = {}) => { if (!t.id) bauteile.push({ kennung: k(b.element, 'bestand'), aufbau, kg: null, belege, werte: { ...werte, menge: rund(t.flaeche), name: t.name, zustand: 'bestand', gebaeude } }); };
+  const imBestand = (b: Bauteilbild, t: Baustelle, aufbau: string | null, werte: Werte, belege: Belege = {}) => { if (!t.id) bauteile.push({ kennung: k(b.element, 'bestand'), aufbau, kg: null, belege: { ...t.mehr.belege, ...belege }, werte: { ...werte, menge: rund(t.flaeche), name: t.name, zustand: 'bestand', gebaeude } }); };
   /** Das geplante Bauteil neben dem im Bestand, und was an ihm herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
   const geplant = (b: Bauteilbild, t: Baustelle, aufbau: string, kg: string, name: string, teil: string, werte: Werte, belege: Belege = {}) => {
     bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...t.ort, ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });

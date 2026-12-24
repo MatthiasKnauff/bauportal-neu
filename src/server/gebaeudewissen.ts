@@ -128,7 +128,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, huellen.length === 1 ? plan : undefined);   // bei mehreren Gebäuden in einer Version ist offen, zu welchem eine Wand gehört
     const d = haus && katalog ? durchstich(haus.elemente, haus.aussagen, katalog, {}, 'kosten', VARIANTEN) : null;
     if (!d?.wahrscheinlichste || !katalog) continue;   // lässt sich gerade nicht rechnen: Was da ist, bleibt stehen
-    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus!.planTeile, d.bestand);
+    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus!.planTeile, d.bestand, haus!.flaechenBeleg);
 
     // Aufbauten mit ihren Schichten
     const a = abgleich(soll.aufbauten, istAufbauten.filter((x) => x.gebaeude === id).map(vorhanden)), aufbauId = new Map(a.ids);
@@ -190,7 +190,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   return [...befehle, ...zuletzt];
 }
 /** Die Arbeit „Bauteile nachführen“ für eine Version – ans Ende des Vorgangs gestellt: einmal, mit dem fertigen Stand. */
-const nachfuehren = (version: unknown): Nacharbeit | null => (version ? { schluessel: `gebaeudewissen:${String(version)}`, tun: (c) => bauteileNachfuehren(c, String(version)) } : null);
+export const wissenArbeit = (version: string): Nacharbeit => ({ schluessel: `gebaeudewissen:${version}`, tun: (c) => bauteileNachfuehren(c, version) });
+const nachfuehren = (version: unknown): Nacharbeit | null => (version ? wissenArbeit(String(version)) : null);
 
 export function gebaeudewissenRegelnAnmelden(): void {
   // die Bauteile folgen den Angaben (auch: gibt es noch welche?) und dem Gebäude (aus seinen Feldern kommt vorerst die Größe)

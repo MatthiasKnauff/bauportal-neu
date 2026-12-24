@@ -3,6 +3,7 @@
 // der LV-Entwurf mit Schranke. Rechnung: module/gebaeudewissen (ohne KI). Größe aus der Größenschätzung, Preise und Zeitansätze aus den
 // Baudaten (Positionsdatenbank, nach Nummer), der Bestand der Außenwand aus dem Katalog „Bestandsaufbauten nach Baualter“. Was hier gewählt wird, steht als Angabe mit Beleg am Gebäude (Objekte angabe, beleg) – mit Rückgängig.
 import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js';
+import type { Vorlage } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { euro0 } from '../kern/werttext';
 import { STUFE, belegeAusZeilen, type Stufe } from '../module/gebaeudewissen/aussagen';
@@ -12,10 +13,10 @@ import { fensterWahlen } from '../module/gebaeudewissen/fenster';
 import { kellerWahlen } from '../module/gebaeudewissen/unten';
 import { ERZEUGER, VORLAGEN_HEIZUNG, heizungsWahlen } from '../module/gebaeudewissen/technik';
 import { BAUALTER, DACHGESCHOSS, KELLER, bauzeit, type Region } from '../module/gebaeudewissen/haeufigkeiten';
-import { BANK_SCHMAL, GERUEST, KOLONNE, VARIANTEN, VORLAGEN, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, angenommenFuer, eigeneZeilen, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
+import { BANK_SCHMAL, GERUEST, HAUSMASS, KOLONNE, LANDESMODELL, VARIANTEN, VORLAGEN, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, angenommenFuer, eigeneZeilen, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
 import { getroffen, prueffaelle, type Prueffall } from '../module/gebaeudewissen/pruefung';
 import { GUENSTIGSTES, PREIS_QUELLE } from '../module/gebaeudewissen/preisstreuung';
-import { FLAECHE, OGD_STAERKEN, durchstich, merker, type Katalog } from '../module/gebaeudewissen/wand';
+import { BRUTTO, FLAECHE, OGD_STAERKEN, durchstich, merker, type Katalog } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
 import type { Mitte } from './baukasten/anpassung';
 import { Wahl } from './fensterbau';
@@ -26,6 +27,8 @@ import { EINHEIT, NAME, WERT, nameDer, wertText } from '../module/gebaeudewissen
 import { PLANARTEN, istPlanteil, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
+import type { LandesHaus } from '../kern/landeshaus';
+import { LandeshausFenster } from './landeshaus';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
@@ -56,11 +59,14 @@ export function Gebaeudewissen(p: Mitte) {
   // die Bauzeit: die gewählte Baualtersklasse als Spanne, mit einem Jahr mitten darin für Häufigkeiten und Pauschalwerte
   const zeit = createMemo(() => bauzeit(baujahr()));
   const ziel = () => String(Number(eigene('daemmung_cm', 'ziel')?.werte.zahl ?? 0));
+  /** Was hier geantwortet wurde – ohne das, was aus dem 3D-Gebäudemodell des Landes kommt: Das bleibt neben einer Antwort stehen (und gilt wieder, wenn sie geht). */
+  const vomLand = (z: { werte: Werte }) => belege().get(String(z.werte.beleg ?? ''))?.kennung === LANDESMODELL;
+  const geantwortet = (eig: string, zustand = 'bestand') => gespeichert().find((z) => z.werte.eigenschaft === eig && z.werte.zustand === zustand && !vomLand(z));
   /** Eine Antwort setzen (leer: zurück auf „unbekannt“). Die Aussage zu dieser Eigenschaft wird geändert, nicht gelöscht und neu angelegt:
    *  Am Server ist das ein Befehl – die Bauteile im Gebäudemodell folgen dem Stand danach, einen Zwischenstand „unbekannt“ gibt es nicht. */
   function setze(eig: string, wert: string | number, o: { zustand?: 'ziel'; stufe: Stufe; methode: string; quelle: string; titel: string; einheit?: string; /** eine Aussage, die mit der alten Wahl hinfällig ist (die Leistung der anderen Heizung) */ hinfaellig?: string }): void {
     const g = gebaeude(); if (!g) return;
-    const z = { projekt: g.werte.projekt ?? null, version: version() }, alt = eigene(eig, o.zustand ?? 'bestand'), alteFolge = o.hinfaellig ? eigene(o.hinfaellig, o.zustand ?? 'bestand') : undefined;
+    const z = { projekt: g.werte.projekt ?? null, version: version() }, alt = geantwortet(eig, o.zustand ?? 'bestand'), alteFolge = o.hinfaellig ? eigene(o.hinfaellig, o.zustand ?? 'bestand') : undefined;
     // der Beleg der Antwort: ein Beleg je Quelle im Projekt – gibt es ihn schon, zeigt die Angabe auf ihn, sonst entsteht er im selben Schritt
     const da = belegZeilen().find((b) => b.werte.quelle === o.quelle && b.werte.methode === o.methode && b.werte.stufe === o.stufe), belegId = da?.id ?? crypto.randomUUID();
     const inhalt = { ...(typeof wert === 'number' ? { zahl: wert, wort: '', einheit: o.einheit ?? 'cm' } : { wort: wert, zahl: null, einheit: '' }), beleg: belegId,
@@ -73,6 +79,25 @@ export function Gebaeudewissen(p: Mitte) {
       ...(alteFolge ? [{ objekt: 'angabe', art: 'loeschen' as const, objektId: alteFolge.id }] : []),
     ], o.titel);
   }
+  // Maße aus dem 3D-Gebäudemodell des Landes: ein Beleg je Projekt, je Maß eine Aussage – ein zweites Mal geholt ändert dieselben
+  const [landFenster, setLandFenster] = createSignal(false), landZeilen = createMemo(() => gespeichert().filter(vomLand));
+  const landWert = (eig: string) => { const z = landZeilen().find((x) => x.werte.eigenschaft === eig); return z ? Number(z.werte.zahl) : null; };
+  function landUebernehmen(h: LandesHaus) {
+    const g = gebaeude(); if (!g) return;
+    const da = belegZeilen().find((b) => b.werte.kennung === LANDESMODELL), beleg = da?.id ?? crypto.randomUUID(), alt = landZeilen();
+    const werte: [string, number | string | null, string][] = [[HAUSMASS.grund, h.grundflaeche, 'm²'], ['haus_umfang_m', h.umfang, 'm'], [HAUSMASS.fassade, h.fassade, 'm²'], [HAUSMASS.giebel, h.giebel, 'm²'], [HAUSMASS.dach, h.dachflaeche, 'm²'],
+      ['traufhoehe_m', h.traufe, 'm'], ['firsthoehe_m', h.first, 'm'], ['dachform', h.dachform, ''], ['dachneigung', h.neigung, '°']];
+    const kopf = { quelle: '3D-Gebäudemodell des Landes (LoD2, Geobasis NRW)', methode: 'plan', stufe: 'B', datum: h.stand || null };
+    ausfuehrenMehrere([
+      da ? { objekt: 'beleg', art: 'aendern' as const, objektId: beleg, werte: { datum: kopf.datum } } : { objekt: 'beleg', art: 'anlegen' as const, objektId: beleg, werte: { projekt: g.werte.projekt ?? null, kennung: LANDESMODELL, ...kopf } },
+      ...werte.flatMap(([eigenschaft, w, einheit]): Vorlage[] => { const z = alt.find((x) => x.werte.eigenschaft === eigenschaft);
+        if (w == null) return z ? [{ objekt: 'angabe', art: 'loeschen' as const, objektId: z.id }] : [];
+        const inhalt = typeof w === 'number' ? { zahl: w, wort: '', einheit } : { wort: w, zahl: null, einheit: '' };
+        return [z ? { objekt: 'angabe', art: 'aendern' as const, objektId: z.id, werte: inhalt } : { objekt: 'angabe', art: 'anlegen' as const, objektId: crypto.randomUUID(), werte: { projekt: g.werte.projekt ?? null, version: version(), gebaeude: g.id, eigenschaft, zustand: 'bestand', beleg, ...inhalt } }]; }),
+    ], 'Maße aus dem 3D-Gebäudemodell des Landes übernehmen');
+    setLandFenster(false);
+  }
+  const landEntfernen = () => ausfuehrenMehrere(landZeilen().map((z) => ({ objekt: 'angabe', art: 'loeschen' as const, objektId: z.id })), 'Maße aus dem 3D-Gebäudemodell des Landes entfernen');
   const vorOrt = (eig: string, titel: string) => (w: string) => setze(eig, w, { stufe: 'A', methode: 'gemessen', quelle: 'vor Ort festgestellt', titel });
 
   // Bauteilvorlagen und Bestandsaufbauten aus den Katalogen; die Positionen dazu (Preise, Zeitansätze) über dieselben Bausteine wie die
@@ -128,7 +153,7 @@ export function Gebaeudewissen(p: Mitte) {
   // die Heizung: womit heute geheizt wird und was neu kommt, soweit der Baukasten dafür Vorlagen hat – eine einzelne Wohnung hat keine eigene
   const heizungen = createMemo(() => { const v = preise()?.vorlagen?.heizung; return v && gebaeude()?.werte.nutzung !== 'wohnung' ? v : null; }), neueHeizung = () => String(eigene('heizung', 'ziel')?.werte.wort ?? '');
   // Teile der Hülle, deren Fläche noch aus den Hausmaßen folgt: Nur für sie zählen Drempel und Neigung
-  const geschaetzt = (art: string) => (aussagen()?.elemente ?? []).some((e) => e.art === art && !aussagen()!.planTeile.has(e.id));
+  const geschaetzt = (art: string) => (aussagen()?.elemente ?? []).some((e) => e.art === art && !aussagen()!.planTeile.has(e.id) && !aussagen()!.aussagen.some((x) => x.element === e.id && (x.eigenschaft === FLAECHE || x.eigenschaft === BRUTTO) && x.stufe <= 'B'));
   // Außenwände, die dastehen, mit denen aber nicht gerechnet wird – das steht am Ergebnis, sonst sähe es aus, als wirkte der Plan
   const ungenutzt = createMemo(() => lebendeMit('bauteil', 'version', String(p.fest().version ?? '')).filter((b) => b.werte.art === 'aussenwand' && istPlanteil(b.werte)).length - ausPlan());
   // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
@@ -147,7 +172,7 @@ export function Gebaeudewissen(p: Mitte) {
   const spanne = (b: { von: number; mitte: number; bis: number } | null, f: (n: number) => string) => (!b ? '–' : b.von === b.bis ? f(b.mitte) : `${f(b.von)} bis ${f(b.bis)}`);
   // Prüffälle: was festgestellt ist oder ein Plan zeigt, gegen das, was für dieses Haus angenommen war (Aussagen, und je Wand und Dach die geschätzte Fläche)
   const pruefung = createMemo((): Prueffall[] => { const g = gebaeude(), h = aussagen(); if (!g || !h) return [];
-    return prueffaelle(h.aussagen, [...angenommenFuer(g.werte, hid(), gespeichert(), bestand()), ...h.aussagen.filter((x) => x.eigenschaft === FLAECHE)]); });
+    return prueffaelle(h.aussagen, [...angenommenFuer(g.werte, hid(), gespeichert(), bestand()), ...h.aussagen.filter((x) => x.eigenschaft === FLAECHE || x.eigenschaft === BRUTTO)]); });
   const teilName = (id: string) => (id === hid() ? '' : `${(aussagen()?.elemente ?? []).find((e) => e.id === id)?.name ?? ''}: `);
   const feste = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.gewicht == null));
 
@@ -158,6 +183,15 @@ export function Gebaeudewissen(p: Mitte) {
         <section class="gw-kasten"><h4>Was über das Haus bekannt ist</h4>
           <Wahl titel="Baujahr" werte={[...BAUALTER.map((k): [string, string] => [k.name, k.name]), ...(baujahr() && !BAUALTER.some((k) => k.name === baujahr()) ? [[baujahr(), `${baujahr()} (bisherige, gröbere Angabe)`] as [string, string]] : [])]} wert={baujahr()} onWert={(w) => setze('baujahr', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Baujahr setzen' })} />
           <Wahl titel="Landesteil" werte={[['nord', 'Nord (auch NRW)'], ['sued', 'Süd'], ['ost', 'Ost']]} wert={region()} onWert={(w) => setze('landesteil', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Landesteil setzen' })} />
+          <Show when={gebaeude()!.werte.nutzung !== 'wohnung'}>
+            <div class="fb-zeile"><span class="fb-titel">Maße des Hauses</span><div class="gw-masse">
+              <Show when={landZeilen().length} fallback={<><span>{ausPlan() ? 'aus dem eingelesenen Plan' : 'geschätzt aus Wohnfläche und Geschossen'}</span>
+                <button type="button" class="knopf klein" onClick={() => setLandFenster(true)}>Maße vom Land holen …</button></>}>
+                <span>Grundfläche {zahl(landWert(HAUSMASS.grund) ?? 0)} m², Fassade {zahl((landWert(HAUSMASS.fassade) ?? 0) + (landWert(HAUSMASS.giebel) ?? 0))} m², Dach {zahl(landWert(HAUSMASS.dach) ?? 0)} m² – 3D-Gebäudemodell des Landes</span>
+                <button type="button" class="knopf klein" onClick={() => setLandFenster(true)}>Neu holen …</button><button type="button" class="knopf klein" onClick={landEntfernen}>Entfernen</button>
+              </Show></div></div>
+          </Show>
+          <Show when={landFenster()}><LandeshausFenster projekt={String(gebaeude()!.werte.projekt ?? '')} dachform={geantwortet('dachform') ? String(geantwortet('dachform')!.werte.wort) : String(gebaeude()!.werte.dachform ?? '')} onZu={() => setLandFenster(false)} onWahl={landUebernehmen} /></Show>
           <Wahl titel="Bauart der Außenwand" werte={[['', 'unbekannt'], ['einschalig', 'einschalig'], ['zweischalig', 'zweischalig']]} wert={bauart()} onWert={vorOrt('bauart', 'Bauart der Außenwand setzen')} />
           <For each={(bestand()?.wand[bauart()] ?? []).filter((x) => x.eig)}>{(schicht) => {
             // was der Katalog für diese Bauart und Bauzeit kennt – und was hier schon festgestellt ist, auch wenn es nicht dazugehört
@@ -251,10 +285,11 @@ export function Gebaeudewissen(p: Mitte) {
         <Show when={d()} fallback={<p class="still-text">{!baujahr() ? 'Bitte zuerst das Baujahr wählen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : aussagen()?.fehlend.length && katalog() ? 'Die Annahmen aus den Bibliotheken (Häufigkeiten der Bauzeit, Bestandsaufbauten) werden am Gebäude nachgeführt …' : aussagen() ? (preiseKommen() || datenbankGefragt.loading ? 'Preise aus den Baudaten werden geholt …' : datenbankFehlt() ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : preise()?.veraltet ? 'Der Bauteil-Baukasten auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Bauteil-Baukasten → Einspielen). Erst ab Fassung 2 sagt jede Rückbau-Variante, welche Schichten sie abdeckt.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Versuch die Außenwand nicht (Verwaltung → Updates).` : !Object.keys(preise()?.bestand ?? {}).length ? 'Auf diesem Server ist der Katalog „Bestandsaufbauten nach Baualter“ nicht eingespielt (Verwaltung → Updates → Bestandsaufbauten nach Baualter → Einspielen) – aus ihm kommt, wie die Außenwand gebaut ist.' : !zeit() ? 'Das gespeicherte Baujahr ist keine Baualtersklasse – bitte oben eine wählen.' : !Object.keys(baustoffe()).length ? 'Auf diesem Server ist der Katalog „Baustoffe (Wärmeschutz)“ nicht eingespielt (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen) – aus ihm kommen die Rechenwerte der Schichten des Bestands.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             {/* Entscheidung von Matthias, 23.12.2026: Für geschätzte Maße gibt es noch keine belegte Zahl – das steht am Ergebnis, sonst wirkte die Spanne genauer, als sie ist */}
-            <p class="still-text klein-text gw-masshinweis"><Show when={ausPlan() || dachAusPlan()} fallback="Die Flächen von Wand und Dach sind aus Wohnfläche und Geschossen geschätzt. Ihr Spielraum ist in den Spannen noch nicht enthalten – die wahre Spanne ist weiter.">
+            <p class="still-text klein-text gw-masshinweis"><Show when={ausPlan() || dachAusPlan()} fallback={landZeilen().length ? '' : 'Die Flächen von Wand und Dach sind aus Wohnfläche und Geschossen geschätzt. Ihr Spielraum ist in den Spannen noch nicht enthalten – die wahre Spanne ist weiter.'}>
               Gerechnet wird mit {aufzaehlen([ausPlan() ? `${ausPlan()} ${ausPlan() === 1 ? 'Außenwand' : 'Außenwänden'}` : '', fensterAusPlan() ? `${fensterAusPlan()} Fenster${fensterAusPlan() === 1 ? '' : 'n'}` : '', dachAusPlan() ? `${dachAusPlan()} ${dachAusPlan() === 1 ? 'Dachfläche (mit Überstand)' : 'Dachflächen (mit Überstand)'}` : ''])} aus dem Gebäudemodell (Plan) – ihre Flächen lösen die Schätzung ab.
               <Show when={['aussenwand', 'dachwand', 'dach', 'decke_oben'].some(geschaetzt)}>{' '}Geschätzt {(() => { const g = [geschaetzt('aussenwand') || geschaetzt('dachwand') ? 'Geschosse ohne Wände im Plan' : '', geschaetzt('dach') ? 'das Dach' : '', geschaetzt('decke_oben') ? 'die oberste Geschossdecke' : ''].filter(Boolean);
                 return `${g.length > 1 || geschaetzt('aussenwand') || geschaetzt('dachwand') ? 'bleiben' : 'bleibt'} ${aufzaehlen(g)}`; })()}; ihr Spielraum ist in den Spannen noch nicht enthalten.</Show></Show>
+              <Show when={landZeilen().length}>{' '}{ausPlan() || dachAusPlan() ? 'Was der Plan nicht zeigt, kommt' : 'Die Flächen von Fassade, Dach, Decke und Boden kommen'} aus dem 3D-Gebäudemodell des Landes: der Umriss aus dem Liegenschaftskataster, die Höhen auf etwa 1 m genau. Wie viel der Fassade Fenster sind, bleibt geschätzt. Dieser Spielraum ist in den Spannen noch nicht enthalten.</Show>
               <Show when={ungenutzt() > 0}>{' '}{ungenutzt()} {ungenutzt() === 1 ? 'Außenwand' : 'Außenwände'} im Gebäudemodell {ungenutzt() === 1 ? 'zählt' : 'zählen'} hier nicht: Ein Geschoss löst die Schätzung erst ab, wenn ein Plan des ganzen Gebäudes seine Wände mit Fläche zeigt und es im Haus dieses Geschoss gibt.</Show></p>
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K{e().uAmtlich != null ? ` · amtlich pauschal ${zahl(e().uAmtlich!, 2)}` : ''}</span></div>

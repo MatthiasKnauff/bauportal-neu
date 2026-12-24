@@ -45,7 +45,7 @@ export function dreiecke(p: Punkt3[]): number[] {
   return aus;
 }
 
-const imVieleck = (x: number, y: number, ring: [number, number][]) => {
+export const imVieleck = (x: number, y: number, ring: [number, number][]) => {
   let drin = false;
   for (let a = 0, b = ring.length - 1; a < ring.length; b = a++) {
     const [xa, ya] = ring[a]!, [xb, yb] = ring[b]!;
@@ -54,38 +54,35 @@ const imVieleck = (x: number, y: number, ring: [number, number][]) => {
   return drin;
 };
 
-interface CityJson {
+export interface CityJson {
   transform?: { scale: number[]; translate: number[] };
   vertices: number[][];
-  CityObjects: Record<string, { type: string; parents?: string[]; geometry?: { type: string; boundaries: unknown; semantics?: { surfaces: { type: string }[]; values: unknown } }[] }>;
+  CityObjects: Record<string, { type: string; parents?: string[]; attributes?: Record<string, unknown>; geometry?: { type: string; boundaries: unknown; semantics?: { surfaces: { type: string }[]; values: unknown } }[] }>;
 }
+
+type Geometrie = NonNullable<CityJson['CityObjects'][string]['geometry']>[number];
+/** Flächen eines Körpers (Solid: Hülle → Flächen → Ringe; MultiSurface/CompositeSurface: Flächen → Ringe) – nur der äußere Ring, mit der Art der
+ *  Fläche (GroundSurface, WallSurface, RoofSurface …), soweit sie angegeben ist. */
+export function flaechenVon(g: Geometrie): { ring: number[]; art: string }[] {
+  const b = g.boundaries as unknown[], werte = g.semantics?.values as unknown;
+  const ringe = g.type === 'Solid' ? (b as number[][][][]).flatMap((h) => h.map((f) => f[0]!))
+    : g.type === 'MultiSolid' || g.type === 'CompositeSolid' ? (b as number[][][][][]).flatMap((s) => s.flatMap((h) => h.map((f) => f[0]!))) : (b as number[][][]).map((f) => f[0]!);
+  return ringe.map((ring, i) => { const v = Array.isArray(werte) ? (Array.isArray(werte[0]) ? (werte[0] as (number | null)[])[i] : (werte as (number | null)[])[i]) : null;
+    return { ring, art: v == null ? '' : g.semantics!.surfaces[v]?.type ?? '' }; });
+}
+/** Die Punkte in UTM 32 (m) und Höhe über NHN. */
+export const punkteVon = (j: CityJson): [number, number, number][] => { const t = j.transform ?? { scale: [1, 1, 1], translate: [0, 0, 0] };
+  return j.vertices.map((v) => { const u = utm32(v[1]! * t.scale[1]! + t.translate[1]!, v[0]! * t.scale[0]! + t.translate[0]!); return [u.e, u.n, v[2]! * t.scale[2]! + t.translate[2]!]; }); };
 
 /** CityJSON (Punkte in Länge/Breite/Höhe, CRS84h) → Teile der Umgebung um mitte (UTM 32), Höhen bezogen auf boden (m ü. NHN). */
 export function umgebungAus(j: CityJson, mitte: { e: number; n: number }, boden: number): UmgebungsTeil[] {
-  const t = j.transform ?? { scale: [1, 1, 1], translate: [0, 0, 0] };
-  const pkt: Punkt3[] = j.vertices.map((v) => {
-    const lon = v[0]! * t.scale[0]! + t.translate[0]!, lat = v[1]! * t.scale[1]! + t.translate[1]!, h = v[2]! * t.scale[2]! + t.translate[2]!;
-    const u = utm32(lat, lon);
-    return [Math.round((u.e - mitte.e) * 100), Math.round((u.n - mitte.n) * 100), Math.round((h - boden) * 100)];
-  });
-  // Flächen eines Körpers (Solid: Hülle → Flächen → Ringe; MultiSurface/CompositeSurface: Flächen → Ringe) – nur der äußere Ring
-  const flaechenVon = (g: { type: string; boundaries: unknown }): number[][] => {
-    const b = g.boundaries as unknown[];
-    if (g.type === 'Solid') return (b as number[][][][]).flatMap((h) => h.map((f) => f[0]!));
-    if (g.type === 'MultiSolid' || g.type === 'CompositeSolid') return (b as number[][][][][]).flatMap((s) => s.flatMap((h) => h.map((f) => f[0]!)));
-    return (b as number[][][]).map((f) => f[0]!);
-  };
+  const pkt = punkteVon(j).map(([e, n, h]): Punkt3 => [Math.round((e - mitte.e) * 100), Math.round((n - mitte.n) * 100), Math.round((h - boden) * 100)]);
   // Grundflächen: liegt der Punkt der Baustelle darin, fehlt das ganze Gebäude (samt seiner Teile)
   const objekte = Object.entries(j.CityObjects);
   const weg = new Set<string>();
   for (const [id, o] of objekte) for (const g of o.geometry ?? []) {
-    const f = flaechenVon(g), werte = g.semantics?.values as unknown;
-    const art = (i: number) => {
-      const v = Array.isArray(werte) ? (Array.isArray(werte[0]) ? (werte[0] as (number | null)[])[i] : (werte as (number | null)[])[i]) : null;
-      return v == null ? '' : g.semantics!.surfaces[v]?.type ?? '';
-    };
-    const boden2d = f.filter((_, i) => art(i) === 'GroundSurface');
-    const ringe = boden2d.length ? boden2d : f;   // ohne Angabe: jede Fläche als Grundriss prüfen
+    const f = flaechenVon(g), boden2d = f.filter((x) => x.art === 'GroundSurface');
+    const ringe = (boden2d.length ? boden2d : f).map((x) => x.ring);   // ohne Angabe: jede Fläche als Grundriss prüfen
     if (ringe.some((r) => imVieleck(0, 0, r.map((x) => [pkt[x]![0], pkt[x]![1]] as [number, number])))) { weg.add(id); for (const e of o.parents ?? []) weg.add(e); }
   }
   for (const [id, o] of objekte) if (o.parents?.some((e) => weg.has(e))) weg.add(id);
@@ -94,7 +91,7 @@ export function umgebungAus(j: CityJson, mitte: { e: number; n: number }, boden:
     if (weg.has(id) || !o.geometry?.length) continue;
     const v: number[] = [], i: number[] = [], neu = new Map<number, number>();
     const nr = (x: number) => { let k = neu.get(x); if (k === undefined) { k = v.length / 3; neu.set(x, k); v.push(...pkt[x]!); } return k; };
-    for (const g of o.geometry) for (const ring of flaechenVon(g)) {
+    for (const g of o.geometry) for (const { ring } of flaechenVon(g)) {
       const r = ring.length > 1 && ring[0] === ring[ring.length - 1] ? ring.slice(0, -1) : ring;
       const d = dreiecke(r.map((x) => pkt[x]!));
       for (const x of d) i.push(nr(r[x]!));
@@ -134,18 +131,12 @@ export function inModell(teile: UmgebungsTeil[], punkt: { e: number; n: number }
  *  Gebäudeteil die Grundfläche in UTM 32 (m) und die Höhe vom tiefsten Punkt der Grundfläche bis zum höchsten Punkt (First). */
 export interface GebaeudeHoehe { k: string; ring: [number, number][]; hoehe: number }
 export function hoehenAus(j: CityJson): GebaeudeHoehe[] {
-  const t = j.transform ?? { scale: [1, 1, 1], translate: [0, 0, 0] };
-  const pkt = j.vertices.map((v) => { const u = utm32(v[1]! * t.scale[1]! + t.translate[1]!, v[0]! * t.scale[0]! + t.translate[0]!);
-    return [Math.round(u.e * 100) / 100, Math.round(u.n * 100) / 100, v[2]! * t.scale[2]! + t.translate[2]!] as Punkt3; });
+  const pkt = punkteVon(j).map(([e, n, h]): Punkt3 => [Math.round(e * 100) / 100, Math.round(n * 100) / 100, h]);
   const aus: GebaeudeHoehe[] = [];
   for (const [id, o] of Object.entries(j.CityObjects)) for (const g of o.geometry ?? []) {
-    const b = g.boundaries as unknown[];
-    const f: number[][] = g.type === 'Solid' ? (b as number[][][][]).flatMap((h) => h.map((x) => x[0]!)) : g.type === 'MultiSolid' || g.type === 'CompositeSolid'
-      ? (b as number[][][][][]).flatMap((s) => s.flatMap((h) => h.map((x) => x[0]!))) : (b as number[][][]).map((x) => x[0]!);
-    const werte = g.semantics?.values as unknown;
-    const art = (i: number) => { const v = Array.isArray(werte) ? (Array.isArray(werte[0]) ? (werte[0] as (number | null)[])[i] : (werte as (number | null)[])[i]) : null; return v == null ? '' : g.semantics!.surfaces[v]?.type ?? ''; };
+    const alleF = flaechenVon(g), f = alleF.map((x) => x.ring);
     // Grundfläche: laut Angabe (GroundSurface), sonst die Flächen ganz unten
-    const z0 = Math.min(...f.flat().map((x) => pkt[x]![2])), sem = f.filter((_, i) => art(i) === 'GroundSurface');
+    const z0 = Math.min(...f.flat().map((x) => pkt[x]![2])), sem = alleF.filter((x) => x.art === 'GroundSurface').map((x) => x.ring);
     const boden = sem.length ? sem : f.filter((r) => r.every((x) => pkt[x]![2] - z0 < 0.05));
     if (!boden.length) continue;
     const alle = f.flat(), oben = Math.max(...alle.map((x) => pkt[x]![2])), unten = Math.min(...boden.flat().map((x) => pkt[x]![2]));

@@ -11,6 +11,7 @@ import { nurAdmin, pruefeBereich } from './bereich';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
+import { NACHRECHNEN_HINWEIS, wirktAufModelle } from './nachrechnen';
 
 const kanal = () => (process.env.KATALOG_KANAL ?? 'https://raw.githubusercontent.com/MatthiasKnauff/bauportal-neu/kataloge').replace(/\/+$/, '');
 const programm = () => process.env.PROGRAMM_REPO ?? 'MatthiasKnauff/bauportal-neu';
@@ -84,7 +85,7 @@ export async function katalogPlanen(db: Db, register: Modulregister, wer: Benutz
     const da = (await db.query('select version from kern_katalog where id = $1', [id])).rows[0] as { version: number } | undefined;
     if (da?.version === a.version) return { je: {}, hinweise: ['Der Katalog im Bauportal entspricht schon diesem Stand – es gibt nichts zu übernehmen.', quelle], liste: [], angebot: a };
     return { je: {}, liste: [], eintraege: eintraege.length, angebot: a, einspielen: () => nachschlagEinspielen(db, n, eintraege),
-      hinweise: [`${eintraege.length.toLocaleString('de-DE')} ${n.titelMehrzahl} werden eingespielt und ersetzen den bisherigen Stand. Sie liegen nur am Server und lassen sich in ${n.titelMehrzahl} suchen.`, quelle] };
+      hinweise: [`${eintraege.length.toLocaleString('de-DE')} ${n.titelMehrzahl} werden eingespielt und ersetzen den bisherigen Stand. Sie liegen nur am Server und lassen sich in ${n.titelMehrzahl} suchen.`, ...(wirktAufModelle(k) ? [NACHRECHNEN_HINWEIS] : []), quelle] };
   }
   const objekt = k.objekt!;
   return alsBenutzer(db, wer, async (c) => {
@@ -99,6 +100,7 @@ export async function katalogPlanen(db: Db, register: Modulregister, wer: Benutz
       z.behalten && `${z.behalten} ${z.behalten === 1 ? 'Eintrag hat' : 'Einträge haben'} vom Büro geänderte Werte. Sie bleiben, wie sie eingetragen sind.`,
       z.entfernt && `${z.entfernt} ${z.entfernt === 1 ? 'Eintrag steht' : 'Einträge stehen'} nicht mehr im Katalog und ${z.entfernt === 1 ? 'entfällt' : 'entfallen'} (lässt sich zurückholen).`,
       'Eigene Einträge des Büros bleiben unberührt.',
+      !!liste.length && wirktAufModelle(k) && NACHRECHNEN_HINWEIS,
       quelle,
     ].filter((x): x is string => typeof x === 'string');
     return { je, hinweise, liste, angebot: a };
@@ -124,6 +126,7 @@ export async function katalogePlanen(db: Db, register: Modulregister, wer: Benut
     nach.push(async () => { await p.einspielen?.(); await standFesthalten(db, p.angebot); });
   }
   hinweise.push('Eigene Einträge des Büros und vom Büro geänderte Werte bleiben unberührt.');
+  if (neu.some(wirktAufModelle) && (liste.length || eintraege)) hinweise.push(NACHRECHNEN_HINWEIS);
   return { je, hinweise, liste, eintraege, danach: async () => { for (const f of nach) await f(); }, kataloge: neu.map((k) => k.id) };
 }
 
@@ -137,7 +140,7 @@ async function neuesteFreigabe() {
   return wert;
 }
 
-export function updateRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; version: string; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+export function updateRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; version: string; umgebung: string; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; /** nach dem Einspielen: rechnet im Hintergrund nach, was in den Gebäudemodellen aus Katalogen folgt */ eingespielt: () => void }): void {
   const versuch = async <T>(tun: () => Promise<T>): Promise<{ wert: T } | { fehler: string }> => { try { return { wert: await tun() }; } catch (err) { if (err instanceof Ablehnung) return { fehler: err.message }; throw err; } };
 
   app.get('/api/updates/zustand', { preHandler: e.nurAngemeldet }, async (req) => {
@@ -157,13 +160,13 @@ export function updateRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const { angebot, einspielen, ...plan } = await katalogPlanen(e.db, e.register, req.benutzer!, String(body.katalog ?? ''), body.zuruecksetzen === true);
     const festhalten = async () => { await standFesthalten(e.db, angebot); };
     if (!plan.liste.length && !einspielen) await festhalten();   // nichts zu ändern: der Stand gilt als eingespielt
-    return merken(req.benutzer!.id, plan, async () => { await einspielen?.(); await festhalten(); });
+    return merken(req.benutzer!.id, plan, async () => { await einspielen?.(); await festhalten(); e.eingespielt(); });
   });
   // alle Kataloge mit neuerem Stand auf einmal: eine Sammelvorschau, eine Übernahme
   app.post('/api/updates/kataloge/vorschau', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau> => {
     nurAdmin(req);
     const { danach, kataloge: _k, ...plan } = await katalogePlanen(e.db, e.register, req.benutzer!);
     if (!plan.liste.length && !plan.eintraege) await danach();   // nichts zu ändern: die Stände gelten als eingespielt
-    return merken(req.benutzer!.id, plan, danach);
+    return merken(req.benutzer!.id, plan, async () => { await danach(); e.eingespielt(); });
   });
 }

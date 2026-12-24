@@ -276,6 +276,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         zeichen int not null, ersetzt int not null, tokens_ein int not null default 0, tokens_aus int not null default 0, fehler text
       );
       create table if not exists kern_katalog (id text primary key, version int not null, stand text not null, eingespielt timestamptz not null default now());
+      -- „gerechnet“: für welchen Stand die geführten Zeilen der Gebäudemodelle zuletzt nachgerechnet wurden (nachrechnen.ts); was bei der Umstellung schon da war, gilt als gerechnet
+      do $$ begin if not exists (select 1 from information_schema.columns where table_name = 'kern_katalog' and column_name = 'gerechnet') then
+        alter table kern_katalog add column gerechnet timestamptz; update kern_katalog set gerechnet = eingespielt; end if; end $$;
       -- Große Kataloge zum Nachschlagen (Positionsdatenbank …): nur am Server, Volltextsuche deutsch, Gliederung als Pfad
       create table if not exists kern_nachschlag (name text not null, schluessel text not null, reihe int not null, pfad text[] not null, werte jsonb not null, such tsvector not null, primary key (name, schluessel));
       create index if not exists kern_nachschlag_such on kern_nachschlag using gin (such);

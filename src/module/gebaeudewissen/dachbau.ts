@@ -63,11 +63,11 @@ export function dachU(k: Katalog, lagen: Wandlage[]): number | null {
 }
 
 /** Die Regeln des Dachs. `kalt`: Heute ist der Dachraum unbeheizt – es gibt dann keinen U-Wert „heute“, die Grenze ist die oberste Geschossdecke. */
-export function dachRegeln(d: string, h: string, k: Katalog, ausPlan = false, kalt = false): Regel<unknown>[] {
+export function dachRegeln(d: string, h: string, k: Katalog, gemessen = false, kalt = false): Regel<unknown>[] {
   const n = (e: string) => `${d}.${e}`, hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
   const form = [n('haus_laenge'), n('haus_breite'), hn('dachform'), hn('dachneigung')], bau = kalt ? [] : [hn('dach_gedaemmt'), hn('dach_daemmung_cm')];
   return [
-    ausPlan ? { ziel: n('flaeche'), aus: [n(FLAECHE)], rechne: (v) => z(v[n(FLAECHE)]), text: 'Dachfläche aus dem Plan' }
+    gemessen ? { ziel: n('flaeche'), aus: [n(FLAECHE)], rechne: (v) => z(v[n(FLAECHE)]), text: 'Dachfläche, wie sie belegt ist' }
       : { ziel: n('flaeche'), aus: form, rechne: (v) => dach(String(v[form[2]!]) as Dachform, z(v[form[0]!]), z(v[form[1]!]), z(v[form[3]!])).dachflaeche, text: 'Dachfläche aus Hausmaßen, Dachform und Neigung' },
     { ziel: n('traufe'), aus: form.slice(0, 3), rechne: (v) => trauflaenge(String(v[form[2]!]) as Dachform, z(v[form[0]!]), z(v[form[1]!])), text: 'Trauflänge aus Hausmaßen und Dachform' },
     { ziel: hn('dach_lagen'), aus: bau, rechne: (v) => dachBestand(kalt, v[bau[0]!] === 'ja', z(v[bau[1]!])), text: kalt ? 'kaltes Dach: Deckung und Sparren, keine Dämmung und keine Bekleidung' : 'das Dach im Bestand: Bekleidung aus Gipskarton, dahinter Dämmung oder Luft' },

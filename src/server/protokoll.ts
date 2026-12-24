@@ -254,6 +254,30 @@ export async function befehleAnnehmen(db: Db, register: Modulregister, wer: Abse
   return { ergebnis, rechteGeaendert };
 }
 
+/** Was Regeln ans Ende gestellt haben: jede Arbeit einmal; ihre Folgebefehle können selbst wieder Arbeit ans Ende stellen. */
+async function amEndeAusfuehren(c: Verbindung, register: Modulregister, wer: Absender, offen: Offen, vorab: Vorab): Promise<void> {
+  for (let runde = 0; offen.size; runde++) {
+    // Regeln, die sich gegenseitig immer wieder anstoßen, sind ein Fehler im Programm – der Vorgang wird dann ganz abgelehnt
+    if (runde === 10) throw new Error(`Die Regeln am Ende des Vorgangs kommen nicht zur Ruhe: ${[...offen.keys()].join(', ')}`);
+    const jetzt = [...offen.values()];
+    offen.clear();
+    for (const { tun, gegenstaende } of jetzt) {
+      const folgen = await tun(c, [...gegenstaende]);
+      await liesVorab(c, register, folgen, vorab);
+      for (const folge of folgen) await fuehreAus(c, register, wer, folge, offen, vorab, true);
+    }
+  }
+}
+/** Dieselbe Arbeit, ohne dass ein Befehl sie auslöst: Es hat sich etwas geändert, woraus geführte Zeilen folgen und was nicht im Protokoll steht
+ *  (ein neuer Katalog, nachrechnen.ts). Ein Vorgang – alles oder nichts. */
+export async function arbeitAusfuehren(db: Db, register: Modulregister, wer: Absender, arbeiten: Nacharbeit[]): Promise<void> {
+  await alsBenutzer(db, wer, async (c) => {
+    await c.query('select pg_advisory_xact_lock($1)', [SPERRE_PROTOKOLL]);   // wie jeder Vorgang: nacheinander
+    gemerkt.set(c, new Map());
+    try { await amEndeAusfuehren(c, register, wer, new Map(arbeiten.map((a) => [a.schluessel, { tun: a.tun, gegenstaende: new Set([a.gegenstand ?? []].flat()) }])), new Map()); } finally { gemerkt.delete(c); }
+  });
+}
+
 /** Mehrere Befehle als ein Vorgang: alle oder keiner. Der erste Befehl trägt die Kennung des Vorgangs. Am Ende läuft, was Regeln dorthin
  *  gestellt haben (amEnde) – jede Arbeit einmal; ihre Folgebefehle können selbst wieder Arbeit ans Ende stellen. */
 export async function vorgangAusfuehren(db: Db, register: Modulregister, wer: Absender, befehle: Befehl[]): Promise<Protokolliert> {
@@ -264,17 +288,7 @@ export async function vorgangAusfuehren(db: Db, register: Modulregister, wer: Ab
       let erster!: Protokolliert;
       await liesVorab(c, register, befehle, vorab);
       for (const [i, b] of befehle.entries()) { const p = await fuehreAus(c, register, wer, b, offen, vorab); if (i === 0) erster = p; }
-      for (let runde = 0; offen.size; runde++) {
-        // Regeln, die sich gegenseitig immer wieder anstoßen, sind ein Fehler im Programm – der Vorgang wird dann ganz abgelehnt
-        if (runde === 10) throw new Error(`Die Regeln am Ende des Vorgangs kommen nicht zur Ruhe: ${[...offen.keys()].join(', ')}`);
-        const jetzt = [...offen.values()];
-        offen.clear();
-        for (const { tun, gegenstaende } of jetzt) {
-          const folgen = await tun(c, [...gegenstaende]);
-          await liesVorab(c, register, folgen, vorab);
-          for (const folge of folgen) await fuehreAus(c, register, wer, folge, offen, vorab, true);
-        }
-      }
+      await amEndeAusfuehren(c, register, wer, offen, vorab);
       return erster;
     } finally { gemerkt.delete(c); }
   }, bekannt(befehle[0]!.id));

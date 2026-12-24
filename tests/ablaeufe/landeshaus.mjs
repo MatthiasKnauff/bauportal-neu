@@ -1,0 +1,58 @@
+// „Maße vom Land holen“ in „Wissen“ (24.12.2026): Umriss, Fassade und Dach aus dem 3D-Gebäudemodell des Landes – ansehen, übernehmen, entfernen; der
+// Server rechnet die geführten Bauteile mit diesen Flächen. Attrappe der Dienste von NRW (8096). Läuft nach f2.mjs, positionen.mjs, gebaeudewissen.mjs.
+import { chromium } from 'playwright';
+import http from 'node:http';
+const B = 'http://localhost:8000'; let mitHaus = true;
+// ein Haus 12 × 8 m mit Satteldach (Traufe 6 m, First 10 m) auf dem Punkt der Anschrift, rechts daran ein gleich hohes Nachbarhaus
+const M = [7.0116, 51.4556], gx = 1 / (111320 * Math.cos((M[1] * Math.PI) / 180)), gy = 1 / 111250;
+const cityjson = () => { const vertices = [], CityObjects = {}, art = { G: 0, R: 1, W: 2 };
+  const haus = (id, x) => { const ab = vertices.length; for (const [px, py, z] of [[0, 0, 80], [12, 0, 80], [12, 8, 80], [0, 8, 80], [0, 0, 86], [12, 0, 86], [12, 8, 86], [0, 8, 86], [0, 4, 90], [12, 4, 90]]) vertices.push([M[0] + (x + px) * gx, M[1] + (py - 4) * gy, z]);
+    const f = [['G', 0, 3, 2, 1], ['W', 0, 1, 5, 4], ['W', 1, 2, 6, 9, 5], ['W', 2, 3, 7, 6], ['W', 3, 0, 4, 8, 7], ['R', 4, 5, 9, 8], ['R', 6, 7, 8, 9]];
+    CityObjects[id] = { type: 'Building', attributes: { creationDate: '2025-03-14' }, geometry: [{ type: 'Solid', lod: '2', boundaries: [f.map(([, ...r]) => [r.map((i) => i + ab)])], semantics: { surfaces: [{ type: 'GroundSurface' }, { type: 'RoofSurface' }, { type: 'WallSurface' }], values: [f.map(([t]) => art[t])] } }] }; };
+  haus('nachbar', 6); if (mitHaus) haus('haus', -6); return { type: 'CityJSON', version: '1.1', vertices, CityObjects }; };
+const srv = http.createServer((q, r) => { const u = new URL(q.url, 'http://x'); r.setHeader('content-type', 'application/json');
+  if (u.pathname.startsWith('/3dg/')) return r.end(JSON.stringify(cityjson()));
+  if (u.pathname === '/search') return r.end(JSON.stringify([{ lat: String(M[1]), lon: String(M[0]), address: { 'ISO3166-2-lvl4': 'DE-NW' } }]));
+  r.statusCode = 404; r.end(); });
+await new Promise((x) => srv.listen(8096, x));
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 1400 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.st-raster').waitFor();
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+let s = await S(); const muster = s.projekt.find((x) => /Musterprojekt/.test(x.werte.name)).werte;
+const bef = (objekt, objektId, werte) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art: 'anlegen', objektId, werte }] } });
+const [pid, vid, gid, bid] = Array.from({ length: 4 }, () => crypto.randomUUID()), z = { projekt: pid, version: vid };
+await bef('projekt', pid, { nummer: 'L-1', name: 'Landprojekt', ...Object.fromEntries(['strasse', 'hausnummer', 'plz', 'ort', 'anschrift'].filter((k) => muster[k]).map((k) => [k, muster[k]])) });
+await bef('version', vid, { projekt: pid, bereich: 'gebaeudemodell', name: 'Start', gueltig: true }); await bef('gebaeude', gid, { ...z, name: 'Haus am Land', nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, keller: 'ohne', dach_oben: 'ausgebaut', dachform: 'sattel' });
+await bef('beleg', bid, { projekt: pid, quelle: 'Auskunft', methode: 'angabe', stufe: 'B' }); await bef('angabe', crypto.randomUUID(), { ...z, gebaeude: gid, eigenschaft: 'baujahr', wort: '1969–1978', zustand: 'bestand', beleg: bid });
+const g = { werte: z }; await a.reload(); await a.locator('.st-raster').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Landprojekt/ }).first().click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1200);
+await a.getByText('Wissen (Versuch)').click(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
+const text = async () => (await a.locator('.gw').innerText()).replace(/\s+/g, ' '), zeile = a.locator('.gw .fb-zeile').filter({ hasText: 'Maße des Hauses' });
+const da = (l) => l.filter((x) => !x.geloescht && x.werte.version === g.werte.version), menge = async (k) => Number(da((await S()).bauteil).find((x) => x.werte.kennung === k)?.werte.menge);
+ok(/geschätzt aus Wohnfläche und Geschossen/.test(await zeile.innerText()), 'ohne Maße: geschätzt aus der Wohnfläche');
+const dachVorher = await menge('gw:dach:bestand');
+// kein Haus an der Stelle: nichts wird geraten
+mitHaus = false; await zeile.getByRole('button', { name: 'Maße vom Land holen …' }).click();
+let d = a.getByRole('dialog', { name: 'Maße vom Land holen' }); await d.getByText(/steht im 3D-Gebäudemodell kein Haus/).waitFor({ timeout: 8000 });
+ok(await d.getByRole('button', { name: 'Übernehmen' }).isDisabled(), 'kein Haus an der Anschrift: das Nachbarhaus wird nicht genommen'); await d.getByRole('button', { name: 'Abbrechen' }).click();
+mitHaus = true; await zeile.getByRole('button', { name: 'Maße vom Land holen …' }).click(); await d.locator('.lh-werte').waitFor({ timeout: 8000 });
+const t = (await d.innerText()).replace(/\s+/g, ' ');
+ok(/Grundfläche 96(,\d)? m²/.test(t) && /32 m frei, 8 m am Nachbarhaus/.test(t) && /Fassade bis zur Traufe 192 m²/.test(t) && /Giebel darüber 16 m²/.test(t) && /Dachfläche 136 m²/.test(t), 'Umriss, Fassade ohne die Wand am Nachbarn, Giebel, Dachfläche – ' + t.slice(0, 260));
+ok(/6 m \/ 10 m/.test(t) && /Satteldach, 45°/.test(t) && /14\.03\.2025/.test(t), 'Höhen, Dachform, Neigung und Stand');
+await d.screenshot({ path: 'landeshaus.png' });
+ok(await d.evaluate((x) => [...x.querySelectorAll('*')].every((e) => getComputedStyle(e).overflowX === 'visible' || e.scrollWidth <= e.clientWidth + 1)), 'ohne waagerechten Scrollbalken');
+await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(2500);
+ok(/Grundfläche 96 m², Fassade 208 m², Dach 136 m²/.test(await zeile.innerText()) && /Die Flächen von Fassade, Dach, Decke und Boden kommen aus dem 3D-Gebäudemodell des Landes/.test(await text()), 'in „Wissen“: die Maße und woher sie sind');
+await a.locator('.gw').screenshot({ path: 'landeshaus-wissen.png' });
+s = await S(); const beleg = s.beleg.find((x) => !x.geloescht && x.werte.kennung === 'landesmodell');
+ok(beleg?.werte.stufe === 'B' && beleg.werte.datum === '2025-03-14' && da(s.angabe).filter((x) => x.werte.beleg === beleg.id).length === 9, 'ein Beleg der Stufe B mit dem Stand der Quelle, neun Aussagen');
+const dach = da(s.bauteil).find((x) => x.werte.kennung === 'gw:dach:bestand');
+ok(Math.abs(Number(dach.werte.menge) - 135.8) < 1 && dach.beleg?.menge === beleg.id && Math.abs(dachVorher - 135.8) > 1, `der Server rechnet mit der Dachfläche des Landes (vorher ${dachVorher} m²) und nennt den Beleg`);
+ok(/Dachfläche|Wandfläche mit Öffnungen/.test((await text()).split('Angenommen und festgestellt')[1] ?? ''), 'Prüffälle: die Schätzung steht neben den Maßen');
+await zeile.getByRole('button', { name: 'Entfernen' }).click(); await a.waitForTimeout(2500);
+ok(await menge('gw:dach:bestand') === dachVorher && /geschätzt aus Wohnfläche/.test(await zeile.innerText()), 'entfernt: wieder die Schätzung');
+await a.keyboard.press('Control+z'); await a.waitForTimeout(2500); ok(await menge('gw:dach:bestand') === Number(dach.werte.menge), 'Rückgängig holt die Maße zurück');
+ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
+await br.close(); srv.close();

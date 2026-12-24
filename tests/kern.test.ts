@@ -41,6 +41,7 @@ import { planen } from '../src/server/ifc';
 import { seiteBauen } from '../src/server/druck';
 import { kiText } from '../src/server/ki';
 import { katalogPlanen, katalogePlanen } from '../src/server/updates';
+import { modelleNachrechnen } from '../src/server/nachrechnen';
 import { wetterFuer, wetterlage } from '../src/server/wetter';
 import { fotoAblegen } from '../src/server/foto';
 import { aufbauText } from '../src/server/aufbau';
@@ -5388,6 +5389,43 @@ test('Bodenaufbau einer Wohnung (24.12.2026): Aus dem Vergleich von Bestand und 
     await tun(db, leitung, { objekt: 'beziehung', art: 'loeschen', objektId: (await db.query("select id from o_beziehung where von = $1 and zustand = 'ziel' and not geloescht and art = 'hat_aufbau'", [bad])).rows[0].id as string });
     m = await lies();
     assert.deepEqual([m.l.length, m.a.length, m.s.length, m.b.map((x) => x.zustand ?? '').sort()], [0, 0, 0, ['', 'bestand']]);
+  } finally { await weg(); }
+});
+
+test('Ein neuer Katalog stößt eine Neuberechnung an: was das Programm in den Gebäudemodellen führt, folgt dem neuen Stand – einmal, als ein Vorgang des Systems', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const katalog = async (name: string, eintraege: Werte[]) => { await db.query('delete from kern_nachschlag where name = $1', [name]);
+      for (const [i, w] of eintraege.entries()) await db.query("insert into kern_nachschlag (name, schluessel, reihe, pfad, werte, such) values ($1, $2, $3, '{}', $4, to_tsvector(''))", [name, String(w.code), i, JSON.stringify(w)]); };
+    const einspielen = (id: string) => db.query("insert into kern_katalog (id, version, stand) values ($1, 1, '2026') on conflict (id) do update set version = kern_katalog.version + 1, eingespielt = clock_timestamp()", [id]);
+    const aussen = (dicke: number): Werte[] => Object.entries(reich).map(([bauart, r], i) => ({ code: `B${i}`, bauteil: 'Außenwand', bauart, aufbau: JSON.stringify(r).replaceAll('"d":2,', `"d":${dicke},`) }));
+    await katalog('bauteilvorlage', [{ code: VORLAGE_WDVS, aufbau: JSON.stringify(vorlageWdvs) }, { code: VORLAGE_RUECKBAU, aufbau: JSON.stringify(vorlageRueckbau) }]);
+    await katalog('bestandsaufbau', aussen(2));
+    await katalog('position', positionsnummern({ wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }).map((code, i): Werte => ({ code, kurz: `Position ${code}`, einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' })));
+    for (const [kennung, w] of Object.entries({ vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96) })) await tun(db, leitung, { objekt: 'baustoff', art: 'anlegen', werte: { ...w, kennung } });
+    const haus = async (name: string) => {
+      const [p, v, g, beleg] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string], z = { projekt: p, version: v };
+      await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name } }); await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
+      await tun(db, leitung, { objekt: 'gebaeude', art: 'anlegen', objektId: g, werte: { ...z, name, nutzung: 'efh', wohnflaeche: 180, geschosszahl: 2, dach_oben: 'nichts', dachform: 'flach', keller: 'ohne' } });
+      await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: beleg, werte: { projekt: p, quelle: 'Test', methode: 'plan', stufe: 'B' } });
+      await vorgangAusfuehren(db, register, leitung, Object.entries({ baujahr: '1958–1968', bauart: 'einschalig', wandbaustoff: 'Hohlblock', dicke_cm: 30, gedaemmt: 'nein' }).map(([eigenschaft, w]) => bef({ objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { ...z, gebaeude: g, eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand: 'bestand', beleg } })));
+      return v;
+    };
+    const eins = await haus('Haus 1'), zwei = await haus('Haus 2');
+    const putz = async (v: string) => Number((await db.query("select s.dicke from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where a.version = $1 and a.kennung = 'gw:wand:bestand' and s.kennung = 'aussenputz' and not s.geloescht", [v])).rows[0]?.dicke);
+    assert.deepEqual([await putz(eins), await putz(zwei)], [2, 2]);
+    const gemeldet: string[] = [], rechnen = () => modelleNachrechnen(db, register, { nachBefehlen: () => gemeldet.push('befehle'), fehler: (v, grund) => gemeldet.push(`${v}: ${String(grund)}`) });
+    assert.equal(await rechnen(), 0, 'kein neuer Katalog: nichts zu rechnen');
+    await einspielen('gewerke'); assert.equal(await rechnen(), 0, 'ein Katalog, aus dem im Gebäudemodell nichts folgt');
+    // der neue Stand des Katalogs: ein dickerer Außenputz – beide Häuser folgen, ohne dass jemand etwas an ihnen ändert
+    await katalog('bestandsaufbau', aussen(3)); await einspielen('bestandsaufbauten');
+    const vorher = await db.query('select coalesce(max(seq), 0)::int s from kern_befehl');
+    assert.deepEqual([await Promise.all([rechnen(), rechnen()]), gemeldet], [[2, 0], ['befehle', 'befehle']], 'zweimal angestoßen: einmal gerechnet');
+    assert.deepEqual([await putz(eins), await putz(zwei)], [3, 3]);
+    const neue = (await db.query('select distinct benutzer_name, herkunft from kern_befehl where seq > $1', [vorher.rows[0].s])).rows as { benutzer_name: string; herkunft: string }[];
+    assert.ok(neue.length && neue.every((b) => b.benutzer_name === 'System' && b.herkunft === 'gebaeudewissen'), JSON.stringify(neue));
+    assert.equal(await rechnen(), 0, 'gerechnet ist gemerkt');
   } finally { await weg(); }
 });
 
