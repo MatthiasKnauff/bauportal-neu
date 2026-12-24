@@ -55,7 +55,7 @@ const vorschau = await lies(/Das ganze Gebäude/);
   const z = a.locator('.platz-mitte tbody tr').filter({ hasText: /Außenwand Nord: / }).first(); await z.locator('.belegstufe.stufe-b').first().click();
   const karte = a.locator('.eigenschaftskarte'), text = async () => (await karte.innerText()).replace(/\s+/g, ' ');
   const k1 = await text(); await karte.locator('.ek-hin').first().click(); await a.waitForTimeout(800); const k2 = await text();
-  ok(/Folgt aus B Außenwand Nord · 22 m²/.test(k1) && /^Außenwand Nord · /.test(k2) && /Wirkt auf Geplant: Außenwand Nord: /.test(k2), 'Karte: Die geplante Menge folgt aus der Wand im Plan, ein Klick führt hin, und dort steht, worauf sie wirkt · ' + k1.slice(0, 200) + ' | ' + k2.slice(0, 300));
+  ok(/Folgt aus B Außenwand Nord · 22 m²/.test(k1) && /^Außenwand Nord · /.test(k2) && /Wirkt auf Geplant: Außenwand Nord: /.test(k2) && await a.locator('.platz-mitte tbody tr.gewaehlt').filter({ hasText: 'Außenwand Nord' }).count() === 1, 'Karte: Die geplante Menge folgt aus der Wand im Plan, ein Klick führt hin, und dort steht, worauf sie wirkt · ' + k1.slice(0, 200) + ' | ' + k2.slice(0, 300));
   await a.screenshot({ path: '/tmp/pruef/folgt.png' }); }
 // ein Haus mit ausgebautem Dachgeschoss: Giebel und Dach kommen aus dem Plan (dachhaus.ifc – zwei Dachflächen ohne Mengenangabe, 45°)
 v = v2; await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();

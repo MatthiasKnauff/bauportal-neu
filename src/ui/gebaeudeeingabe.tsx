@@ -134,6 +134,8 @@ export function alleAussagen(objekt: string, id: string): Aussage[] {
   const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), belege = belegeAusZeilen(paare(lebende('beleg')));
   return [...aussagenAusZeilen(paare(aussagenAn(id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(id)), belege)];
 }
+/** Wohin ein Klick auf einen Baustein führt: in seine Liste (nicht in die erste Ansicht seiner Art – das wäre beim Bauteil das 3D). */
+const LISTE: Record<string, string> = { bauteil: 'bauteile', raum: 'raeume' };
 /** Was „Folgt aus“ und „Wirkt auf“ vom Modell einer Version brauchen (abhaengig.ts) – die Aufbauten der Räume einmal für alle gelesen. */
 function modellsicht(version: string): Modellsicht {
   const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), teile = new Map<string, RaumTeile>();
@@ -171,7 +173,7 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
     // Abhängigkeiten (Konzept, Ebene 5; Entwurf vom 23.12.2026): woraus ein errechneter Wert folgt, und worauf ein Wert wirkt
     const bezuege = createMemo(() => { const m = modellsicht(String(p.zeile.werte.version ?? ''));
       return [{ titel: 'Folgt aus', liste: folgtAus(p.objekt, p.zeile, f.name, m) }, { titel: 'Wirkt auf', liste: wirktAuf(p.objekt, p.zeile, f.name, m) }].filter((x) => x.liste.length); });
-    const hin = (z: NonNullable<Bezug['ziel']>) => { setGewaehlt(z.feld ? { id: z.id, feld: z.feld } : null); springeZu(z.objekt, z.id, { projekt: String(p.zeile.werte.projekt ?? ''), version: String(p.zeile.werte.version ?? '') }); };
+    const hin = (z: NonNullable<Bezug['ziel']>) => { setGewaehlt(z.feld ? { id: z.id, feld: z.feld } : null); springeZu(z.objekt, z.id, { projekt: String(p.zeile.werte.projekt ?? ''), version: String(p.zeile.werte.version ?? ''), ansicht: LISTE[z.objekt] }); };
     const stufeAus = (belege: Bezug['belege']) => { const id = schwaechster(belege ?? [], (b) => sicht.beleg?.[b]?.werte.stufe as Stufe | undefined); return id ? String(sicht.beleg?.[id]?.werte.stufe) : ''; };
     return <section class="eigenschaftskarte" aria-label={`Eigenschaft ${f.titel}`}>
       <div class="ek-kopf"><span class="still-text klein-text">{String(p.zeile.werte.name ?? '')} · {f.titel}</span>
