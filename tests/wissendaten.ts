@@ -100,3 +100,16 @@ export const vorlagenHeizung: Record<string, VorlageDaten> = {
   gas: { fest: [], schichten: [{ name: 'Therme', optionen: [{ k: 'GBW 15 kW', t: 'Gas-Brennwerttherme 15 kW', teile: [['HZGBW', 1]], std: true }] },
     { name: 'Rückbau', optionen: [{ k: '', t: 'Neubau, ohne Rückbau', teile: [], std: true }, { k: 'Altkessel', t: 'Alten Heizkessel demontieren und entsorgen', teile: [['HZKESSEL', 1]], std: true }, { k: 'Altkessel + Tank', t: 'Altkessel und Öltank bis 5.000 l entsorgen', teile: [['HZKESSEL', 1], ['HZTANK', 1]] }] }] },
 };
+
+/** Lüftung, Solarthermie, Photovoltaik: dieselbe Form wie im Baukasten (431.01, 421.08, 442.01), erfundene Nummern. */
+const solar: VorlageDaten = { fest: [['SM', 1]], schichten: [
+  { name: 'Kollektoren', optionen: [{ k: 'Koll. 6', t: 'Flachkollektoren Aufdach 6 m² (Warmwasser)', teile: [['K6', 1]], std: true }, { k: 'Koll. 10', t: 'Flachkollektoren Aufdach 10 m² (WW + Heizung)', teile: [['K10', 1]], std: true }] },
+  { name: 'Speicher', optionen: [{ k: 'Speicher 300', t: 'Trinkwasserspeicher 300 l (bivalent)', teile: [['SP300', 1]], std: true }, { k: 'Hygiene 800', t: 'Kombispeicher (Hygienespeicher) 800 l', teile: [['SP800', 1]], std: true }] }] };
+const pv: VorlageDaten = { fest: [['PVM', 1]], schichten: [
+  { name: 'Generator', optionen: [{ k: 'Aufdach 8', t: 'PV Aufdach 8 kWp', teile: [['PV8', 1]], std: true }, { k: 'Flachdach 20', t: 'PV Flachdach aufgeständert 20 kWp', teile: [['PV20', 1]], std: true }] },
+  { name: 'Speicher', optionen: [{ k: '', t: 'ohne Batteriespeicher', teile: [], std: true }, { k: 'Speicher 10', t: 'Batteriespeicher LFP nutzbar 10 kWh', teile: [['BAT', 1]], std: true }] },
+  { name: 'Zählerplatz/EMS', optionen: [{ k: 'Zählerplatz', t: 'Zählerplatz-Erweiterung im Bestand', teile: [['ZP', 1]], std: true }] }] };
+export const vorlagenAnlagen = { solarthermie: { solar_ww: solar, solar_hz: solar }, photovoltaik: { pv, pv_speicher: pv }, lueftung: { zentral: { fest: [['LM', 1]], schichten: [
+  { name: 'Gerät', optionen: [{ k: 'WRG 200', t: 'Lüftungsgerät mit WRG bis 200 m³/h (Wohnung bis ca. 100 m²)', teile: [['LG200', 1]], std: true }, { k: 'WRG 300', t: 'Lüftungsgerät mit WRG bis 300 m³/h', teile: [['LG300', 1]], std: true }] },
+  { name: 'Luftverteilung', optionen: [{ k: '8 Ventile', t: 'Flexrohr, 8 Ventile', teile: [['LV', 1]], std: true }] },
+  { name: 'Brandschutz', optionen: [{ k: '', t: 'ohne (Einfamilienhaus)', teile: [], std: true }, { k: 'K90', t: '2 Brandschutz-Absperrvorrichtungen K90-18017 (MFH)', teile: [['LBS', 1]], std: true }] }] } as VorlageDaten } };

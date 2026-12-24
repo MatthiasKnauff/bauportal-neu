@@ -134,6 +134,26 @@ export function vorwissenHeizung(element: string, baujahr: number, region: Regio
   return verteilt(element, 'heizung', Object.entries(HEIZUNG).map(([art, x]): [string, number] => [art, (x.alter[k] * x[region] * x[hausart]) / (x.alle * x.alle)])).map((x) => ({ ...x, quelle: QUELLE_HEIZUNG }));
 }
 
+/** Lüftung und Solaranlagen in % der Wohngebäude (Tabelle 61, S. 94; Tabelle 58, S. 92) – nach Baualter und Hausart, die Solaranlagen auch nach Landesteil.
+ *  Bei der Solarthermie ist der Anteil „nur Warmwasser“ der aus derselben Tabelle; ohne Anlage ist der Rest zu 100. */
+interface Anteile { alle: number; efh: number; mfh: number; alter: [bis1978: number, bis2009: number, ab2010: number]; nord?: number; sued?: number; ost?: number }
+const LUEFTUNG: Record<string, Anteile> = {
+  keine: { alle: 96.0, efh: 96.2, mfh: 94.6, alter: [98.4, 95.2, 63.9] }, ohne_wrg: { alle: 1.4, efh: 0.9, mfh: 4.2, alter: [0.9, 1.9, 5.7] }, mit_wrg: { alle: 2.6, efh: 2.8, mfh: 1.2, alter: [0.7, 2.9, 30.4] },
+};
+const SOLAR: Anteile = { alle: 14.4, efh: 16.0, mfh: 6.8, alter: [11.6, 16.1, 40.0], nord: 11.5, sued: 18.7, ost: 10.2 }, NUR_WARMWASSER = 0.566;
+const PV: Anteile = { alle: 8.4, efh: 9.2, mfh: 4.6, alter: [5.8, 11.6, 16.2], nord: 6.7, sued: 11.9, ost: 3.3 };
+export const QUELLE_LUEFTUNG = 'IWU, Datenerhebung Wohngebäudebestand 2016 (Tabelle 61), eigene Rechnung: Baualter und Hausart zusammen, als wirkten sie unabhängig';
+export const QUELLE_SOLAR = 'IWU, Datenerhebung Wohngebäudebestand 2016 (Tabelle 58), eigene Rechnung: Baualter, Landesteil und Hausart zusammen, als wirkten sie unabhängig';
+/** Vorwissen zu Lüftung, Solarthermie und Photovoltaik eines Wohngebäudes – zusammengerechnet wie beim Wärmeerzeuger. */
+export function vorwissenAnlagen(element: string, baujahr: number, region: Region, hausart: 'efh' | 'mfh'): Record<'lueftung' | 'solarthermie' | 'photovoltaik', Aussage[]> {
+  const k = baujahr <= 1978 ? 0 : baujahr <= 2009 ? 1 : 2, anteil = (x: Anteile) => (x.alter[k] * x[hausart] * (x[region] ?? x.alle)) / (x.alle * x.alle);
+  const rest = (x: Anteile): Anteile => ({ alle: 100 - x.alle, efh: 100 - x.efh, mfh: 100 - x.mfh, alter: x.alter.map((a) => 100 - a) as Anteile['alter'], nord: 100 - x.nord!, sued: 100 - x.sued!, ost: 100 - x.ost! });
+  const mit = (quelle: string, l: Aussage[]) => l.map((x) => ({ ...x, quelle })), solar = anteil(SOLAR);
+  return { lueftung: mit(QUELLE_LUEFTUNG, verteilt(element, 'lueftung', Object.entries(LUEFTUNG).map(([art, x]): [string, number] => [art, anteil(x)]))),
+    solarthermie: mit(QUELLE_SOLAR, verteilt(element, 'solarthermie', [['keine', anteil(rest(SOLAR))], ['solar_ww', solar * NUR_WARMWASSER], ['solar_hz', solar * (1 - NUR_WARMWASSER)]])),
+    photovoltaik: mit(QUELLE_SOLAR, verteilt(element, 'photovoltaik', [['keine', anteil(rest(PV))], ['pv', anteil(PV)]])) };
+}
+
 /** Drempelhöhe (Rohbau, in m) nach Bauepoche – Spannen aus der Übersicht, die Matthias am 22.12.2026 beigesteuert hat. Eine Statistik
  *  ist das nicht: innerhalb der Spanne gelten unteres Ende, Mitte und oberes Ende als gleich wahrscheinlich. Im fertigen Zustand
  *  gehen durch den Fußbodenaufbau noch etwa 15 bis 20 cm ab; für die Wandfläche zählt das Rohbaumaß. */

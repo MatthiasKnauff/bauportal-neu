@@ -16,7 +16,7 @@ export const komma = (x: number) => String(Math.round(x * 10) / 10).replace('.',
 /** Eine Schicht der Außenwand: Lage für den Zustandsvergleich, dazu für den U-Wert entweder Stoff und Dicke oder – wo der Katalog die
  *  Schichten nicht einzeln führt (Fachwerk, Holzbau, Fertigteil) – der Wärmedurchlasswiderstand `r` aus dem amtlichen Pauschalwert.
  *  `uAmtlich`: der amtliche Pauschalwert der ganzen Wand, zum Vergleich mit dem gerechneten U-Wert. */
-export interface Wandlage extends Lage { stoff?: string; d?: number; r?: number; uAmtlich?: number; /** Holz in der Dämmebene (Sparren): Baustoff des Katalogs, Breite und Achsmaß in cm */ gefach?: { stoff: string; breite: number; abstand: number } }
+export interface Wandlage extends Lage { stoff?: string; d?: number; r?: number; uAmtlich?: number; /** Holz in der Dämmebene (Sparren): Baustoff des Katalogs, Breite und Achsmaß in cm */ gefach?: { stoff: string; breite: number; abstand: number }; /** eine Anlage, die es nicht gibt */ keine?: boolean }
 
 /** Eine Option einer Schicht, für die Bauzeit des Hauses gelesen. */
 export interface Bestandsoption { w: string; text: string; art: Schichtart; stoff?: string; d: number /* cm */; r?: number; ueblich: boolean; uAmtlich?: number; quelle: string }

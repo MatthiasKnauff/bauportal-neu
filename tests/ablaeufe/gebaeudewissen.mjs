@@ -67,7 +67,7 @@ await wahl('Fenster heute: Verglasung', 'Wärmeschutzglas (ab 1995)'); await wah
 ok(/Fenster heute 1,9 W/.test(t), 'Verglasung und Rahmen festgestellt: ein U-Wert');
 // nachgesehen: Kalksand-Lochstein, 24 cm – ein Gebäude, ein U-Wert
 await wahl('Wandbaustoff', 'Kalksand-Lochstein'); await wahl('Dicke des Mauerwerks', '24 cm'); t = await text();
-ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 10 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen ist nur noch, womit geheizt wird (zehn Möglichkeiten)');
+ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 180 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen ist nur noch die Technik (zehn Heizungen × drei Lüftungen × drei Solarthermien × zwei Photovoltaik)');
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
 // gespeichert: als Angaben mit Beleg am Gebäude – nach dem Neuladen steht alles wieder da; Rückgängig nimmt die letzte Antwort zurück
@@ -181,6 +181,15 @@ t = await text(); ok(/Heizung heute Gaskessel \(Zentralheizung\) angenommen, tri
   ok(da(s1.bauteil).length === 2 && da(s1.bauteil).every((x) => x.werte.art === 'heizung' && x.werte.einheit === 'stk') && da(s1.leistung).map((x) => x.werte.kennung).sort().join() === 'gw:heizung:herstellen,gw:heizung:rueckbau', 'im Gebäudemodell: die Heizung im Bestand und geplant, Herstellen und Rückbau als Leistungen');
   await wahl('Neue Heizung', 'nein'); await a.waitForTimeout(1200); const s2 = await S();
   ok(!s2.angabe.some((x) => !x.geloescht && x.werte.version === v.id && x.werte.eigenschaft === 'heizung_leistung'), 'zurückgenommen: Die Leistung der verworfenen Heizung geht mit'); }
+// Lüftung, Solarthermie, Photovoltaik (24.12.2026): angenommen „keine“ mit Trefferchance; das Neue kommt aus der Vorlage und steht im Gebäudemodell
+{ t = await text(); const vorher = kosten(t);
+  ok(/Lüftung heute keine angenommen, trifft zu 9\d % zu/.test(t) && /Solarthermie heute keine angenommen/.test(t) && /Photovoltaik heute keine angenommen/.test(t), 'Lüftung und Solaranlagen heute: angenommen, mit Trefferchance');
+  await wahl('Neue Photovoltaik', 'Photovoltaik mit Batteriespeicher'); await wahl('Neue Lüftung', 'zentral mit Wärmerückgewinnung, je Wohnung'); await a.waitForTimeout(1500); t = await text();
+  ok(kosten(t) > vorher + 12000 && /Was sich ändert – Photovoltaik/.test(t) && /PV Aufdach 8 kWp/.test(t) && /Batteriespeicher LFP nutzbar 10 kWh/.test(t) && /Was sich ändert – Lüftung/.test(t) && /Lüftungsgerät mit WRG bis 200 m³\/h/.test(t) && /Lüftung [^–]*nein 9\d % · /.test(t), `neu gewählt: Photovoltaik mit Speicher und Wohnungslüftung rechnen mit (${vorher} → ${kosten(t)})`);
+  await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Photovoltaik' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-anlagen.png' });
+  const s1 = await S(), da = (l) => l.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:(lueftung|photovoltaik|solarthermie)/.test(String(x.werte.kennung))).map((x) => `${x.werte.kennung} ${x.werte.art}`).sort().join();
+  ok(da(s1.bauteil) === 'gw:lueftung:ziel lueftung,gw:photovoltaik:ziel elektro' && da(s1.leistung) === 'gw:lueftung:herstellen herstellen,gw:photovoltaik:herstellen herstellen', 'im Gebäudemodell: die neuen Anlagen als Technik, ohne Bestand · ' + da(s1.bauteil));
+  await wahl('Neue Photovoltaik', 'nein'); await wahl('Neue Lüftung', 'nein'); await a.waitForTimeout(1200); }
 // ein Plan bringt die Außenwand des Erdgeschosses (24.12.2026): „Wissen“ rechnet mit ihrer Fläche statt der Schätzung und sagt das am Ergebnis;
 // im Gebäudemodell tritt das Geplante neben die Wand aus dem Plan – die geschätzte Wand des Erdgeschosses gibt es nicht mehr
 {
