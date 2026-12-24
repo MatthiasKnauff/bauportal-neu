@@ -12,7 +12,7 @@ import { wissenArbeit } from './gebaeudewissen';
 import { arbeitAusfuehren, vorgangAusfuehren } from './protokoll';
 import { ASSISTENT } from './uebernahme';
 
-const NACHSCHLAG = ['bauteilvorlage', 'position', 'bestandsaufbau'], OBJEKTE = ['baustoff', 'kostengruppe'];
+const NACHSCHLAG = ['bauteilvorlage', 'position', 'bestandsaufbau', 'haeufigkeit'], OBJEKTE = ['baustoff', 'kostengruppe'];
 /** Folgt aus diesem Katalog etwas in den Gebäudemodellen? */
 export const wirktAufModelle = (k: { nachschlag?: string; objekt?: string }): boolean => NACHSCHLAG.includes(k.nachschlag ?? '') || OBJEKTE.includes(k.objekt ?? '');
 export const NACHRECHNEN_HINWEIS = 'Was das Programm in den Gebäudemodellen führt, wird danach im Hintergrund nachgerechnet. Von Hand Eingetragenes bleibt.';

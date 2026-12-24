@@ -12,7 +12,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 await a.locator('.st-raster').waitFor();
 // der Bauteil-Baukasten, die Baustoffe und die Bestandsaufbauten kommen wie die Positionsdatenbank über Verwaltung → Updates
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Verwaltung$/ }) }).click(); await a.getByRole('tab', { name: 'Updates', exact: true }).click();
-for (const katalog of ['Bauteil-Baukasten', 'Bestandsaufbauten nach Baualter', 'Baustoffe (Wärmeschutz)']) {
+for (const katalog of ['Bauteil-Baukasten', 'Bestandsaufbauten nach Baualter', 'Baualtersklassen (Häufigkeiten im Bestand)', 'Baustoffe (Wärmeschutz)']) {
   const kasten = a.locator('.update-kasten').filter({ has: a.getByRole('heading', { name: katalog, exact: true }) });
   await kasten.getByRole('button', { name: 'Einspielen' }).click();
   const dlg = a.getByRole('dialog'); await dlg.getByRole('button', { name: 'Übernehmen' }).and(a.locator(':not([disabled])')).waitFor({ timeout: 120000 });
@@ -160,11 +160,11 @@ ok(/Dach heute – Dachraum unbeheizt/.test(t) && /Oberste Decke danach – lieg
 await wahl('Dachgeschoss ausbauen', 'nein'); await a.waitForTimeout(1200);
 // was über dem obersten Geschoss liegt, ist nicht gesagt: Dann fragt „Wissen“ danach – und sagt, dass Dach und Decke bis dahin fehlen
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: '' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {}); t = await text();
-ok(/Solange das offen ist, werden beide Fälle gerechnet/.test(t) && /zu 42 % unbeheizt, zu 20 % teilweise und zu 38 % ganz beheizt/.test(t) && /Über dem obersten Geschoss klärt \d+ %|Was liegt über dem obersten Geschoss\?|Bringt weniger als 5 %: [^.]*Über dem obersten Geschoss/.test(t), 'nicht gesagt, was oben liegt: „Wissen“ rechnet beide Fälle und fragt danach und nennt die Häufigkeit');
+ok(/Solange das offen ist, werden beide Fälle gerechnet/.test(t) && /zu 42 % unbeheizt, zu 21 % teilweise und zu 37 % ganz beheizt/.test(t) && /Über dem obersten Geschoss klärt \d+ %|Was liegt über dem obersten Geschoss\?|Bringt weniger als 5 %: [^.]*Über dem obersten Geschoss/.test(t), 'nicht gesagt, was oben liegt: „Wissen“ rechnet beide Fälle und fragt danach und nennt die Häufigkeit');
 await wahl('Über dem obersten Geschoss', 'kaltes Dach (unbeheizt)'); ok(/Oberste Decke heute/.test(await text()), 'beantwortet: Die oberste Geschossdecke rechnet mit');
 await wahl('Über dem obersten Geschoss', 'unbekannt'); await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.waitForTimeout(1000);
 // die untere Grenze der Hülle (24.12.2026): Am Gebäude steht ein Keller, aber nicht, ob er beheizt ist – „Wissen“ fragt danach; über dem unbeheizten Keller zählt seine Decke
-t = await text(); ok(/Solange das offen ist, werden die Fälle nebeneinander gerechnet/.test(t) && /zu 52 % einen unbeheizten/.test(t) , 'nicht gesagt, ob der Keller beheizt ist: „Wissen“ rechnet die Fälle und fragt danach');
+t = await text(); ok(/Solange das offen ist, werden die Fälle nebeneinander gerechnet/.test(t) && /zu 47 % einen unbeheizten/.test(t) , 'nicht gesagt, ob der Keller beheizt ist: „Wissen“ rechnet die Fälle und fragt danach');
 const bis = async (muster) => { let x = await text(); for (let i = 0; i < 60 && !muster.test(x); i++) { await a.waitForTimeout(250); x = await text(); } return x; };   // bis die neue Rechnung dasteht
 await wahl('Unter dem Erdgeschoss', 'unbeheizter Keller'); t = await bis(/Kellerdecke heute [\d,]+ bis/);
 ok(/Kellerdecke heute [\d,]+ bis [\d,]+ W/.test(t), 'unbeheizter Keller: U-Wert der Kellerdecke als Spanne (Bauart und Dämmung offen)');

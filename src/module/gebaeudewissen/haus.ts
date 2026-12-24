@@ -11,7 +11,7 @@ import { DG_ANTEIL, KELLERHOEHE, schaetzen } from '../gebaeudemodell/schaetzung'
 import type { Stoff } from '../waermeschutz/physik';
 import { BIBLIOTHEK, aussagenAusZeilen, geltung, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe, type Zustand } from './aussagen';
 import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
-import { DACHGESCHOSS, KELLER, QUELLE, QUELLE_FENSTER_1979, QUELLE_HEIZUNG, QUELLE_LUEFTUNG, QUELLE_SOLAR, bauzeit, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
+import { bauzeit, beheizung, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
 import { QUELLE_FAELLE, type Annahme, type Fall } from './faelle';
 import { BODENFLAECHE, DACHGESCHOSS_ANTEIL, DACHSCHRAEGE, FASSADE, GESCHOSSANTEIL, NACHBARN, QUELLE_FLAECHEN, flaechenAnnahmen, wohnhausFlaechen, type Nachbarschaft } from './flaechen';
@@ -53,7 +53,7 @@ export type Vorlagen = Katalog['vorlagen'];
 /** Die Bestandsaufbauten des Katalogs, wie sie dort stehen: Außenwände je Bauart, Fenster je Verglasung, Kellerdecke und Boden. */
 export interface Bestandsvorlagen { wand: Record<string, VorlageDaten>; fenster?: Record<string, VorlageDaten>; unten?: Record<string, VorlageDaten>; /** wann mit einem Schadstoff zu rechnen ist (ab Fassung 3) */ schadstoffe?: Verdachtsregel[] }
 /** Was aus den Katalogen gebraucht wird: Positionen nach Nummer, die Vorlagen des Baukastens, die Bestandsaufbauten, die Baustoffe nach Kennung. */
-export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorlagen | null; bestand: Bestandsvorlagen; baustoffe: Record<string, Stoff> }
+export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorlagen | null; bestand: Bestandsvorlagen; baustoffe: Record<string, Stoff>; /** wie oft es was im Bestand gibt (Katalog „Baualtersklassen“) */ haeufigkeiten: Haeufigkeiten }
 
 /** Alle Positionsnummern, die die Rechnung braucht – die festen und die, die die Vorlagen nennen. */
 export const positionsnummern = (vorlagen: Vorlagen | null): string[] => {
@@ -102,10 +102,10 @@ export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
 }
 
 /** Der Katalog des Rechenkerns aus den Daten der Kataloge. null: Es fehlt etwas, ohne das sich nicht rechnen lässt (Vorlagen, Gerüst,
- *  Fensterbank, Bestandsaufbauten dieser Bauzeit oder die Baustoffe). `befunde`: was zu Schadstoffen festgestellt ist. */
+ *  Fensterbank, Bestandsaufbauten dieser Bauzeit, die Häufigkeiten oder die Baustoffe). `befunde`: was zu Schadstoffen festgestellt ist. */
 export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befunde = {}): Katalog | null {
   const q = d.positionen, vorlagen = d.vorlagen, geruest = q.get(GERUEST), schmal = q.get(BANK_SCHMAL), breit = q.get(BANK_BREIT), bestand = bestandFuer(d.bestand, zeit);
-  if (!vorlagen || baukastenVeraltet(vorlagen) || !geruest || !schmal || !bestand || !Object.keys(d.baustoffe).length) return null;
+  if (!vorlagen || baukastenVeraltet(vorlagen) || !geruest || !schmal || !bestand || !Object.keys(d.baustoffe).length || !d.haeufigkeiten.length) return null;
   const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (KOLONNE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
   const preis = (code: string): Preis | null => { const x = q.get(code); return x ? { ...x, jeTag: jeTag(x.stunden) || undefined } : null; };
   const mitTag = <T extends Record<string, string>>(codes: T): { [K in keyof T]: Preis } | null => {
@@ -230,56 +230,56 @@ function pruefsumme(text: string): string {
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
 }
 const gruppe = (x: Pick<Aussage, 'stufe' | 'quelle'>) => `${x.stufe}\u0000${x.quelle}`;
-function gruppiert(annahmen: Aussage[]): Annahmen[] {
+function gruppiert(annahmen: Aussage[], h: Haeufigkeiten): Annahmen[] {
   const je = new Map<string, Aussage[]>();
   for (const x of annahmen) { const l = je.get(gruppe(x)); if (l) l.push(x); else je.set(gruppe(x), [x]); }
   return [...je.values()].map((aussagen) => {
     const { stufe, quelle } = aussagen[0]!;
-    return { kennung: BIBLIOTHEK + pruefsumme([stufe, quelle, ...aussagen.map(annahmeSchluessel).sort()].join('\u0002')), quelle, methode: quelle.startsWith(QUELLE_FLAECHEN) || [QUELLE, QUELLE_FENSTER_1979, QUELLE_HEIZUNG, QUELLE_LUEFTUNG, QUELLE_SOLAR].includes(quelle) ? 'statistik' as const : 'annahme' as const, stufe, aussagen };
+    return { kennung: BIBLIOTHEK + pruefsumme([stufe, quelle, ...aussagen.map(annahmeSchluessel).sort()].join('\u0002')), quelle, methode: quelle.startsWith(QUELLE_FLAECHEN) || istStatistik(h, quelle) ? 'statistik' as const : 'annahme' as const, stufe, aussagen };
   });
 }
 /** Die Annahmen aus den Bibliotheken, an ihrer Stelle in der Rechnung: zum Dach, zur Außenwand, zur obersten Geschossdecke, zum Bestand. */
-function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibliothek | null) {
+function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten) {
   const { eigene, jahr } = l;
   return {
     // Neigung und Drempelhöhe, solange niemand sie festgestellt hat – für die Drempelhöhe gibt es keine Statistik
     // (nur, wo die Rechnung sie braucht: Bei einem Wohngebäude folgen Dachfläche und Wand des Dachgeschosses aus dem Flächenschätzverfahren)
     dachform: (l.geneigt || l.ausbau) && !l.flaechen ? [
       ...(eigene('dachneigung') ? [] : [{ id: `${huelle}.dachneigung`, element: huelle, eigenschaft: 'dachneigung', wert: NEIGUNG[l.form]!, stufe: 'D' as const, quelle: 'übliche Neigung dieser Dachform', zustand: 'bestand' as const }]),
-      ...(eigene('drempel_m') || !jahr ? [] : vorwissenDrempel(huelle, jahr))] : [],
+      ...(eigene('drempel_m') || !jahr ? [] : vorwissenDrempel(h, huelle, jahr))] : [],
     // die Flächen des Hauses und wie viele Nachbarhäuser angrenzen (Wohngebäude)
-    flaechen: l.flaechen ? flaechenAnnahmen(huelle, l.flaechen, l.stufe, l.schaetz) : [], nachbarn: l.flaechen && !l.nachbarn && l.hausart ? vorwissenNachbarn(huelle, l.hausart) : [],
-    wand: jahr ? vorwissenAussenwand(huelle, jahr, l.region) : [],
-    dach: l.geneigt && jahr ? vorwissenDach(huelle, jahr) : [],
-    decke: l.kalt && jahr ? vorwissenObersteDecke(huelle, jahr) : [],
+    flaechen: l.flaechen ? flaechenAnnahmen(huelle, l.flaechen, l.stufe, l.schaetz) : [], nachbarn: l.flaechen && !l.nachbarn && l.hausart ? vorwissenNachbarn(h, huelle, l.hausart) : [],
+    wand: jahr ? vorwissenAussenwand(h, huelle, jahr, l.region) : [],
+    dach: l.geneigt && jahr ? vorwissenDach(h, huelle, jahr) : [],
+    decke: l.kalt && jahr ? vorwissenObersteDecke(h, huelle, jahr) : [],
     // was in der Bauzeit üblich war, aus dem Katalog „Bestandsaufbauten nach Baualter“
     bestand: bibliothek ? vorwissenBestand(huelle, bibliothek.wand) : [],
     // die Decke über dem unbeheizten Keller: welche es ist, der Katalog; ob sie gedämmt ist, die Erhebung
-    unten: bibliothek?.unten && l.unten === 'keller_kalt' && jahr ? [...vorwissenBauteil(huelle, bibliothek.unten.kellerdecke), ...vorwissenKellerdecke(huelle, jahr)] : [],
+    unten: bibliothek?.unten && l.unten === 'keller_kalt' && jahr ? [...vorwissenBauteil(huelle, bibliothek.unten.kellerdecke), ...vorwissenKellerdecke(h, huelle, jahr)] : [],
     // die Anlagen: womit Wohngebäude dieses Alters, Landesteils und dieser Art geheizt werden, ob sie eine Lüftung oder Solaranlagen haben – für andere
     // Gebäude gibt es keine solchen Zahlen
-    ...(jahr && l.hausart ? { heizung: vorwissenHeizung(huelle, jahr, l.region, l.hausart), ...vorwissenAnlagen(huelle, jahr, l.region, l.hausart) } : { heizung: [], lueftung: [], solarthermie: [], photovoltaik: [] }),
+    ...(jahr && l.hausart ? { heizung: vorwissenHeizung(h, huelle, jahr, l.region, l.hausart), ...vorwissenAnlagen(h, huelle, jahr, l.region, l.hausart) } : { heizung: [], lueftung: [], solarthermie: [], photovoltaik: [] }),
     // die Fenster: wie alt die Verglasung ist, sagt die Erhebung; welche Rahmen es dazu gibt, der Katalog
-    fenster: bibliothek?.fenster && jahr ? [...vorwissenFenster(huelle, jahr), ...vorwissenBestand(huelle, bibliothek.fenster, 'verglasung', 'bestand')] : [],
+    fenster: bibliothek?.fenster && jahr ? [...vorwissenFenster(h, huelle, jahr), ...vorwissenBestand(huelle, bibliothek.fenster, 'verglasung', 'bestand')] : [],
   };
 }
 /** Die Annahmen, die aus den Bibliotheken für dieses Gebäude gerade folgen – je Bibliothek und Inhalt eine Gruppe mit ihrem Beleg. Der Server
  *  führt sie als gespeicherte Aussagen am Gebäude nach (Entscheidung 38); gerechnet wird nur mit dem, was gespeichert ist.
  *  `eigen`: die Aussagen, die jemand gesagt hat (eigeneZeilen); `bibliothek`: die Bestandsaufbauten der Bauzeit aus dem Katalog. */
-export function annahmenAus(g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null): Annahmen[] {
+export function annahmenAus(g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten): Annahmen[] {
   // ist die Gestalt des Hauses offen, folgt für jeden möglichen Fall etwas – was in mehreren dasselbe ist, steht einmal da
   const je = new Map<string, Annahmen>();
-  for (const f of faelleAus(g, eigen, !!bibliothek?.unten)) { const l = grundlagen(g, eigen, undefined, f.wahl); for (const x of l ? gruppiert(Object.values(annahmenJeTeil(l, huelle, bibliothek)).flat()) : []) je.set(x.kennung, x); }
+  for (const f of faelleAus(g, eigen, !!bibliothek?.unten, h)) { const l = grundlagen(g, eigen, undefined, f.wahl); for (const x of l ? gruppiert(Object.values(annahmenJeTeil(l, huelle, bibliothek, h)).flat(), h) : []) je.set(x.kennung, x); }
   return [...je.values()];
 }
 /** Die möglichen Fälle, solange niemand gesagt hat, ob das Dachgeschoss ausgebaut ist oder was unter dem Erdgeschoss liegt – der häufigste zuerst. Nur für
  *  Wohngebäude mit Baujahr: Für andere gibt es keine Häufigkeiten. Ist alles gesagt, gibt es einen Fall ohne Annahme. `unten`: Der Katalog kennt Kellerdecke und Boden. */
-export function faelleAus(g: Werte, eigen: { id: string; werte: Werte }[], unten: boolean): Fall[] {
+export function faelleAus(g: Werte, eigen: { id: string; werte: Werte }[], unten: boolean, h: Haeufigkeiten): Fall[] {
   const { wort, zeit } = gespeichertes(eigen), einer: Fall[] = [{ wahl: {}, gewicht: 1 }], form = wort('dachform') || String(g.dachform ?? '');
-  if (!zeit || !['efh', 'mfh'].includes(String(g.nutzung ?? ''))) return einer;
-  const d = zeit.jahr <= 1978 ? DACHGESCHOSS.altbau : DACHGESCHOSS.alle, k = zeit.jahr <= 1978 ? KELLER.altbau : KELLER.alle, mitKeller = ['wu', 'gemauert', 'fertig'].includes(String(g.keller));
-  const oben: [string, number][] = wort('dach_oben') || g.dach_oben || form === 'flach' ? [] : [['kalt', d.unbeheizt], ['ausgebaut', d.teilbeheizt + d.vollbeheizt]];
-  const unter: [string, number][] = !unten || wort('unter_eg') || g.keller === 'ohne' || (mitKeller && g.kellernutzung) ? [] : [['keller_kalt', k.unbeheizt], ['keller_warm', k.teilbeheizt + k.vollbeheizt], ...(mitKeller ? [] : [['kein_keller', k.ohne] as [string, number]])];
+  if (!zeit || !h.length || !['efh', 'mfh'].includes(String(g.nutzung ?? ''))) return einer;
+  const art = g.nutzung as Hausart, d = beheizung(h, 'dachgeschoss', zeit.jahr, art), k = beheizung(h, 'keller', zeit.jahr, art), mitKeller = ['wu', 'gemauert', 'fertig'].includes(String(g.keller));
+  const oben: [string, number][] = wort('dach_oben') || g.dach_oben || form === 'flach' ? [] : [['kalt', d.unbeheizt ?? 0], ['ausgebaut', (d.teilbeheizt ?? 0) + (d.vollbeheizt ?? 0)]];
+  const unter: [string, number][] = !unten || wort('unter_eg') || g.keller === 'ohne' || (mitKeller && g.kellernutzung) ? [] : [['keller_kalt', k.unbeheizt ?? 0], ['keller_warm', (k.teilbeheizt ?? 0) + (k.vollbeheizt ?? 0)], ...(mitKeller ? [] : [['kein_keller', k.ohne ?? 0] as [string, number]])];
   let faelle = einer;
   for (const [e, l] of [['dach_oben', oben], ['unter_eg', unter]] as const) if (l.length) { const s = l.reduce((m, [, p]) => m + p, 0); faelle = faelle.flatMap((f) => l.map(([w, p]) => ({ wahl: { ...f.wahl, [e]: w }, gewicht: (f.gewicht * p) / s }))); }
   return faelle.sort((x, y) => y.gewicht - x.gewicht);
@@ -288,8 +288,8 @@ export function faelleAus(g: Werte, eigen: { id: string; werte: Werte }[], unten
 /** Was die Bibliotheken für dieses Haus sagen würden, wäre nur bekannt, wann, wo und wie es grob gebaut ist – auch zu dem, was inzwischen
  *  festgestellt ist (Neigung, Drempel): das Angenommene der Prüffälle (pruefung.ts). */
 const RAHMEN = ['nachbarn', 'baujahr', 'landesteil', 'dach_oben', 'dachform', 'unter_eg'];
-export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null): Aussage[] =>
-  annahmenAus(g, huelle, eigen.filter((z) => RAHMEN.includes(String(z.werte.eigenschaft))), bibliothek).flatMap((x) => x.aussagen);
+export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten): Aussage[] =>
+  annahmenAus(g, huelle, eigen.filter((z) => RAHMEN.includes(String(z.werte.eigenschaft))), bibliothek, h).flatMap((x) => x.aussagen);
 
 /** Ein Geschoss des Hauses, wie die Angaben es hergeben – der Generator führt es im Gebäudemodell, wo noch keines dieser Ebene steht. */
 export interface HausGeschoss { ebene: number; name: string; hoehe: number; flaeche: number; /** gibt es erst geplant */ neu?: boolean; /** woher die Fläche kommt, wenn sie belegt ist */ beleg?: string }
@@ -302,15 +302,15 @@ export interface Haus { elemente: Element[]; geschosse: HausGeschoss[]; /** das 
  *  `plan`: die Außenwände, Fenster und Dachflächen, die als Bauteile im Gebäudemodell stehen (plan.ts) – ihre Maße lösen die Schätzung ab; die Schätzung
  *  bleibt daneben stehen (überholt), damit sich später zeigt, wie gut sie war. `fall`: einer der möglichen Fälle, solange die Gestalt des Hauses
  *  offen ist (faelleAus) – ohne Angabe der häufigste: So steht das Haus im Gebäudemodell, die angenommenen Teile sind als „angenommen“ benannt. */
-export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, bibliothek: Bestandsbibliothek | null, plan?: Planmasse, fall?: Annahme): Haus | null {
-  const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen, plan, fall ?? faelleAus(g, eigen, !!bibliothek?.unten)[0]!.wahl), dazu = (e: keyof Annahme) => (l?.angenommen[e] ? ' (angenommen)' : '');
+export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten, plan?: Planmasse, fall?: Annahme): Haus | null {
+  const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen, plan, fall ?? faelleAus(g, eigen, !!bibliothek?.unten, h)[0]!.wahl), dazu = (e: keyof Annahme) => (l?.angenommen[e] ? ' (angenommen)' : '');
   if (!l) return null;
   const { eigene, waende, geneigt, kalt, ausbau, form, hausLaenge, hausBreite, dachflaeche, geschaetzt } = l;
   const a = (el: string, eig: string, wert: string | number, stufe: Stufe, quelle: string, zustand: 'bestand' | 'ziel' = 'bestand'): Aussage => ({ id: `${el}.${eig}.${quelle}`, element: el, eigenschaft: eig, wert, stufe, quelle, zustand });
   const { stufe, schaetz } = l, runde = (n: number) => Math.round(n * 10) / 10;
   const rechteck = 'Grundriss als Rechteck 1,5 : 1 angenommen';
   // die Annahmen: in der Reihenfolge der Bibliothek, mit der gespeicherten Zeile und ihrem Beleg – was noch nicht gespeichert ist, fehlt
-  const teil = annahmenJeTeil(l, huelle, bibliothek), kennung = new Map(gruppiert(Object.values(teil).flat()).map((x) => [gruppe(x), x.kennung]));
+  const teil = annahmenJeTeil(l, huelle, bibliothek, h), kennung = new Map(gruppiert(Object.values(teil).flat(), h).map((x) => [gruppe(x), x.kennung]));
   const da = new Map<string, Aussage>(), fehlend = new Set<string>();
   for (const x of aussagenAusZeilen(zeilen.filter((z) => !eigen.includes(z)), belege)) da.set(`${belege.get(x.beleg!)!.kennung}\u0002${annahmeSchluessel(x)}`, x);
   const gespeichert = (annahmen: Aussage[]): Aussage[] => annahmen.flatMap((x) => {

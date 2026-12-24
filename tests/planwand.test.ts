@@ -2,12 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bestandFuer, faelleAus, hausAus } from '../src/module/gebaeudewissen/haus';
-import { bauzeit } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
+import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
 import { planmasse, planSchichten } from '../src/module/gebaeudewissen/plan';
 import { huelleLesen, wandLesen } from '../src/module/gebaeudewissen/planwand';
 import { geltung, type BelegDaten } from '../src/module/gebaeudewissen/aussagen';
 import type { Werte } from '../src/kern/modell';
 import { reich } from './wissendaten';
+const HK = haeufigkeitenAus(haeufig.eintraege.map((e) => e.werte as Werte));
 
 const s = (...l: [string, number | null][]) => l.map(([material, dicke]) => ({ material, dicke, beleg: 'ifc' })), arten = (jahr: number) => bestandFuer({ wand: reich }, bauzeit(jahr)!)!.wand;
 
@@ -50,7 +52,7 @@ test('Wand aus dem Plan: Die Aussagen tragen den Beleg des Plans und lösen die 
   const z = [zeile('b', 'baujahr', { zahl: 1935 })], wand = (id: string, geschoss: string) => ({ id, werte: { art: 'aussenwand', geschoss, name: id, flaeche: 80, zustand: 'bestand', einheit: 'm2' }, beleg: { flaeche: 'ifc' },
     schichten: planSchichten([['Innenputz', 1.5, 3], ['Außenputz', 2, 1], ['Vollziegel', 36.5, 2]].map(([material, dicke, reihe]) => ({ werte: { material, dicke, reihe } as Werte, beleg: { material: 'ifc' } }))) });
   const plan = planmasse([wand('w1', 'eg'), wand('w2', 'og')], [{ id: 'eg', werte: { ebene: 0 } }, { id: 'og', werte: { ebene: 1 } }], new Set(['ifc'])), bib = bestandFuer({ wand: reich }, bauzeit(1935)!)!;
-  const gilt = (zeilen: typeof z, eig: string) => { const h = hausAus(g, 'H', zeilen, belege, bib, plan, faelleAus(g, zeilen, false)[0]!.wahl)!; return geltung(h.aussagen, 'H', eig, 'bestand').gilt; };
+  const gilt = (zeilen: typeof z, eig: string) => { const h = hausAus(g, 'H', zeilen, belege, bib, HK, plan, faelleAus(g, zeilen, false, HK)[0]!.wahl)!; return geltung(h.aussagen, 'H', eig, 'bestand').gilt; };
   assert.deepEqual(['bauart', 'wandbaustoff', 'dicke_cm', 'gedaemmt'].map((e) => { const x = gilt(z, e); return [x?.wert, x?.stufe, x?.beleg]; }), [['einschalig', 'B', 'ifc'], ['Vollziegel', 'B', 'ifc'], [36.5, 'B', 'ifc'], ['nein', 'B', 'ifc']]);
   assert.deepEqual([gilt([...z, zeile('d', 'gedaemmt', { wort: 'ja' })], 'gedaemmt')?.wert, gilt([...z, zeile('d', 'gedaemmt', { wort: 'ja' })], 'bauart')?.wert], ['ja', 'einschalig']);
   // zeigt der Plan nur einen Teil des Hauses, sagt er über die ganze Hülle nichts

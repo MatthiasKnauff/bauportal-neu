@@ -10,6 +10,7 @@ import { BIBLIOTHEK, GIBT_ES, aussagenAusZeilen, belegeAusZeilen } from '../modu
 import { GW, geometrie, sollAus, type Belege } from '../module/gebaeudewissen/generator';
 import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
+import { haeufigkeitenAus } from '../module/gebaeudewissen/haeufigkeiten';
 import { VARIANTEN, VORLAGEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
 import { PLANARTEN, planSchichten, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
@@ -58,9 +59,10 @@ export async function katalogdatenLesen(c: Pick<Verbindung, 'query'>): Promise<{
     codes ? [name, codes] : [name])).rows.map((r: { werte: Werte }) => r.werte);
   const { vorlagen } = vorlagenAus(await eintraege('bauteilvorlage', VORLAGEN));
   const bestand = bestandsaufbautenAus(await eintraege('bestandsaufbau'));
+  const haeufigkeiten = haeufigkeitenAus(await eintraege('haeufigkeit'));
   const positionen = positionenAus(await eintraege('position', positionsnummern(vorlagen)));
   const stoffe = (await c.query("select * from o_baustoff where not geloescht and kennung <> '' order by id")).rows as Zeile[];
-  return { daten: { positionen, vorlagen, bestand, baustoffe: Object.fromEntries(stoffe.map((z) => [String(z.kennung), stoffAus(z as Werte)])) }, baustoffId: new Map(stoffe.map((z) => [String(z.kennung), String(z.id)])) };
+  return { daten: { positionen, vorlagen, bestand, haeufigkeiten, baustoffe: Object.fromEntries(stoffe.map((z) => [String(z.kennung), stoffAus(z as Werte)])) }, baustoffId: new Map(stoffe.map((z) => [String(z.kennung), String(z.id)])) };
 }
 
 /**
@@ -124,10 +126,10 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const leben = new Set(huellen.map((h) => String(h.id)));
   for (const h of huellen) {
     const id = String(h.id), zeilen = [...jeGebaeude.get(id)!], eigen = eigeneZeilen(zeilen, belege);
-    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null, befundeAus(eigen)), bibliotheken = katalog?.bestand ?? null;
+    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null, befundeAus(eigen)), bibliotheken = katalog?.bestand ?? null, haeufigkeiten = kataloge!.daten.haeufigkeiten;
     // Die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude (Entscheidung 38): Was für das Gebäude gerade folgt und noch nicht
     // dasteht, kommt dazu – mit dem Beleg der Bibliothek. Nichts davon geht: Was nicht mehr folgt, bleibt daneben stehen und zählt nicht.
-    for (const gr of annahmenAus(h.gebaeude as Werte, id, eigen, bibliotheken)) {
+    for (const gr of annahmenAus(h.gebaeude as Werte, id, eigen, bibliotheken, haeufigkeiten)) {
       const schluessel = `${String(h.projekt)}|${gr.kennung}`;
       let beleg = bibliothek.get(schluessel);
       if (!beleg) {
@@ -143,7 +145,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
         zeilen.push({ id: neu, werte });
       }
     }
-    const teil = planZu(id), planJetzt = teil.bauteile.length ? planmasse(teil.bauteile, teil.geschosse, zeigtGanzes(belege)) : undefined, haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, planJetzt);
+    const teil = planZu(id), planJetzt = teil.bauteile.length ? planmasse(teil.bauteile, teil.geschosse, zeigtGanzes(belege)) : undefined, haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, haeufigkeiten, planJetzt);
     if (!haus) continue;
     // die Belegstufe an den errechneten Werten: der schwächste Beleg ihrer Eingänge (Menge aus der Wand im Plan, Aufbau aus den Aussagen zur
     // Bauart). Eine geschätzte Fläche hat keinen Beleg (Punkt 45: Schätzmaße sind keine Aussagen) – dort steht keiner. Von Hand Geändertes bleibt.

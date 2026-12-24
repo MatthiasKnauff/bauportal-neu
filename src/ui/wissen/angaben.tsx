@@ -1,6 +1,6 @@
 // Gebäudewissen: was über das Haus bekannt ist – jede Angabe mit den Werten, die der Katalog für Bauzeit und Bauart kennt, und „unbekannt“.
 import { For, Show } from 'solid-js';
-import { BAUALTER, DACHGESCHOSS, KELLER } from '../../module/gebaeudewissen/haeufigkeiten';
+import { BAUALTER, beheizung } from '../../module/gebaeudewissen/haeufigkeiten';
 import { HAUSMASS } from '../../module/gebaeudewissen/haus';
 
 import { Wahl } from '../fensterbau';
@@ -14,7 +14,8 @@ const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFrac
 const MAUERMASSE = [24, 30, 36.5, 49];   // übliche Wanddicken zum Anklicken, neben denen des Katalogs
 const DREMPEL = [0, 0.3, 0.5, 0.8, 1, 1.25, 1.5, 1.8];
 export function Angaben({ w }: { w: WissenRechnung }) {
-  const { gebaeude, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, setze, setLandFenster, landZeilen, landWert, groesseAus, landEntfernen, vorOrt, bestand, haeuser, elemente, ausPlan, mitFenster, rahmen, dachOben, daecher, keller, kellerFrage, decken, anlagen, wohnhaus, geschaetzt } = w;
+  const { gebaeude, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, setze, setLandFenster, landZeilen, landWert, groesseAus, landEntfernen, vorOrt, bestand, haeufigkeiten, haeuser, elemente, ausPlan, mitFenster, rahmen, dachOben, daecher, keller, kellerFrage, decken, anlagen, wohnhaus, geschaetzt } = w;
+  const hausart = () => (['efh', 'mfh'] as const).find((x) => x === gebaeude()?.werte.nutzung), haeuserArt = () => ({ efh: 'Ein-/Zweifamilienhäusern', mfh: 'Mehrfamilienhäusern', '': 'Wohngebäuden' })[hausart() ?? ''];
   return <>
         <section class="gw-kasten"><h4>Was über das Haus bekannt ist</h4>
           <Wahl titel="Baujahr" werte={[...BAUALTER.map((k): [string, string] => [k.name, k.name]), ...(baujahr() && !BAUALTER.some((k) => k.name === baujahr()) ? [[baujahr(), /^\d+$/.test(baujahr()) ? baujahr() : `${baujahr()} (bisherige, gröbere Angabe)`] as [string, string]] : [])]} wert={baujahr()} onWert={(w) => setze('baujahr', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Baujahr setzen' })} />
@@ -58,13 +59,13 @@ export function Angaben({ w }: { w: WissenRechnung }) {
           </Show>
           <Show when={!gebaeude()!.werte.dach_oben}>
             <Wahl titel="Über dem obersten Geschoss" werte={[['', 'unbekannt'], ...['ausgebaut', 'kalt', 'nichts', 'staffel'].map((w): [string, string] => [w, WERT[w]!])]} wert={wort('dach_oben')} onWert={vorOrt('dach_oben', 'Dachgeschoss setzen')} />
-            <Show when={!wort('dach_oben')}>{(() => { const h = () => ((zeit()?.jahr ?? 2000) <= 1978 ? DACHGESCHOSS.altbau : DACHGESCHOSS.alle);
-              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden beide Fälle gerechnet – kaltes Dach und ausgebautes Dachgeschoss, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis. Zum Vergleich'}: Bei {(zeit()?.jahr ?? 2000) <= 1978 ? 'Wohngebäuden bis 1978' : 'Wohngebäuden'} ist das Dachgeschoss zu {zahl(h().unbeheizt)} % unbeheizt, zu {zahl(h().teilbeheizt)} % teilweise und zu {zahl(h().vollbeheizt)} % ganz beheizt – Flachdächer zählen dort zu „ganz beheizt“ (IWU, Erhebung 2016, Tabelle 26).</p>; })()}</Show>
+            <Show when={!wort('dach_oben')}>{(() => { const h = () => beheizung(haeufigkeiten(), 'dachgeschoss', zeit()?.jahr ?? 2000, hausart());
+              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden beide Fälle gerechnet – kaltes Dach und ausgebautes Dachgeschoss, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis. Zum Vergleich'}: Bei {haeuserArt()}{(zeit()?.jahr ?? 2000) <= 1978 ? ' bis 1978' : ''} ist das Dachgeschoss zu {zahl(h().unbeheizt ?? 0)} % unbeheizt, zu {zahl(h().teilbeheizt ?? 0)} % teilweise und zu {zahl(h().vollbeheizt ?? 0)} % ganz beheizt – Flachdächer zählen dort zu „ganz beheizt“ (IWU, Erhebung 2016, Tabelle 26).</p>; })()}</Show>
           </Show>
           <Show when={kellerFrage()}>
             <Wahl titel="Unter dem Erdgeschoss" werte={[['', 'unbekannt'], ...['keller_kalt', 'keller_warm', 'kein_keller'].map((w): [string, string] => [w, WERT[w]!])]} wert={wort('unter_eg')} onWert={vorOrt('unter_eg', 'Keller setzen')} />
-            <Show when={!wort('unter_eg')}>{(() => { const h = () => ((zeit()?.jahr ?? 2000) <= 1978 ? KELLER.altbau : KELLER.alle);
-              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden die Fälle nebeneinander gerechnet, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlt die untere Grenze der Hülle im Ergebnis. Zum Vergleich'}: {(zeit()?.jahr ?? 2000) <= 1978 ? 'Wohngebäude bis 1978' : 'Wohngebäude'} haben zu {zahl(h().ohne)} % keinen Keller, zu {zahl(h().unbeheizt)} % einen unbeheizten, zu {zahl(h().teilbeheizt)} % einen teilweise und zu {zahl(h().vollbeheizt)} % einen ganz beheizten (IWU, Erhebung 2016, Tabelle 30).</p>; })()}</Show>
+            <Show when={!wort('unter_eg')}>{(() => { const h = () => beheizung(haeufigkeiten(), 'keller', zeit()?.jahr ?? 2000, hausart());
+              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden die Fälle nebeneinander gerechnet, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlt die untere Grenze der Hülle im Ergebnis. Zum Vergleich'}: {haeuserArt().replace(/n$/, '')}{(zeit()?.jahr ?? 2000) <= 1978 ? ' bis 1978' : ''} haben zu {zahl(h().ohne ?? 0)} % keinen Keller, zu {zahl(h().unbeheizt ?? 0)} % einen unbeheizten, zu {zahl(h().teilbeheizt ?? 0)} % einen teilweise und zu {zahl(h().vollbeheizt ?? 0)} % einen ganz beheizten (IWU, Erhebung 2016, Tabelle 30).</p>; })()}</Show>
           </Show>
           <Show when={wort('unter_eg') === 'keller_warm'}><p class="still-text klein-text gw-zeile">Ein beheizter Keller hat seine eigene Hülle (Kellerwände und Boden) – sie ist noch nicht gerechnet.</p></Show>
           <Show when={elemente().some((e) => e.art === 'boden')}><p class="still-text klein-text gw-zeile">Ohne Keller grenzt der Boden an das Erdreich – gerechnet als Stahlbetonboden. Andere Böden (Ziegel, Holz über einem Hohlraum) stehen noch nicht im Katalog; bei Häusern bis etwa 1918 kann der U-Wert deshalb abweichen.</p></Show>

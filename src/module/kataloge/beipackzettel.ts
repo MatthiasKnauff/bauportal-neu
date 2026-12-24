@@ -331,6 +331,33 @@ export const bestandsaufbau: Nachschlag = {
   ],
 };
 
+// Baualtersklassen: wie oft es eine Bauart, eine Dämmung, eine Heizung im Wohngebäudebestand gibt – nach Baujahr, Landesteil und Hausart. Jede Zahl mit
+// Quelle, Fundstelle, Stand und Fehlerangabe (Plan-Dokument, Punkt 13). Daraus nimmt das Gebäudewissen seine Annahmen, solange niemand nachgesehen hat.
+export const haeufigkeit: Nachschlag = {
+  name: 'haeufigkeit',
+  titel: 'Häufigkeit',
+  titelMehrzahl: 'Häufigkeiten',
+  anzeigeFeld: 'name',
+  gliederung: ['gruppe', 'name'],
+  suche: ['name', 'wert_titel', 'gilt', 'fundstelle'],
+  felder: [
+    { name: 'gruppe', titel: 'Bereich', art: 'text', gruppe: 'Gliederung' },
+    { name: 'code', titel: 'Schlüssel', art: 'text', verborgen: true },
+    { name: 'name', titel: 'Merkmal', art: 'text', inListe: true, breite: 280, gruppe: 'Häufigkeit' },
+    { name: 'wert_titel', titel: 'Wert', art: 'text', inListe: true, breite: 260, gruppe: 'Häufigkeit' },
+    { name: 'gilt', titel: 'Gilt für', art: 'text', inListe: true, breite: 230, gruppe: 'Häufigkeit' },
+    { name: 'anteil', titel: 'Anteil in %', art: 'zahl', inListe: true, breite: 90, gruppe: 'Häufigkeit' },
+    { name: 'fehler', titel: 'Fehler ±', art: 'zahl', inListe: true, breite: 80, gruppe: 'Häufigkeit' },
+    { name: 'fundstelle', titel: 'Fundstelle', art: 'text', inListe: true, breite: 150, gruppe: 'Herkunft' },
+    { name: 'quelle', titel: 'Quelle', art: 'text', gruppe: 'Herkunft' },
+    { name: 'stand', titel: 'Stand', art: 'text', gruppe: 'Herkunft' },
+    { name: 'stufe', titel: 'Belegstufe', art: 'text', gruppe: 'Herkunft' },
+    { name: 'hinweis', titel: 'Hinweis', art: 'langtext', gruppe: 'Herkunft' },
+    ...['merkmal', 'wert', 'landesteil', 'hausart'].map((name) => ({ name, titel: name, art: 'text' as const, verborgen: true })),
+    ...['jahr_von', 'jahr_bis'].map((name) => ({ name, titel: name, art: 'zahl' as const, verborgen: true })),
+  ],
+};
+
 const KENNWERT_HILFE = `Gebäudekennwerte sind Kosten je m² Brutto-Grundfläche (BGF) für eine Gebäudeart. Sie sind die Grundlage der Kostenschätzung in frühen Leistungsphasen: BGF × Kennwert ergibt die Kosten der Kostengruppen 300 und 400 (Bauwerk), hier einschließlich Baunebenkosten und Umsatzsteuer.
 
 Der erste Stand sind die Normalherstellungskosten 2010 (NHK 2010) aus der Wertermittlung (ImmoWertV, Anlage 4). Sie sind öffentlich, decken fast alle Gebäudearten ab und unterscheiden fünf Standardstufen: Stufe 1 und 2 einfach (Ein- und Zweifamilienhäuser, älterer Standard), Stufe 3 mittel (heutiger Normalfall), Stufe 4 gehoben, Stufe 5 stark gehoben. Für andere Gebäudearten als Ein- und Zweifamilienhäuser gibt es nur die Stufen 3 bis 5.
@@ -380,7 +407,7 @@ export const kataloge: Beipackzettel = {
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
   objekte: [gewerk, kostengruppe, gebaeudekennwert, vergleichsprojekt, baupreisindex, baustoff, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
-  nachschlagen: [position, bauteilvorlage, importposition, katalogposition, bestandsaufbau],
+  nachschlagen: [position, bauteilvorlage, importposition, katalogposition, bestandsaufbau, haeufigkeit],
   ansichten: [
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kataloge', zeichen: 'liste', nachschlag: 'katalogposition', hilfe: 'Alle Kataloge in einer Liste wie bisher: die Positionsdatenbank des Bauportals, eingelesene Kataloge (GAEB, sirAdos, LV) und die eigenen Positionen des Büros – mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne (netto, auf heute umgerechnet). Links nach Katalog, Leistungsbereich und Gruppe; oben suchen, in der Filterzeile der Tabelle filtern (Enter macht den Filter fest, links lässt er sich mit UND, ODER, NICHT verknüpfen). Mit „＋ In den Korb“ gesammelt, steht eine Position in der Ausschreibung unter Kopierquelle „Katalog-Korb“.' },
     { id: 'eigene', titel: 'Eigene Positionen', abschnitt: 'Kataloge', zeichen: 'liste', objekt: 'eigene_position', baum: ['bereich'], hilfe: 'Positionen des Büros: aus der Positionsdatenbank übernommen („In eigene Positionen übernehmen“ in der Karte einer Position) und angepasst, von Hand angelegt oder aus GAEB-Dateien und LVs eingelesen. Im LV über die Kopierquelle „Eigene Positionen“. Rechts in der Karte die eigenen Preise: Aufträge und der Median der Angebote aus den Vergaben (letzte 5 Jahre) und von Hand notierte.' },
@@ -397,7 +424,8 @@ export const kataloge: Beipackzettel = {
     { id: 'vergleichsprojekte', titel: 'Eigene Projekte', abschnitt: 'Kataloge', zeichen: 'baudaten', objekt: 'vergleichsprojekt', baum: ['art'],
       hilfe: 'Abgerechnete Projekte des Büros als Kennwerte: Baukosten brutto, Flächen und Jahr – daraus €/m² BGF, auf heute indexiert, als Gegenprobe in den Baukosten (Kennwerte → Eigene Projekte). „Kostenliste einlesen …“ liest die Summen je Firma/Gewerk aus der Excel-Kostenliste; Flächen und Jahr trägst du dazu ein. Projekte im Bauportal zählen von selbst über ihre gültige Kostenermittlung.' },
     { id: 'bauteile', titel: 'Bauteil-Baukasten', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'bauteilvorlage', hilfe: 'Bauteilvorlagen nach DIN 276 wie im bisherigen Bauportal: je Vorlage Schichten mit Optionen, jede Option mit Mengenfaktor an Positionen der Positionsdatenbank. Im Gebäudemodell wird daraus mit „Aus dem Baukasten …“ ein Aufbau – Preis, Kosten und LV-Positionen rechnen sich dann aus den Positionen. Die Vorlagen kommen über den Katalog-Kanal (Verwaltung → Updates).' },
-    { id: 'bestand', titel: 'Bestandsaufbauten', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'bestandsaufbau', hilfe: 'Wie Bauteile in den Baualtersklassen üblicherweise gebaut wurden: je Bauart die Schichten von außen nach innen mit Baustoff, Dicke und der Bauzeit, in der sie üblich waren – dazu der amtliche Pauschalwert des U-Werts zum Vergleich (Bekanntmachung zur Datenaufnahme im Wohngebäudebestand). Das Gebäudewissen nimmt daraus den Bestand eines Hauses, solange niemand nachgesehen hat: alle Varianten der Bauzeit nebeneinander, gleich wahrscheinlich – das Baujahr macht eine Bauweise wahrscheinlich, es beweist sie nicht. Der Katalog kommt über den Katalog-Kanal (Verwaltung → Updates).' }],
+    { id: 'bestand', titel: 'Bestandsaufbauten', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'bestandsaufbau', hilfe: 'Wie Bauteile in den Baualtersklassen üblicherweise gebaut wurden: je Bauart die Schichten von außen nach innen mit Baustoff, Dicke und der Bauzeit, in der sie üblich waren – dazu der amtliche Pauschalwert des U-Werts zum Vergleich (Bekanntmachung zur Datenaufnahme im Wohngebäudebestand). Das Gebäudewissen nimmt daraus den Bestand eines Hauses, solange niemand nachgesehen hat: alle Varianten der Bauzeit nebeneinander, gleich wahrscheinlich – das Baujahr macht eine Bauweise wahrscheinlich, es beweist sie nicht. Der Katalog kommt über den Katalog-Kanal (Verwaltung → Updates).' },
+    { id: 'haeufigkeiten', titel: 'Baualtersklassen', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'haeufigkeit', hilfe: 'Wie oft es im Wohngebäudebestand eine Bauart, eine nachträgliche Dämmung und ihre Dicke, eine Verglasung oder eine Heizung gibt – nach Baujahr, Landesteil und Hausart. Jede Zahl mit Fundstelle, Stand und Fehlerangabe (Standardfehler des Berichts: In rund zwei von drei Fällen liegt der wahre Wert in diesem Bereich). Daraus nimmt das Gebäudemodell seine Annahmen, solange niemand nachgesehen hat: Die Häufigkeit sagt, was wahrscheinlich ist, sie beweist nichts. Der Katalog kommt über den Katalog-Kanal (Verwaltung → Updates).' }],
   kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baustoffe', titel: 'Baustoffe (Wärmeschutz)', objekt: 'baustoff' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }, { id: 'bauteilvorlagen', titel: 'Bauteil-Baukasten', nachschlag: 'bauteilvorlage' },
-    { id: 'bestandsaufbauten', titel: 'Bestandsaufbauten nach Baualter', nachschlag: 'bestandsaufbau' }],
+    { id: 'bestandsaufbauten', titel: 'Bestandsaufbauten nach Baualter', nachschlag: 'bestandsaufbau' }, { id: 'baualtersklassen', titel: 'Baualtersklassen (Häufigkeiten im Bestand)', nachschlag: 'haeufigkeit' }],
 };

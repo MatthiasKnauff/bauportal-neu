@@ -25,7 +25,8 @@ import { gebaeudewissenRegelnAnmelden, nachbarn, postgisDa } from '../src/server
 import { darstellungRegelnAnmelden } from '../src/server/darstellung';
 import { rechteck } from '../src/module/gebaeudewissen/geometrie';
 import { aussagenAusZeilen, belegeAusZeilen, geltung } from '../src/module/gebaeudewissen/aussagen';
-import { bauzeit } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
+import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
 import { VARIANTEN, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_RUECKBAU, VORLAGE_WDVS, hausAus, katalogAus, positionenAus, positionsnummern } from '../src/module/gebaeudewissen/haus';
 import { durchstich } from '../src/module/gebaeudewissen/wand';
 import { modellZeilen, postenAus } from '../src/module/baukosten/rechnen';
@@ -4512,6 +4513,8 @@ test('PDF-Editor verbinden: Prüfzahl, Schlüssel genau einmal, nur Editor-Wege,
 // Papierkorb (Entscheidung 04.12.2026): nach der Frist (Vorgabe 30 Tage, im Büro einstellbar, 0 = nie) endgültig – Zeile und Befehle
 import { papierkorbLeeren, papierkorbTage } from '../src/server/papierkorb';
 import { BUERO_ID as BUERO_ID_PK } from '../src/module/verwaltung/beipackzettel';
+/** Die Häufigkeiten aus dem Katalog „Baualtersklassen“ – dieselbe Datei wie im Katalog-Kanal. */
+const HAEUFIG = haeufig.eintraege.map((e) => e.werte as Werte), HK = haeufigkeitenAus(HAEUFIG);
 test('Papierkorb: nach 30 Tagen endgültig gelöscht, einstellbar, 0 = nie, nur Gelöschtes', async () => {
   const { db, weg } = await frischeDb();
   try {
@@ -5516,6 +5519,7 @@ test('Ein neuer Katalog und ein neues Programm stoßen eine Neuberechnung an: wa
     const einspielen = (id: string) => db.query("insert into kern_katalog (id, version, stand) values ($1, 1, '2026') on conflict (id) do update set version = kern_katalog.version + 1, eingespielt = clock_timestamp()", [id]);
     const aussen = (dicke: number): Werte[] => Object.entries(reich).map(([bauart, r], i) => ({ code: `B${i}`, bauteil: 'Außenwand', bauart, aufbau: JSON.stringify(r).replaceAll('"d":2,', `"d":${dicke},`) }));
     await katalog('bauteilvorlage', [{ code: VORLAGE_WDVS, aufbau: JSON.stringify(vorlageWdvs) }, { code: VORLAGE_RUECKBAU, aufbau: JSON.stringify(vorlageRueckbau) }]);
+    await katalog('haeufigkeit', HAEUFIG);
     await katalog('bestandsaufbau', aussen(2));
     await katalog('position', positionsnummern({ wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }).map((code, i): Werte => ({ code, kurz: `Position ${code}`, einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' })));
     for (const [kennung, w] of Object.entries({ vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96) })) await tun(db, leitung, { objekt: 'baustoff', art: 'anlegen', werte: { ...w, kennung } });
@@ -5572,6 +5576,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     const positionen = positionsnummern(vorlagen).map((code, i): Werte => ({ code, kurz: `Position ${code}`, einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' }));
     await katalog('bauteilvorlage', [{ code: VORLAGE_WDVS, aufbau: JSON.stringify(vorlageWdvs) }, { code: VORLAGE_RUECKBAU, aufbau: JSON.stringify(vorlageRueckbau) },
       { code: VORLAGE_FENSTER, aufbau: JSON.stringify(vorlageFenster) }, { code: VORLAGE_FENSTERAUSBAU, aufbau: JSON.stringify(vorlageFensterausbau) }]);
+    await katalog('haeufigkeit', HAEUFIG);
     await katalog('bestandsaufbau', [...Object.entries(reich).map(([bauart, v], i) => ({ code: `B${i}`, bauteil: 'Außenwand', bauart, aufbau: JSON.stringify(v) })),
       ...Object.entries(fensterReich).map(([bauart, v], i) => ({ code: `F${i}`, bauteil: 'Fenster', bauart, aufbau: JSON.stringify(v) }))]);
     await katalog('position', positionen);
@@ -5672,9 +5677,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const zeilen = (await db.query('select * from o_angabe where version = $1 and not geloescht', [ver])).rows.map((r) => ({ id: r.id as string, werte: r as Werte }));
       const belege = belegeAusZeilen((await db.query('select * from o_beleg where projekt = $1 and not geloescht', [p])).rows.map((r) => ({ id: r.id as string, werte: r as Werte })));
       const gw = (await db.query('select * from o_gebaeude where version = $1', [ver])).rows[0] as Werte;
-      const k = katalogAus({ positionen: positionenAus(positionen, heute), vorlagen, bestand: { wand: reich, fenster: fensterReich }, baustoffe: stoffe as never }, bauzeit('1958–1968'))!;
+      const k = katalogAus({ positionen: positionenAus(positionen, heute), vorlagen, bestand: { wand: reich, fenster: fensterReich }, haeufigkeiten: HK, baustoffe: stoffe as never }, bauzeit('1958–1968'))!;
       // gerechnet wird mit dem, was gespeichert ist – auch die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude (der Server hat sie nachgeführt)
-      const haus = hausAus(gw, String(gw.id), zeilen.filter((z) => z.werte.gebaeude === gw.id && !z.werte.traeger), belege, k.bestand)!;
+      const haus = hausAus(gw, String(gw.id), zeilen.filter((z) => z.werte.gebaeude === gw.id && !z.werte.traeger), belege, k.bestand, HK)!;
       assert.deepEqual(haus.fehlend, []);
       return durchstich(haus.elemente, haus.aussagen, k, {}, 'kosten', VARIANTEN).wahrscheinlichste!.kosten.mittel;
     };
