@@ -107,8 +107,9 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   await a.evaluate(() => document.documentElement.removeAttribute('data-rahmen'));
   const lvVor = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.lv?.filter((x) => !x.geloescht).length ?? 0;
   await nd.getByRole('button', { name: 'Aufteilen' }).click(); await nd.waitFor({ state: 'detached' });
-  // mit den Hausregeln sind es viele Leistungsbereiche – warten, bis alle LVs angelegt sind
-  let o; for (let i = 0; i < 40; i++) { o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte; if ((o.lv ?? []).filter((x) => !x.geloescht).length - lvVor >= n) break; await a.waitForTimeout(500); }
+  // mit den Hausregeln sind es viele Leistungsbereiche – warten, bis alle LVs mit ihren Positionen da sind
+  let o; const mitPosition = () => new Set((o.lv_position ?? []).filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith('modell|') && x.werte.art === 'normal').map((x) => x.werte.lv)).size;
+  for (let i = 0; i < 40; i++) { o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte; if ((o.lv ?? []).filter((x) => !x.geloescht).length - lvVor >= n && mitPosition() >= n) break; await a.waitForTimeout(500); }
   const neu = (o.lv ?? []).filter((x) => !x.geloescht).length - lvVor, pos = (o.lv_position ?? []).filter((x) => !x.geloescht && String(x.werte.quelle ?? '').startsWith('modell|') && x.werte.art === 'normal');
   ok(neu === n && pos.length >= n, `${neu} LVs angelegt, ${pos.length} Positionen aus dem Modell`);
   { const mit = new Set(pos.map((x) => x.werte.lv)), ohne = (o.lv ?? []).filter((x) => !x.geloescht && !mit.has(x.id)).slice(-n).filter((x) => !mit.has(x.id)).map((x) => x.werte.name);

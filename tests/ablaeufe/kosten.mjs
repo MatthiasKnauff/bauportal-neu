@@ -22,6 +22,7 @@ ok(await M.getByRole('radio', { name: 'Kostenberechnung' }).getAttribute('aria-c
 ok(/Ziel ±20–25 %/.test(await M.locator('.kos-karte', { hasText: 'Genauigkeit' }).innerText()), 'Genauigkeit mit Ziel der Kostenberechnung');
 await M.getByRole('radio', { name: 'Kostenschätzung' }).click(); await a.waitForTimeout(300);
 ok(/Ziel ±30–40 %/.test(await M.locator('.kos-karte', { hasText: 'Genauigkeit' }).innerText()), 'Stufe Kostenschätzung: Ziel ±30–40 %');
+ok(/FGK 300/.test(await M.locator('.kos-grad').innerText()) && /reicht für die Kostenschätzung/.test(await M.locator('.kos-grad').innerText()), 'Fertigstellungsgrad der Mengen: ' + await M.locator('.kos-grad').innerText());
 const vor = zahl(await summe('Unvorhergesehenes'));
 const risiko = M.locator('.kos-summen tr', { hasText: 'Unvorhergesehenes' }).locator('input');
 await risiko.fill('20'); await risiko.press('Tab'); await a.waitForTimeout(300);

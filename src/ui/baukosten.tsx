@@ -32,6 +32,7 @@ import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen, springeZu } from './sprung';
 import { druckOeffnen } from './druck';
 import { KostenPruefung } from './kostenpruefung';
+import { GRADE, GRAD_QUELLE, gradVon } from '../module/baukosten/grad';
 import { freigeben } from './freigaben';
 import { kostenTabelle } from '../module/baukosten/excel';
 import { xlsxSchreiben } from '../kern/xlsx';
@@ -169,6 +170,16 @@ function Kosten(p: { d: Daten }) {
   );
 }
 
+/** Fertigstellungsgrad der Mengen (module/baukosten/grad.ts): was das Gebäudemodell hergibt, und ob es für die Stufe reicht. Eine Excel-Liste hat keine Bauteile. */
+function Fertigstellung(p: { d: Daten }) {
+  const g = () => { const haus = lebendeMit('gebaeude', 'version', modellVersion(p.d.projekt())?.id);
+    return gradVon(String(p.d.e().stufe), { bgf: haus.reduce((s, x) => s + bgfVon(x).m2, 0), nutzflaeche: haus.reduce((s, x) => s + (Number(x.werte.wohnflaeche) || 0), 0) }, p.d.ergebnis().zeilen,
+      (z) => { const b = p.d.baustein(z)?.zeile.beleg?.menge; return ['A', 'B'].includes(String((b && sicht.beleg?.[b]?.werte.stufe) ?? '')); }); };
+  const stufe = () => STUFEN.find((t) => t.wert === p.d.e().stufe)?.titel ?? '';
+  return <Show when={!p.d.excel()}><p class="kos-grad" title={GRAD_QUELLE}><b class={`kos-ampel ${g().reicht ? 'gut' : 'warn'}`}>{g().grad ? `FGK ${g().grad}` : 'FGK –'}</b> Mengen des Modells: {GRADE[g().grad]}
+    {g().braucht == null ? '' : g().reicht ? ` – reicht für die ${stufe()}` : ` – die ${stufe()} braucht FGK ${g().braucht}: ${g().fehlt.join(', ')}`}.</p></Show>;
+}
+
 function Genauigkeit(p: { d: Daten }) {
   return <Show when={p.d.ergebnis().genau} fallback={<p class="still-text">Noch keine Bauteile mit Preis – die Genauigkeit entsteht, sobald die ersten Bauteile des Gebäudemodells einen Aufbau mit Positionen haben.</p>}>{(g) => {
     const s = () => p.d.ergebnis().bauwerk + p.d.ergebnis().extra;
@@ -235,7 +246,7 @@ function Uebersicht(p: Mitte) {
       <div class="kos-zwei">
         <section class="kos-karte"><h3>Kosten</h3><Kosten d={d} />
           <p class="still-text klein-text">{d.excel() ? `${d.ergebnis().zeilen.length} Beträge aus „${d.excel()!.datei}“` : `${d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell`}{flaeche() ? ` · ${flaeche().toLocaleString('de-DE', { maximumFractionDigits: 2 })} m² Räume · ${Math.round(d.ergebnis().bauwerk / flaeche()).toLocaleString('de-DE')} €/m² Bauwerk` : ''}</p></section>
-        <section class="kos-karte"><h3>Genauigkeit</h3><Genauigkeit d={d} /></section>
+        <section class="kos-karte"><h3>Genauigkeit</h3><Genauigkeit d={d} /><Fertigstellung d={d} /></section>
       </div>
       <Show when={!d.excel()}><KostenPruefung projekt={d.projekt()} ergebnis={d.ergebnis()} stufe={STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? ''} schreiben={d.schreiben()} preis={d.preis} menge={d.menge} mengeAenderbar={d.mengeAenderbar} /></Show>
     </div>
