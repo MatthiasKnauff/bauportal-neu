@@ -2681,8 +2681,8 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .bk-vorlage { display: grid; grid-template-columns: calc(70 * var(--px)) 1fr auto; gap: calc(8 * var(--px)); width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--rand); padding: calc(6 * var(--px)) calc(8 * var(--px)); cursor: pointer; font: inherit; }
 .bk-vorlage:hover { background: var(--akzent-hell); }
 .bk-nr { font-variant-numeric: tabular-nums; color: var(--text-still); }
-.bk-schichten { display: grid; gap: calc(6 * var(--px)); }
-.bk-schicht { display: grid; grid-template-columns: calc(170 * var(--px)) 1fr; gap: calc(8 * var(--px)); align-items: center; }
+.bk-schichten { display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(6 * var(--px)); }
+.bk-schicht { display: grid; grid-template-columns: calc(170 * var(--px)) minmax(0, 1fr); gap: calc(8 * var(--px)); align-items: center; }
 .bk-preis { font-variant-numeric: tabular-nums; }
 /* Kataloge: eigene Preise in der Karte einer Position */
 .eigene-preise-tabelle { width: 100%; border-collapse: collapse; font-size: calc(13 * var(--px)); }

@@ -32,10 +32,10 @@ const boden = async (name, belag) => {
   const vorher = (await f.innerText()).replace(/\s+/g, ' ');
   if (belag) { await f.getByRole('button', { name: /^Belag: / }).click(); await a.getByRole('option', { name: belag }).click(); }
   await a.waitForTimeout(400); const t = (await f.innerText()).replace(/\s+/g, ' ');
-  if (belag) await a.screenshot({ path: '/tmp/pruef/raumvorlage.png' });
+  if (belag) { await a.screenshot({ path: '/tmp/pruef/raumvorlage.png' }); ok(await f.evaluate((d) => [...d.querySelectorAll('*')].every((x) => x.scrollWidth <= x.clientWidth + 1 || getComputedStyle(x).overflowX !== 'auto')), 'das Fenster läuft nicht seitlich über'); }
   await f.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(1300); return [vorher, t]; };
 const [vorher, danach] = await boden('Dusche A', /Feinsteinzeug 60 × 60 cm/), preis = (t) => /Preis je m²: ([\d.,]+) €/.exec(t)?.[1];
-ok(/Aufbau Estrich .*Abdichtung .*Belag Bodenfliesen 30 × 30/.test(vorher) && preis(vorher), 'die Schichten der Vorlage mit der üblichen Option und dem Preis je m² · ' + preis(vorher));
+ok(/Aufbau Estrich .*Abdichtung .*Belag Bodenfliesen 30 × 30/i.test(vorher) && preis(vorher), 'die Schichten der Vorlage mit der üblichen Option und dem Preis je m² · ' + preis(vorher));
 ok(preis(danach) && preis(danach) !== preis(vorher), 'eine andere Fliese ändert den Preis · ' + preis(danach));
 await boden('Dusche B', /Feinsteinzeug 60 × 60 cm/); await boden('Dusche C', null);
 { const o = await snap(), hier = (l) => l.filter((x) => !x.geloescht && x.werte.version === v), auf = hier(o.aufbau).filter((x) => x.werte.vorlage === '353.09'), raum = Object.fromEntries(hier(o.raum).map((x) => [x.werte.name, x.werte.boden]));

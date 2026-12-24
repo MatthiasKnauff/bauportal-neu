@@ -35,10 +35,10 @@ ok(/sind aus Wohnfläche und Geschossen geschätzt/.test(await hinweis()) && bes
   await z.locator('.belegstufe').last().click(); const k = (await a.locator('.eigenschaftskarte').innerText()).replace(/\s+/g, ' ');
   ok(/offen/.test(k) && /Trefferchance \d+ %/.test(k) && /Spanne Wandstärke [\d,]+ bis [\d,]+ cm/.test(k) && /Möglichkeiten .+ \d+ % .+ \d+ %/.test(k) && /Belegstufe D/.test(k) && /Folgt aus .*C ?Bauart der Außenwand: /.test(k), 'die Karte: Trefferchance, Spanne, Möglichkeiten, schwächste Stufe D, und woraus er folgt · ' + k.slice(0, 260));
   await a.screenshot({ path: '/tmp/pruef/wissen-offen.png' }); }
-const lies = async (umfang, datei = 'haus.ifc') => {
+const lies = async (umfang, datei = 'haus.ifc', neuerStand = true) => {
   await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(500);
   const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC\) einlesen|IFC einlesen|Plan einlesen/ }).first().click()]); await w.setFiles(`${DATEIEN}/${datei}`);
-  await planFragen(a, { zustand: /Bestand heute/, umfang });
+  await planFragen(a, { zustand: /^Bestand heute/, umfang, neuerStand });
   const d = a.getByRole('dialog').last(), t = await d.getByRole('button', { name: 'Übernehmen' }).waitFor({ timeout: 30000 }).then(() => d.innerText());
   await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.getByText(/ist ins Gebäudemodell übernommen/).first().waitFor({ timeout: 30000 }); await a.waitForTimeout(1200); await wissen(); return t.replace(/\s+/g, ' '); };
 await lies(/Nur einen Teil/);
@@ -66,7 +66,7 @@ await a.reload(); await a.locator('.platz-links .versionswahl .auswahlliste-knop
 await wissen(); await wahl('Baujahr', '1969–1978'); await wahl('Dach dämmen', /von außen/); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
 const drempel = () => a.locator('.gw .fb-zeile').filter({ hasText: /Drempelhöhe|Dachneigung/ }).count();
 ok(await drempel() === 2 && (await teile()).b.some((x) => x.werte.kennung === 'gw:dach:bestand'), 'ohne Plan: nach Drempel und Neigung wird gefragt, das Dach ist geschätzt');
-await lies(/Das ganze Gebäude/, 'dachhaus.ifc');
+await lies(/Das ganze Gebäude/, 'dachhaus.ifc', false);   // ein anderes Haus, nicht der neue Stand von haus.ifc
 { const t = await teile(), dach = t.b.filter((x) => x.werte.art === 'dach' && !String(x.werte.kennung).startsWith('gw:')), neu = t.b.filter((x) => /^gw:dach:ziel:/.test(String(x.werte.kennung)));
   ok(dach.map((x) => x.werte.menge).sort().join() === '55.16,56.57', 'die Dachflächen stehen mit ihrer geneigten Fläche da · ' + dach.map((x) => x.werte.menge).join());
   ok(/Gerechnet wird mit 2 Außenwänden und 2 Dachflächen \(mit Überstand\) aus dem Gebäudemodell \(Plan\) – ihre Flächen lösen die Schätzung ab\.$/.test((await hinweis()).trim()), 'Wände, Giebel und Dach aus dem Plan – nichts bleibt geschätzt · ' + await hinweis());
