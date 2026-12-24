@@ -1,7 +1,7 @@
 // Räume aus einer Wohnflächenberechnung lesen (erfundene Daten in beiden üblichen Schreibweisen) und Geschossnamen zuordnen.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ebeneVon, wohnflaechenLesen } from '../src/module/gebaeudemodell/wohnflaeche';
+import { ebeneVon, wohnflaechenLesen, wohnflaechenPlan } from '../src/module/gebaeudemodell/wohnflaeche';
 
 test('Wohnflächenberechnung: Raum mit Teilflächen und Summe, Zubehör, Ende bei der Gesamtsumme', () => {
   const z = [['Wohn- und Zubehörflächen'], ['Projekt:', 'Musterhaus'], ['Bezeichnung', '', 'Funktion', 'Nr', 'Abmessungen', 'Fläche nach WoFlV [m²]'],
@@ -19,8 +19,17 @@ test('Wohnflächenberechnung: ein Raum je Zeile, Fläche hinten, gleiche Namen z
   const z = [['Bezeichnung', '', 'Funktion', 'Grundfläche [m²]', 'Fläche nach WoFlV [m²]'], ['1. Obergeschoss'], ['Wohnfläche'],
     ['FLUR', '', 'FLUR', '4.5', '4.5'], ['FLUR', '', 'FLUR', '1,5', '1,5'], ['KIND', '', 'KIND', '12', '11.98'], ['Summe Wohnfläche', '', '', '18', '17.98'], ['Total', '', '18']];
   assert.deepEqual(wohnflaechenLesen(z).map((r) => [r.geschoss, r.name, r.flaeche]), [['1. Obergeschoss', 'FLUR', 6], ['1. Obergeschoss', 'KIND', 11.98]]);
+  // hat die Datei eine Spalte „Grundfläche“, ist sie die Fläche des Raums – unter Schrägen ist sie größer als die nach WoFlV
+  assert.deepEqual(wohnflaechenLesen(z).map((r) => r.grund), [6, 12]);
 });
 
 test('Geschossnamen → Ebene', () => {
   assert.deepEqual(['Kellergeschoss', 'EG', 'Erdgeschoss', '1. Obergeschoss', '2. OG', 'OG', 'Dachgeschoss', 'Spitzboden', 'Galerie'].map((n) => ebeneVon(n, 2)), [-1, 0, 0, 1, 2, 1, 2, 3, null]);
+});
+
+test('Wohnflächenberechnung neben dem Gebäudemodell: Geschoss über Namen oder Ebene, Raum über seinen Namen – neu, andere Fläche oder schon so da', () => {
+  const r = (geschoss: string, name: string, flaeche: number, grund?: number) => ({ geschoss, name, flaeche, ...(grund ? { grund } : {}), art: 'wohn' as const });
+  const plan = wohnflaechenPlan([r('Erdgeschoss', 'Küche', 12), r('Erdgeschoss', 'BAD', 6.5), r('1. OG', 'Kind', 9, 12), r('Dachgeschoss', 'Studio', 20), r('Erdgeschoss', 'Diele', 5)],
+    [{ id: 'g0', name: 'EG', ebene: 0 }, { id: 'g1', name: '1. OG', ebene: null }], [{ id: 'a', name: 'Küche', geschoss: 'g0', flaeche: 12, da: true }, { id: 'b', name: 'Bad', geschoss: 'g0', flaeche: 6, da: true }, { id: 'c', name: 'Kind', geschoss: 'g1', flaeche: null, da: true }, { id: 'd', name: 'Diele', geschoss: 'g0', flaeche: 5, da: false }]);
+  assert.deepEqual(plan.map((p) => [p.tun, p.geschoss, p.raum, p.bisher]), [['gleich', 'g0', 'a', 12], ['aendern', 'g0', 'b', 6], ['aendern', 'g1', 'c', null], ['neu', null, null, null], ['dazu', 'g0', 'd', 5]], 'eine Diele, die es nur geplant gibt, kommt im Bestand dazu');
 });

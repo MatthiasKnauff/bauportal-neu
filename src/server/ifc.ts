@@ -194,7 +194,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     };
 
     const gebaeude = d.gebaeude.length ? d.gebaeude : [{ kennung: 'ohne-gebaeude', name: 'Gebäude' }];
-    // Ein Gebäude im Plan, ein Gebäude ohne Plan im Modell (von Hand oder vom Assistenten): es ist dasselbe.
+    // Ein Gebäude im Plan, ein Gebäude ohne Plan im Modell (von Hand oder vom früheren Assistenten): es ist dasselbe.
     await abgleichen('gebaeude', gebaeude.map((g) => ({ kennung: g.kennung, werte: { name: g.name } })), () => false,
       (_e, vorhanden) => (gebaeude.length === 1 && vorhanden.length === 1 && geschaetzt(vorhanden[0]!) ? vorhanden[0] : undefined));
     const erstes = ort.gebaeude!.get(gebaeude[0]!.kennung)!;
@@ -246,9 +246,9 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       da && da.umfang !== wie.umfang && liste.length === 1 && 'Die Datei ist schon eingelesen; neu ist nur die Angabe, was sie zeigt.',
       alt && `Neuer Stand von „${alt}“: Was sich geändert hat, steht als neue Aussage daneben; der bisherige Stand gilt dort als überholt. Was im neuen Stand fehlt, wird entfernt (zurückholbar).`,
       abbruch > 0 && `${abbruch} Bauteile des Bestands stehen nicht im Plan – sie gelten im geplanten Zustand als Abbruch.`,
-      ersetzt && `${ersetzt} geschätzte Bauteile aus dem Assistenten werden durch die Bauteile aus dem Plan ersetzt.`,
+      ersetzt && `${ersetzt} geschätzte Bauteile aus dem früheren Assistenten werden durch die Bauteile aus dem Plan ersetzt.`,
       ab.eintraege.length && `${ab.von.size} Bauteile teilen sich ${ab.eintraege.length} Aufbauten (gleiche Schichtfolge = ein Aufbau). Die Wärmeleitfähigkeit λ der Schichten steht nicht im Plan – sie lässt sich unter Aufbauten eintragen.`,
-      'Übernommen wird nur, was im Plan steht. Baugrube, Gerüst und Technik ergänzt der Assistent.',
+      'Übernommen wird nur, was im Plan steht – ohne Baugrube, Gerüst und Technik.',
       d.bauteile.some((b) => b.wand) && `${d.bauteile.filter((b) => b.wand).length} Fenster und Türen kennen ihre Wand. Wandflächen sind ohne Öffnungen gerechnet.`,
       d.flaechen_aus_geometrie && `Bei ${d.flaechen_aus_geometrie} Bauteilen oder Räumen stand keine Menge in der Datei – die Fläche ist aus der Geometrie gerechnet.`,
       d.lage_aus_geometrie && `Bei ${d.lage_aus_geometrie} Wänden stand nicht in der Datei, ob sie außen oder innen liegen – das ist aus dem Grundriss ermittelt.`,

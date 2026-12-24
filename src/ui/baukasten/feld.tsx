@@ -305,7 +305,7 @@ export function FeldEingabe(p: {
               <button type="button" role="radio" aria-checked={wert() === o.wert} classList={{ aktiv: wert() === o.wert }} disabled={p.gesperrt && wert() !== o.wert}
                 onClick={() => { if (wert() !== o.wert && !p.gesperrt) p.onWert(o.wert); }}>
                 <Show when={o.zeichen}><span class="auswahl-kachel-zeichen" aria-hidden="true">{o.zeichen}</span></Show>
-                <span><b>{o.titel}</b><Show when={o.beschreibung}><small>{o.beschreibung}</small></Show></span>
+                <span><b>{/* nach einem Schrägstrich im Wort darf der Name umbrechen („Ein-/Zweifamilienhaus“) */}<For each={o.titel.split(/(?<=\S\/)(?=\S)/)}>{(t, i) => <>{i() ? <wbr /> : null}{t}</>}</For></b><Show when={o.beschreibung}><small>{o.beschreibung}</small></Show></span>
               </button>
             )}</For>
           </div>

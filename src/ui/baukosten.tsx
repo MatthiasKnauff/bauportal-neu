@@ -9,7 +9,6 @@ import { heuteIso, datumText } from '../kern/datum';
 import { STUFEN } from '../module/baukosten/beipackzettel';
 import { ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Ansatz, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
-import { reichtFuer } from '../module/gebaeudemodell/hausregeln';
 import { ausKostenliste, mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
 import { indexHeute, indexZu } from '../module/kataloge/umrechnung';
 import { bgfVon, rahmenVon } from './kostenrahmen';
@@ -84,14 +83,9 @@ export function datenVon(projekt: () => string, version: () => string) {
   const excel = createMemo(() => excelMetaLesen(ke()?.werte.excel));
   // erst vergleichen, wenn die Preise der Positionen da sind (sonst sähe jedes Öffnen wie eine Änderung aus)
   const geaendert = () => { const st = stand(); return !!st && !excel() && modellJetzt_().fertig && standGeaendert(st, modellJetzt()); };
-  // Angaben zum Gebäude, für die eine Vorgabe gilt – dieselbe Prüfung wie die Leiste im Assistenten (strenge Ampel, 20.12.2026)
-  const fehltAngaben = createMemo(() => {
-    const v = modellVersion(projekt()), g = lebende('gebaeude').find((x) => x.werte.projekt === projekt() && x.werte.version === v?.id);
-    return g ? reichtFuer(g.werte).find((r) => r.titel === (e().stufe === 'rahmen' ? 'Kostenrahmen' : 'Kostenberechnung'))!.fehlt : [];
-  });
   const ergebnis = createMemo((): Ergebnis => {
     const an: Record<string, Ansatz> = Object.fromEntries(ansaetze().map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, menge: x.werte.menge as number | null }]));
-    return rechnen(kostenzeilen(stand() ?? modellJetzt(), an), e(), excel() ? [] : fehltAngaben());
+    return rechnen(kostenzeilen(stand() ?? modellJetzt(), an), e());
   });
   /** Feld der Kostenermittlung eintragen – beim ersten Mal wird sie angelegt. */
   const eintragen = (name: string, w: Wert) => {

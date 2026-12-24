@@ -53,7 +53,7 @@ export function NachRaum(p: Mitte) {
   return <div class="nachraum">
     <Show when={fenster()} keyed>{(f) => { const r = sicht.raum?.[f.raum]; return !r ? undefined : f.art === 'hinzu'
       ? <RaumHinzu raum={r} onZu={() => setFenster(null)} onBauteil={(id) => { setRaumBauteil(id); p.onWahl(r.id); }} /> : <WieAndererRaum raum={r} onZu={() => setFenster(null)} />; }}</Show>
-    <Show when={raeume().length} fallback={<p class="still-text nr-leer">Noch keine Räume – über „Raum“ anlegen, aus einem Plan einlesen (IFC) oder im Assistenten eintragen.</p>}>
+    <Show when={raeume().length} fallback={<p class="still-text nr-leer">Noch keine Räume – über „Raum“ anlegen, aus einem Plan einlesen (IFC) oder in „Räume“ aus einer Wohnflächenberechnung.</p>}>
       <For each={raeume()}>{(r) => {
         const flaechen = createMemo(() => flaechenVon(alleAussagen('raum', r.id), r.id, gewaehlterZustand()));
         const teile = createMemo(() => lebendeMit('bauteil', 'raum', r.id).filter((b) => imZustand(b.werte.zustand, gewaehlterZustand()) !== null)

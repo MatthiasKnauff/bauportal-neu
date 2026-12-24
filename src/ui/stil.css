@@ -303,8 +303,6 @@ main { flex: 1; min-height: 0; display: flex; }
 .fenster-knoepfe > :only-child { margin-left: auto; }
 .fenster-knoepfe .knopf-paar { display: flex; gap: calc(8 * var(--px)); }   /* zwei Knöpfe rechts (links bleibt Abbrechen) */
 .raster .feld:has([role=group]), .raster .feld:has(textarea) { grid-column: 1 / -1; }
-.fragen { border: 0; padding: 0; margin: calc(16 * var(--px)) 0 0; }
-.fragen legend { font-weight: 600; padding: 0 0 calc(6 * var(--px)); }
 .raster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(12 * var(--px)) calc(14 * var(--px)); }
 .raster.drei { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .raster > .ganz, .raster .feld:has(.auswahl-kacheln) { grid-column: 1 / -1; }   /* über die ganze Breite (z. B. Gebäudeteile, Kacheln) */
@@ -3996,10 +3994,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .gk-mess circle { fill: #fff; stroke: var(--gefahr); stroke-width: 2; }
 .ws-3d { display: flex; flex-direction: column; min-height: calc(420 * var(--px)); height: 100%; }   /* Wärmeschutz, Reiter „3D“ rechts */
 /* Assistent im Gebäudemodell: stehende Leiste oben – wozu die Angaben schon reichen (Wunsch 20.12.2026), je Verwendung rot → gelb → grün */
-.reicht-leiste { position: sticky; top: calc(-14 * var(--px)); z-index: 1; display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: calc(-14 * var(--px)) 0 calc(10 * var(--px)); padding: calc(12 * var(--px)) 0 calc(10 * var(--px)); background: var(--flaeche); border-bottom: 1px solid var(--rand); }
-.reicht { display: inline-flex; align-items: center; gap: calc(6 * var(--px)); padding: calc(3 * var(--px)) calc(10 * var(--px)); border-radius: calc(12 * var(--px)); font-size: calc(13 * var(--px)); cursor: default; }
-.reicht::before { content: ''; width: calc(9 * var(--px)); height: calc(9 * var(--px)); border-radius: 50%; background: currentColor; }
-.reicht.rot { color: var(--gefahr); background: var(--gefahr-hell); } .reicht.gelb { color: var(--warn); background: var(--warn-hell); } .reicht.gruen { color: var(--gut); background: var(--gut-hell); }
 /* Wärmeschutz: Draufsicht der Gefache neben dem Querschnitt (wie bisher) */
 .ws-drauf { display: grid; grid-template-columns: calc(150 * var(--px)) 1fr; gap: calc(6 * var(--px)) calc(14 * var(--px)); align-items: start; margin: calc(8 * var(--px)) 0; }
 .ws-drauf > b, .ws-drauf > .still-text { grid-column: 1 / -1; }
@@ -4013,24 +4007,8 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .ba-rechnung tr.ba-hinweis td { color: var(--text-still); font-size: calc(12 * var(--px)); border-bottom: none; padding-top: 0; }
 .ba-hinweise { margin: calc(10 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); color: #b7791f; font-size: calc(13 * var(--px)); } .ba-hinweise li { margin: calc(2 * var(--px)) 0; }
 
-/* Gebäudemodell-Assistent: Unterlagen auswerten (KI-Schicht, 21.12.2026) */
-.as-unterlagen .reihe { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); margin: calc(6 * var(--px)) 0; }
-.as-unterlage { padding: calc(2 * var(--px)) calc(8 * var(--px)); border: 1px solid var(--rand); border-radius: calc(12 * var(--px)); font-size: .9em; }
-.as-fundstelle { grid-column: 1 / -1; margin-top: calc(-6 * var(--px)); }
-
-/* Gebäudemodell: Assistent und Plan auch links unter der Version und in der Gebäudekarte (21.12.2026) */
+/* Gebäudemodell: „Plan einlesen“ auch links unter der Version und in der Gebäudekarte (21.12.2026) */
 .modell-wege { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0; }
-.as-mails { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(6 * var(--px)); }
-/* Assistent als Dialog (21.12.2026): beantwortete Fragen als Verlauf – Frage links, Antwort rechts; Klick springt zurück */
-.as-verlauf { display: flex; flex-direction: column; gap: calc(6 * var(--px)); margin: calc(8 * var(--px)) 0; }
-.as-zurueck { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: calc(4 * var(--px)) calc(16 * var(--px)); width: 100%; text-align: left; font: inherit; padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(8 * var(--px)); background: var(--flaeche); color: inherit; cursor: pointer; }
-.as-zurueck:hover { border-color: var(--akzent); }
-.as-frage { font-weight: 600; }
-.as-antwort { padding: calc(2 * var(--px)) calc(10 * var(--px)); border-radius: calc(12 * var(--px)); background: var(--akzent); color: #fff; font-size: .92em; }
-.as-jetzt { border: 2px solid var(--akzent); border-radius: calc(10 * var(--px)); padding: calc(12 * var(--px)) calc(14 * var(--px)); }
-/* Assistent: Schnellwahl und Bauteiltabelle (21.12.2026) */
-.as-schnell { display: flex; flex-wrap: wrap; gap: calc(6 * var(--px)); align-items: center; margin-bottom: calc(10 * var(--px)); }
-.as-tabelle { width: 100%; } .as-tabelle th[scope="row"], .as-tabelle thead th:first-child { text-align: left; font-weight: 500; }
 /* Auswahl in der Tabellenzelle (21.12.2026): kleiner Knopf ▾ in der angeklickten Zelle, die Liste öffnet in der Zelle */
 .zelle-wahl { float: right; border: 0; background: transparent; color: var(--text-still); padding: 0 calc(2 * var(--px)); min-height: 0; line-height: 1; cursor: pointer; }
 .zelle-wahl:hover { color: var(--text); }
@@ -4038,11 +4016,6 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .druck-inline { z-index: 240; box-sizing: border-box; margin: 0; padding: 0 2px; border: 1px solid var(--akzent); border-radius: 2px; background: #fff; color: #000; line-height: 1.3; resize: vertical; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
 /* App „Karte“ in 3D (21.12.2026): so groß wie die Karte in 2D */
 .karte-3d { position: relative; flex: 1; min-height: calc(420 * var(--px)); display: flex; flex-direction: column; }
-/* Assistent: Reiter je Gebäudeteil (21.12.2026) */
-.as-teile { display: flex; align-items: center; gap: calc(8 * var(--px)); margin: calc(6 * var(--px)) 0; }
-/* Assistent: Räume (21.12.2026) */
-.as-raeume { display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
-.as-raumtabelle { width: 100%; } .as-raumtabelle td { padding: calc(2 * var(--px)) calc(4 * var(--px)); }
 
 /* Gebäudewissen (Versuch): Kästen mit Aussagen, Bandbreiten und LV-Entwurf */
 .gw { padding: calc(12 * var(--px)); overflow: auto; height: 100%; max-width: calc(900 * var(--px)); }
@@ -4100,6 +4073,10 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .im-zustand.weg { background: #fdf0c2; color: #6b4e00; }
 
 .ifc-karte small { margin-left: 0; white-space: normal; }
+/* „Wohnflächen einlesen“: die Räume der Datei neben dem Gebäudemodell */
+.wfl-liste { margin-bottom: calc(8 * var(--px)); max-height: 40vh; overflow-y: auto; border: 1px solid var(--rand); border-radius: calc(8 * var(--px)); }
+.wfl-liste .matrix { width: 100%; } .wfl-liste .matrix th, .wfl-liste .matrix td { text-align: left; } .wfl-liste .matrix .z { text-align: right; white-space: nowrap; }
+.wfl-liste thead th { position: sticky; top: 0; }
 
 /* Gebäudemodell, Ansicht „Nach Raum“: je Raum ein Abschnitt mit Kopf (klappbar) und den Zeilen, die zu ihm gehören */
 .nachraum { padding: calc(8 * var(--px)); display: flex; flex-direction: column; gap: calc(10 * var(--px)); overflow: auto; height: 100%; }

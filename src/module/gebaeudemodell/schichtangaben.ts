@@ -1,7 +1,7 @@
 // Angaben einer Schicht aus dem Text ihrer Baukasten-Option (Wunsch 21.12.2026): Dicke aus „5 cm“ / „d = 30 cm“ / „80 mm“ und der
 // passende Baustoff aus dem Katalog „Baustoffe (Wärmeschutz)“ – nur für Schichten, die man zeichnet (Beton, Dämmung, Putz …), nicht für
 // Fugen, Anschlüsse oder Prüfungen. Ein Vorschlag wie jeder andere: von Hand Geändertes geht vor (waermeBehalten), λ kommt vom Baustoff.
-// Reine Rechnung: auf dem Server (Assistent) und im Browser (Aus dem Baukasten …) gleich.
+// Reine Rechnung: auf dem Server (Gebäudewissen) und im Browser (Aus dem Baukasten …) gleich.
 
 // Python-Regeln mit Unicode-\b und \w: in JavaScript nachgebildet (sonst zählen ä, ö, ü, ß nicht als Buchstaben)
 const W = '[\\p{L}\\p{N}_]';

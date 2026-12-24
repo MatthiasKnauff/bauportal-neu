@@ -27,7 +27,7 @@ export async function netzLaden(version: string): Promise<Netz | null> {
 export const netzDerVersion = (version: () => string) =>
   createResource(() => `${version()}|${String(sicht.version?.[version()]?.werte.netz ?? '')}`, (s) => netzLaden(s.split('|')[0]!));
 
-/** Ohne Plan (Assistent, Baukasten): das Massenmodell aus Geschossen und Bauteilen der Version (kern/massenmodell) – auch für die Karte in 3D. */
+/** Ohne Plan: das Massenmodell aus Geschossen und Bauteilen der Version (kern/massenmodell) – auch für die Karte in 3D. */
 export function massenDerVersion(version: string, bauteile: Zeile[]) {
   const gs = lebende('geschoss').filter((g) => g.werte.version === version);
   return massenmodell(gs.map((g) => ({ kennung: g.id, name: String(g.werte.name ?? ''), ebene: Number(g.werte.ebene ?? 0), hoehe: Number(g.werte.hoehe ?? 0), flaeche: Number(g.werte.flaeche ?? 0) })),
@@ -86,7 +86,7 @@ export function Gebaeude3d(p: Mitte) {
         <Show when={netz()} keyed fallback={
           <Show when={netz.state === 'ready'} fallback={<p class="still-text">3D-Ansicht wird geladen …</p>}>
             <Show when={masse()} keyed fallback={<LeereSeite titel="Noch keine 3D-Ansicht">
-              <p class="still-text">Die 3D-Ansicht entsteht aus dem Plan: „IFC einlesen“ im Menüband, oder aus dem Assistenten bzw. dem Baukasten, sobald es Geschosse mit Fläche und Höhe gibt.</p>
+              <p class="still-text">Die 3D-Ansicht entsteht aus dem Plan: „IFC einlesen“ im Menüband, oder aus den Geschossen, sobald sie Fläche und Höhe haben.</p>
             </LeereSeite>}>{(m) => <>
               <p class="still-text klein-text mitte-3d-hinweis">Massenmodell aus Geschossen und Bauteilen (Rechteck 1,5 : 1, wie geschätzt) – die genaue Form kommt mit dem Plan („IFC einlesen“).</p>
               <Ansicht3d netz={m} faerbungen={faerbungen} gewaehlt={gewaehlt} onWahl={wahl} info={info} zeigen={zeigen} umgebung={projekt() ? umgebung : undefined} /></>}</Show>

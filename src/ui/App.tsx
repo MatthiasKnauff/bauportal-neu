@@ -62,6 +62,7 @@ import { AppUmgebung } from './baukasten/rahmen';
 import { projektId, setProjektId } from './projekt';
 import { BelegFrageFenster, gebaeudeeingabeStarten } from './gebaeudeeingabe';
 import { Uebernahmefenster } from './uebernahme';
+import { WohnflaechenFenster } from './wohnflaechen';
 import { OrcaImportfenster } from './orcaimport';
 import { Aufraeumen } from './aufraeumen';
 import { TabelleEinlesen } from './baukasten/tabelleeinlesen';
@@ -182,7 +183,7 @@ export function App() {
       <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><AblagefrageFenster /><FotoAbgleichFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
-      <KostenlisteFenster /><AufbauVorschlaegeFenster /><BelegFrageFenster />
+      <KostenlisteFenster /><AufbauVorschlaegeFenster /><BelegFrageFenster /><WohnflaechenFenster />
       <DateiFrageFenster />
       <Show when={fotoLage() || wartetLange() > 0}><div class="warte" role="status">{fotoLage() || 'Einen Moment …'}</div></Show>
     </>

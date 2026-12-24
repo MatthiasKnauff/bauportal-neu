@@ -1,4 +1,4 @@
-// Übernahme aus einer Quelle (IFC-Plan, Assistent, Katalog): Die Quelle liefert Einträge mit einer Kennung; hier werden
+// Übernahme aus einer Quelle (IFC-Plan, GAEB, Katalog): Die Quelle liefert Einträge mit einer Kennung; hier werden
 // sie mit dem Vorhandenen verglichen (im Gebäudemodell: mit einer Version). Erst die Vorschau („was würde sich ändern“), dann – nach
 // Bestätigung – die Übernahme als ein Vorgang: alles oder nichts. Von Hand Eingetragenes überschreibt keine Quelle.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -15,7 +15,7 @@ export type { Vorschau, Zahl };
 /** werte als Funktion: wird erst ausgewertet, wenn alle Einträge derselben Art ihre Kennung haben (Bauteil verweist auf Bauteil). */
 export interface Eintrag { kennung: string; werte: Werte | (() => Werte) }
 type Vorhanden = Record<string, unknown>;
-/** So beginnen die Kennungen dessen, was der Assistent geschätzt hat. */
+/** So beginnen die Kennungen dessen, was der frühere Assistent geschätzt hat (bis 24.12.2026) – in vorhandenen Projekten stehen sie noch. */
 export const ASSISTENT = 'assistent:';
 
 /**

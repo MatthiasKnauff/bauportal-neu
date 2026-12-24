@@ -1,4 +1,4 @@
-// Assistent-Logik: aus wenigen Antworten zum Gebäude (Art, Größe, Bauweise) ein erstes, grobes Gebäudemodell schätzen –
+// Größenschätzung: aus wenigen Angaben zum Gebäude (Art, Größe, Bauweise) ein erstes, grobes Gebäudemodell schätzen –
 // Geschosse und die großen Bauteile mit Mengen. Alles daraus trägt die Marke „geschätzt“ und wird ersetzt,
 // sobald ein Plan (IFC) eingelesen ist. Reine Rechnung ohne Datenbank: läuft auf dem Server und in den Tests.
 import { SEITEN } from '../../kern/massenmodell';   // angenommenes Seitenverhältnis des Grundrisses (Länge : Breite) – dasselbe im 3D
@@ -78,7 +78,7 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
     if (g.ebene < 0) {
       dazu(g, 'aussenwand', 'Kellerwand', 'aussen', umfang * g.hoehe, 'm2', titel('keller', a.keller));
     } else {
-      // Fensterflächen (Frage im Assistenten, 20.12.2026): „groß, bodentiefe Fenster“ = 1,4-facher üblicher Anteil
+      // Fensterflächen (Angabe am Gebäude, 20.12.2026): „groß, bodentiefe Fenster“ = 1,4-facher üblicher Anteil
       const fensterAnteil = k.fenster * (a.fensteranteil === 'gross' ? 1.4 : 1);
       dazu(g, 'aussenwand', 'Außenwand', 'aussen', fassade * (1 - fensterAnteil), 'm2', wand);
       dazu(g, 'fenster', 'Fenster', 'aussen', fassade * fensterAnteil, 'm2', titel('fenster', a.fenster));

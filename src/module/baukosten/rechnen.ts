@@ -92,7 +92,7 @@ export const bereichVon = (z: Basiszeile) => BEREICHE[z.art] ?? 'Weitere';
 
 export interface Genauigkeit {
   unten: number; oben: number; minus: number; plus: number; ampel: 'gruen' | 'gelb' | 'rot'; ziel: [number, number];
-  teile: { preise: number; markt: number; mengen: number }; offen: number; besser: string[]; fehlt: number;
+  teile: { preise: number; markt: number; mengen: number }; offen: number; besser: string[];
 }
 export interface Ergebnis {
   zeilen: Kostenzeile[]; kg300: number; kg400: number; extra: number; bauwerk: number; risiko: number; nk: number; total: number; mwst: number; brutto: number;
@@ -102,8 +102,7 @@ export interface Ergebnis {
 
 /** Summen (netto) mit Zuschlägen, Kostengruppen 2. Ebene (300/400) und 1. Ebene, Genauigkeit. Zeilen der KG 700 (z. B. aus einer
  *  Excel-Liste) sind die Baunebenkosten selbst – die Prozent gelten nur ohne sie; ein fester Betrag gilt immer. */
-/** fehlt: Angaben zum Gebäude, für die eine Vorgabe gilt (Assistent) – dann ist die Ampel höchstens gelb (Entscheidung 20.12.2026). */
-export function rechnen(zeilen: Kostenzeile[], e: Einstellungen, fehlt: string[] = []): Ergebnis {
+export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
   let k3 = 0, k4 = 0, k7 = 0, extra = 0;
   const kg2: Record<string, number> = {}, kg1: Record<string, number> = {};
   for (const z of zeilen) {
@@ -121,13 +120,13 @@ export function rechnen(zeilen: Kostenzeile[], e: Einstellungen, fehlt: string[]
   const nk = e.nk_fest != null ? e.nk_fest : zeilen.some((z) => z.kg[0] === '7') ? k7 : (bau + extra + risiko) * e.nk / 100;
   const total = bau + extra + risiko + nk;
   return { zeilen, kg300: rund2(k3), kg400: rund2(k4), extra: rund2(extra), bauwerk: rund2(bau), risiko: rund2(risiko), nk: rund2(nk), total: rund2(total),
-    mwst: rund2(total * e.mwst / 100), brutto: rund2(total * (1 + e.mwst / 100)), kg2, kg1, genau: genau(zeilen, e.stufe, bau + extra, fehlt), be: rund2(be) };
+    mwst: rund2(total * e.mwst / 100), brutto: rund2(total * (1 + e.mwst / 100)), kg2, kg1, genau: genau(zeilen, e.stufe, bau + extra), be: rund2(be) };
 }
 
 /** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 %), dazu der
  *  gemeinsame Marktanteil und die Mengen je Herkunft. Zeilen ohne Preis sind offen. Was das Band am meisten verkleinert, steht in „besser“.
- *  Streng (20.12.2026): Grün gibt es nur ohne offene Zeilen und ohne fehlende Angaben zum Gebäude – sonst höchstens gelb, die Angaben stehen vorn in „besser“. */
-export function genau(zeilen: Kostenzeile[], stufe: string, summe: number, fehlt: string[] = []): Genauigkeit | null {
+ *  Streng (20.12.2026): Grün gibt es nur ohne offene Zeilen – sonst höchstens gelb. */
+export function genau(zeilen: Kostenzeile[], stufe: string, summe: number): Genauigkeit | null {
   const offen = zeilen.filter((z) => z.ep == null);
   if (summe <= 0) return null;
   let vp = 0, vm = 0;
@@ -143,12 +142,11 @@ export function genau(zeilen: Kostenzeile[], stufe: string, summe: number, fehlt
   const vmarkt = (summe * MARKT) ** 2, s = Math.sqrt(vp + vm + vmarkt);
   const unten = summe - 1.645 * s, oben = summe + 1.645 * s, pz = (v: number) => Math.round(1000 * v / summe) / 10;
   const ziel = ZIEL[stufe] ?? [20, 25], weit = Math.max(pz(summe - unten), pz(oben - summe));
-  const besser = [...(fehlt.length ? [`Angaben zum Gebäude ergänzen (Assistent): ${fehlt.slice(0, 4).join(', ')}${fehlt.length > 4 ? ' …' : ''}`] : []),
-    ...new Set(offen.map((z) => `„${z.name}“: ${z.aufbau ? 'Preis eintragen' : 'Aufbau wählen'}`))].slice(0, 3);
+  const besser = [...new Set(offen.map((z) => `„${z.name}“: ${z.aufbau ? 'Preis eintragen' : 'Aufbau wählen'}`))].slice(0, 3);
   for (const [, name] of beitrag.sort((a, b) => b[0] - a[0]).slice(0, Math.max(0, 3 - besser.length))) besser.push(`„${name}“ genauer fassen (Menge prüfen, Preis anfragen)`);
   const band = weit <= ziel[0] ? 'gruen' : weit <= ziel[1] ? 'gelb' : 'rot';
-  return { unten: rund2(unten), oben: rund2(oben), minus: pz(summe - unten), plus: pz(oben - summe), ampel: band === 'gruen' && (offen.length || fehlt.length) ? 'gelb' : band, ziel,
-    teile: { preise: pz(1.645 * Math.sqrt(vp)), markt: pz(1.645 * Math.sqrt(vmarkt)), mengen: pz(1.645 * Math.sqrt(vm)) }, offen: offen.length, besser, fehlt: fehlt.length };
+  return { unten: rund2(unten), oben: rund2(oben), minus: pz(summe - unten), plus: pz(oben - summe), ampel: band === 'gruen' && offen.length ? 'gelb' : band, ziel,
+    teile: { preise: pz(1.645 * Math.sqrt(vp)), markt: pz(1.645 * Math.sqrt(vmarkt)), mengen: pz(1.645 * Math.sqrt(vm)) }, offen: offen.length, besser };
 }
 
 export interface Leistung { name: string; anfang: string; ende: string }

@@ -2,7 +2,7 @@
 // entstehen die Elemente und Aussagen, mit denen der Rechenkern rechnet; aus den Daten der Kataloge (Positionen, Bauteilvorlagen,
 // Bestandsaufbauten, Baustoffe) sein Katalog. Reine Funktionen ohne Datenbank und ohne KI: Die Ansicht und der Server (der die Bauteile
 // des Gebäudemodells aus dem Gebäudewissen nachführt) rufen dieselben auf – so rechnen beide mit demselben Haus.
-// Die Größe kommt vorerst aus der Schätzung des bisherigen Assistenten (schaetzung.ts), bis das Gebäudewissen sie selbst führt.
+// Die Größe kommt vorerst aus der Schätzung nach Wohnfläche und Geschossen (schaetzung.ts), bis das Gebäudewissen sie selbst führt.
 import type { Werte } from '../../kern/modell';
 import { SEITEN } from '../../kern/massenmodell';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../gebaeudemodell/baukasten';
@@ -142,7 +142,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Plan
   // Dachausbau: Heute ist das Dach kalt, geplant ist das Dachgeschoss ausgebaut – dann kommt die Hülle des Dachgeschosses neu dazu
   const kalt = dachOben === 'kalt', geneigt = dachOben === 'ausgebaut' && steildach, ausbau = kalt && steildach && eigene('dach_oben', 'ziel')?.werte.wort === 'ausgebaut';
   const oberstes = Math.max(...s.geschosse.map((x) => x.ebene));
-  // je oberirdischem Geschoss eine Wand – Flächen aus der Schätzung des Assistenten (das Dachgeschoss zählt dort nur mit Giebel und Drempel)
+  // je oberirdischem Geschoss eine Wand – Flächen aus der Größenschätzung (das Dachgeschoss zählt dort nur mit Giebel und Drempel)
   const waende = s.geschosse.filter((x) => x.ebene >= 0 && x.hoehe > 0).flatMap((x) => {
     const von = (art: string) => s.bauteile.filter((t) => t.art === art && t.geschoss === x.schluessel).reduce((m, t) => m + t.menge, 0);
     const netto = von('aussenwand'), fenster = von('fenster');
@@ -221,7 +221,7 @@ export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; we
 
 export interface Haus { elemente: Element[]; aussagen: Aussage[]; /** je Wand (und fürs Dach) des Rechenmodells die Bauteile aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planTeile: Map<string, PlanTeil[]>; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[] }
 /** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
- *  Dach. Die Größe aus der Schätzung des Assistenten (Stufe C), dazu alles, was als Aussage am Gebäude gespeichert ist (`zeilen`, mit ihren
+ *  Dach. Die Größe aus der Größenschätzung (Stufe C), dazu alles, was als Aussage am Gebäude gespeichert ist (`zeilen`, mit ihren
  *  Belegen): was jemand gesagt hat, und die Annahmen aus den Bibliotheken – von diesen nur die, die für das Gebäude gerade gelten
  *  (annahmenAus); Annahmen einer anderen Bauzeit oder eines älteren Stands der Bibliothek stehen daneben und zählen nicht.
  *  `huelle`: woran die Aussagen zur Hülle hängen – die Kennung des Gebäudes. null: Die Angaben zum Gebäude reichen für eine Schätzung nicht.

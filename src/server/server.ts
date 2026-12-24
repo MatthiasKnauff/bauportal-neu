@@ -49,7 +49,6 @@ import { eingangRouten } from './eingang';
 import { mailclientRouten } from './mailclient';
 import { maildateiRouten } from './maildatei';
 import { onlineEingangRouten } from './onlineeingang';
-import { assistentRouten } from './assistent';
 import { uebernahmeRouten } from './uebernahme';
 import { druckRouten } from './druck';
 import { planAssistentRouten, bauzeitenplanRouten, planEinlesenRouten } from './bauzeitenplan';
@@ -487,7 +486,6 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   onlineEingangRouten(app, { db, nurAngemeldet });
   vordruckAbgleichRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bauantragRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
-  assistentRouten(app, { db, register, nurAngemeldet });
   druckRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bauzeitenplanRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   planEinlesenRouten(app, { db, register, nurAngemeldet });

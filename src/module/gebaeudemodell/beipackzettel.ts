@@ -1,5 +1,5 @@
 // Modul Gebäudemodell: Gebäude, Geschosse, Räume, Aufbauten mit Schichten und Bauteile (mit Kostengruppe nach DIN 276)
-// in Versionen – gespeist aus IFC oder vom Assistenten.
+// in Versionen – gespeist aus IFC, von Hand und aus dem Gebäudewissen.
 import type { Beipackzettel } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
@@ -8,7 +8,7 @@ import { GEHOERT_ZU, WISSEN_OBJEKTE } from './wissenmodell';
 // Das Gebäudemodell: Gebäude → Geschosse → Räume und Bauteile.
 // Es darf ungenau beginnen oder leer bleiben. Jeder Wert trägt seine Herkunft (von Hand, aus IFC, geschätzt …) –
 // das führt der Kern für alle Objekte, hier wird es zuerst gebraucht.
-// Quellen (IFC, Assistent, 2D-Pläne) und Abnehmer (Termine, Kosten, AVA) hängen sich später an diese Objekte.
+// Quellen (IFC, 2D-Pläne, Listen) und Abnehmer (Termine, Kosten, AVA) hängen sich später an diese Objekte.
 const rechte = PROJEKTARBEIT;
 const zusammenhang: Feld[] = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
@@ -28,7 +28,7 @@ const IM_BESTAND = ['anbau', 'aufstockung', 'umbau', 'wohnungssanierung', 'kerns
 const MIT_AUFZUG = ['mfh', 'wohn_geschaeft', 'buero', 'bildung', 'gesundheit', 'handel', 'sonder'];
 
 
-/** Gebäudearten – wie bisher im Assistenten als Kacheln (grafische Gebäudeauswahl): Zeichen, Name und wofür sie steht */
+/** Gebäudearten – wie bisher als Kacheln (grafische Gebäudeauswahl): Zeichen, Name und wofür sie steht */
 const NUTZUNGEN = [
   { wert: '', titel: 'noch offen' },
   { wert: 'efh', titel: 'Ein-/Zweifamilienhaus', zeichen: '🏠', beschreibung: 'auch Doppel-, Reihenhaus' },
@@ -44,7 +44,7 @@ const NUTZUNGEN = [
   { wert: 'sonder', titel: 'Sonderbau / Sonstiges', zeichen: '🏟️', beschreibung: 'Feuerwehr, Sport, Kirche' },
   { wert: 'garage', titel: 'Garage / Tiefgarage', zeichen: '🚗', beschreibung: 'auch Carport, Parkhaus' },
   { wert: 'landwirtschaft', titel: 'Landwirtschaft', zeichen: '🌾', beschreibung: 'Stall, Scheune, Maschinenhalle' }];
-/** Bauteilgruppen der Tabelle im Assistenten (Entscheidung 21.12.2026) – Reihenfolge wie in der Tabelle; „haustechnik“ nur noch für alte Antworten */
+/** Bauteilgruppen: was im Bestand erneuert, neu gebaut oder zurückgebaut wird (Entscheidung 21.12.2026); „haustechnik“ nur noch für alte Antworten */
 export const BEREICHE = [
   { wert: 'rohbau', titel: 'Tragwerk, Wände, Decken (Rohbau)' }, { wert: 'dach', titel: 'Dach' }, { wert: 'fassade', titel: 'Fassade, Dämmung' },
   { wert: 'fenster', titel: 'Fenster, Außentüren' }, { wert: 'tueren', titel: 'Innentüren' }, { wert: 'boeden', titel: 'Böden (Estrich, Belag)' },
@@ -55,8 +55,8 @@ export const BEREICHE = [
   { wert: 'haustechnik', titel: 'Haustechnik (alt)' },
 ];
 
-// Das Gebäude trägt auch die Antworten des Assistenten (Gruppen Größe bis Bestand). Sie lassen sich jederzeit
-// in der Karte ändern; der Assistent schätzt daraus Geschosse und Bauteile (schaetzung.ts).
+// Das Gebäude trägt auch Angaben zu Größe, Bauweise, Technik und Bestand (früher Antworten des Assistenten, der am 24.12.2026 weggefallen ist).
+// „Wissen“ rechnet aus Größe, Dach und Keller die Hülle (schaetzung.ts), der Planungsassistent des Bauzeitenplans liest die Maßnahme.
 export const gebaeude: ObjektModell = {
   ...basis, name: 'gebaeude', titel: 'Gebäude', titelMehrzahl: 'Gebäude', anzeigeFeld: 'name',
   felder: [

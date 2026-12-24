@@ -46,18 +46,3 @@ test('Baustoff: es gilt, was zuerst im Text steht', () => {
   assert.equal(schichtAngaben('Belag', 'Schnellestrich zementär 50 mm, belegreif nach ca. 3 Tagen').baustoff, 'bs-estrich_zement');   // „ca.“ ist kein Calciumsulfat
   assert.equal(schichtAngaben('Dämmung unter Platte', 'Schaumglasschotter 30 cm verdichtet, Trennvlies').baustoff, 'bs-schaumglas');
 });
-
-test('Dach als ein Aufbau: Tragwerk mit Kosten, Dämmung zwischen den Sparren als Gefach, Deckung außen, Bekleidung innen – nur das Tragwerk trägt Positionen', async () => {
-  const { dachVereinen } = await import('../src/module/gebaeudemodell/baukasten');
-  const trag = { werte: { name: '361.01 Sparrendach KVH, Sparren KVH 80 × 200 mm', vorlage: '361.01' }, schichten: [{ material: 'Sparren: Sparren KVH 80 × 200 mm, e ≈ 75 cm', teile: '[["016.01",1]]', dicke: 20, baustoff: 'holz', reihe: 1 }] };
-  const v = dachVereinen(trag, [
-    { lage: 'innen', titel: 'Dachschräge innen bekleiden', schichten: [{ material: 'Bekleidung: Gipsplatte 1 × 12,5 mm GKB', teile: '[["039.01",1]]', baustoff: 'gk', reihe: 1 }] },
-    { lage: 'aussen', titel: 'Dachdämmung zwischen den Sparren', schichten: [{ material: 'Dämmung: Zwischensparrendämmung Mineralwolle 035, 160 mm', teile: '[["020.01",1]]', dicke: 16, baustoff: 'mw', reihe: 1 }] },
-    { lage: 'aussen', titel: 'Dachdeckung', schichten: [{ material: 'Deckung: Tondachziegel', teile: '[["022.01",1]]', baustoff: 'ziegel', reihe: 1 }] }], 'holz');
-  assert.deepEqual(v.schichten.map((s) => String(s.material).split(':')[0]), ['Bekleidung', 'Sparren', 'Deckung']);
-  const g = v.schichten[1]!;
-  assert.deepEqual([g.baustoff, g.dicke, g.gefach_baustoff, g.gefach_breite, g.gefach_abstand, g.teile], ['mw', 16, 'holz', 8, 75, '[["016.01",1]]']);
-  assert.equal(v.schichten[0]!.teile, undefined); assert.equal(v.schichten[2]!.teile, undefined);
-  assert.deepEqual(v.schichten.map((s) => s.reihe), [1, 2, 3]);
-  assert.match(String(v.werte.name), /^361\.01 Sparrendach KVH \+ Dachschräge innen bekleiden \+ Dachdämmung zwischen den Sparren \+ Dachdeckung$/);
-});

@@ -3,7 +3,7 @@
 // Option; daraus werden die Schichten des Aufbaus. Preis eines Aufbaus = Σ Faktor × Einheitspreis der Positionen (von, Mittel, bis).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
-import { schichtAngaben, zeichenSchicht } from './schichtangaben';
+import { schichtAngaben } from './schichtangaben';
 
 export type Teil = [string, number];
 /** Eine Option einer Schicht. Nur im Rückbau (Bauteil-Baukasten ab Fassung 2): `deckt` – Schichtarten, die der Abbruch mit abdeckt, die
@@ -98,45 +98,4 @@ export function waermeBehalten(neu: Werte[], alt: Werte[]): Werte[] {
 export function aufbauPreis(aufbau: E, schichten: E[], positionen: Record<string, Werte | undefined>, umrechnen?: (w: Werte) => number): Preis | null {
   const teile = [...teileLesen(aufbau.werte.teile), ...schichten.filter((s) => s.werte.aufbau === aufbau.id).flatMap((s) => teileLesen(s.werte.teile))];
   return teile.length ? preisVon(teile, positionen, umrechnen) : null;
-}
-
-/** Aufbau aus einer Vorlage: je Schicht die übliche Option, oder die, deren Text zur Regel passt (z. B. Rollladen statt Raffstore). */
-/** Schicht, die eine Regel vor die Schichten der Vorlage setzt (z. B. Höhenausgleich im Bestand unter dem neuen Estrich, 21.12.2026). */
-export interface Zusatzschicht { name: string; text: string; teile: Teil[] }
-export function aufbauAusVorlage(v: Werte, art: string, regel?: Record<string, RegExp>, baustoffId?: (kennung: string) => string | null, davor: Zusatzschicht[] = []) {
-  const d0 = vorlageLesen(v.aufbau), d: VorlageDaten = { ...d0, schichten: [...davor.map((z) => ({ name: z.name, optionen: [{ k: '', t: z.text, teile: z.teile, std: true }] })), ...d0.schichten] };
-  const wahl = standardWahl(d);
-  d.schichten.forEach((sch, i) => {
-    const r = regel?.[sch.name];
-    const j = r ? sch.optionen.findIndex((o) => r.test(o.k) || r.test(o.t)) : -1;
-    if (j >= 0) wahl[i] = j;
-  });
-  const { aufbau, schichten } = ausVorlage(v, d, wahl, baustoffId);
-  const ks = d.schichten.map((sch, i) => sch.optionen[wahl[i]!]).filter((o) => o && o.teile.length).map((o) => optionText(o!));
-  return { schluessel: `${String(v.code)}:${davor.map((z) => z.teile.map((t) => t[0]).join('+')).join('|')}${davor.length ? ':' : ''}${wahl.join('.')}`, werte: { ...aufbau, art, name: [`${String(v.code)} ${String(v.name ?? '')}`, ...ks.slice(0, 2)].join(', ') }, schichten };
-}
-
-/** Dach als ein Aufbau (Entscheidung 21.12.2026): das Tragwerk (KG 361) mit Bekleidung innen (364), Dämmung und Abdichtung bzw. Deckung (363)
- *  in einem Aufbau – der Wärmeschutz rechnet den U-Wert mit der Dämmung. Die Kosten bleiben, wo sie sind: die dazugekommenen Schichten tragen
- *  keine Positionen (die hängen an ihren eigenen Bauteilen), nur das Tragwerk. Dämmung zwischen Sparren oder Balken wird eine Schicht mit
- *  Gefach (Holz, Breite und Achsmaß aus „KVH 80 × 200 mm, e ≈ 75 cm“) an der Stelle der Sparren. Reihenfolge innen → außen. */
-export interface DachTeil { lage: 'innen' | 'aussen'; titel: string; schichten: Werte[] }
-const ZWISCHEN = /zwischen/i;
-export function dachVereinen(trag: { werte: Werte; schichten: Werte[] }, teile: DachTeil[], holz: string | null): { werte: Werte; schichten: Werte[] } {
-  const ohneKosten = (s: Werte): Werte => { const { teile: _t, ...rest } = s; return rest; };
-  // nur Schichten, die man zeichnet – Entwässerung, Anschlüsse u. ä. bleiben beim eigenen Bauteil
-  const zeichnet = (s: Werte) => zeichenSchicht(String(s.material ?? '').split(':')[0]!.trim());
-  const innen = teile.filter((t) => t.lage === 'innen').flatMap((t) => t.schichten.filter(zeichnet).map(ohneKosten));
-  const aussen: Werte[] = [], gefach: Werte[] = [];
-  for (const t of teile.filter((x) => x.lage === 'aussen')) for (const s of t.schichten.filter(zeichnet)) (ZWISCHEN.test(String(s.material ?? '')) ? gefach : aussen).push(ohneKosten(s));
-  const mitte = trag.schichten.map((s) => {
-    const m = String(s.material ?? ''), q = /(\d+)\s*×\s*(\d+)\s*mm/.exec(m), e = /e\s*≈?\s*(\d+(?:,\d+)?)\s*cm/.exec(m);
-    const d = gefach.shift();
-    if (!d || !holz || !q || !/sparren|balken|kvh/i.test(m)) { if (d) gefach.unshift(d); return s; }
-    return <Werte>{ ...d, material: `${m.split(':')[0]}: ${m.split(':').slice(1).join(':').trim()} mit ${String(d.material ?? '').split(':').slice(1).join(':').trim()}`, teile: s.teile ?? null,
-      dicke: Number(d.dicke) || Number(q[2]) / 10, gefach_baustoff: holz, gefach_breite: Number(q[1]) / 10, ...(e ? { gefach_abstand: Number(e[1]!.replace(',', '.')) } : {}) };
-  });
-  const schichten = [...innen, ...mitte, ...gefach, ...aussen].map((s, i) => ({ ...s, reihe: i + 1 }));
-  const name = [String(trag.werte.name ?? '').split(',')[0], ...teile.map((t) => t.titel)].join(' + ');
-  return { werte: { ...trag.werte, name }, schichten };
 }

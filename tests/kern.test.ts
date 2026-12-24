@@ -38,7 +38,6 @@ import { fehlt, rechenmodell, typVonArt } from '../src/module/waermeschutz/regel
 import { geheimnisLesen, geheimnisSetzen } from '../src/server/ablage';
 import { einrichtungAusUmgebung } from '../src/server/einrichtungumgebung';
 import { planen } from '../src/server/ifc';
-import { planeSchaetzung } from '../src/server/assistent';
 import { seiteBauen } from '../src/server/druck';
 import { kiText } from '../src/server/ki';
 import { katalogPlanen, katalogePlanen } from '../src/server/updates';
@@ -52,7 +51,6 @@ import { existsSync, readdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { anonymisieren, klartext } from '../src/kern/anonym';
 import { createServer } from 'node:http';
-import { hausregeln } from '../src/module/gebaeudemodell/hausregeln';
 import { schaetzen } from '../src/module/gebaeudemodell/schaetzung';
 import { gebaeude as gebaeudeModell } from '../src/module/gebaeudemodell/beipackzettel';
 import { vorgangAusfuehren } from '../src/server/protokoll';
@@ -627,7 +625,7 @@ test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand 
   } finally { await weg(); }
 });
 
-test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ersetzt das Geschätzte', async () => {
+test('Größenschätzung; ein Plan ersetzt, was der frühere Assistent geschätzt hat', async () => {
   // Mehrfachauswahl und Bedingungen im Modell
   assert.equal(pruefeWerte(gebaeudeModell, { massnahme: 'umbau,neubau' }, false).massnahme, 'neubau,umbau', 'gespeichert in der Reihenfolge der Optionen');
   assert.throws(() => pruefeWerte(gebaeudeModell, { massnahme: 'neubau,quatsch' }, false), Eingabefehler);
@@ -660,27 +658,14 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
     await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus B' } });
     await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Erste Idee' } });
     const lies = async () => (await schnappschuss(db, register, leitung)).objekte;
-    const a = await planeSchaetzung(db, register, wer, p, v, null, { name: 'Wohnhaus', ...efh });
-    assert.deepEqual([a.je.gebaeude!.neu, a.je.geschoss!.neu, a.je.bauteil!.neu], [1, 4, s.bauteile.length + hausregeln(s, efh).teile.length], 'dazu das ganze Haus nach den Hausregeln');
-    await vorgangAusfuehren(db, register, wer, a.liste);
+    // so stehen die Zeilen des früheren Assistenten in vorhandenen Projekten: Kennung „assistent:…“, Marke „geschätzt“
+    const hausId = randomUUID(), g = (ebene: number, name: string) => ({ id: randomUUID(), objekt: 'geschoss', art: 'anlegen' as const, objektId: randomUUID(), herkunft: 'geschaetzt', werte: { projekt: p, version: v, gebaeude: hausId, name, ebene, kennung: `assistent:${hausId}:g${ebene}` } });
+    const geschosse = [g(-1, 'Keller'), g(0, 'Erdgeschoss'), g(1, 'Dachgeschoss')];
+    const teil2 = (k: string, art: string, menge: number) => ({ id: randomUUID(), objekt: 'bauteil', art: 'anlegen' as const, objektId: randomUUID(), herkunft: 'geschaetzt', werte: { projekt: p, version: v, name: k, art, lage: 'aussen', menge, einheit: 'm2', geschoss: geschosse[1]!.objektId, kennung: `assistent:${hausId}:${k}` } });
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'anlegen', objektId: hausId, werte: { projekt: p, version: v, name: 'Wohnhaus', ...efh } });
+    await vorgangAusfuehren(db, register, wer, [...geschosse, teil2('aussenwand:0', 'aussenwand', 90), teil2('fenster:0', 'fenster', 20)]);
     let o = await lies();
     const haus = o.gebaeude![0]!;
-    assert.equal(haus.werte.fassade, 'wdvs');
-    assert.deepEqual(haus.herkunft, { bgf: 'geschaetzt' }, 'die Antworten gelten als von Hand eingetragen, nur die gerechnete Fläche ist geschätzt');
-    assert.equal(o.bauteil!.find((x) => x.werte.art === 'dach')!.herkunft!.menge, 'geschaetzt');
-    assert.equal((await planeSchaetzung(db, register, wer, p, v, haus.id, efh)).liste.length, 0, 'dieselben Angaben noch einmal: nichts zu tun');
-
-    // Von Hand: Fensterfläche im EG korrigiert. Dann ein Geschoss weniger – die Schätzung zieht nach, die Korrektur bleibt.
-    const fenster = o.bauteil!.find((x) => String(x.werte.kennung).endsWith('fenster:0'))!;
-    await tun(db, leitung, { objekt: 'bauteil', objektId: fenster.id, werte: { menge: 31 } });
-    const b = await planeSchaetzung(db, register, wer, p, v, haus.id, { geschosszahl: 1 });
-    assert.equal(b.je.geschoss!.entfernt, 1);
-    assert.equal(b.je.bauteil!.behalten, 1);
-    await vorgangAusfuehren(db, register, wer, b.liste);
-    o = await lies();
-    assert.equal(o.bauteil!.find((x) => x.id === fenster.id)!.werte.menge, 31);
-    assert.equal(o.geschoss!.filter((x) => !x.geloescht).length, 3);
-
     // Jetzt kommt der Plan: ein Gebäude, EG und OG. Das Gebäude bleibt dasselbe (mit seinen Antworten),
     // das geschätzte EG wird das EG aus dem Plan, die geschätzten Bauteile entfallen.
     const eg = o.geschoss!.find((x) => !x.geloescht && x.werte.ebene === 0)!;
@@ -696,9 +681,6 @@ test('Assistent: Schätzung aus den Angaben, Antworten am Gebäude, ein Plan ers
     assert.deepEqual([o.gebaeude![0]!.id, o.gebaeude![0]!.werte.name, o.gebaeude![0]!.werte.kennung, o.gebaeude![0]!.werte.fassade], [haus.id, 'Wohnhaus', 'haus', 'wdvs'], 'der von Hand vergebene Name bleibt');
     assert.deepEqual([o.geschoss!.find((x) => x.id === eg.id)!.werte.kennung, o.geschoss!.find((x) => x.id === eg.id)!.werte.name], ['eg', 'EG']);
     assert.deepEqual(o.bauteil!.filter((x) => !x.geloescht).map((x) => x.werte.kennung), ['w1'], 'nur, was im Plan steht – Technik und Baustelle ergänzt das Einlesen nicht mehr');
-    // Danach schätzt der Assistent nichts mehr dazu – er trägt nur noch Angaben ein
-    const d = await planeSchaetzung(db, register, wer, p, v, haus.id, { heizung: 'wp_luft' });
-    assert.deepEqual(d.liste.map((x) => [x.objekt, x.art]), [['gebaeude', 'aendern']]);
   } finally { await weg(); }
 });
 

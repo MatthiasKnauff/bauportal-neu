@@ -75,7 +75,8 @@ import { Papierkorb } from './papierkorb';
 import { PlaeneAnsicht, planuebergabe } from './plaene';
 import { BautagebuchSuche } from './btsuche';
 import { BauzeitenplanHandy } from './planhandy';
-import { assistentStarten, ifcEinlesen } from './uebernahme';
+import { ifcEinlesen } from './uebernahme';
+import { wohnflaechenEinlesen } from './wohnflaechen';
 import { druckOeffnen, layoutNeuOeffnen, layoutOeffnen } from './druck';
 import { Planung, planungsReiter, setPlanungsReiter } from './planung';
 import { LayoutBearbeiten } from './layouteditor';
@@ -518,27 +519,29 @@ const ANPASSUNG: Record<string, Anpassung> = {
     kartenEinschub: { Grundstück: (z) => <KatasterHolen projekt={z} />, Termine: (z) => <Beteiligte projekt={z} /> },
     zelle: (f, z) => (f.name === 'status' ? <span class={`marke-${z.werte.status}`}>{f.optionen!.find((o) => o.wert === z.werte.status)?.titel}</span> : undefined),
   },
-  // Gebäudemodell: in jeder seiner Ansichten lässt sich der Assistent starten und eine IFC-Datei einlesen
+  // Gebäudemodell: in jeder seiner Ansichten lässt sich eine IFC-Datei einlesen
   ...Object.fromEntries(['bauteil', 'raum', 'geschoss', 'gebaeude'].map((o) => [o, {
-    knoepfe: (z) => [...(darf('bauteil', 'schreiben') ? [{ titel: 'Assistent', zeichen: 'assistent', gruppe: 'Planen', tun: () => assistentStarten(String(z.projekt), String(z.version)) }, { titel: 'IFC einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => ifcEinlesen(String(z.projekt), String(z.version)) },
-      ...(o === 'raum' ? [{ titel: 'Raumbuch: Vorschläge', zeichen: 'assistent', gruppe: 'Planen', tun: () => void raumbuchVorschlaege(String(z.projekt), String(z.version)) }] : [])] : []),
+    knoepfe: (z) => [...(darf('bauteil', 'schreiben') ? [{ titel: 'IFC einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => ifcEinlesen(String(z.projekt), String(z.version)) },
+      ...(o === 'raum' ? [{ titel: 'Raumbuch: Vorschläge', zeichen: 'assistent', gruppe: 'Planen', tun: () => void raumbuchVorschlaege(String(z.projekt), String(z.version)) },
+        { titel: 'Wohnflächen einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => wohnflaechenEinlesen(String(z.projekt), String(z.version)) }] : [])] : []),
 ],
     // derselbe Reiter „Planung“ wie im Bauzeitenplan (statt eigener Schritte): die Angaben zum Gebäude dieser Version, mit dem gültigen Bauzeitenplan auch Leistungen und Baubeginn
     detailsReiter: (m) => ({ reiter: [{ titel: 'Planung', inhalt: () => <Planung projekt={String(m.fest().projekt ?? '')} gebaeudeVersion={String(m.fest().version ?? '')}
       version={lebende('version').find((v) => v.werte.projekt === m.fest().projekt && v.werte.bereich === 'bauzeitenplan' && v.werte.gueltig)?.id} /> }], wahl: planungsReiter, onWahl: setPlanungsReiter }),
     // mehrere wählen und gemeinsam ändern (ein Feld für alle setzen), Excel der Auswahl
-    // die Gebäudekarte: Assistent, Kostenrahmen und weitere Gebäudeteile
+    // die Gebäudekarte: Plan einlesen, Kostenrahmen und weitere Gebäudeteile
     ...(o === 'gebaeude' ? {
-      // nur zwei Wege (20.12.2026): Plan einlesen oder Assistent – kein „Neu“/„Von Hand anlegen“; ohne Größe legt der Assistent nur das Gebäude an
-      ohneNeu: true,
+      // zwei Wege zum Gebäude: ein Plan, oder anlegen mit den Angaben, aus denen „Wissen“ seine Größe und Form rechnet (24.12.2026, der alte
+      // Assistent ist weg – Entscheidung 22.12.2026); alles Weitere steht danach in der Karte
+      neuFelder: ['name', 'nutzung', 'wohnflaeche', 'einheiten', 'geschosszahl', 'dach_oben', 'dachform', 'keller'],
       kartenZusatz: (z: Zeile) => <><ModellWege projekt={String(z.werte.projekt)} version={String(z.werte.version)} /><Kostenrahmen gebaeude={z} /><GebaeudeTeile gebaeude={z} /></>,
       // ohne Gebäude: wie im bisherigen Bauportal fragen, wie man beginnen will
-      leer: (z: Record<string, string | number | boolean | null>) => (
+      leer: (z: Record<string, string | number | boolean | null>, neu: () => void) => (
         <LeereSeite mitte titel="Noch kein Gebäude in diesem Projekt">
-          <p class="still-text">Wie willst du beginnen? Am genauesten mit dem Plan aus dem CAD-Programm (IFC). Ohne Plan schätzt der Assistent aus wenigen Angaben ein erstes Modell – der Plan ersetzt es später. Jede Frage lässt sich überspringen; ohne Größe legt er nur das Gebäude an, und du trägst Geschosse, Räume und Bauteile selbst ein.</p>
+          <p class="still-text">Wie willst du beginnen? Am genauesten mit dem Plan aus dem CAD-Programm (IFC). Ohne Plan legst du das Gebäude mit wenigen Angaben an. Unter „Wissen“ rechnet das Bauportal daraus, was über das Haus anzunehmen ist, und fragt nach dem, was am Ergebnis am meisten ändert.</p>
           <Show when={darf('bauteil', 'schreiben')}><div class="reihe">
             <button class="knopf haupt" onClick={() => ifcEinlesen(String(z.projekt), String(z.version))}>Plan einlesen (IFC) …</button>
-            <button class="knopf" onClick={() => assistentStarten(String(z.projekt), String(z.version))}>Mit dem Assistenten …</button>
+            <button class="knopf" onClick={neu}>Gebäude anlegen …</button>
           </div></Show>
         </LeereSeite>
       ),
@@ -887,10 +890,9 @@ export function sichtbar(a: Ansicht): boolean {
 // Ansicht, die zum oben gewählten Projekt gehört – bei Modulen mit Versionen zusätzlich zur gewählten Version.
 /** Links oben über den Ansichten einer App, in allen ihren Ansichten gleich (Ausschreibung: die Suche wie bisher). */
 const LINKS_OBEN: Record<string, () => JSX.Element> = { ava: AvaSuche };
-/** Gebäudemodell (Wunsch 21.12.2026): die beiden Wege zum Modell – Assistent und Plan – auch links unter der Version und in der Gebäudekarte, nicht nur in der Menüleiste. */
+/** Gebäudemodell (Wunsch 21.12.2026): „Plan einlesen“ auch links unter der Version und in der Gebäudekarte, nicht nur in der Menüleiste. */
 function ModellWege(p: { projekt: string; version: string; klein?: boolean }): JSX.Element {
   return <Show when={darf('bauteil', 'schreiben')}><div class="reihe modell-wege">
-    <button type="button" class="knopf" classList={{ klein: p.klein }} onClick={() => assistentStarten(p.projekt, p.version)}>Assistent …</button>
     <button type="button" class="knopf" classList={{ klein: p.klein }} onClick={() => ifcEinlesen(p.projekt, p.version)}>Plan einlesen (IFC) …</button>
   </div></Show>;
 }

@@ -7,7 +7,7 @@ import type { Werte } from '../../kern/modell';
 import { istGefuehrt } from './gefuehrt';
 import type { BelegDaten } from './aussagen';
 
-/** Kennung der Zeilen, die der bisherige Assistent geschätzt hat – sie sind selbst Schätzung und zählen nicht als Plan. */
+/** Kennung der Zeilen, die der frühere Assistent geschätzt hat – sie sind selbst Schätzung und zählen nicht als Plan. */
 const ASSISTENT = 'assistent:';
 /** Ein Bauteil aus dem Plan, mit dem gerechnet wird: Außenwand, Fenster oder Dachfläche. `ort`: was das geplante Bauteil daneben von ihm übernimmt –
  *  Geschoss, beim Fenster auch Raum, Wand, Breite, Höhe und Brüstung: Getauscht wird das Fenster, die Öffnung bleibt. */
@@ -28,7 +28,7 @@ export function zeigtGanzes(belege: Map<string, BelegDaten>): Set<string> {
   for (const [id, b] of belege) if (!abgeloest.has(id) && b.umfang === 'ganz') for (const x of [id, ...(b.loestAb ?? [])]) aus.add(x);
   return aus;
 }
-/** Eine Außenwand des Bestands, die als Bauteil dasteht: nicht vom Programm geführt, nicht vom Assistenten geschätzt. */
+/** Eine Außenwand des Bestands, die als Bauteil dasteht: nicht vom Programm geführt, nicht vom früheren Assistenten geschätzt. */
 export const istPlanteil = (w: Werte): boolean => { const k = String(w.kennung ?? ''); return !istGefuehrt(k) && !k.startsWith(ASSISTENT) && !!w.zustand; };   // Bestand oder Abbruch: beides gibt es heute
 /** Die Außenwände und Fenster des Bestands je Ebene und die Dachflächen – aus den Bauteilen einer Version, die nicht das Programm führt und nicht geschätzt sind.
  *  Eine Ebene zählt nur, wenn ihre Außenwände vollständig sind: Eine Quelle, die das ganze Gebäude zeigt (`ganze`), hat dort Wände – die Wände

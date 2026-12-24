@@ -1,6 +1,6 @@
 // Gebäudewissen (Versuch, 22.12.2026): der Durchstich des neuen Gebäudemodells zum Ansehen – die Außenwände eines Gebäudes als
 // Aussagen mit Beleg, mehrere plausible Gebäude zugleich, Bandbreiten für U-Wert, Kosten und Dauer, Rückfragen nach Wirkung und
-// der LV-Entwurf mit Schranke. Rechnung: module/gebaeudewissen (ohne KI). Größe aus der Schätzung des Assistenten, Preise und Zeitansätze aus den
+// der LV-Entwurf mit Schranke. Rechnung: module/gebaeudewissen (ohne KI). Größe aus der Größenschätzung, Preise und Zeitansätze aus den
 // Baudaten (Positionsdatenbank, nach Nummer), der Bestand der Außenwand aus dem Katalog „Bestandsaufbauten nach Baualter“. Was hier gewählt wird, steht als Angabe mit Beleg am Gebäude (Objekte angabe, beleg) – mit Rückgängig.
 import { For, Match, Show, Switch, createMemo, createSignal } from 'solid-js';
 import type { Werte } from '../kern/modell';
