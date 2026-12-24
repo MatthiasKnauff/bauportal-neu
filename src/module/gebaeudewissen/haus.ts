@@ -16,16 +16,16 @@ import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, 
 import { bauzeit, beheizung, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, dachneigungen, innenwandKennwert, INNENWAND, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
 import { QUELLE_FAELLE, type Annahme, type Fall } from './faelle';
-import { BODENFLAECHE, DACHGESCHOSS_ANTEIL, DACHSCHRAEGE, FASSADE, GESCHOSSANTEIL, NACHBARN, QUELLE_FLAECHEN, flaechenAnnahmen, wohnhausFlaechen, type Nachbarschaft } from './flaechen';
+import { BODENFLAECHE, DACHGESCHOSS_ANTEIL, DACHSCHRAEGE, FASSADE, GESCHOSSANTEIL, NACHBARN, QUELLE_FLAECHEN, WOHNUNGSANTEIL, flaechenAnnahmen, wohnflaecheVon, wohnhausFlaechen, type Nachbarschaft } from './flaechen';
 import { WERT } from './namen';
 import { schadstoffregelnAus, type Befunde, type Verdachtsregel } from './schadstoffe';
 import type { Preisstreuung } from './preisstreuung';
 import { BAUSTOFF, waermeleitstufe } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
-import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
+import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, ortElement, type Element, type Katalog, type Preis, type Zielort } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
 import { alsNeubau, imHaus, type Anbau } from './anbau';
-import { innenElemente, type Innenstand } from './innen';
+import { innenElemente, ortsziele, type Huellteil, type Innenstand, type Ortsziel } from './innen';
 import { ALS_ANGABE, NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, entschiedenAus, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, passende, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
 import { huelleLesen } from './planwand';
 
@@ -354,7 +354,7 @@ export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; we
 
 /** Ein Geschoss des Hauses, wie die Angaben es hergeben – der Generator führt es im Gebäudemodell, wo noch keines dieser Ebene steht. */
 export interface HausGeschoss { ebene: number; name: string; hoehe: number; flaeche: number; /** gibt es erst geplant */ neu?: boolean; /** woher die Fläche kommt, wenn sie belegt ist */ beleg?: string }
-export interface Haus { elemente: Element[]; geschosse: HausGeschoss[]; /** das Dach, wo es heute nicht zur Hülle gehört, die der Rechenkern rechnet (kaltes Dach, Flachdach) */ dachHeute: { flaeche: number; name: string; beleg?: string } | null; aussagen: Aussage[]; /** je Wand (und fürs Dach) des Rechenmodells die Bauteile aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planTeile: Map<string, PlanTeil[]>; /** Dach, Decke und Boden, deren Fläche ohne Bauteile aus einem Plan belegt ist – mit dem Beleg */ flaechenBeleg: Map<string, string>; /** Neubau: Teile, die (auch) als eigene Bauteile dastehen und deshalb nicht noch einmal gerechnet werden */ ausgelassen?: string[]; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[]; /** was im Plan über die Schichten der Außenwände steht, im Wortlaut – für die Rückfragen, die er nicht eindeutig beantwortet */ wandImPlan: { text: string; waende: string[] }[] }
+export interface Haus { elemente: Element[]; geschosse: HausGeschoss[]; /** das Dach, wo es heute nicht zur Hülle gehört, die der Rechenkern rechnet (kaltes Dach, Flachdach) */ dachHeute: { flaeche: number; name: string; beleg?: string } | null; aussagen: Aussage[]; /** je Wand (und fürs Dach) des Rechenmodells die Bauteile aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planTeile: Map<string, PlanTeil[]>; /** Dach, Decke und Boden, deren Fläche ohne Bauteile aus einem Plan belegt ist – mit dem Beleg */ flaechenBeleg: Map<string, string>; /** Fenster einer Wohnung, die sich im Plan nicht zuordnen lassen */ ohneOrt?: string[]; /** Neubau: Teile, die (auch) als eigene Bauteile dastehen und deshalb nicht noch einmal gerechnet werden */ ausgelassen?: string[]; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[]; /** was im Plan über die Schichten der Außenwände steht, im Wortlaut – für die Rückfragen, die er nicht eindeutig beantwortet */ wandImPlan: { text: string; waende: string[] }[] }
 /** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
  *  Dach. Die Größe aus der Größenschätzung (Stufe C), dazu alles, was als Aussage am Gebäude gespeichert ist (`zeilen`, mit ihren
  *  Belegen): was jemand gesagt hat, und die Annahmen aus den Bibliotheken – von diesen nur die, die für das Gebäude gerade gelten
@@ -409,6 +409,34 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // die Fenster je Wand, in der sie sitzen – ihre Fläche ist die der Öffnungen; aus dem Plan steht jedes für sich da
   const fenster = bibliothek?.fenster ? waende.filter((w) => w.fenster > 0 || (planTeile.has(w.id) && (w.ganz > 0 || !!w.plan?.fenster))).map((w) => ({ w, id: w.id.replace(/^wand/, 'fenster') })) : [];
   for (const f of fenster) if (planTeile.has(f.w.id) && f.w.plan?.fenster != null && f.w.plan.fensterTeile.length) planTeile.set(f.id, f.w.plan.fensterTeile);
+  // Fenster und Fassade, die nur in einem Geschoss oder einer Wohnung neu werden (Entscheidung E3 vom 22.12.2026: „Geschosse und Wohnungen zum Anhaken“)
+  const ortsaussagen = new Map<string, Aussage>(), ortVon = (x: Ortsziel, teil: Huellteil, wohnung = false): Zielort => { ortsaussagen.set(`${teil}@${x.id}`, { id: `${ortElement(x.id)}.${teil}`, element: ortElement(x.id), eigenschaft: teil, wert: teil === 'daemmung_cm' ? Number(x.ziel.wert) : x.ziel.wert, stufe: x.ziel.stufe, quelle: 'Entscheidung', zustand: 'ziel', ...(x.ziel.beleg ? { beleg: x.ziel.beleg } : {}) }); return { id: x.id, name: x.name, beleg: x.ziel.beleg, ...(wohnung ? { raeume: [...x.raeume].sort() } : {}) }; };
+  const wandort = new Map<string, Zielort>(), raumbelege = new Map<string, string[]>(), ohneOrt: string[] = [];
+  if (neubau.innen) for (const w of waende) { const g = ortsziele(neubau.innen, 'daemmung_cm', w.ebene).geschoss; if (g) wandort.set(w.id, ortVon(g, 'daemmung_cm')); }
+  const fensterEl = fenster.flatMap(({ w, id }): Element[] => {
+    const name = `Fenster ${w.name}`, el = (mehr: Partial<Element> = {}): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, ebene: w.ebene, name, ...mehr }); if (!neubau.innen) return [el()];
+    const o = ortsziele(neubau.innen, 'fenster', w.ebene), ort = o.geschoss ? { ort: ortVon(o.geschoss, 'fenster') } : {}, imPlan = planTeile.get(id), nutzbar = Math.max(wohnflaecheVon(l.geschosse.find((x) => x.ebene === w.ebene)?.flaeche ?? 0), o.bewohnt), aus: Element[] = [];
+    // eine Wohnung hat die Fenster ihrer Räume, wenn der Plan sie zeigt – sonst so viel der Fensterfläche ihres Geschosses, wie sie von dessen Wohnfläche hat
+    const vonPlan = (x: Ortsziel) => fenster.filter((f) => f.w.ebene === w.ebene).flatMap((f) => (f.w.plan?.fensterTeile ?? []).filter((t) => x.raeume.has(String(t.ort.raum ?? ''))));
+    let rest = 1, uebrig = imPlan;
+    for (const x of o.wohnungen) {
+      const eigene = (imPlan ?? []).filter((t) => x.raeume.has(String(t.ort.raum ?? ''))), nr = `${id}@${x.id}`, dort = { id: nr, name: `${name} · ${x.name}` };
+      if (imPlan) {
+        if (!eigene.length) { if (!vonPlan(x).length && !w.id.endsWith('.plan')) ohneOrt.push(`Fenster ${x.name}: Im Plan steht nicht, welche dazugehören – am Fenster den Raum angeben`); continue; }
+        const beleg = schwaechster(eigene.map((t) => t.beleg), (b) => belege.get(b)?.stufe); if (!beleg || !belege.has(beleg)) continue;
+        planTeile.set(nr, eigene); ausPlan.push(belegt(nr, FLAECHE, cm2(eigene.reduce((m, t) => m + t.flaeche, 0)), beleg)); uebrig = uebrig!.filter((t) => !eigene.includes(t));
+      } else {
+        const anteil = nutzbar > 0 ? Math.min(rest, x.flaeche / nutzbar) : 0; if (!anteil || vonPlan(x).length) continue;
+        rest -= anteil; raumbelege.set(nr, x.belege);
+        ausPlan.push(a(nr, WOHNUNGSANTEIL, Math.round(anteil * 1000) / 1000, [l.flaechen ? stufe : 'D', ...x.belege.map((b) => belege.get(b)?.stufe ?? 'D')].sort().at(-1)!, `Räume der Wohnung ${runde(x.flaeche)} m² von rund ${runde(nutzbar)} m² Wohnfläche des Geschosses`));
+      }
+      aus.push(el({ ...dort, ort: ortVon(x, 'fenster', true) }));
+    }
+    if (!aus.length) return [el(ort)];
+    if (imPlan) { planTeile.set(id, uebrig!); const beleg = schwaechster(uebrig!.map((t) => t.beleg), (b) => belege.get(b)?.stufe) ?? w.plan!.fensterBeleg!; ausPlan.push(belegt(id, FLAECHE, cm2(uebrig!.reduce((m, t) => m + t.flaeche, 0)), beleg)); }
+    else ausPlan.push(a(id, WOHNUNGSANTEIL, Math.round(rest * 1000) / 1000, l.flaechen ? stufe : 'D', 'was die Wohnungen mit einem eigenen Ziel übrig lassen'));
+    return [el({ ...ort, name: `${name} (übrige)` }), ...aus];
+  });
   // die untere Grenze: über einem unbeheizten Keller seine Decke, ohne Keller der Boden – ein beheizter Keller hat seine eigene Hülle (noch nicht gerechnet)
   const untenEl = !bibliothek?.unten ? null : l.unten === 'keller_kalt' ? { id: 'kellerdecke', art: 'kellerdecke' as const, teilVon: huelle, ebene: -1, name: 'Kellerdecke' } : l.unten === 'kein_keller' ? { id: 'boden', art: 'boden' as const, teilVon: huelle, ebene: 0, name: 'Bodenplatte' } : null;
   if (kalt) mass('decke_oben', FLAECHE, HAUSMASS.grund, 1, geschaetzt);
@@ -422,7 +450,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   if (kalt) ausFormel('decke_oben', BODENFLAECHE);
   if (untenEl) ausFormel(untenEl.id, BODENFLAECHE);
   if (geneigt || ausbau) ausFormel('dach', DACHSCHRAEGE, dachflaeche);
-  if (formelBeleg) for (const el of [...waende, ...fenster].map((x) => x.id)) if (!planTeile.has(el)) flaechenBeleg.set(el, formelBeleg);
+  if (formelBeleg) for (const el of [...waende, ...fensterEl].map((x) => x.id)) if (!planTeile.has(el)) flaechenBeleg.set(el, schwaechster([formelBeleg, ...raumbelege.get(el) ?? []], (id) => belege.get(id)?.stufe) ?? formelBeleg);
   // das Dach über einem kalten Dachraum und das Flachdach: Es gibt sie, auch wenn (noch) nicht mit ihnen gerechnet wird – nur ihre Größe
   const flach = form === 'flach' || ['nichts', 'staffel'].includes(l.dachOben), dachBeleg = String(eigene(HAUSMASS.dach)?.werte.beleg ?? ''), dachMass = belege.has(dachBeleg) ? Number(eigene(HAUSMASS.dach)!.werte.zahl) : 0;
   const dachHeute = g.nutzung === 'wohnung' || geneigt || ausbau || plan?.dach.length || !(flach || (kalt && l.grad[form])) ? null
@@ -464,10 +492,10 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   const anbauten = (neubau.anbauten ?? []).flatMap((t) => { const n = alsNeubau(g, t.werte), eigenT = eigeneZeilen(t.zeilen, belege), lt = grundlagen(n, eigenT, h); if (!lt) return [];
     const x = neuHaus(lt, n, t.id, t.zeilen, eigenT, belege, h, { vorlagen: neubau.vorlagen }); return [{ ...imHaus(huelle, t, x), fehlend: x.fehlend }]; });
   return {
-    elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, ebene: w.ebene, name: `Außenwand ${w.name}${w.dach ? dazu('dach_oben') : ''}` })),
-      ...fenster.map(({ w, id }): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, ebene: w.ebene, name: `Fenster ${w.name}` })),
+    elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, ebene: w.ebene, name: `Außenwand ${w.name}${w.dach ? dazu('dach_oben') : ''}`, ...(wandort.has(w.id) ? { ort: wandort.get(w.id)! } : {}) })),
+      ...fensterEl,
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, ebene: l.oberstes, name: `Oberste Geschossdecke${dazu('dach_oben')}` }] : []),
       ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && flach ? { flachdach: true } : {}) })), ...innen.elemente, ...anbauten.flatMap((x) => x.elemente)],
-    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen: [...aussagen, ...innen.aussagen, ...anbauten.flatMap((x) => x.aussagen)], planTeile, flaechenBeleg, fehlend: [...fehlend, ...anbauten.flatMap((x) => x.fehlend)], wandImPlan: imPlan.texte,
+    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen: [...aussagen, ...ortsaussagen.values(), ...innen.aussagen, ...anbauten.flatMap((x) => x.aussagen)], planTeile, flaechenBeleg, fehlend: [...fehlend, ...anbauten.flatMap((x) => x.fehlend)], wandImPlan: imPlan.texte, ...(ohneOrt.length ? { ohneOrt: [...new Set(ohneOrt)] } : {}),
   };
 }

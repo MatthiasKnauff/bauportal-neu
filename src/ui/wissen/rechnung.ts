@@ -15,7 +15,7 @@ import { bauzeit, haeufigkeitenAus, type Haeufigkeiten, type Region } from '../.
 import { preisstreuungAus } from '../../module/gebaeudewissen/preisstreuung';
 import { BANK_SCHMAL, GERUEST, HAUSMASS, LANDESMODELL, VARIANTEN, bestandFuer, bestandsaufbautenAus, angenommenFuer, baustoffeVeraltet, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Haus, type Neubaustand, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
 import { prueffaelle, type Prueffall } from '../../module/gebaeudewissen/pruefung';
-import { BRUTTO, FLAECHE, durchstich, merker, type Durchstich, type Katalog } from '../../module/gebaeudewissen/wand';
+import { BRUTTO, FLAECHE, durchstich, merker, ortElement, type Durchstich, type Katalog } from '../../module/gebaeudewissen/wand';
 import { stoffAus } from '../../module/waermeschutz/regeln';
 import type { Mitte } from '../baukasten/anpassung';
 
@@ -27,7 +27,7 @@ import { GENERATOR, istGefuehrt } from '../../module/gebaeudewissen/gefuehrt';
 import { WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import { NEUBAU_VORLAGEN, istNeubau } from '../../module/gebaeudewissen/neubau';
 import { ANBAU_VORLAGEN, istAnbau, type Anbau } from '../../module/gebaeudewissen/anbau';
-import { INNEN_VORLAGEN, innenAus, type Innenstand } from '../../module/gebaeudewissen/innen';
+import { HUELLTEILE, INNEN_VORLAGEN, innenAus, type Innenstand } from '../../module/gebaeudewissen/innen';
 import { PLANARTEN, eigeneArten, istPlanteil, planSchichten, planVon, planmasse, zeigtGanzes } from '../../module/gebaeudewissen/plan';
 import { mitWarteHinweis, rufOhneUhr } from '../unterbau/api';
 import { vomServer } from '../unterbau/vomserver';
@@ -159,7 +159,7 @@ export function wissenRechnung(p: Mitte) {
   const geschosse = createMemo(() => lebendeMit('geschoss', 'version', version()).filter((x) => x.werte.gebaeude === hid()).sort((x, y) => Number(x.werte.ebene ?? 0) - Number(y.werte.ebene ?? 0)));
   const zonen = createMemo(() => lebendeMit('zone', 'version', version()).filter((x) => x.werte.gebaeude === hid()).sort((x, y) => String(x.werte.name ?? '').localeCompare(String(y.werte.name ?? ''), 'de', { numeric: true })));
   const raeume = createMemo(() => { const an = new Set(geschosse().map((x) => x.id)); return lebendeMit('raum', 'version', version()).filter((x) => an.has(String(x.werte.geschoss ?? ''))); });
-  const zieleAn = (traeger: string) => lebendeMit('angabe', 'traeger', traeger).filter((z) => z.werte.zustand === 'ziel' && String(z.werte.eigenschaft).startsWith('innen_'));
+  const zieleAn = (traeger: string) => lebendeMit('angabe', 'traeger', traeger).filter((z) => z.werte.zustand === 'ziel' && (String(z.werte.eigenschaft).startsWith('innen_') || String(z.werte.eigenschaft) in HUELLTEILE));
   const innen = createMemo((): Innenstand => innenAus(hid(), { wohnung: gebaeude()?.werte.nutzung === 'wohnung', raeume: raeume(), zonen: zonen(), geschosse: geschosse(), aussagen: aussagenAusZeilen([...gespeichert().filter((z) => z.werte.zustand === 'ziel'), ...[...zonen(), ...geschosse()].flatMap((x) => zieleAn(x.id))], belege()),
     flaechen: raeume().flatMap((r) => lebendeMit('beziehung', 'von', r.id).filter((z) => z.werte.art === 'hat_aufbau').map((z) => ({ raum: r.id, rolle: String(z.werte.rolle ?? ''), zustand: String(z.werte.zustand), gefuehrt: z.herkunft?.nach === GENERATOR }))) }));
   // Anbauten an dieses Haus: Gebäudeteile mit ihrem Raumprogramm und dem, was an ihnen gesagt ist
@@ -234,7 +234,7 @@ export function wissenRechnung(p: Mitte) {
   // Prüffälle: was festgestellt ist oder ein Plan zeigt, gegen das, was für dieses Haus angenommen war (Aussagen, und je Wand und Dach die geschätzte Fläche)
   const pruefung = createMemo((): Prueffall[] => { const g = gebaeude(), h = aussagen(); if (!g || !h) return [];
     return prueffaelle(h.aussagen, [...angenommenFuer(g.werte, hid(), gespeichert(), bestand(), haeufigkeiten()), ...h.aussagen.filter((x) => x.eigenschaft === FLAECHE || x.eigenschaft === BRUTTO)]); });
-  const teilName = (id: string) => (id === hid() ? '' : `${(aussagen()?.elemente ?? []).find((e) => e.id === id)?.name ?? ''}: `);
+  const teilName = (id: string) => (id === hid() ? '' : `${([...zonen(), ...geschosse()].find((x) => ortElement(x.id) === id)?.werte.name as string | undefined) ?? (aussagen()?.elemente ?? []).find((e) => e.id === id)?.name ?? ''}: `);
   const feste = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.gewicht == null && !/^(neu_|innen_)/.test(x.eigenschaft)));   // was innen neu wird und der Anbau stehen in ihrem eigenen Kasten
   /** Warum gerade nichts gerechnet ist. */
   const warum = (): string => !neubau() && !baujahr() ? 'Bitte zuerst das Baujahr eintragen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : haeuser().some((h) => h.haus.fehlend.length) && katalog() ? 'Die Annahmen aus den Bibliotheken (Häufigkeiten der Bauzeit, Bestandsaufbauten) werden am Gebäude nachgeführt …' : aussagen() ? (preiseKommen() || datenbankGefragt.loading ? 'Preise aus den Baudaten werden geholt …' : datenbankFehlt() ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Assistent nicht.' : preise()?.veraltet ? 'Der Bauteil-Baukasten auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Bauteil-Baukasten → Einspielen). Erst ab Fassung 2 sagt jede Rückbau-Variante, welche Schichten sie abdeckt.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Assistent die Außenwand nicht (Verwaltung → Updates).` : !haeufigkeiten().length ? 'Auf diesem Server ist der Katalog „Baualtersklassen“ nicht eingespielt (Verwaltung → Updates → Baualtersklassen → Einspielen) – aus ihm kommen die Häufigkeiten für Bauart, Dämmung, Fenster und Heizung.' : !neubau() && !Object.keys(preise()?.bestand.wand ?? {}).length ? 'Auf diesem Server ist der Katalog „Bestandsaufbauten nach Baualter“ nicht eingespielt (Verwaltung → Updates → Bestandsaufbauten nach Baualter → Einspielen) – aus ihm kommt, wie die Außenwand gebaut ist.' : !neubau() && !zeit() ? 'Das gespeicherte Baujahr ist keine Baualtersklasse – bitte im ersten Schritt eintragen.' : !Object.keys(baustoffe()).length ? 'Auf diesem Server ist der Katalog „Baustoffe (Wärmeschutz)“ nicht eingespielt (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen) – aus ihm kommen die Rechenwerte der Schichten des Bestands.' : baustoffeVeraltet(baustoffe()) ? 'Der Katalog „Baustoffe (Wärmeschutz)“ auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen). Ihm fehlen Rechenwerte für vorhandene Dämmung.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Assistent nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).';

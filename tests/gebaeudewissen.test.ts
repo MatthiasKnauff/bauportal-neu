@@ -1282,12 +1282,13 @@ test('Werte von früher (Altbestand): nur Werte von Hand ohne Aussage; mit feste
   assert.equal(alsAussagen(m, v, bestand, { beleg: 'alt', zustand: 'ziel', fest: true }).befehle[0]!.werte!.zustand, 'ziel');
 });
 
+/** Ein Katalog, der auch Fenster kennt: Bestand, Tausch und Ausbau. */
+const mitFenster = (jahr: string): Katalog => { const k = katalogGanz(jahr); return { ...k, vorlagen: { ...k.vorlagen, fenstertausch: vorlageFenster, fensterausbau: vorlageFensterausbau },
+  preis: (code) => (code.startsWith('F') ? { ...PD(code, 10), kurz: code === 'FALT' ? 'Altfenster ausbauen, entsorgen' : code } : k.preis(code)),
+  bestand: { ...k.bestand, fenster: Object.fromEntries(Object.entries(fensterReich).map(([art, v]) => [art, bestandLesen(v, bauzeit(jahr))])) } }; };
 test('Fenster: Bestand aus Verglasung und Rahmen mit amtlichem U-Wert, Tausch und Ausbau je m², Fensterbank nur einmal; der Generator führt Bestand, Geplantes und Leistungen', async () => {
   const { fensterWahlen, fenstertausch } = await import('../src/module/gebaeudewissen/fenster');
   const { moeglichLesen } = await import('../src/module/gebaeudewissen/generator');
-  const mitFenster = (jahr: string): Katalog => { const k = katalogGanz(jahr); return { ...k, vorlagen: { ...k.vorlagen, fenstertausch: vorlageFenster, fensterausbau: vorlageFensterausbau },
-    preis: (code) => (code.startsWith('F') ? { ...PD(code, 10), kurz: code === 'FALT' ? 'Altfenster ausbauen, entsorgen' : code } : k.preis(code)),
-    bestand: { ...k.bestand, fenster: Object.fromEntries(Object.entries(fensterReich).map(([art, v]) => [art, bestandLesen(v, bauzeit(jahr))])) } }; };
   const k = mitFenster('1958–1968');
   // Das neue Fenster ohne U-Wert im Text (Kastenfenster) lässt sich nicht rechnen und steht nicht zur Wahl
   assert.deepEqual(fensterWahlen(vorlageFenster).map((x) => [x.wert, x.u]), [['Kunststoff', 0.95], ['Holz', 0.8]]);
@@ -1444,4 +1445,52 @@ test('Dachgeschoss oder Keller unbekannt (Entscheidung vom 24.12.2026): Beide F�
   const n = (geb: Werte, ...mehr: ReturnType<typeof a>[]) => faelleAus(geb, [...grund, ...mehr], true, HK).map((x) => Object.values(x.wahl).join('+'));
   assert.deepEqual([n(g).length, n({ ...g, keller: 'gemauert', dach_oben: 'kalt' }), n({ ...g, nutzung: 'buero' }), n({ ...g, keller: 'ohne' }, a('dach_oben', 'kalt')), n({ ...g, dachform: 'flach', keller: 'ohne' })], [6, ['keller_kalt', 'keller_warm'], [''], [''], ['']]);
   assert.ok(Math.abs(faelleAus(g, grund, true, HK).reduce((s, x) => s + x.gewicht, 0) - 1) < 1e-9);
+});
+
+test('Fenster nur einer Wohnung, Fassade nur eines Geschosses (Entscheidung E3 vom 22.12.2026): dieselbe Entscheidung an einem anderen Träger – die Wohnung geht vor dem Geschoss, das vor dem Haus', async () => {
+  const { innenAus } = await import('../src/module/gebaeudewissen/innen'), { planmasse } = await import('../src/module/gebaeudewissen/plan');
+  const k = mitFenster('1958–1968'), g = { nutzung: 'mfh', wohnflaeche: 300, geschosszahl: 3, nachbarn: 'zwei', dach_oben: 'kalt', dachform: 'sattel', keller: 'ohne', einheiten: 6 };
+  const geschosse = ['EG', '1. OG', '2. OG'].map((name, i) => ({ id: `g${i}`, werte: { name, ebene: i } as Werte })), zonen = [{ id: 'z1', werte: { name: '1. OG links' } as Werte }, { id: 'z2', werte: { name: '1. OG rechts' } as Werte }];
+  const raum = (id: string, zone: string, flaeche: number) => ({ id, werte: { name: id, geschoss: 'g1', zone, flaeche, umfang: 20, hoehe: 2.5 } as Werte, beleg: { flaeche: 'schaetz' } }), raeume = [raum('r1', 'z1', 30), raum('r2', 'z1', 20), raum('r3', 'z2', 50)];
+  const a = (eigenschaft: string, w: string | number, zustand = 'bestand', an?: string) => ({ id: `${eigenschaft}${zustand}${an ?? ''}`, werte: { ...(an ? { traeger: an } : { gebaeude: 'H' }), eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand, beleg: an ? `e-${an}` : 'hand' } as Werte });
+  const rech = (haus: ReturnType<typeof a>[], orte: ReturnType<typeof a>[], teile: Parameters<typeof planmasse>[0] = []) => {
+    const belege = belegeAusZeilen([['hand', 'A', 'gemessen'], ['schaetz', 'D', 'annahme'], ['ifc', 'B', 'plan'], ['e-z1', 'B', 'entscheidung'], ['e-z2', 'B', 'entscheidung'], ['e-g1', 'B', 'entscheidung'], ['e-g2', 'B', 'entscheidung']].map(([id, stufe, methode]) => ({ id: id!, werte: { stufe, quelle: id, methode, ...(id === 'ifc' ? { umfang: 'ganz' } : {}) } as Werte })));
+    const z = [a('baujahr', '1958–1968'), a('bauart', 'einschalig'), a('gedaemmt', 'nein'), a('verglasung', 'mehrscheiben_alt'), a('rahmen', 'Holz'), ...haus]; annahmenSpeichern(g, 'H', z, belege, k.bestand);
+    const alle = aussagenAusZeilen([...z.filter((x) => x.werte.zustand === 'ziel'), ...orte], belege), innen = innenAus('H', { raeume, zonen, geschosse, aussagen: alle, flaechen: [] });
+    const h = hausAus(g, 'H', z, belege, k.bestand, HK, teile.length ? planmasse(teile, geschosse, new Set(['ifc'])) : undefined, undefined, { innen })!, d = durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256);
+    return { h, d, soll: sollAus('H', d.bauteile, stoffquelle(k), h.planTeile, d.bestand, h.flaechenBeleg) };
+  };
+  const r = (x: number) => Math.round(x * 10) / 10, fl = (x: ReturnType<typeof rech>, art: string) => Object.fromEntries(x.d.bauteile.filter((b) => b.art === art).map((b) => [b.element.replace(/^(wand|fenster)\.geschoss:/, ''), r(b.flaeche)])), kosten = (x: ReturnType<typeof rech>) => x.d.wahrscheinlichste!.kosten.mittel;
+  const ohne = rech([], []); assert.deepEqual([fl(ohne, 'fenster'), kosten(ohne)], [{ 0: 20, 1: 20, 2: 20 }, 0]);   // 0,20 m² je m² Wohnfläche
+
+  // nur die Wohnung im 1. OG links: 50 von 100 m² des Geschosses – die Hälfte seiner Fenster, der Rest bleibt
+  const links = rech([], [a('fenster', 'Kunststoff', 'ziel', 'z1')]);
+  assert.deepEqual([links.d.fehlt, fl(links, 'fenster')], [[], { 0: 20, 1: 10, '1@z1': 10, 2: 20 }]);
+  assert.deepEqual(links.soll.bauteile.filter((x) => x.werte.art === 'fenster' && /:1/.test(x.kennung)).map((x) => [x.kennung.replace('gw:fenster.geschoss:', ''), x.werte.menge, x.werte.zustand, x.grund, x.belege?.menge]), [['1:bestand', 10, 'bestand', undefined, links.h.flaechenBeleg.get('fenster.geschoss:0')], ['1@z1:bestand', 10, 'abbruch', undefined, 'schaetz'], ['1@z1:ziel', 10, '', 'e-z1', 'schaetz']]);
+  assert.deepEqual(links.soll.aufbauten.filter((x) => /^gw:fenster:(ziel|rueckbau)/.test(x.kennung)).map((x) => [x.kennung, String(x.werte.name).split(':')[0], x.belege?.name]), [['gw:fenster:ziel@z1', 'Fenster geplant · 1. OG links', 'e-z1'], ['gw:fenster:rueckbau@z1', 'Ausbau der Fenster · 1. OG links', undefined]]);
+  assert.ok(Math.abs(kostenDerZeilen(links.soll, k, links.d) - kosten(links)) < 0.5);
+  // so viel wie ein Sechstel des ganzen Hauses; der U-Wert danach ist über die Flächen gemittelt
+  const ganz = rech([a('fenster', 'Kunststoff', 'ziel')], []); assert.ok(Math.abs(kosten(links) * 6 - kosten(ganz)) < 1);
+  assert.ok(Math.abs(links.d.uFensterZiel!.mitte - (links.d.uFensterBestand!.mitte * 5 + 0.95) / 6) < 1e-6);
+  assert.deepEqual(links.d.aenderungen.filter((x) => x.bauteil === 'Fenster').map((x) => [x.ort, x.vergleich.bauteil === 'bleibt']), [[undefined, true], ['1. OG links', false]]);
+
+  // das ganze Haus bekommt neue Fenster, eine Wohnung nicht; das Geschoss andere als das Haus, die Wohnung geht vor
+  const bleibt = rech([a('fenster', 'Kunststoff', 'ziel')], [a('fenster', 'keine', 'ziel', 'z2')]); assert.ok(Math.abs(kosten(bleibt) / kosten(ganz) - 5 / 6) < 1e-6);
+  const beide = rech([], [a('fenster', 'Kunststoff', 'ziel', 'g1'), a('fenster', 'keine', 'ziel', 'z2')]); assert.ok(Math.abs(kosten(beide) - kosten(links)) < 0.01); assert.deepEqual(beide.d.bauteile.filter((b) => b.art === 'fenster').map((b) => b.ort?.id), [undefined, 'g1', 'z2', undefined]);
+
+  // die Fassade nur im 2. OG: eine Wand mit WDVS, Gerüst und Rückbau nur dort; ihre Fenster bekommen die Fensterbänke mit der Dämmung
+  const wdvs = rech([], [a('daemmung_cm', 16, 'ziel', 'g2')]), alleWaende = rech([a('daemmung_cm', 16, 'ziel')], []);
+  assert.deepEqual([wdvs.d.fehlt, wdvs.d.bauteile.filter((b) => b.art === 'aussenwand').map((b) => b.teile.length > 0)], [[], [false, false, true]]);
+  assert.ok(Math.abs(kosten(wdvs) * 3 - kosten(alleWaende)) < 1 && wdvs.d.uZiel!.mitte > alleWaende.d.uZiel!.mitte && wdvs.d.uZiel!.mitte < wdvs.d.uBestand!.mitte);
+  assert.deepEqual(wdvs.soll.bauteile.filter((x) => x.werte.art === 'aussenwand' && x.kennung.endsWith(':ziel')).map((x) => [x.kennung, x.aufbau, x.grund]), [['gw:wand.geschoss:2:ziel', 'gw:wand:ziel@g2', 'e-g2']]);
+  assert.ok(Math.abs(kostenDerZeilen(wdvs.soll, k, wdvs.d) - kosten(wdvs)) < 0.5);
+  const mitFenstern = rech([a('fenster', 'Kunststoff', 'ziel')], [a('daemmung_cm', 16, 'ziel', 'g2')]); assert.ok(Math.abs(kostenDerZeilen(mitFenstern.soll, k, mitFenstern.d) - kosten(mitFenstern)) < 0.5);
+  assert.deepEqual(mitFenstern.soll.aufbauten.filter((x) => x.kennung.startsWith('gw:fenster:ziel')).map((x) => [x.kennung, x.schichten.some((s) => /Fensterb/.test(String(s.werte.material)))]), [['gw:fenster:ziel', true], ['gw:fenster:ziel@|g2', false]]);
+
+  // ein Plan zeigt die Fenster: die der Räume dieser Wohnung, jedes für sich; steht am Fenster kein Raum, wird keins geraten
+  const wand = (n: number) => ({ id: `w${n}`, werte: { art: 'aussenwand', geschoss: `g${n}`, name: `Wand ${n}`, flaeche: 60, zustand: 'bestand' } as Werte, beleg: { flaeche: 'ifc' } }), fenster = (id: string, raum?: string) => ({ id, werte: { art: 'fenster', geschoss: 'g1', name: id, ...(raum ? { raum } : {}), laenge: 1.25, hoehe: 1.6, menge: 1, einheit: 'stk', zustand: 'bestand' } as Werte, beleg: { laenge: 'ifc' } });
+  const plan = rech([], [a('fenster', 'Kunststoff', 'ziel', 'z1')], [wand(0), wand(1), wand(2), fenster('f1', 'r1'), fenster('f2', 'r3'), fenster('f3', 'r2')]);
+  assert.deepEqual([plan.h.planTeile.get('fenster.geschoss:1')?.map((x) => x.id), plan.h.planTeile.get('fenster.geschoss:1@z1')?.map((x) => x.id), fl(plan, 'fenster')['1@z1'], plan.h.ohneOrt], [['f2'], ['f1', 'f3'], 4, undefined]);
+  assert.deepEqual(plan.soll.bauteile.filter((x) => x.werte.art === 'fenster' && x.ersetzt).map((x) => [x.kennung, x.ersetzt, x.statt]), [['gw:fenster.geschoss:1@z1:ziel:f1', 'f1', true], ['gw:fenster.geschoss:1@z1:ziel:f3', 'f3', true]]);
+  const offen = rech([], [a('fenster', 'Kunststoff', 'ziel', 'z1')], [wand(0), wand(1), wand(2), fenster('f1'), fenster('f2')]); assert.deepEqual([kosten(offen), offen.h.ohneOrt?.length], [0, 1]);
 });

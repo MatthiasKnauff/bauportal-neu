@@ -39,7 +39,7 @@ export interface SollAufbau { kennung: string; werte: Werte; belege?: Belege; sc
 /** `ersetzt`: das Bauteil (seine Kennung in der Datenbank, nicht die des Generators), neben das dieses geplante tritt – eine Wand aus dem Plan.
  *  `statt`: Es tritt an die Stelle des bisherigen – geplant gibt es das alte Fenster, die alte Heizung nicht mehr (Entscheidung von Matthias, 24.12.2026); eine
  *  gedämmte Wand dagegen bleibt. */
-export interface SollBauteil { /** das Geschoss, in dem es steht, wenn es nicht aus seinem Element folgt */ ebene?: number | null; kennung: string; aufbau: string | null; kg: string | null; werte: Werte; ersetzt?: string; statt?: boolean; belege?: Belege }
+export interface SollBauteil { /** das Geschoss, in dem es steht, wenn es nicht aus seinem Element folgt */ ebene?: number | null; kennung: string; aufbau: string | null; kg: string | null; werte: Werte; ersetzt?: string; statt?: boolean; /** der Beleg der Entscheidung, wenn sie nur hier gilt (Fenster einer Wohnung, Fassade eines Geschosses) */ grund?: string; belege?: Belege }
 /** Eine Leistung aus dem Vergleich der Zustände: `aufbau` trägt ihre Positionen, `bauteil` ist die Kennung des Bauteils, aus dem die Menge kommt. */
 /** … `bauteilId`: dasselbe für ein Bauteil, das nicht der Generator führt (eine Wand aus dem Plan). */
 export interface SollLeistung { kennung: string; aufbau: string | null; kg: string | null; bauteil: string | null; bauteilId?: string; belege?: Belege; werte: Werte }
@@ -104,32 +104,39 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
       : [{ name: b.name, flaeche: b.flaeche, id: null, nr: [], woher: '', gedeckt: undefined, ort: {} as Werte, mehr: { belege: (flaechenBeleg.has(b.element) ? { menge: flaechenBeleg.get(b.element)! } : {}) as Belege } }];
   };
   type Baustelle = ReturnType<typeof teileVon>[number];
+  /** Arbeit in einer Wohnung nennt ihre Räume – daran hängt, zu welcher Maßnahme sie gehört. */
+  const dort = (b: Bauteilbild): Werte => (b.ort?.raeume?.length ? { raeume: b.ort.raeume.join(',') } : {});
   const flaecheVon = (t: Baustelle) => `Fläche von „${t.name}“${t.woher}: ${de(t.flaeche)} m²${t.gedeckt ? ` ohne Überstand (gedeckt werden ${de(t.gedeckt)} m²)` : ''}`;
   /** Das Bauteil im Bestand – nur, wenn es nicht schon dasteht. */
   const imBestand = (b: Bauteilbild, t: Baustelle, aufbau: string | null, werte: Werte, belege: Belege = {}, geht = false) => { if (!t.id) bauteile.push({ kennung: k(b.element, 'bestand'), aufbau, kg: null, belege: { ...t.mehr.belege, ...belege }, werte: { ...werte, menge: rund(t.flaeche), name: t.name, zustand: geht ? 'abbruch' : 'bestand', gebaeude } }); };
   /** Das geplante Bauteil neben dem im Bestand, und was an ihm herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
   const geplant = (b: Bauteilbild, t: Baustelle, aufbau: string, kg: string, name: string, teil: string, werte: Werte, belege: Belege = {}, statt = false) => {
-    bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), ...(statt ? { statt } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...t.ort, ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
-    leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, art: 'herstellen', teil, menge: rund(t.flaeche), einheit: String(werte.einheit), rechenweg: werte.einheit === 'm2' ? flaecheVon(t) : 'eine Anlage für das Haus' }, t.mehr);
+    bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), ...(statt ? { statt } : {}), ...(b.ort?.beleg ? { grund: b.ort.beleg } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...t.ort, ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
+    leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, ...dort(b), art: 'herstellen', teil, menge: rund(t.flaeche), einheit: String(werte.einheit), rechenweg: werte.einheit === 'm2' ? flaecheVon(t) : 'eine Anlage für das Haus' }, t.mehr);
   };
   const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[], belege: Belege = {}) => aufbauten.push({ kennung, werte: { moeglich: '', folgt: '', ...werte, gebaeude }, belege, schichten });
 
-  // ---------- Außenwände: die Schichten gelten für die ganze Hülle – ein Aufbau heute, einer danach, einer für den Rückbau ----------
+  /** Wände oder Fenster, aus denen dasselbe wird: die des ganzen Hauses, daneben die eines Geschosses oder einer Wohnung mit eigenem Ziel – je Los ein Aufbau. */
+  const lose = (l: Bauteilbild[], w: Partial<Bestandswissen> | null | undefined) => [...new Set(l.filter((b) => b.ziel).map((b) => b.los ?? ''))].map((los) => { const teile = l.filter((b) => (b.los ?? '') === los), erstes = teile[0]!, ort = erstes.ort;
+    return { teile, erstes, los, wo: ort ? ` · ${ort.name}` : '', wissen: ort ? w?.orte?.[ort.id] : w }; });
+
+  // ---------- Außenwände: heute ein Aufbau für alle, geplant einer je Ziel, dazu der für den Rückbau ----------
   const waende = bilder.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand'), erste = waende.find((b) => b.bestand);
   if (erste?.bestand) {
-    const heute = erste.bestand, danach = erste.ziel ?? heute, ab = erste.rueckbau ?? [];
-    const neu = danach.filter((l) => l.teile.length > 0), geaendert = neu.length > 0 || ab.length > 0 || danach.length !== heute.length;
-    const kBestand = k('wand', 'bestand'), kZiel = k('wand', 'ziel'), kRueckbau = k('wand', 'rueckbau');
+    const heute = erste.bestand, kBestand = k('wand', 'bestand'), kopf = { art: 'aussenwand', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' };
     aufbau(kBestand, { name: `Außenwand im Bestand: ${wandText(heute)}`.trim(), art: 'aussenwand', einheit: 'm2', moeglich: moeglichText(wissen.wand), folgt: folgtText(wissen.wand?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: wissen.wand?.beleg ?? null });
-    if (geaendert) aufbau(kZiel, { name: `Außenwand geplant: ${(neu.find((l) => l.stoff) ?? neu[0])?.text ?? wandText(danach)}`.trim(), art: 'aussenwand', einheit: 'm2', folgt: folgtText(wissen.wand?.ausZiel) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: wissen.wand?.belegZiel ?? null });
-    if (ab.length) aufbau(kRueckbau, { name: 'Rückbau an der Außenwand', art: 'aussenwand', einheit: 'm2' },
-      ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
-    const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant', kopf = { art: 'aussenwand', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' };
-    for (const w of waende) for (const t of teileVon(w)) {
-      imBestand(w, t, kBestand, kopf, { aufbau: wissen.wand?.beleg ?? null });
-      if (geaendert) geplant(w, t, kZiel, '335', `${t.name}: ${neuName}`, 'aussenwand', kopf, { aufbau: wissen.wand?.belegZiel ?? null });
-      if (ab.length) leistung(k(w.element, 'rueckbau', ...t.nr), kRueckbau, '394', t.id ? null : k(w.element, 'bestand'),
-        { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
+    for (const { teile, erstes, los, wo, wissen: w0 } of lose(waende, wissen.wand)) {
+      const danach = erstes.ziel!, ab = erstes.rueckbau ?? [], neu = danach.filter((l) => l.teile.length > 0), geaendert = neu.length > 0 || ab.length > 0 || danach.length !== heute.length, kZiel = k('wand', `ziel${los}`), kRueckbau = k('wand', `rueckbau${los}`);
+      if (geaendert) aufbau(kZiel, { name: `Außenwand geplant${wo}: ${(neu.find((l) => l.stoff) ?? neu[0])?.text ?? wandText(danach)}`.trim(), art: 'aussenwand', einheit: 'm2', folgt: folgtText(w0?.ausZiel) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: w0?.belegZiel ?? null });
+      if (ab.length) aufbau(kRueckbau, { name: `Rückbau an der Außenwand${wo}`, art: 'aussenwand', einheit: 'm2' },
+        ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
+      const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant';
+      for (const w of teile) for (const t of teileVon(w)) {
+        imBestand(w, t, kBestand, kopf, { aufbau: wissen.wand?.beleg ?? null });
+        if (geaendert) geplant(w, t, kZiel, '335', `${t.name}: ${neuName}`, 'aussenwand', kopf, { aufbau: w0?.belegZiel ?? null });
+        if (ab.length) leistung(k(w.element, 'rueckbau', ...t.nr), kRueckbau, '394', t.id ? null : k(w.element, 'bestand'),
+          { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
+      }
     }
     // Gerüst und Fensterbänke: über alle Wände zusammen, mit ihrer Position
     for (const [art, name, kg, einheit] of [['geruest', 'Fassadengerüst', '392', 'm2'], ['fensterbank', 'Fensterbänke außen', '334', 'm']] as const) {
@@ -141,20 +148,22 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     }
   }
 
-  // ---------- Fenster: im Bestand ein Aufbau für alle (Verglasung und Rahmen), geplant das neue mit Leibung und Fensterbank; der Ausbau ist Rückbau ----------
+  // ---------- Fenster: im Bestand ein Aufbau für alle (Verglasung und Rahmen), geplant je Ziel das neue mit Leibung und Fensterbank; der Ausbau ist Rückbau ----------
   const fenster = bilder.filter((b) => b.art === 'fenster'), erstes = fenster.find((b) => b.bestand);
   if (erstes?.bestand) {
-    const heute = erstes.bestand, danach = erstes.ziel ?? heute, ab = erstes.rueckbau ?? [], kBestand = k('fenster', 'bestand'), kZiel = k('fenster', 'ziel'), kAusbau = k('fenster', 'rueckbau');
-    const kopf = { art: 'fenster', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' }, neu = danach.find((l) => l.schicht && l.teile.length), uw = (x: number | null) => (x == null ? null : rund(x));
+    const heute = erstes.bestand, kBestand = k('fenster', 'bestand'), kopf = { art: 'fenster', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' }, uw = (x: number | null) => (x == null ? null : rund(x));
     aufbau(kBestand, { name: `Fenster im Bestand: ${wandText(heute)}`, art: 'fenster', einheit: 'm2', u_wert: uw(erstes.uBestand), moeglich: moeglichText(wissen.fenster), folgt: folgtText(wissen.fenster?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: wissen.fenster?.beleg ?? null, u_wert: wissen.fenster?.beleg ?? null });
-    if (neu) aufbau(kZiel, { name: `Fenster geplant: ${neu.text}`, art: 'fenster', einheit: 'm2', u_wert: uw(erstes.uZiel), folgt: folgtText(wissen.fenster?.ausZiel) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: wissen.fenster?.belegZiel ?? null, u_wert: wissen.fenster?.belegZiel ?? null });
-    if (ab.length) aufbau(kAusbau, { name: 'Ausbau der Fenster', art: 'fenster', einheit: 'm2' }, ab.map((x, i) => schicht(x.lage, `Ausbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
-    for (const f of fenster) for (const t of teileVon(f)) {
-      if (!(t.flaeche > 0)) continue;
-      imBestand(f, t, kBestand, kopf, { aufbau: wissen.fenster?.beleg ?? null }, !!neu);
-      if (neu) geplant(f, t, kZiel, '334', `${t.name}: ${neu.text}`, 'fenster', kopf, { aufbau: wissen.fenster?.belegZiel ?? null }, true);
-      if (ab.length) leistung(k(f.element, 'rueckbau', ...t.nr), kAusbau, '394', t.id ? null : k(f.element, 'bestand'),
-        { name: `${t.name}: Ausbau`, art: 'rueckbau', teil: 'fenster', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
+    for (const { teile, erstes: f0, los, wo, wissen: w0 } of lose(fenster, wissen.fenster)) {
+      const danach = f0.ziel!, ab = f0.rueckbau ?? [], neu = danach.find((l) => l.schicht && l.teile.length), kZiel = k('fenster', `ziel${los}`), kAusbau = k('fenster', `rueckbau${los}`), beleg = w0?.belegZiel ?? null;
+      if (neu) aufbau(kZiel, { name: `Fenster geplant${wo}: ${neu.text}`, art: 'fenster', einheit: 'm2', u_wert: uw(f0.uZiel), folgt: folgtText(w0?.ausZiel) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: beleg, u_wert: beleg });
+      if (ab.length) aufbau(kAusbau, { name: `Ausbau der Fenster${wo}`, art: 'fenster', einheit: 'm2' }, ab.map((x, i) => schicht(x.lage, `Ausbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
+      for (const f of teile) for (const t of teileVon(f)) {
+        if (!(t.flaeche > 0)) continue;
+        imBestand(f, t, kBestand, kopf, { aufbau: wissen.fenster?.beleg ?? null }, !!neu);
+        if (neu) geplant(f, t, kZiel, '334', `${t.name}: ${neu.text}`, 'fenster', kopf, { aufbau: beleg }, true);
+        if (ab.length) leistung(k(f.element, 'rueckbau', ...t.nr), kAusbau, '394', t.id ? null : k(f.element, 'bestand'),
+          { name: `${t.name}: Ausbau`, ...dort(f), art: 'rueckbau', teil: 'fenster', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
+      }
     }
   }
 

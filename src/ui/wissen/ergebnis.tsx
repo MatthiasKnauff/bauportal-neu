@@ -13,7 +13,7 @@ import { getroffen } from '../../module/gebaeudewissen/pruefung';
 import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
 
 import { BEFUND_BELEG, SchadstoffKasten, Verdachtzeile } from '../schadstoffe';
-import { EINHEIT, NAME, WERT, nameDer, wertText } from '../../module/gebaeudewissen/namen';
+import { NAME, nameDer, wertText } from '../../module/gebaeudewissen/namen';
 import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
 import { appOeffnen } from '../sprung';
@@ -87,14 +87,16 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
           <Show when={e().luecken.length}><p class="gw-warn klein-text">Nicht alle möglichen Gebäude ließen sich rechnen ({zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): {e().luecken.join('; ')}.</p></Show>
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – damit lässt sich das Ergebnis nicht rechnen.</p></Show>
           <For each={e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt' || !anlageVon(x.bauteil)) /* eine Anlage steht hier erst, wenn sich an ihr etwas ändert */}>{(x) => (
-            <section class="gw-kasten"><h4>Was sich ändert – {x.bauteil} <span class="still-text klein-text">{x.bauteil === 'Fenster' ? 'je m² Fenster' : x.bauteil === 'Kellerdecke' || x.bauteil === 'Bodenplatte' ? 'von oben nach unten' : anlageVon(x.bauteil) ? 'eine Anlage für das Haus' : 'von außen nach innen'} · wahrscheinlichstes Gebäude</span></h4>
-              <Show when={x.vergleich.bauteil !== 'bleibt'} fallback={<p class="still-text klein-text">{x.bauteil === 'Fenster' ? 'Ohne Maßnahme bleiben sie, wie sie sind.' : x.bauteil === 'Dach' ? 'Ohne Maßnahme bleibt es, wie es ist.' : 'Ohne Maßnahme bleibt sie, wie sie ist.'}</p>}>
+            <section class="gw-kasten"><h4>Was sich ändert – {x.bauteil}{x.ort ? ` · ${x.ort}` : ''} <span class="still-text klein-text">{x.bauteil === 'Fenster' ? 'je m² Fenster' : x.bauteil === 'Kellerdecke' || x.bauteil === 'Bodenplatte' ? 'von oben nach unten' : anlageVon(x.bauteil) ? 'eine Anlage für das Haus' : 'von außen nach innen'} · wahrscheinlichstes Gebäude</span></h4>
+              <Show when={x.vergleich.bauteil !== 'bleibt'} fallback={<p class="still-text klein-text">{e().aenderungen.some((y) => y.bauteil === x.bauteil && y.ort && y !== x) ? `Am ${x.ort ? 'gewählten Ort' : 'übrigen Haus'} bleibt es, wie es ist.` : x.bauteil === 'Fenster' ? 'Ohne Maßnahme bleiben sie, wie sie sind.' : x.bauteil === 'Dach' ? 'Ohne Maßnahme bleibt es, wie es ist.' : 'Ohne Maßnahme bleibt sie, wie sie ist.'}</p>}>
                 <For each={x.vergleich.schichten}>{(s) => (
                   <p class="gw-zeile"><span class={`gw-aend gw-${s.aenderung}`}>{AENDERUNG[s.aenderung]}</span> <b>{s.schicht}</b> {s.aenderung === 'ersetzt' ? `${s.bestand} → ${s.ziel}` : s.ziel || s.bestand}
                     <Show when={s.wegen}> <span class="still-text klein-text">wegen {s.wegen}</span></Show>
                     <Show when={s.leisten.length}> <span class="still-text klein-text">{s.leisten.map(([code, faktor]) => { const q = preise()?.je.get(code); return `${q?.kurz ?? code}${faktor !== 1 ? ` (${zahl(faktor, Number.isInteger(faktor) ? 0 : 2)} ${q?.einheit ?? ''}${anlageVon(x.bauteil) ? '' : ' je m²'})` : ''}`; }).join(' · ')}</span></Show>
                     <Show when={s.aenderung === 'neu' && !s.leisten.length}> <span class="still-text klein-text">ohne eigene Position</span></Show>
                     <Show when={s.rueckbau}> <span class="still-text klein-text">{s.aenderung === 'ersetzt' ? '· das Alte ' : ''}{x.bauteil === 'Fenster' ? 'wird ausgebaut' : 'wird zurückgebaut'}</span></Show></p>)}</For>
+                {/* woher es kommt, steht je Bauteil einmal da – auch wenn mehrere Orte ein eigenes Ziel haben */}
+                <Show when={e().aenderungen.find((y) => y.bauteil === x.bauteil && y.vergleich.bauteil !== 'bleibt') === x}>
                 <Switch>
                 <Match when={x.bauteil === 'Außenwand'}>
                 <Show when={(e().wahrscheinlichste?.teile ?? []).some((t) => t.art === 'rueckbau')}>
@@ -124,11 +126,12 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                     {art() === 'lueftung' ? ' Einzelne Lüfter und Abluft in Bad oder Küche kommen über den Raum (Nach Raum → Hinzufügen). Ob ein Lüftungskonzept nötig ist, prüft die Rechnung nicht.' : ' Statik des Dachs, Ausrichtung, Verschattung und Ertrag prüft die Rechnung nicht.'}</p>}
                 </Match>
                 <Match when={x.bauteil === 'Fenster'}>
-                  <p class="klein-text gw-zeile"><b>Ausbau</b> nach der Vorlage „Fenster ausbauen“: {(e().bauteile.find((b) => b.art === 'fenster')?.rueckbau ?? []).flatMap((r) => r.teile.map(([code, faktor]) => { const q = preise()?.je.get(code); return `${q?.kurz ?? code} (${zahl(faktor, 2)} ${q?.einheit ?? ''} je m²)`; })).join(' · ')}</p>
+                  <p class="klein-text gw-zeile"><b>Ausbau</b> nach der Vorlage „Fenster ausbauen“: {(e().bauteile.find((b) => b.art === 'fenster' && b.rueckbau?.length)?.rueckbau ?? []).flatMap((r) => r.teile.map(([code, faktor]) => { const q = preise()?.je.get(code); return `${q?.kurz ?? code} (${zahl(faktor, 2)} ${q?.einheit ?? ''} je m²)`; })).join(' · ')}</p>
                   <p class="still-text klein-text">Der Bestand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“, sein U-Wert ist der amtliche Pauschalwert für Baujahr und Rahmen. Einbau, Leibung und Fensterbank kommen aus der Bauteilvorlage {VORLAGE_FENSTER} „Fenstertausch Bestand“, der Ausbau aus {VORLAGE_FENSTERAUSBAU} „Fenster ausbauen“.
                     Die Vorlage gilt für ein Fenster von {zahl(1.75, 2)} m² und ist auf die Fensterfläche umgerechnet. {Number(ziel()) > 0 ? 'Die Fensterbänke außen bringt die neue Dämmung mit – hier zählen sie nicht noch einmal.' : 'Bleibt eine vorhandene Dämmung an der Wand, kommt der Anschluss daran dazu – er ist hier nicht enthalten.'} Zu Lüftungskonzept und Denkmalschutz sagt die Rechnung nichts.</p>
                 </Match>
                 </Switch>
+                </Show>
               </Show>
             </section>)}</For>
           <Show when={verdacht().length}><SchadstoffKasten geprueft="Geprüft wird nur, was an Außenwand, Dach und Kellerdecke zurückgebaut wird – was in den Räumen zurückgebaut wird, steht in „Maßnahmen“; die Technik und was sonst im Haus sein kann, prüft niemand."
@@ -143,11 +146,11 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
           <section class="gw-kasten" aria-label="Was wir über das Haus wissen"><h4>Was wir über das Haus wissen <span class="still-text klein-text">A gemessen · B aus Unterlagen · C aus Regeln abgeleitet · D geschätzt</span></h4>
             <For each={aussagen()?.elemente ?? []}>{(el) => (<Show when={bekannt().some((x) => x.element === el.id)}>
               <p class="gw-zeile klein-text"><b>{el.name}</b></p>
-              <For each={bekannt().filter((x) => x.element === el.id)}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.stufe}`} title={STUFE[x.stufe]}>{x.stufe}</span> {nameDer(x.eigenschaft, x.zustand)}: <b>{typeof x.wert === 'number' ? `${zahl(x.wert, 1)} ${EINHEIT[x.eigenschaft] ?? ''}` : WERT[String(x.wert)] ?? String(x.wert)}</b> <span class="still-text klein-text">{x.quelle}</span></p>}</For>
+              <For each={bekannt().filter((x) => x.element === el.id)}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.stufe}`} title={STUFE[x.stufe]}>{x.stufe}</span> {nameDer(x.eigenschaft, x.zustand)}: <b>{wertText(x.eigenschaft, x.wert)}</b> <span class="still-text klein-text">{x.quelle}</span></p>}</For>
             </Show>)}</For>
           </section>
           <section class="gw-kasten" aria-label="Was du entschieden hast"><h4>Was du entschieden hast</h4>
-            <For each={entschieden()} fallback={<p class="still-text klein-text">Noch nichts – was neu werden soll, wählst du in Schritt 3.</p>}>{(x) => <p class="gw-zeile">{teilName(x.element)}{nameDer(x.eigenschaft, 'ziel').replace(/ \(Ziel\)$/, '')}: <b>{wertText(x.eigenschaft, x.wert)}</b> <span class="still-text klein-text">{festgelegt(x.beleg) ? 'festgelegt' : x.quelle}</span></p>}</For>
+            <For each={entschieden()} fallback={<p class="still-text klein-text">Noch nichts – was neu werden soll, wählst du in Schritt 3.</p>}>{(x) => <p class="gw-zeile">{teilName(x.element)}{nameDer(x.eigenschaft, 'ziel').replace(/ \(Ziel\)$/, '')}: <b>{x.eigenschaft === 'daemmung_cm' && !x.wert ? 'keine' : wertText(x.eigenschaft, x.wert)}</b> <span class="still-text klein-text">{festgelegt(x.beleg) ? 'festgelegt' : x.quelle}</span></p>}</For>
             <Show when={w.anbauten().length || e().bauteile.some((b) => istInnen(b.element))}><p class="still-text klein-text">Was innen und am Anbau gebaut wird, steht oben in seinem eigenen Kasten.</p></Show>
           </section>
           <Show when={pruefung().length}>

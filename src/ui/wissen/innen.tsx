@@ -5,7 +5,8 @@
 import { For, Index, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import { euro0 } from '../../kern/werttext';
-import { BLEIBT, INNENTEILE, INNEN_RICHTWERTE, VORHABEN, innenEigenschaft, innenSchichten, innenteile, istInnen, raeumeVorschlag, umfangAus, type Innenteil } from '../../module/gebaeudewissen/innen';
+import { BLEIBT, HUELLTEILE, INNENTEILE, INNEN_RICHTWERTE, VORHABEN, innenEigenschaft, innenSchichten, innenteile, istInnen, raeumeVorschlag, umfangAus, type Huellteil, type Innenteil } from '../../module/gebaeudewissen/innen';
+import { fensterWahlen } from '../../module/gebaeudewissen/fenster';
 import { wegTitel } from '../../module/gebaeudewissen/neubau';
 import type { Bauteilbild, Durchstich } from '../../module/gebaeudewissen/wand';
 import { Auswahlliste } from '../baukasten/auswahlliste';
@@ -29,31 +30,51 @@ export function Innen({ w }: { w: WissenRechnung }) {
   const { innen, geschosse, zonen, raeume, gebaeude, setzeAlle } = w, schreiben = () => darf('raum', 'schreiben') && darf('bauteil', 'schreiben');
   const [wo, setWo] = createSignal(''), [anlegen, setAnlegen] = createSignal<'wohnung' | 'haus' | null>(null), [auf, setAuf] = createSignal<Bauteilbild | null>(null);
   const haus = () => (gebaeude()?.werte.nutzung === 'wohnung' ? 'Die Wohnung' : 'Ganzes Haus');
-  const bereiche = createMemo(() => { const mit = new Set(raeume().map((r) => String(r.werte.geschoss ?? ''))); return [{ id: '', name: haus(), art: null }, ...zonen().map((z) => ({ id: z.id, name: String(z.werte.name ?? '') || 'Wohnung', art: 'zone' as const })), ...(geschosse().filter((g) => mit.has(g.id)).length > 1 ? geschosse().filter((g) => mit.has(g.id)).map((g) => ({ id: g.id, name: String(g.werte.name ?? ''), art: 'geschoss' as const })) : [])]; });
+  // ein Geschoss steht zur Wahl, wenn es Räume oder Außenwände hat – und es mehr als eines davon gibt
+  const wandEbenen = createMemo(() => new Set(w.elemente().filter((e) => e.art === 'aussenwand' || e.art === 'dachwand').map((e) => e.ebene)));
+  const bereiche = createMemo(() => { const mit = new Set(raeume().map((r) => String(r.werte.geschoss ?? ''))), l = geschosse().filter((g) => mit.has(g.id) || (gebaeude()?.werte.nutzung !== 'wohnung' && wandEbenen().has(innen().bereiche.find((b) => b.id === g.id)?.ebene ?? undefined)));
+    return [{ id: '', name: haus(), art: null }, ...zonen().map((z) => ({ id: z.id, name: String(z.werte.name ?? '') || 'Wohnung', art: 'zone' as const })), ...(l.length > 1 ? l.map((g) => ({ id: g.id, name: String(g.werte.name ?? '') || 'Geschoss', art: 'geschoss' as const })) : [])]; });
   const hier = createMemo(() => bereiche().find((b) => b.id === wo()) ?? bereiche()[0]!), an = () => { const b = hier(); return b.art ? { art: b.art, id: b.id } : undefined; };
   const bereich = createMemo(() => innen().bereiche.find((b) => b.id === hier().id)!), ganz = () => innen().bereiche[0]!;
   const dort = createMemo(() => innen().raeume.filter((r) => !hier().id || r.zone === hier().id || r.geschoss === hier().id)), ohneUmfang = () => dort().filter((r) => !r.umfang), bekannt = () => dort().some((r) => r.bekannt?.size);
   const vorlagen = () => w.preise()?.vorlagen?.bau, teile = createMemo(() => (dort().length ? innenteile(bereich(), dort()) : []));
-  const bild = (teil: string) => w.d()?.bauteile.find((b) => b.element === `neu.innen.${teil}.${hier().id || 'haus'}`), summe = () => (w.d()?.bauteile ?? []).filter((b) => istInnen(b.element)).reduce((s, b) => s + kostenVon(b), 0);
+  const bild = (teil: string) => w.d()?.bauteile.find((b) => b.element === `neu.innen.${teil}.${hier().id || 'haus'}`), summe = () => (w.d()?.bauteile ?? []).filter((b) => istInnen(b.element) || b.ort).reduce((s, b) => s + kostenVon(b), 0);
   const titelVon = (teil: Innenteil, wert: string) => { const x = teile().find((t) => t.teil === teil)?.wege.find((y) => y.wert === wert); return x ? wegTitel(x, vorlagen()) : 'bleibt, wie es ist'; };
   const setze = (werte: [string, string][], titel: string) => setzeAlle(werte, { ...ENTSCHEIDUNG, titel: `${hier().id ? `${hier().name}: ` : ''}${titel}`, ...(an() ? { an: an()! } : {}) });
   // ein Vorhaben wählt je Teil den Weg, den es hier gibt – was es nicht nennt, bleibt
   const vorhaben = (v: (typeof VORHABEN)[number]) => setze(TEILE.map((t): [string, string] => { const x = v.teile[t]; return [innenEigenschaft(t), x && teile().find((y) => y.teil === t)?.wege.some((z) => z.wert === x) ? x : hier().id && ganz().ziele[t] ? BLEIBT : '']; }), v.titel);
   const optionen = (t: { teil: string; wege: { wert: string; titel?: string }[] }) => { const teil = t.teil as Innenteil, vomHaus = hier().id ? ganz().ziele[teil] : undefined, wege = t.wege as Parameters<typeof wegTitel>[0][];
     return [{ wert: '', titel: vomHaus && vomHaus.wert !== BLEIBT ? `wie im ganzen Haus: ${titelVon(teil, vomHaus.wert)}` : 'bleibt, wie es ist' }, ...wege.map((x) => ({ wert: x.wert, titel: wegTitel(x, vorlagen()) })), ...(vomHaus && vomHaus.wert !== BLEIBT ? [{ wert: BLEIBT, titel: 'bleibt hier, wie es ist' }] : [])]; };
+  // Fenster und Fassade nur hier: dieselbe Entscheidung wie am ganzen Haus, an der Wohnung oder am Geschoss gesagt. Welcher Teil der Fassade zu einer Wohnung gehört,
+  // sagt niemand – sie gibt es nur für ein ganzes Geschoss
+  const huelle = createMemo(() => { const b = hier(), e = bereich()?.ebene; if (!b.art) return [];
+    const zeile = (teil: Huellteil, wege: [string, string][], amHaus: string) => ({ teil, wert: bereich().huelle?.[teil]?.wert ?? '', optionen: [{ wert: '', titel: amHaus ? `wie am ganzen Haus: ${wege.find(([x]) => x === amHaus)?.[1] ?? amHaus}` : 'bleibt, wie es ist' }, ...wege.map(([wert, titel]) => ({ wert, titel })), ...(amHaus || bereich().huelle?.[teil] ? [{ wert: teil === 'fenster' ? 'keine' : '0', titel: 'bleibt hier, wie es ist' }] : [])] });
+    return [...(w.mitFenster() && (b.art === 'zone' ? dort().length : w.elemente().some((x) => x.art === 'fenster' && x.ebene === e)) ? [zeile('fenster', fensterWahlen(w.preise()?.vorlagen?.fenstertausch).map((o) => [o.wert, o.text]), String(w.eigene('fenster', 'ziel')?.werte.wort ?? ''))] : []),
+      ...(b.art === 'geschoss' && e != null && wandEbenen().has(e) ? [zeile('daemmung_cm', w.staerken().filter((cm) => cm > 0).map((cm) => [String(cm), `neue Dämmung (EPS 032), ${cm} cm`]), w.ziel() === '0' ? '' : w.ziel())] : [])]; });
+  const huellkosten = (teil: Huellteil) => (w.d()?.bauteile ?? []).filter((b) => b.ort?.id === hier().id && (teil === 'fenster') === (b.art === 'fenster')).reduce((s, b) => s + kostenVon(b), 0);
+  const huelleSetzen = (teil: Huellteil, x: string) => setzeAlle([[teil, x === '' || teil === 'fenster' ? x : Number(x)]], { ...ENTSCHEIDUNG, titel: `${hier().name}: ${HUELLTEILE[teil]} wählen`, an: an()! });
   const umfangSchaetzen = () => { const l = ohneUmfang(), b = w.belegFuer(SCHAETZUNG); ausfuehrenMehrere([...b.befehle, ...l.map((r) => aussage(w, r.id, 'umfang', umfangAus(r.flaeche), 'm', b.id))], 'Umfang der Räume schätzen'); };
-  return <section class="gw-kasten as-innen" aria-label="Innen"><h4>Innen: Was wird neu? <span class="still-text klein-text">in einer Wohnung, einem Geschoss oder im ganzen Haus</span></h4>
+  return <section class="gw-kasten as-innen" aria-label="Innen"><h4>Was wird neu? <span class="still-text klein-text">in einer Wohnung, einem Geschoss oder im ganzen Haus</span></h4>
     <div class="reihe as-knoepfe"><div class="wahl-chips" role="radiogroup" aria-label="Wo"><For each={bereiche()}>{(b) => <button type="button" role="radio" aria-checked={hier().id === b.id} classList={{ aktiv: hier().id === b.id }} onClick={() => setWo(b.id)}>{b.name}</button>}</For></div>
       <Show when={schreiben() && gebaeude()?.werte.nutzung !== 'wohnung'}><button type="button" class="knopf klein" onClick={() => setAnlegen('wohnung')}>＋ Wohnung …</button></Show></div>
     <Show when={dort().length} fallback={<p class="gw-zeile">{hier().id ? 'Hier' : 'In diesem Haus'} gibt es noch keine Räume. Aus ihnen kommen die Mengen für Böden, Wände und Decken – zwei Angaben genügen.{' '}
       <Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => setAnlegen('haus')}>Räume anlegen …</button></Show></p>}>
       <p class="still-text klein-text">{dort().length} {dort().length === 1 ? 'Raum' : 'Räume'}, {zahl(dort().reduce((s, r) => s + r.flaeche, 0))} m²: {dort().slice(0, 12).map((r) => `${r.name} ${zahl(r.flaeche)}`).join(' · ')}{dort().length > 12 ? ' …' : ''} <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'raeume')}>Räume ändern</button></p>
       <Show when={schreiben()}><div class="reihe as-knoepfe"><For each={VORHABEN}>{(v) => <button type="button" class="knopf klein" onClick={() => vorhaben(v)}>{v.titel}</button>}</For>
-        <Show when={TEILE.some((t) => bereich().ziele[t])}><button type="button" class="knopf klein" onClick={() => setze(TEILE.map((t) => [innenEigenschaft(t), '']), 'innen nichts geplant')}>Auswahl leeren</button></Show></div></Show>
+        <Show when={TEILE.some((t) => bereich().ziele[t]) || bereich().huelle}><button type="button" class="knopf klein" onClick={() => setze([...TEILE.map((t): [string, string] => [innenEigenschaft(t), '']), ...(an() ? Object.keys(HUELLTEILE).map((t): [string, string] => [t, '']) : [])], 'hier nichts geplant')}>Auswahl leeren</button></Show></div></Show>
+    </Show>
+    <Show when={teile().length || huelle().length}>
       <table class="tabelle nr-tabelle as-haus as-innentafel"><colgroup><col style={{ width: '22%' }} /><col /><col style={{ width: '18%' }} /></colgroup><thead><tr><th scope="col"><span>Teil</span></th><th scope="col"><span>Was gemacht wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
         <tbody><For each={teile()}>{(t) => { const teil = t.teil as Innenteil; return <tr><td>{t.name}</td><td><div class="as-wahlzeile"><Auswahlliste titel={t.name} wert={bereich().ziele[teil]?.wert ?? ''} gesperrt={!schreiben()} optionen={optionen(t)} onWert={(x) => setze([[innenEigenschaft(teil), x]], `${t.name} wählen`)} />
-          <Show when={bild(teil)}>{(b) => <button type="button" class="verweis-knopf klein-text" onClick={() => setAuf(b())}>Schichten</button>}</Show></div></td><td class="zahl">{bild(teil) ? euro0(gerundet(kostenVon(bild(teil)!))) : '–'}</td></tr>; }}</For></tbody>
-        <Show when={summe() > 0}><tfoot><tr><td colSpan={2}>Innen zusammen{bereiche().length > 1 ? ', alle Bereiche' : ''}</td><td class="zahl"><b>{euro0(gerundet(summe()))}</b></td></tr></tfoot></Show></table>
+          <Show when={bild(teil)}>{(b) => <button type="button" class="verweis-knopf klein-text" onClick={() => setAuf(b())}>Schichten</button>}</Show></div></td><td class="zahl">{bild(teil) ? euro0(gerundet(kostenVon(bild(teil)!))) : '–'}</td></tr>; }}</For>
+          <For each={huelle()}>{(z) => <tr><td>{HUELLTEILE[z.teil]}</td><td><div class="as-wahlzeile"><Auswahlliste titel={HUELLTEILE[z.teil]} wert={z.wert} gesperrt={!schreiben()} optionen={z.optionen} onWert={(x) => huelleSetzen(z.teil, x)} /></div></td><td class="zahl">{huellkosten(z.teil) > 0 ? euro0(gerundet(huellkosten(z.teil))) : '–'}</td></tr>}</For></tbody>
+        <Show when={summe() > 0}><tfoot><tr><td colSpan={2}>Zusammen{bereiche().length > 1 ? ', alle Bereiche' : ''}</td><td class="zahl"><b>{euro0(gerundet(summe()))}</b></td></tr></tfoot></Show></table>
+      <Show when={huelle().length} fallback={<Show when={!hier().id && !w.neubau() && gebaeude()?.werte.nutzung !== 'wohnung'}><p class="still-text klein-text">Fenster, Fassade, Dach und Anlagen des ganzen Hauses stehen darunter. Sollen sie nur in einem Geschoss oder die Fenster nur in einer Wohnung neu werden, wähle es oben.</p></Show>}>
+        <p class="still-text klein-text">{hier().art === 'zone' ? ((n) => (n ? `Gerechnet mit ${n} ${n === 1 ? 'Fenster' : 'Fenstern'} dieser Wohnung aus dem Plan.` : 'Wie viel Fensterfläche die Wohnung hat, folgt aus ihrer Wohnfläche, bis ein Plan ihre Fenster zeigt.'))([...(w.aussagen()?.planTeile ?? [])].filter(([el]) => el.endsWith(`@${hier().id}`)).reduce((m, [, l]) => m + l.length, 0))
+          : 'Endet eine neue Dämmung an einem Geschoss, braucht sie dort einen Abschluss – er ist nicht gerechnet.'}</p></Show>
+      <For each={w.aussagen()?.ohneOrt ?? []}>{(x) => <p class="gw-warn klein-text">{x}.</p>}</For>
+    </Show>
+    <Show when={dort().length}>
       <Show when={ohneUmfang().length}><p class="gw-warn klein-text">{ohneUmfang().length} {ohneUmfang().length === 1 ? 'Raum hat' : 'Räume haben'} keinen Umfang – {ohneUmfang().length === 1 ? 'seine' : 'ihre'} Wände zählen noch nicht. <Show when={schreiben()}><button type="button" class="verweis-knopf" onClick={umfangSchaetzen}>Aus der Fläche schätzen (Stufe D)</button></Show></p></Show>
       <Show when={bekannt()}><p class="still-text klein-text">Zu einzelnen Räumen ist schon gesagt, was heute an Boden, Wand oder Decke ist. Ihren Rückbau rechnet der Vergleich der Räume – er steht in „Maßnahmen“ und in den Kosten, hier noch nicht.</p></Show>
       <p class="still-text klein-text">Rückbau gehört überall dazu. Was heute daliegt, ist angenommen, bis jemand es sagt. Mengen aus den Räumen, dazu eigene Richtwerte ohne Quelle (Stufe D): {INNEN_RICHTWERTE}.</p>
@@ -107,10 +128,11 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
 
 /** Im Ergebnis: was innen gemacht wird, je Bereich mit seinen Kosten – und was fehlt. */
 export function InnenErgebnis({ e }: { e: () => Durchstich }) {
-  const teile = createMemo(() => e().bauteile.filter((b) => istInnen(b.element)));
-  return <Show when={teile().length}><section class="gw-kasten"><h4>Innen <span class="still-text klein-text">Mittelwerte netto, mit Rückbau</span></h4>
+  const teile = createMemo(() => e().bauteile.filter((b) => istInnen(b.element) || (b.ort && b.teile.length))), einzeln = () => teile().some((b) => b.ort);
+  const was = (b: Bauteilbild) => (b.neu ? [...new Set(b.neu.stuecke.map((s) => s.name))].join(' · ') : (b.ziel ?? []).filter((l) => l.schicht && l.teile.length).map((l) => l.text).join(' · '));
+  return <Show when={teile().length}><section class="gw-kasten"><h4>{einzeln() ? 'Was im Einzelnen neu wird' : 'Innen'} <span class="still-text klein-text">Mittelwerte netto, mit Rückbau</span></h4>
     <table class="tabelle nr-tabelle as-haus"><colgroup><col style={{ width: '24%' }} /><col /><col style={{ width: '16%' }} /></colgroup><thead><tr><th scope="col"><span>Teil</span></th><th scope="col"><span>Was gemacht wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
-      <tbody><For each={teile()}>{(b) => <tr><td>{b.name}</td><td>{[...new Set(b.neu!.stuecke.map((s) => s.name))].join(' · ')}</td><td class="zahl">{euro0(gerundet(kostenVon(b)))}</td></tr>}</For></tbody>
+      <tbody><For each={teile()}>{(b) => <tr><td>{b.name}{b.ort && !b.name.endsWith(b.ort.name) ? ` · ${b.ort.name}` : ''}</td><td>{was(b)}</td><td class="zahl">{euro0(gerundet(kostenVon(b)))}</td></tr>}</For></tbody>
       <tfoot><tr><td colSpan={2}>Zusammen</td><td class="zahl"><b>{euro0(gerundet(teile().reduce((s, b) => s + kostenVon(b), 0)))}</b></td></tr></tfoot></table>
     <p class="still-text klein-text">Nicht enthalten: Küche und Fliesenspiegel, neue oder versetzte Innenwände, Steigleitungen für Wasser, Abwasser und Strom, Innentreppen, Schutz und Reinigung im bewohnten Haus. Einzelnes kommt über den Raum dazu (Nach Raum → Hinzufügen).</p></section></Show>;
 }

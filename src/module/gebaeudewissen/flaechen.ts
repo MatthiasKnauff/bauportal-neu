@@ -9,6 +9,11 @@ export const QUELLE_FLAECHEN = 'IWU, Kurzverfahren Energieprofil 2005 (Flächens
 export const NACHBARN = 'nachbarn', FASSADE = 'fassade_je_geschoss_m2', FENSTERFLAECHE = 'fensterflaeche_m2', BODENFLAECHE = 'bodenflaeche_m2', DACHSCHRAEGE = 'dachschraege_m2';
 /** Eigenschaft einer Wand: welchen Teil der Fassade eines Vollgeschosses ihr Geschoss hat (Dachgeschoss: 0,75). */
 export const GESCHOSSANTEIL = 'geschossanteil';
+/** Eigenschaft der Fenster einer Wohnung: welchen Teil der Fensterfläche ihres Geschosses sie hat – so viel, wie sie von dessen Wohnfläche hat (Tabelle 14: Die
+ *  Fensterfläche wächst mit der Wohnfläche, 0,20 m² je m²). */
+export const WOHNUNGSANTEIL = 'wohnungsanteil';
+/** Die Wohnfläche eines Geschosses aus seiner Grundfläche (Tabelle 14). */
+export const wohnflaecheVon = (grundflaeche: number): number => grundflaeche / BODEN;
 export const NACHBARSCHAFT = ['frei', 'eins', 'zwei'] as const;
 export type Nachbarschaft = (typeof NACHBARSCHAFT)[number];
 

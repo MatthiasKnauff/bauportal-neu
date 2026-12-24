@@ -4035,7 +4035,7 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .as-zusammen, .as-haken { display: flex; align-items: center; gap: calc(6 * var(--px)); }
 .as-wechsel { align-self: center; }
 .as-kopf > .abfolge { flex: 1 1 calc(560 * var(--px)); max-width: calc(760 * var(--px)); }
-.as-knoepfe { justify-content: flex-start; margin-bottom: calc(8 * var(--px)); } .as-haus td { white-space: normal; vertical-align: top; }
+.as-knoepfe { justify-content: flex-start; margin-bottom: calc(8 * var(--px)); } .as-haus td { white-space: normal; vertical-align: top; } .as-innentafel td { vertical-align: middle; }
 .as-weiter { justify-content: flex-end; margin: calc(12 * var(--px)) 0; }
 .as-offen { color: var(--text-still); }
 .as-zwei { display: grid; grid-template-columns: minmax(0, 1fr) calc(270 * var(--px)); gap: 0 calc(14 * var(--px)); align-items: start; } .as-stand { position: sticky; top: 0; }

@@ -34,11 +34,16 @@ export function Massnahmen(p: Mitte) {
   const massnahmen = createMemo(() => inFolge(p.zeilen()));
   const nach = (m: Zeile) => (String(m.werte.nach ?? '') || 'ziel') as Zustand;
   // je Zielzustand einmal rechnen, dann nach Bereich aufteilen – eine Änderung gehört zur ersten Maßnahme, in deren Bereich sie liegt
+  // … fällt etwas in mehreren Räumen an (Fenster und Türen einer Wohnung), gehört es zu der Maßnahme, in deren Bereich alle liegen
+  type Wo = Parameters<typeof imBereich>[1];
+  const gehoert = (m: Zeile, ort: Wo, raeume: string[]) => (raeume.length ? raeume.every((id) => imBereich(m, { ...ort, raumId: id, geschossId: String(sicht.raum?.[id]?.werte.geschoss ?? '') })) : imBereich(m, ort));
+  // die Räume eines Bauteils stehen an der Leistung, die es herstellt oder zurückbaut
+  const raeumeJe = createMemo(() => new Map(lebendeMit('leistung', 'version', p.fest().version).flatMap((l) => (l.werte.bauteil && l.werte.raeume ? [[String(l.werte.bauteil), leistungsRaeume(l)] as const] : []))));
   const teilung = createMemo(() => {
     const je = new Map<string, Posten[]>(), frei: Posten[] = [], bauteile = lebendeMit('bauteil', 'version', p.fest().version);
     const zustaende = new Set<Zustand>(massnahmen().map(nach)); if (!zustaende.size) zustaende.add('ziel');
     for (const z of zustaende) for (const x of aenderungen(bauteile, p.fest().version, z)) {
-      const m = massnahmen().find((k) => nach(k) === z && imBereich(k, { ...x, teil: x.raum ? '' : teilVon(x.zeile.werte) }));
+      const m = massnahmen().find((k) => nach(k) === z && gehoert(k, { ...x, teil: x.raum ? '' : teilVon(x.zeile.werte) }, x.raum ? [] : raeumeJe().get(x.id) ?? []));
       if (m) (je.get(m.id) ?? je.set(m.id, []).get(m.id)!).push(x); else frei.push(x);
     }
     return { je, frei };
@@ -67,8 +72,7 @@ export function Massnahmen(p: Mitte) {
   const ohneMassnahme = createMemo(() => { const je = new Map<string, Zeile[]>(), frei: Zeile[] = [];
     for (const l of lebendeMit('leistung', 'version', p.fest().version).filter((x) => !x.werte.massnahme)) { const b = sicht.bauteil?.[String(l.werte.bauteil ?? '')];
       const ort = { raumId: String(l.werte.raum ?? b?.werte.raum ?? ''), geschossId: String(b?.werte.geschoss ?? ''), teil: String(l.werte.teil ?? '') || (b ? teilVon(b.werte) : '') };
-      // fällt sie in mehreren Räumen an, gehört sie zu der Maßnahme, in deren Bereich alle liegen
-      const raeume = leistungsRaeume(l), m = massnahmen().find((k) => (raeume.length ? raeume.every((id) => imBereich(k, { ...ort, raumId: id, geschossId: String(sicht.raum?.[id]?.werte.geschoss ?? '') })) : imBereich(k, ort)));
+      const m = massnahmen().find((k) => gehoert(k, ort, leistungsRaeume(l)));
       if (m) (je.get(m.id) ?? je.set(m.id, []).get(m.id)!).push(l); else frei.push(l); }
     return { je, frei }; });
   const freieLeistungen = createMemo(() => [...ohneMassnahme().frei].sort((a, b) => String(a.werte.name ?? '').localeCompare(String(b.werte.name ?? ''), 'de', { numeric: true })));

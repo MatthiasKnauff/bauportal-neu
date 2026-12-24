@@ -6,7 +6,8 @@ import { optionText, standardWahl, type Teil as Position, type VorlageDaten } fr
 import { wandUrsprung, type Wandlage } from './bestand';
 import type { Regel } from './netz';
 import { rueckbauAus, type Rueckbau } from './vergleich';
-import type { Element, Katalog, Teilelement } from './wand';
+import { WOHNUNGSANTEIL } from './flaechen';
+import { FLAECHE, beiOrt, type Katalog, type Teilelement } from './wand';
 
 /** Ein neues Fenster der Vorlage, zwischen denen gewählt wird: ihr Kürzel, der Text und der U-Wert, den der Text nennt („Uw 0,95“). Eine
  *  Option ohne U-Wert im Text (Kastenfenster fürs Denkmal) lässt sich nicht rechnen und fehlt. */
@@ -36,12 +37,18 @@ export function fenstertausch(k: Katalog, bestand: Wandlage, wahl: string, wdvs:
   return { neu: [...neu, ...(fest.length ? [{ id: 'fenster:Einbau', name: 'Einbau', text: 'Anschluss abdichten, schützen', teile: jeM2(fest), schicht: false }] : [])], ausbau: { ...ausbau, teile: jeM2(ausbau.teile) }, stueck };
 }
 
-/** Die Regeln der Fenster: Die Fläche ist die Öffnungsfläche ihrer Wand (`an`); Verglasung und Rahmen gelten für das ganze Haus. */
-export function fensterRegeln(h: string, k: Katalog, fenster: Element[]): Regel<unknown>[] {
+/** Fenster, wie die Rechnung sie braucht: die Wand, in der sie sitzen, der Ort mit einem eigenen Ziel (sonst das des Hauses) und der ihrer Wand. `flaeche`: woraus
+ *  ihre Fläche folgt – belegt, als Anteil einer Wohnung oder (null) alle Öffnungen der Wand. */
+export interface Fensterlos { id: string; an: string; ort?: string; wandort?: string; flaeche: typeof FLAECHE | typeof WOHNUNGSANTEIL | null }
+/** Der Tausch hängt am Ziel der Fenster und an dem ihrer Wand – ohne eigene Ziele gibt es einen für das Haus. */
+export const tauschName = (f: Pick<Fensterlos, 'ort' | 'wandort'>): string => (f.ort || f.wandort ? `fenster_tausch@${f.ort ?? ''}${f.wandort ? `|${f.wandort}` : ''}` : 'fenster_tausch');
+/** Die Regeln der Fenster: Verglasung und Rahmen gelten für das ganze Haus, das Ziel auch – außer in Geschossen und Wohnungen, für die etwas Eigenes gesagt ist. */
+export function fensterRegeln(h: string, k: Katalog, fenster: Fensterlos[]): Regel<unknown>[] {
   const hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x), wahlen = fensterWahlen(k.vorlagen.fenstertausch);
-  const flaechen = fenster.map((f) => `${f.id}.flaeche`);
+  const flaechen = fenster.map((f) => `${f.id}.flaeche`), orte = [...new Set(fenster.map((f) => f.ort))], alleOrte = orte.includes(undefined) ? orte : [undefined, ...orte], lose = [...new Map(fenster.map((f) => [tauschName(f), f])).values()];
   return [
-    ...fenster.map((f): Regel<unknown> => ({ ziel: `${f.id}.flaeche`, aus: [`${f.an}.oeffnungen_m2`], rechne: (v) => z(v[`${f.an}.oeffnungen_m2`]), text: 'Öffnungen der Wand' })),
+    ...fenster.map((f): Regel<unknown> => { const ziel = `${f.id}.flaeche`, wand = `${f.an}.oeffnungen_m2`, eigen = `${f.id}.${f.flaeche}`;
+      return f.flaeche === FLAECHE ? { ziel, aus: [eigen], rechne: (v) => z(v[eigen]), text: 'Fensterfläche aus dem Plan' } : f.flaeche ? { ziel, aus: [wand, eigen], rechne: (v) => z(v[wand]) * z(v[eigen]), text: 'Öffnungen des Geschosses × Anteil der Wohnung' } : { ziel, aus: [wand], rechne: (v) => z(v[wand]), text: 'Öffnungen der Wand' }; }),
     { ziel: hn('fenster_m2'), aus: flaechen, rechne: (v) => flaechen.reduce((s, n) => s + z(v[n]), 0), text: 'Fensterfläche aller Geschosse' },
     { ziel: hn('fenster_lagen'), aus: [hn('verglasung'), hn('rahmen')], rechne: (v) => {
       const r = wandUrsprung(k.bestand.fenster?.[String(v[hn('verglasung')])], (e) => v[hn(e)] as string);
@@ -49,14 +56,18 @@ export function fensterRegeln(h: string, k: Katalog, fenster: Element[]): Regel<
       return r.map((l) => ({ ...l, material: String(v[hn('rahmen')]).toLowerCase() }));
     }, text: 'das Fenster im Bestand: Verglasung und Rahmen aus dem Katalog der Bestandsaufbauten' },
     { ziel: hn('fenster_u_bestand'), aus: [hn('fenster_lagen')], rechne: (v) => (v[hn('fenster_lagen')] as Wandlage[])[0]?.uAmtlich ?? null, text: 'amtlicher Pauschalwert des Fensters (Bekanntmachung zur Datenaufnahme im Wohngebäudebestand, Tabelle 3)' },
-    { ziel: hn('fenster_u_ziel'), aus: [hn('fenster_u_bestand'), hn('ziel_fenster')], rechne: (v) => (v[hn('ziel_fenster')] === 'keine' ? z(v[hn('fenster_u_bestand')]) : wahlen.find((w) => w.wert === v[hn('ziel_fenster')])?.u ?? null), text: 'U-Wert des neuen Fensters, wie die Vorlage ihn nennt' },
-    { ziel: hn('fenster_tausch'), aus: [hn('fenster_lagen'), hn('ziel_fenster'), hn('ziel_daemmung_cm')], rechne: (v): Fenstertausch | 'bleibt' | null =>
-      (v[hn('ziel_fenster')] === 'keine' ? 'bleibt' : fenstertausch(k, (v[hn('fenster_lagen')] as Wandlage[])[0]!, String(v[hn('ziel_fenster')]), z(v[hn('ziel_daemmung_cm')]) > 0)), text: 'je m² Fenster: Einbau, Leibung und Fensterbank aus der Vorlage „Fenstertausch Bestand“, Ausbau nach dem Rahmen' },
-    { ziel: hn('fenster_teile'), aus: [...flaechen, hn('fenster_tausch')], rechne: (v): Teilelement[] | null => {
-      const t = v[hn('fenster_tausch')] as Fenstertausch | 'bleibt'; if (t === 'bleibt') return [];
-      const je: { code: string; faktor: number }[] = [...t.ausbau.teile, ...t.neu.flatMap((l) => l.teile)].map(([code, faktor]) => ({ code, faktor }));
-      const preise = je.map((x) => k.preis(x.code)); if (preise.some((p) => !p)) return null;
-      return fenster.flatMap((f) => je.map((x, i): Teilelement => ({ element: f.id, art: 'fenster', menge: z(v[`${f.id}.flaeche`]) * x.faktor, einheit: preise[i]!.einheit, preis: preise[i]! })));
+    ...alleOrte.map((o): Regel<unknown> => { const was = hn(beiOrt('ziel_fenster', o)); return { ziel: hn(beiOrt('fenster_u_ziel', o)), aus: [hn('fenster_u_bestand'), was], rechne: (v) => (v[was] === 'keine' ? z(v[hn('fenster_u_bestand')]) : wahlen.find((w) => w.wert === v[was])?.u ?? null), text: 'U-Wert des neuen Fensters, wie die Vorlage ihn nennt' }; }),
+    ...lose.map((f): Regel<unknown> => { const was = hn(beiOrt('ziel_fenster', f.ort)), wand = hn(beiOrt('ziel_daemmung_cm', f.wandort)); return { ziel: hn(tauschName(f)), aus: [hn('fenster_lagen'), was, wand], rechne: (v): Fenstertausch | 'bleibt' | null =>
+      (v[was] === 'keine' ? 'bleibt' : fenstertausch(k, (v[hn('fenster_lagen')] as Wandlage[])[0]!, String(v[was]), z(v[wand]) > 0)), text: 'je m² Fenster: Einbau, Leibung und Fensterbank aus der Vorlage „Fenstertausch Bestand“, Ausbau nach dem Rahmen' }; }),
+    ...(orte.some((o) => o) ? [{ ziel: hn('fenster_u_ziel_alle'), aus: [...flaechen, ...orte.map((o) => hn(beiOrt('fenster_u_ziel', o)))], rechne: (v: Record<string, unknown>) => { const ganz = flaechen.reduce((s, n) => s + z(v[n]), 0); return ganz > 0 ? fenster.reduce((s, f) => s + z(v[`${f.id}.flaeche`]) * z(v[hn(beiOrt('fenster_u_ziel', f.ort))]), 0) / ganz : null; }, text: 'U-Werte danach, nach Fläche gemittelt' } satisfies Regel<unknown>] : []),
+    { ziel: hn('fenster_teile'), aus: [...flaechen, ...lose.map((f) => hn(tauschName(f)))], rechne: (v): Teilelement[] | null => {
+      const aus: Teilelement[] = [];
+      for (const f of fenster) {
+        const t = v[hn(tauschName(f))] as Fenstertausch | 'bleibt'; if (t === 'bleibt') continue;
+        const je: { code: string; faktor: number }[] = [...t.ausbau.teile, ...t.neu.flatMap((l) => l.teile)].map(([code, faktor]) => ({ code, faktor }));
+        for (const x of je) { const preis = k.preis(x.code); if (!preis) return null; aus.push({ element: f.id, art: 'fenster', menge: z(v[`${f.id}.flaeche`]) * x.faktor, einheit: preis.einheit, preis }); }
+      }
+      return aus;
     }, text: 'Positionen je m² mal Fensterfläche' },
   ];
 }
