@@ -1,5 +1,6 @@
 // Gebäudemodell: mehrere Bauteile wählen und gemeinsam ändern (ein Feld für alle) – nach ifc.mjs
 import { chromium } from 'playwright';
+import { belegBeantworten } from './_beleg.mjs';
 const br = await chromium.launch(); const fehler = [];
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -7,6 +8,7 @@ await a.goto('http://localhost:8000'); await a.getByLabel('Anmeldename').fill('m
 await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kopf .marke').click(); await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.getByRole('tab', { name: 'Vorentwurf' }).click().catch(() => {});
+await belegBeantworten(a);   // die erste Eingabe von Hand fragt nach dem Beleg (23.12.2026)
 const Z = a.locator('.platz-mitte tbody tr:not([aria-hidden])'); await Z.first().waitFor();
 console.log('     Bauteile:', await Z.count());
 await Z.nth(0).getByRole('checkbox').check(); await Z.nth(1).getByRole('checkbox').check();

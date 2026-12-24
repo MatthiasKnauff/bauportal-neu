@@ -1,6 +1,7 @@
 // „Maße vom Land holen“ in „Wissen“ (24.12.2026): Umriss, Fassade und Dach aus dem 3D-Gebäudemodell des Landes – ansehen, übernehmen, entfernen; der
 // Server rechnet die geführten Bauteile mit diesen Flächen. Attrappe der Dienste von NRW (8096). Läuft nach f2.mjs, positionen.mjs, gebaeudewissen.mjs.
 import { chromium } from 'playwright';
+import { assistentAlles } from './_assistent.mjs';
 import http from 'node:http';
 const B = 'http://localhost:8000'; let mitHaus = true;
 // ein Haus 12 × 8 m mit Satteldach (Traufe 6 m, First 10 m) auf dem Punkt der Anschrift, rechts daran ein gleich hohes Nachbarhaus
@@ -28,7 +29,7 @@ await bef('beleg', bid, { projekt: pid, quelle: 'Auskunft', methode: 'angabe', s
 const g = { werte: z }; await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Landprojekt/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1200);
-await a.getByText('Wissen (Versuch)').click(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
+await assistentAlles(a); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
 const text = async () => (await a.locator('.gw').innerText()).replace(/\s+/g, ' '), zeile = a.locator('.gw .fb-zeile').filter({ hasText: 'Maße des Hauses' });
 const da = (l) => l.filter((x) => !x.geloescht && x.werte.version === g.werte.version), menge = async (k) => Number(da((await S()).bauteil).find((x) => x.werte.kennung === k)?.werte.menge);
 ok(/geschätzt aus Wohnfläche und Geschossen/.test(await zeile.innerText()), 'ohne Maße: geschätzt aus der Wohnfläche');

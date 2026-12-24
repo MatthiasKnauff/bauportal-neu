@@ -100,6 +100,7 @@ export interface Ansicht {
   id: string;
   titel: string;
   objekt?: string;            // Liste dieses Objekts; ohne Angabe bringt die Oberfläche eine eigene Ansicht mit
+  ohneEintraege?: true;       // zeigt keine einzelnen Einträge – ein Sprung zu einem Eintrag geht in die nächste Ansicht mit diesem Objekt (z. B. der Assistent)
   baum?: string[];            // Felder, nach denen der Baum links gliedert
   baumZiehen?: boolean;       // Einträge per Drag & Drop auf einen Ast ziehen setzt dessen Werte (z. B. Wiki: in ein anderes Kapitel)
   brauchtProjekt?: boolean;   // zeigt nur die Einträge des oben gewählten Projekts

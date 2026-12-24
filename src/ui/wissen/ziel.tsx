@@ -1,0 +1,47 @@
+// Gebäudewissen: was am Ende anders sein soll – der geplante Zustand. Was zu tun ist, folgt aus dem Unterschied zum Bestand.
+import { For, Show } from 'solid-js';
+import { fensterWahlen } from '../../module/gebaeudewissen/fenster';
+import { kellerWahlen } from '../../module/gebaeudewissen/unten';
+import { anlagenWahlen } from '../../module/gebaeudewissen/technik';
+import { OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
+import { Wahl } from '../fensterbau';
+import { WERT } from '../../module/gebaeudewissen/namen';
+import type { WissenRechnung } from './rechnung';
+
+const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+export function Ziel({ w }: { w: WissenRechnung }) {
+  const { eigene, ziel, setze, preise, staerken, katalog, elemente, mitFenster, dachOben, dachform, daecher, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage } = w;
+  return <>
+        <section class="gw-kasten"><h4>Maßnahme</h4>
+          <Wahl titel="Neue Dämmung (EPS 032)" werte={staerken().map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={(w) => setze('daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Dämmung wählen' })} />
+          <Show when={mitFenster()}>
+            <Wahl titel="Fenster tauschen" werte={[['', 'nein'], ...fensterWahlen(preise()?.vorlagen?.fenstertausch).map((o): [string, string] => [o.wert, o.text])]} wert={String(eigene('fenster', 'ziel')?.werte.wort ?? '')}
+              onWert={(w) => setze('fenster', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Fenster wählen' })} />
+          </Show>
+          <Show when={dachOben() === 'kalt' && ['sattel', 'walm', 'pult'].includes(dachform()) && schraegen().length}>
+            <Wahl titel="Dachgeschoss ausbauen" werte={[['', 'nein'], ['ausgebaut', 'ja']]} wert={String(eigene('dach_oben', 'ziel')?.werte.wort ?? '')}
+              onWert={(w) => setze('dach_oben', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dachausbau wählen' })} />
+          </Show>
+          <Show when={daecher().length && katalog()?.dach}>
+            <Wahl titel={ausbau() ? 'Dämmung der Dachschräge (Mineralwolle 035)' : 'Dach dämmen'} werte={[['', ausbau() ? 'noch offen' : 'nein'], ...schraegen().map((w): [string, string] => [w.wert, `${ausbau() ? '' : 'von innen, '}${zahl(w.cm)} cm zwischen den Sparren`]),
+              ...(!ausbau() || dachWahl() === 'aussen' ? [['aussen', 'von außen, auf den Sparren (14 cm), neue Deckung'] as [string, string]] : [])]} wert={dachWahl() === 'innen' ? schraegen()[0]?.wert ?? '' : dachWahl()}
+              onWert={(w) => setze('dach_verfahren', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })} />
+          </Show>
+          <Show when={elemente().some((e) => e.art === 'decke_oben') && (!ausbau() || Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0) > 0)}>
+            <Wahl titel="Oberste Geschossdecke dämmen (Dämmstärke insgesamt)" werte={[['0', 'keine'], ...OGD_STAERKEN.map((cm): [string, string] => [String(cm), `${cm} cm`])]} wert={String(Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0))}
+              onWert={(w) => setze('ogd_daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dämmung der obersten Decke wählen' })} />
+          </Show>
+          <Show when={keller() && kellerWahlen(preise()?.vorlagen?.kellerdecke).length}>
+            <Wahl titel="Kellerdecke dämmen" werte={[['', 'nein'], ...kellerWahlen(preise()?.vorlagen?.kellerdecke).map((w): [string, string] => [w.wert, `von unten, ${w.text}`])]} wert={String(eigene('kellerdecke_daemmung', 'ziel')?.werte.wort ?? '')}
+              onWert={(w) => setze('kellerdecke_daemmung', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dämmung der Kellerdecke wählen' })} />
+          </Show>
+          <For each={anlagen()}>{({ art, a, vorlagen }) => <>
+            <Wahl titel={a.neu} werte={[['', 'nein'], ...Object.keys(a.vorlagen).filter((w) => vorlagen[w]).map((w): [string, string] => [w, WERT[w]!])]} wert={neueAnlage(art)}
+              onWert={(w) => setze(art, w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: `${a.neu} wählen`, hinfaellig: `${art}_leistung` })} />
+            <Show when={vorlagen[neueAnlage(art)]}>{(vorlage) =>
+              <Wahl titel={a.frage} werte={[['', 'noch offen'], ...anlagenWahlen(vorlage(), art, neueAnlage(art)).map((w): [string, string] => [w.wert, w.text])]} wert={String(eigene(`${art}_leistung`, 'ziel')?.werte.wort ?? '')}
+                onWert={(w) => setze(`${art}_leistung`, w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: `${a.frage} wählen` })} />}</Show>
+          </>}</For>
+        </section>
+  </>;
+}

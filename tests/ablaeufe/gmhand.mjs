@@ -12,11 +12,12 @@ await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.random
 await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Handprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1200);
-if (!(await a.getByRole('button', { name: 'Gebäude anlegen …' }).count())) {   // erst die Version
+if (!(await a.locator('.gw').count())) {   // erst die Version, dann steht der Assistent vorn
   await a.getByRole('button', { name: /anlegen …$/ }).first().click(); const dv = a.getByRole('dialog'); await dv.getByLabel('Name der Version').fill('Start'); await dv.getByRole('button', { name: 'Anlegen' }).click(); await a.waitForTimeout(1000); }
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
+await a.getByRole('tab', { name: 'Gebäude', exact: true }).click(); await a.waitForTimeout(400);   // vorn steht der Assistent (24.12.2026)
 ok(await a.getByRole('button', { name: 'Plan einlesen (IFC) …' }).count() > 0 && await a.getByRole('button', { name: 'Gebäude anlegen …' }).count() === 1, 'ohne Gebäude: „Plan einlesen“ und „Gebäude anlegen“');
-ok(!(await a.getByRole('button', { name: /Assistent/ }).count()), 'kein Assistent mehr im Gebäudemodell');
+ok(await a.getByRole('button', { name: 'Mit dem Assistenten beginnen' }).count() === 1, 'dazu der Weg in den Assistenten');
 
 // Gebäude anlegen: nur die Angaben, aus denen Größe und Form folgen – der Rest steht danach in der Karte
 await a.getByRole('button', { name: 'Gebäude anlegen …' }).click();

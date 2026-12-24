@@ -7,6 +7,7 @@
 // Reine Rechnung ohne Datenbank und ohne KI.
 import { uWert, type Schicht, type Stoff } from '../waermeschutz/physik';
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
+import { nachAbhaengigkeit } from './fragen';
 import { befundAn, type Befunde, type Befundteil, type Verdachtsregel } from './schadstoffe';
 import { rueckbauJeLage, vergleicheLagen, type Bauteilvergleich } from './vergleich';
 import { geltung, NUR_WENN, schwaechster, type Aussage, type Stufe, type Wert } from './aussagen';
@@ -295,7 +296,11 @@ function massnahme(teile: Teilelement[], k: Katalog): Schritt[] {
 
 /** Ein Weg einer Entscheidung: das ganze Haus mit dieser Möglichkeit. `luecken`/`ohnePreis`: was sich auf diesem Weg nicht rechnen ließ. */
 /** Die Verteilungen hinter den Spannen – zum Zusammenlegen mehrerer Fälle (faelle.ts). Leer, wo es den Bereich nicht gibt oder sich nichts rechnen lässt. */
-export interface Rohwerte { mittel: () => Verteilung; markt: () => Verteilung; von: () => Verteilung; bis: () => Verteilung; tage: () => Verteilung; u: (art: 'wand' | 'decke' | 'dach' | 'fenster' | 'unten', danach: boolean) => Verteilung }
+/** Wofür das Ergebnis gebraucht wird – daran misst sich, welche Rückfrage am meisten bringt: Kosten, Wärmeverlust der ganzen Hülle, Dauer. */
+export type Zweck = 'kosten' | 'waerme' | 'tage';
+/** Der Wärmeverlust eines Teils der Hülle heute in W/K (U-Wert mal Fläche) – was keine Grenze der beheizten Räume ist, hat keinen. */
+const verlust = (t: Teil): number => (t.uBestand ?? 0) * t.flaeche;
+export interface Rohwerte { verlust: () => Verteilung; mittel: () => Verteilung; markt: () => Verteilung; von: () => Verteilung; bis: () => Verteilung; tage: () => Verteilung; u: (art: 'wand' | 'decke' | 'dach' | 'fenster' | 'unten', danach: boolean) => Verteilung }
 export interface Weg { wert: Wert; roh: Rohwerte; kosten: Band | null; kostenMarkt: Band | null; tage: Band | null; uZiel: Band | null; uDeckeZiel: Band | null; uDachZiel: Band | null; luecken: string[]; ohnePreis: string[] }
 export interface Durchstich {
   roh: Rohwerte;
@@ -312,6 +317,8 @@ export interface Durchstich {
   lv: { amBauteil: { code: string; kurz: string; einheit: string; menge: number }[]; ohneBauteil: string[]; verbindlich: boolean; schranke: string[] };
   /** Offene Eigenschaften nach Wirkung: `anteil` der Varianz des Ergebnisses, der im Mittel wegfällt, wenn die Eigenschaft bekannt wäre; `folgen`: das mittlere Ergebnis je Antwort */
   rueckfragen: (Rueckfrage & { folgen: { wert: Wert; mittel: number }[]; moeglich: Moeglich[]; quelle: string })[];   // `moeglich`: die Antworten mit ihrer Häufigkeit über alle plausiblen Gebäude
+  /** … und dasselbe für einen anderen Zweck – gerechnet, wenn es jemand liest. */
+  fragen: (zweck: Zweck) => Durchstich['rueckfragen'];
   /** Amtlicher Pauschalwert der Außenwand des wahrscheinlichsten Gebäudes in seiner Bauzeit – zum Vergleich mit dem gerechneten U-Wert. */
   uAmtlich: number | null;
   /** Die Wege einer Entscheidung (Ziel-Wert) nebeneinander: je Möglichkeit Kosten, Dauer und U-Werte danach – gerechnet wird nur der Bereich, an dem sie hängt. */
@@ -354,7 +361,7 @@ export const merker = (): Merker => ({ bereiche: new Map(), gerechnet: { wand: 0
 const GEMERKT: Record<Bereichsart, number> = { wand: 4, decke: 4, dach: 9, fenster: 4, unten: 4, ...jeAnlage(() => 4) };
 
 /** Alles zusammen: Geltung je Eigenschaft bestimmen, offene Eigenschaften sammeln, die plausiblen Gebäude durchrechnen. */
-export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog, wahl: Record<string, Wert> = {}, zweck: 'kosten' | 'u' = 'kosten', grenze = 64, merk?: Merker): Durchstich {
+export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog, wahl: Record<string, Wert> = {}, zweck: Zweck = 'kosten', grenze = 64, merk?: Merker): Durchstich {
   // ein anderer Katalog bringt eigene Preise mit – ein neuer Befund nicht: Er steht im Schlüssel der Bereiche, die er betrifft
   if (merk && merk.katalog?.preis !== k.preis) { merk.katalog = k; merk.bereiche.clear(); }
   // was an Positionen gebraucht wird und in den Baudaten fehlt, wird mitgeschrieben – dann lässt sich sagen, woran die Rechnung hängt.
@@ -551,7 +558,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     // Kosten mit der gemessenen Streuung der Angebote: die Summe mal jede Stützstelle der Preisverteilung
     const kostenMittel = spaet(() => (rechenbar ? summe((t) => t.kosten.mittel) : []));
     const markt = () => kostenMittel().flatMap((p) => GEWERK.map(([faktor, anteil]) => ({ x: p.x * faktor, g: p.g * anteil }))), summen = (f: (t: Teil) => number) => spaet(() => (rechenbar ? summe(f) : []));
-    const roh: Rohwerte = { mittel: kostenMittel, markt, von: summen((t) => t.kosten.von), bis: summen((t) => t.kosten.bis), tage: summen((t) => t.tage), u: (art, danach) => uWerte(gs.find((x) => x.bereich.art === art), (t) => (danach ? t.uZiel : t.uBestand)) };
+    const roh: Rohwerte = { mittel: kostenMittel, markt, von: summen((t) => t.kosten.von), bis: summen((t) => t.kosten.bis), tage: summen((t) => t.tage), verlust: summen(verlust), u: (art, danach) => uWerte(gs.find((x) => x.bereich.art === art), (t) => (danach ? t.uZiel : t.uBestand)) };
     return { rechenbar, anzahl, abgedeckt, roh,
       uBestand: spaet(() => uBand('wand', (t) => t.uBestand)), uZiel: spaet(() => uBand('wand', (t) => t.uZiel)), uDeckeBestand: spaet(() => uBand('decke', (t) => t.uBestand)), uDeckeZiel: spaet(() => uBand('decke', (t) => t.uZiel)),
       uDachBestand: spaet(() => uBand('dach', (t) => t.uBestand)), uDachZiel: spaet(() => uBand('dach', (t) => t.uZiel)),
@@ -585,11 +592,10 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   // Rückfragen nach Wirkung: Welchen Anteil der Streuung erklärt eine Eigenschaft? Gemessen an der Varianz – sie sinkt im Mittel nie, wenn
   // man mehr weiß (anders als die Breite der Spanne), und die Varianzen unabhängiger Bereiche addieren sich einfach.
   // Gerechnet wird erst, wenn jemand die Rückfragen liest – ein Aufruf, der nur Kosten und U-Werte vergleicht, braucht sie nicht.
-  const fragenRechnen = (): Durchstich['rueckfragen'] => {
+  const fragenRechnen = (zweck: Zweck): Durchstich['rueckfragen'] => {
     if (!rechenbar) return [];
-    const mass = (t: Teil) => (zweck === 'kosten' ? t.kosten.mittel : t.uBestand ?? 0);
-    const zaehlt = (g: Gruppe) => zweck === 'kosten' || g.bereich.art === 'wand';   // der U-Wert, nach dem gefragt wird, ist der der Wand
-    const mitGewicht = gruppen.filter(zaehlt), varG = (g: Gruppe) => varianz(verteilung(g, mass));
+    const mass = (t: Teil) => (zweck === 'kosten' ? t.kosten.mittel : zweck === 'tage' ? t.tage : verlust(t));
+    const mitGewicht = gruppen, varG = (g: Gruppe) => varianz(verteilung(g, mass));
     const jetztVar = mitGewicht.reduce((s, g) => s + varG(g), 0), mitte = mitGewicht.reduce((s, g) => s + mittelwert(verteilung(g, mass)), 0);
     /** Varianz des Ganzen im Mittel, wenn bekannt wäre, welchen Wert diese Eigenschaften ihrer Gruppe haben: die Zustände nach diesen Werten aufgeteilt. */
     const varNach = (g: Gruppe, namen: string[]) => {
@@ -607,7 +613,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
       // – hängt sie an keiner anderen, sind es ihre eigenen Häufigkeiten: Auch eine Antwort, zu der sich gerade nichts rechnen lässt (der Rückbau fehlt im Baukasten), bleibt möglich
       const gesamt = [...haeufig.values()].reduce((s, x) => s + x, 0), moeglich = (o.nach ? [...haeufig].map(([wert, gewicht]) => ({ wert, gewicht: gewicht / (gesamt || 1) })) : [...o.moeglich]).sort((x, y) => y.gewicht - x.gewicht);
       const kopf = { name: o.name, moeglich, quelle: quellen[o.name] ?? '' };
-      if (!g || !zaehlt(g)) return { ...kopf, streuungJetzt: wurzel(jetztVar), streuungDanach: wurzel(jetztVar), gewinn: 0, anteil: 0, folgen: [] };
+      if (!g) return { ...kopf, streuungJetzt: wurzel(jetztVar), streuungDanach: wurzel(jetztVar), gewinn: 0, anteil: 0, folgen: [] };
       // hängen ihre Möglichkeiten an anderen offenen Eigenschaften (Dämmstärke nur, wenn gedämmt; der Stein je nach Bauart), verrät ihr Wert
       // diese zum Teil mit – gezählt wird nur, was sie darüber hinaus bringt
       const bezuege = (o.nach?.von ?? []).filter((n) => g.eigen.some((x) => x.name === n));
@@ -617,17 +623,9 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
       const folgen = moeglich.flatMap((m) => { const v = verteilung(g, mass, (x) => x.werte[o.name] === m.wert); return v.length ? [{ wert: m.wert, mittel: rest + mittelwert(v) }] : []; });
       return { ...kopf, streuungJetzt: wurzel(vorher), streuungDanach: wurzel(danach), gewinn: wurzel(vorher) - wurzel(danach), anteil: jetztVar > 0 ? Math.max(0, vorher - danach) / jetztVar : 0, folgen };
     }).sort((x, y) => y.anteil - x.anteil);
-    // eine Eigenschaft steht nie vor der, an der ihre Möglichkeiten hängen: erst „schon gedämmt?“, dann die Dämmstärke; erst die Bauart, dann der Stein
-    for (let lauf = 0, bewegt = true; bewegt && lauf < gefragt.length; lauf++) {
-      bewegt = false;
-      for (const o of gefragt) for (const n of o.nach?.von ?? []) {
-        const i = fragen.findIndex((f) => f.name === o.name), j = fragen.findIndex((f) => f.name === n);
-        if (i >= 0 && j > i) { fragen.splice(j, 0, ...fragen.splice(i, 1)); bewegt = true; }
-      }
-    }
-    return fragen;
+    return nachAbhaengigkeit(fragen, gefragt);
   };
-  let fragen: Durchstich['rueckfragen'] | undefined;
+  const gefragtFuer = new Map<Zweck, Durchstich['rueckfragen']>(), fragen = (z: Zweck) => { let f = gefragtFuer.get(z); if (!f) gefragtFuer.set(z, f = fragenRechnen(z)); return f; };
   // das wahrscheinlichste Gebäude als Bauteile: je Wand eine Zeile mit den gemeinsamen Schichten der Hülle, dazu Decke und Dach
   const bauteilbilder = (): Bauteilbild[] => (!rechenbar ? [] : gruppen.flatMap((g): Bauteilbild[] => {
     const t = g.zustaende[0]!.t;
@@ -674,7 +672,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     aenderungen: gruppen.flatMap((g) => { const v = g.zustaende[0]?.t.vergleich; return rechenbar && v ? [{ bauteil: { fenster: 'Fenster', dach: 'Dach', wand: 'Außenwand', decke: 'Oberste Geschossdecke', unten: g.bereich.elemente[0]!.name, ...jeAnlage((a) => ANLAGEN[a].name) }[g.bereich.art], vergleich: v }] : []; }),
     ohnePreis: [...new Set([...allgemein.ohnePreis, ...gruppen.flatMap((g) => g.ohnePreis)])], luecken: [...new Set([...allgemein.luecken, ...gruppen.flatMap((g) => g.luecken)])], nichtRechenbar: gruppen.reduce((s, g) => s + Math.max(0, g.ohne), 0),
     lv: { amBauteil: [...positionen.values()], ohneBauteil: k.bedingungen, verbindlich: !schranke.length, schranke },
-    get rueckfragen() { return (fragen ??= fragenRechnen()); }, uAmtlich: (rechenbar ? gruppen.find((g) => g.bereich.art === 'wand')?.zustaende[0]?.t.uAmtlich : undefined) ?? null,
+    get rueckfragen() { return fragen(zweck); }, fragen, uAmtlich: (rechenbar ? gruppen.find((g) => g.bereich.art === 'wand')?.zustaende[0]?.t.uAmtlich : undefined) ?? null,
     get bauteile() { return (bilder ??= bauteilbilder()); },
     get bestand() { return { wand: bestandswissen('wand'), fenster: bestandswissen('fenster'), dach: bestandswissen('dach'), unten: bestandswissen('unten'), ...jeAnlage((a) => bestandswissen(a)) }; },
     wege, herkunft: (ziel) => netz.herkunft(ziel), folgen: (a) => netz.folgen(a),

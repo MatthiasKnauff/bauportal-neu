@@ -1,0 +1,65 @@
+// Gebäudemodell, Ansicht „Assistent“ (Entscheidungen von Matthias zum Entwurf „Neuer Assistent“, 22. und 24.12.2026; Konzept, Teil 2, Abschnitt 6: Gebäude
+// anlegen · Modell erzeugen · Unsicherheiten erkennen · gezielt rückfragen · Modell verbessern). Fünf Schritte, jeder lässt sich wieder öffnen. Er speichert
+// nur Aussagen mit Beleg und Entscheidungen; Bauteile legt allein der Generator am Server an. Die frühere Ansicht „Wissen (Versuch)“ ist darin aufgegangen:
+// „alles auf einer Seite“ zeigt sie zusammen.
+import { For, Match, Show, Switch, createSignal } from 'solid-js';
+import { euro0 } from '../kern/werttext';
+import type { Durchstich } from '../module/gebaeudewissen/wand';
+import { Abfolgeleiste } from './baukasten/abfolgeleiste';
+import type { Mitte } from './baukasten/anpassung';
+import { LandeshausFenster } from './landeshaus';
+import { holen, merken } from './unterbau/speicher';
+import { Angaben } from './wissen/angaben';
+import { Anlegen } from './wissen/anlegen';
+import { Ergebnis } from './wissen/ergebnis';
+import { Rueckfragen, gerundet } from './wissen/fragen';
+import { Haus } from './wissen/haus';
+import { wissenRechnung, type WissenRechnung } from './wissen/rechnung';
+import { Ziel } from './wissen/ziel';
+import { Zweck } from './wissen/zweck';
+
+const SCHRITTE = [{ id: 'anlegen', titel: 'Gebäude anlegen' }, { id: 'haus', titel: 'Das Haus' }, { id: 'ziel', titel: 'Zweck und Ziel' }, { id: 'fragen', titel: 'Rückfragen' }, { id: 'ergebnis', titel: 'Ergebnis' }];
+/** Der offene Schritt („alles“: alle zusammen auf einer Seite) – gemerkt je Gerät. */
+const [schritt, setSchritt] = createSignal(holen('bp_gm_assistent', 'haus'));
+const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+
+/** Neben den Rückfragen: was das Ergebnis gerade ist – jede Antwort macht die Spanne enger. */
+function Zwischenstand(p: { e: Durchstich }) {
+  const band = (b: { von: number; mitte: number; bis: number } | null, f: (n: number) => string) => (!b ? '–' : b.von === b.bis ? f(b.mitte) : `${f(b.von)} bis ${f(b.bis)}`);
+  return <section class="gw-kasten as-stand" aria-label="Ergebnis bisher"><h4>Ergebnis bisher</h4>
+    <Show when={p.e.kosten && p.e.kosten.mitte > 0} fallback={<p class="still-text klein-text">Noch keine Kosten – es ist nichts geplant (Schritt 3).</p>}>
+      <p class="gw-zeile"><span class="still-text klein-text">Kosten netto, Bestand offen</span><br /><b>{band(p.e.kosten, (n) => euro0(gerundet(n)))}</b></p>
+      <p class="gw-zeile"><span class="still-text klein-text">dazu Preis am Markt</span><br />{band(p.e.kostenMarkt, (n) => euro0(gerundet(n)))}</p>
+      <p class="gw-zeile"><span class="still-text klein-text">Dauer mit 3 Leuten</span><br />{band(p.e.tage, (n) => zahl(Math.ceil(n)))} Arbeitstage</p></Show>
+    <p class="gw-zeile"><span class="still-text klein-text">U-Wert Außenwand heute</span><br />{band(p.e.uBestand, (n) => zahl(n, 2))} W/m²K</p>
+    <Show when={p.e.uDachBestand}><p class="gw-zeile"><span class="still-text klein-text">U-Wert Dach heute</span><br />{band(p.e.uDachBestand, (n) => zahl(n, 2))} W/m²K</p></Show>
+    <p class="still-text klein-text">8 von 10 möglichen Fällen liegen in der Spanne.</p></section>;
+}
+
+export function GebaeudeAssistent(p: Mitte) {
+  const w: WissenRechnung = wissenRechnung(p), { gebaeude, gebaeudeDa, gebaeudeWaehlen, baujahr, d, landFenster, setLandFenster, landUebernehmen, geantwortet, warum } = w;
+  const projekt = () => String(p.fest().projekt ?? ''), version = () => String(p.fest().version ?? '');
+  // ohne Gebäude oder Baujahr beginnt es immer vorn
+  const steht = () => !!gebaeude() && !!baujahr(), hier = () => (steht() ? schritt() : 'anlegen'), alles = () => hier() === 'alles';
+  const gehe = (id: string) => { setSchritt(id); merken('bp_gm_assistent', id); };
+  const weiter = (zurueck: string | null, vor: string | null, text = 'Weiter') => <div class="reihe as-weiter"><Show when={zurueck} keyed>{(z) => <button type="button" class="knopf" onClick={() => gehe(z)}>Zurück</button>}</Show><Show when={vor} keyed>{(v) => <button type="button" class="knopf haupt" onClick={() => gehe(v)}>{text}</button>}</Show></div>;
+  const mitErgebnis = (inhalt: (e: () => Durchstich) => unknown) => <Show when={d()} fallback={<p class="still-text gw-zeile">{warum()}</p>}>{(e) => <>{inhalt(e)}</>}</Show>;
+  return <div class="gw" classList={{ breit: hier() === 'fragen' }}>
+    <div class="as-kopf"><Abfolgeleiste eingebettet schritte={SCHRITTE} aktiv={hier()} bisher={!steht()} onWahl={gehe} />
+      <Show when={steht()}><button type="button" class="verweis-knopf klein-text" aria-pressed={alles()} onClick={() => gehe(alles() ? 'haus' : 'alles')}>{alles() ? 'Schritt für Schritt' : 'alles auf einer Seite'}</button></Show></div>
+    <Show when={gebaeudeDa().length > 1 || (gebaeudeDa().length && !gebaeude())}><div class="wahl-chips" role="radiogroup" aria-label="Gebäude"><For each={gebaeudeDa()}>{(g) =>
+      <button type="button" role="radio" aria-checked={gebaeude()?.id === g.id} classList={{ aktiv: gebaeude()?.id === g.id }} onClick={() => gebaeudeWaehlen(g.id)}>{String(g.werte.name ?? '') || 'Gebäude'}</button>}</For></div></Show>
+    <Show when={landFenster() && gebaeude()}><LandeshausFenster projekt={projekt()} dachform={geantwortet('dachform') ? String(geantwortet('dachform')!.werte.wort) : String(gebaeude()!.werte.dachform ?? '')} onZu={() => setLandFenster(false)} onWahl={landUebernehmen} /></Show>
+    <Show when={!alles()} fallback={<><Angaben w={w} /><Zweck w={w} /><Ziel w={w} />{mitErgebnis((e) => <><Haus w={w} e={e} /><Rueckfragen w={w} e={e} /><Ergebnis w={w} e={e} /></>)}</>}>
+      <Switch>
+        <Match when={hier() === 'anlegen'}><Show when={gebaeude()?.id ?? 'neu'} keyed>{(_id) => <Anlegen w={w} projekt={projekt()} version={version()} onFertig={() => gehe('haus')} />}</Show></Match>
+        <Match when={hier() === 'haus'}>{mitErgebnis((e) => <Haus w={w} e={e} />)}{weiter('anlegen', 'ziel', 'Weiter: Wofür brauchst du es?')}</Match>
+        <Match when={hier() === 'ziel'}><Zweck w={w} /><Ziel w={w} />{weiter('haus', 'fragen', 'Weiter zu den Rückfragen')}</Match>
+        <Match when={hier() === 'fragen'}><div class="as-zwei"><div>{mitErgebnis((e) => <Rueckfragen w={w} e={e} />)}
+          <details class="as-weitere"><summary>Weitere Angaben – alles, was du über das Haus weißt</summary><Angaben w={w} /></details></div>
+          <div><Show when={d()}>{(e) => <Zwischenstand e={e()} />}</Show></div></div>{weiter('ziel', 'ergebnis', 'Zum Ergebnis')}</Match>
+        <Match when={hier() === 'ergebnis'}>{mitErgebnis((e) => <Ergebnis w={w} e={e} />)}{weiter('fragen', null)}</Match>
+      </Switch>
+    </Show>
+  </div>;
+}

@@ -244,7 +244,7 @@ test('Durchstich: ein Haus von 1975 in NRW – aus wenigen Aussagen entstehen U-
   assert.equal(d.lv.verbindlich, false); assert.ok(d.lv.schranke.some((s) => s.startsWith('h.bauart')));
   assert.deepEqual(d.lv.ohneBauteil, katalog.bedingungen);
   // Rückfrage für den Wärmeschutz: „schon gedämmt?“ bringt am meisten
-  assert.equal(rechne(elemente, aussagen, katalog, {}, 'u').rueckfragen[0]!.name, 'h.gedaemmt');
+  assert.equal(rechne(elemente, aussagen, katalog, {}, 'waerme').rueckfragen[0]!.name, 'h.gedaemmt');
   // Herkunft und Folgen: der U-Wert beruht auf Bauart und Dämmung; die Dämmstärke wirkt auf U-Wert und Teilelemente
   assert.ok(d.herkunft('h.u_ziel').aussagen.includes('h.bauart'));
   assert.deepEqual(d.folgen('h.ziel_daemmung_cm').sort(), ['h.je_m2', 'h.lagen_ziel', 'h.u_ziel', 'h.vergleich', 'h.wand_teile', 'w1.teile', 'w2.teile']);
@@ -535,17 +535,18 @@ test('Bestandsaufbauten: der Katalog wird für die Bauzeit gelesen – üblich i
 test('Durchstich mit Katalog: ein einschaliges Haus von 1958 bis 1968 – Stein und Dicke sind offen, der U-Wert ist eine Spanne, die Rückfrage „Welcher Stein?“ zeigt die Wirkung', () => {
   const k = katalogFuer('1958–1968');
   const grund = [...wandmasse, belegt('b', 'h', 'bauart', 'einschalig'), belegt('g', 'h', 'gedaemmt', 'nein'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')];
-  const d = rechne(haus, grund, k, {}, 'u');
+  const d = rechne(haus, grund, k, {}, 'waerme');
   assert.deepEqual(d.offen.map((o) => o.name).sort(), ['h.dicke_cm', 'h.wandbaustoff']); assert.equal(d.varianten, 3); assert.ok(Math.abs(d.abgedeckt - 1) < 1e-9);
   // Hohlblock 24 und 30 cm je ein Viertel, Kalksand-Lochstein 24 cm die Hälfte
   const hb24 = uVon(0.5, 24), hb30 = uVon(0.5, 30), ks24 = uVon(0.56, 24);
   assert.ok(Math.abs(d.uBestand!.von - hb30) < 1e-9 && Math.abs(d.uBestand!.mitte - hb24) < 1e-9 && Math.abs(d.uBestand!.bis - ks24) < 1e-9, JSON.stringify(d.uBestand));
   assert.equal(d.uAmtlich, 1.4);   // der amtliche Pauschalwert der wahrscheinlichsten Wand, zum Vergleich
-  // Rückfragen: erst der Stein, dann die Dicke; hinter jeder Antwort der mittlere U-Wert
+  // Rückfragen: erst der Stein, dann die Dicke; hinter jeder Antwort der mittlere Wärmeverlust der Hülle (U-Wert mal Fläche)
+  const A = d.bauteile.reduce((n, x) => n + x.flaeche, 0); assert.ok(A > 50);
   assert.deepEqual(d.rueckfragen.map((r) => r.name), ['h.wandbaustoff', 'h.dicke_cm']);
   const stein = d.rueckfragen[0]!;
   assert.deepEqual(stein.moeglich.map((m) => [m.wert, m.gewicht]).sort(), [['Hohlblock', 0.5], ['Kalksand-Lochstein', 0.5]]);
-  assert.ok(Math.abs(stein.folgen.find((f) => f.wert === 'Hohlblock')!.mittel - (hb24 + hb30) / 2) < 1e-9 && Math.abs(stein.folgen.find((f) => f.wert === 'Kalksand-Lochstein')!.mittel - ks24) < 1e-9);
+  assert.ok(Math.abs(stein.folgen.find((f) => f.wert === 'Hohlblock')!.mittel - A * (hb24 + hb30) / 2) < 1e-6 && Math.abs(stein.folgen.find((f) => f.wert === 'Kalksand-Lochstein')!.mittel - A * ks24) < 1e-6);
   assert.ok(stein.anteil > 0.3 && d.rueckfragen[1]!.anteil > 0.3 && Math.abs(stein.anteil + d.rueckfragen[1]!.anteil - 1) < 1e-9, 'Stein und Dicke erklären zusammen die ganze Streuung');
   assert.match(stein.quelle, /Bestandsaufbauten/);
   assert.deepEqual(d.rueckfragen[1]!.moeglich.map((m) => m.wert), [24, 30]);   // 24 cm in drei Vierteln der Fälle, 30 cm in einem
@@ -566,7 +567,7 @@ test('Durchstich mit Katalog: ein einschaliges Haus von 1958 bis 1968 – Stein 
 test('Durchstich mit Katalog: Fachwerk rechnet mit dem amtlichen Pauschalwert; was der Katalog für eine Bauart nicht kennt, wird als Lücke gemeldet', () => {
   const k = katalogFuer('bis 1918');
   const grund = [...wandmasse, belegt('g', 'h', 'gedaemmt', 'nein'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')];
-  const f = rechne(haus, [...grund, belegt('b', 'h', 'bauart', 'fachwerk')], k, {}, 'u');
+  const f = rechne(haus, [...grund, belegt('b', 'h', 'bauart', 'fachwerk')], k, {}, 'waerme');
   assert.deepEqual(f.offen.map((o) => o.name), ['h.wandbaustoff']); assert.equal(f.varianten, 2);
   assert.ok(Math.abs(f.uBestand!.von - 1.5) < 1e-9 && Math.abs(f.uBestand!.bis - 2.0) < 1e-9, JSON.stringify(f.uBestand));
   const lehm = rechne(haus, [...grund, belegt('b', 'h', 'bauart', 'fachwerk'), belegt('s', 'h', 'wandbaustoff', 'Fachwerk mit Lehmausfachung')], k);

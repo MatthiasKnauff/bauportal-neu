@@ -10,6 +10,7 @@ await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1000);
+await a.getByRole('tab', { name: 'Gebäude', exact: true }).click(); await a.waitForTimeout(400);   // vorn steht der Assistent (24.12.2026)
 // die Gebäudekarte hat keine eigenen Schritte mehr
 await a.getByRole('row').filter({ hasText: 'Gebäude' }).last().click(); await a.waitForTimeout(500);
 ok(!(await a.getByRole('button', { name: /Planungsassistent – Schritt für Schritt/ }).count()), 'Gebäudekarte ohne eigene Schritte');

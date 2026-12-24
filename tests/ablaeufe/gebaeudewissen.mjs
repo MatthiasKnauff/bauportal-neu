@@ -1,9 +1,10 @@
-// Gebäudewissen (Versuch, 22.12.2026): die Ansicht „Wissen (Versuch)“ im Gebäudemodell rechnet für ein Gebäude die Außenwand-Dämmung
+// Gebäudewissen: der Assistent im Gebäudemodell („alles auf einer Seite“ – die fünf Schritte prüft assistent.mjs) rechnet für ein Gebäude die Außenwand-Dämmung
 // mit Bandbreiten, Rückfragen und LV-Entwurf; eine Antwort („weiß ich“) macht die Spanne enger. Die Außenwand rechnet über den
 // Zustandsvergleich aus den Bauteilvorlagen des Katalogs (WDVS EPS, Rückbau WDVS/Fassade); der Bestand der Wand kommt aus dem Katalog
 // „Bestandsaufbauten nach Baualter“ – Stein und Dicke sind offen, bis jemand nachgesehen hat. Was gewählt ist, führt der Server als
 // Bauteile, Aufbauten und Schichten ins Gebäudemodell nach (Woher: aus dem Gebäudewissen). Läuft nach f2.mjs und positionen.mjs
 import { chromium } from 'playwright';
+import { assistentAlles } from './_assistent.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1400 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -27,30 +28,28 @@ if (!(s.gebaeude ?? []).some((x) => x.werte.version === v.id && !x.geloescht))
 await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1200);
-await a.getByText('Wissen (Versuch)').click(); await a.locator('.gw').waitFor({ timeout: 15000 });
+await assistentAlles(a);
 const wahl = async (zeile, name) => { await a.locator('.gw .fb-zeile').filter({ hasText: zeile }).getByRole('radio', { name, exact: true }).click(); await a.waitForTimeout(400); };
-ok(/Bitte zuerst das Baujahr wählen/.test(await a.locator('.gw').innerText()), 'ohne Baujahr keine Rechnung');
-await wahl('Baujahr', '1969–1978'); await wahl('Neue Dämmung', '16 cm');
+await wahl('Neue Dämmung', '16 cm');
 await a.locator('.gw-zahlen').waitFor({ timeout: 15000 }).catch(() => {});
 const text = async () => (await a.locator('.gw').innerText()).replace(/\s+/g, ' ');
 let t = await text();
 ok(/U-Wert heute [\d,]+ bis [\d,]+/.test(t) && /amtlich pauschal [\d,]+/.test(t), 'U-Wert heute als Spanne, daneben der amtliche Pauschalwert'); ok(/Kosten netto [\d.]+ € bis [\d.]+ €/.test(t), 'Kosten als Spanne');
 ok(/Preis am Markt: [\d.]+ € bis [\d.]+ €/.test(t), 'Spanne aus gemessenen Angeboten');
-ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand klärt \d+ % der Unsicherheit bei den Kosten/.test(t) && /einschalig \d+ % → rund [\d.]+ €/.test(t), 'Rückfragen nach Wirkung: Anteil an der Unsicherheit und was jede Antwort bedeutet');
-ok(!/Außenwand schon gedämmt\? ändert an diesem Ergebnis nichts/.test(t), '„schon gedämmt?“ zählt – der Rückbau hängt daran');
+ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand klärt \d+ % der Unsicherheit bei den Kosten/.test(t) && /Bringt gerade am meisten/.test(t) && /\d+ % → rund [\d.]+ €/.test(t), 'Rückfragen nach Wirkung: Anteil an der Unsicherheit und was jede Antwort bedeutet');
 ok(/Der Anteil sagt, wie viel der Streuung des Ergebnisses im Mittel wegfällt/.test(t) && /Preisstreuung am Markt bleibt bis zur Vergabe/.test(t), 'Rückfragen: das Maß ist erklärt');
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
-ok(/Nachbarhäuser direkt angebaut klärt \d+ % der Unsicherheit/.test(t), 'Nachbarhäuser offen: als Rückfrage mit Wirkung (danach richtet sich die Außenwand)');
+ok(/Nachbarhäuser direkt angebaut klärt \d+ % der Unsicherheit|Wie viele Nachbarhäuser sind direkt angebaut\?/.test(t), 'Nachbarhäuser offen: als Rückfrage mit Wirkung (danach richtet sich die Außenwand)');
 const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/Dach dämmen – die beiden Wege im Vergleich/.test(t) && /von innen, zwischen den Sparren: rund [\d.]+ €/.test(t) && /von außen, auf den Sparren: rund [\d.]+ €/.test(t), 'Dach: beide Wege nebeneinander, bevor entschieden ist');
 await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,00 m'); await wahl('Nachbarhäuser direkt angebaut', 'keins – freistehend'); await wahl('Dach schon gedämmt?', 'nein');
 t = await text(); const nachher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
 ok(/Was sich ändert – Außenwand/.test(t) && /neu Dämmung EPS 032, 16 cm/.test(t) && /bleibt Außenputz Kalkzementputz 2 cm/.test(t) && /bleibt Mauerwerk [A-ZÄÖÜ][^·]* \d+(,\d)? cm/.test(t), 'Was sich ändert: die Dämmung ist neu, Außenputz und Mauerwerk (aus dem Katalog der Bestandsaufbauten) bleiben');
 // Stein und Dicke sind offen: für den Wärmeschutz die Rückfrage mit dem U-Wert je Antwort; für die Kosten der Dämmung zählt der Stein nicht
-ok(/Wandbaustoff ändert an diesem Ergebnis nichts/.test(t), 'der Stein bewegt die Kosten der Dämmung nicht');
-await a.getByRole('radiogroup', { name: 'Rückfragen für' }).getByRole('radio', { name: 'Wärmeschutz' }).click(); await a.waitForTimeout(400); t = await text();
-ok(/Wandbaustoff klärt \d+ % der Unsicherheit beim U-Wert/.test(t) && /Kalksand-Lochstein \d+ % → [\d,]+ W\/m²K/.test(t) && /Bestandsaufbauten nach Baualter/.test(t), 'Rückfrage „Welcher Stein?“ mit dem U-Wert je Antwort und der Quelle');
-await a.getByRole('radiogroup', { name: 'Rückfragen für' }).getByRole('radio', { name: 'Kosten' }).click(); await a.waitForTimeout(400); t = await text();
+ok(/Bringt weniger als 5 %: [^.]*Wandbaustoff/.test(t), 'der Stein bewegt die Kosten der Dämmung nicht');
+const zweck = async (...namen) => { for (const n of namen) await a.getByRole('group', { name: 'Zweck' }).getByRole('button', { name: n, exact: true }).click(); await a.waitForTimeout(400); }; await zweck('Wärmeschutz', 'Kosten'); t = await text();
+ok(/(Wandbaustoff k|K)lärt \d+ % der Unsicherheit beim Wärmeverlust der Hülle/.test(t) && /Bestandsaufbauten nach Baualter/.test(t), 'für den Wärmeschutz zählt der Wärmeverlust der Hülle; die Quelle steht dabei');
+await zweck('Kosten', 'Wärmeschutz'); t = await text();
 ok(/neu Untergrund [^·]*Altputz prüfen/.test(t) && /Grundierung/.test(t), 'einschalig und ungedämmt: der Altputz wird geprüft und grundiert (Untergrund aus der Vorlage)');
 ok(!/wird zurückgebaut/.test(t), 'ohne altes WDVS nichts zurückzubauen');
 // schon gedämmt: das alte WDVS entfällt, der Rückbau kommt aus der Rückbau-Vorlage – und die Kosten steigen
@@ -66,7 +65,7 @@ ok(kosten(t) > ohneRueckbau, `mit Rückbau teurer (${ohneRueckbau} → ${kosten(
 await wahl('Außenwand schon gedämmt?', 'nein'); t = await text();
 ok(nachher < vorher && nachher > 1, `nach den Antworten zu Bauart und Dämmung bleiben wenige Gebäude – Stein und Dicke sind noch offen (${vorher} → ${nachher})`);
 // die Fenster (24.12.2026): Verglasung nach der Erhebung offen, Rahmen nach dem Katalog – der U-Wert heute ist eine Spanne aus den amtlichen Pauschalwerten
-ok(/Fenster heute 1,6 bis [345],\d W\/m²K · amtlich pauschal/.test(t) && /Verglasung der Fenster ändert an diesem Ergebnis nichts/.test(t), 'Fenster: U-Wert heute als Spanne, ohne Tausch ohne Wirkung auf die Kosten');
+ok(/Fenster heute 1,6 bis [345],\d W\/m²K · amtlich pauschal/.test(t) && /Bringt weniger als 5 %: [^.]*Verglasung der Fenster/.test(t), 'Fenster: U-Wert heute als Spanne, ohne Tausch ohne Wirkung auf die Kosten');
 await wahl('Fenster heute: Verglasung', 'Wärmeschutzglas (ab 1995)'); await wahl('Fenster heute: Rahmen', 'Kunststoff'); t = await text();
 ok(/Fenster heute 1,9 W/.test(t), 'Verglasung und Rahmen festgestellt: ein U-Wert');
 // nachgesehen: Kalksand-Lochstein, 24 cm – ein Gebäude, ein U-Wert
@@ -132,8 +131,8 @@ ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).le
 { const ohneTausch = kosten(await text()); await wahl('Fenster tauschen', 'Kunststofffenster Uw 0,95'); t = await text();
   ok(/Fenster danach 0,95 W/.test(t) && kosten(t) > ohneTausch * 1.2, `Fenster tauschen: U-Wert danach 0,95, die Kosten steigen (${ohneTausch} → ${kosten(t)} €)`);
   ok(/Was sich ändert – Fenster/.test(t) && /ersetzt Fenster Kunststofffenster, Wärmeschutzglas → Kunststofffenster Uw 0,95/.test(t) && /Ausbau nach der Vorlage „Fenster ausbauen“: \S/.test(t) && !/Alu-Fensterbank außen erneuern/.test(t), 'was sich ändert: das Fenster wird ersetzt, ausgebaut nach der Vorlage; die Fensterbank zählt nicht doppelt');
-  await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Fenster' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-fenster.png' });
-  await a.waitForTimeout(1500); const s1 = await S(), gf = [...s1.bauteil, ...s1.leistung].filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:fenster\./.test(String(x.werte.kennung ?? '')));
+  await a.waitForTimeout(1500); await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Fenster' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-fenster.png' });
+  const s1 = await S(), gf = [...s1.bauteil, ...s1.leistung].filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:fenster\./.test(String(x.werte.kennung ?? '')));
   const auf = s1.aufbau.find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === 'gw:fenster:ziel');
   ok(['bestand', 'ziel', 'herstellen', 'rueckbau'].every((k) => gf.filter((x) => String(x.werte.kennung).endsWith(':' + k)).length === 3) && auf?.werte.u_wert === 0.95, `im Gebäudemodell: je Wand das Fenster im Bestand und geplant, Einbau und Ausbau als Leistung; der U-Wert steht am Aufbau (${auf?.werte.u_wert})`);
   await wahl('Fenster tauschen', 'nein'); await a.waitForTimeout(1500);
@@ -144,7 +143,7 @@ await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.reload
 t = await text();
 ok(/Oberste Decke heute [\d,]+ bis [\d,]+/.test(t) && /Oberste Decke schon gedämmt\? klärt/.test(t) === false, 'kaltes Dach: U-Wert der obersten Decke als Spanne, ohne Maßnahme keine Kostenwirkung');
 await wahl('Oberste Geschossdecke dämmen', '24 cm'); t = await text();
-ok(/Dämmung oberste Geschossdecke begehbar, 240 mm/.test(t) && /Oberste Decke schon gedämmt\? klärt \d+ % der Unsicherheit/.test(t), 'Ziel 24 cm: Position der Decke im LV-Entwurf, die Rückfrage bewegt jetzt die Kosten');
+ok(/Dämmung oberste Geschossdecke begehbar, 240 mm/.test(t), 'Ziel 24 cm: Position der Decke im LV-Entwurf');
 await wahl('Oberste Geschossdecke schon gedämmt?', 'ja'); t = await text();
 ok(/Dämmung oberste Geschossdecke begehbar, 160 mm/.test(t), 'schon gedämmt (im Mittel 12 cm): es fehlen 12 cm – die 16-cm-Position');
 // Dachausbau (24.12.2026): heute kalt, geplant ausgebaut – die Schräge wird gedämmt und bekleidet, zurückzubauen ist nichts; die Decke liegt dann im beheizten Haus
@@ -161,7 +160,7 @@ ok(/Dach heute – Dachraum unbeheizt/.test(t) && /Oberste Decke danach – lieg
 await wahl('Dachgeschoss ausbauen', 'nein'); await a.waitForTimeout(1200);
 // was über dem obersten Geschoss liegt, ist nicht gesagt: Dann fragt „Wissen“ danach – und sagt, dass Dach und Decke bis dahin fehlen
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: '' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {}); t = await text();
-ok(/Solange das offen ist, werden beide Fälle gerechnet/.test(t) && /zu 42 % unbeheizt, zu 20 % teilweise und zu 38 % ganz beheizt/.test(t) && /Über dem obersten Geschoss klärt \d+ %|Über dem obersten Geschoss ändert/.test(t), 'nicht gesagt, was oben liegt: „Wissen“ rechnet beide Fälle und fragt danach und nennt die Häufigkeit');
+ok(/Solange das offen ist, werden beide Fälle gerechnet/.test(t) && /zu 42 % unbeheizt, zu 20 % teilweise und zu 38 % ganz beheizt/.test(t) && /Über dem obersten Geschoss klärt \d+ %|Was liegt über dem obersten Geschoss\?|Bringt weniger als 5 %: [^.]*Über dem obersten Geschoss/.test(t), 'nicht gesagt, was oben liegt: „Wissen“ rechnet beide Fälle und fragt danach und nennt die Häufigkeit');
 await wahl('Über dem obersten Geschoss', 'kaltes Dach (unbeheizt)'); ok(/Oberste Decke heute/.test(await text()), 'beantwortet: Die oberste Geschossdecke rechnet mit');
 await wahl('Über dem obersten Geschoss', 'unbekannt'); await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.waitForTimeout(1000);
 // die untere Grenze der Hülle (24.12.2026): Am Gebäude steht ein Keller, aber nicht, ob er beheizt ist – „Wissen“ fragt danach; über dem unbeheizten Keller zählt seine Decke
@@ -177,7 +176,7 @@ await a.locator('.gw .fb-zeile').filter({ hasText: 'Kellerdecke dämmen' }).getB
 // die Heizung (24.12.2026, technischer Generator): womit geheizt wird, ist angenommen – beim Tausch hängt der Rückbau daran
 t = await text(); ok(/Heizung heute Gaskessel \(Zentralheizung\) angenommen, trifft zu \d+ % zu/.test(t), 'Heizung heute: der wahrscheinlichste Wärmeerzeuger mit seiner Trefferchance');
 { const vorher = kosten(t); await wahl('Neue Heizung', 'Luft-Wasser-Wärmepumpe'); t = await text(); const mitWp = kosten(t);
-  ok(mitWp > vorher + 15000 && /Was sich ändert – Heizung/.test(t) && /ersetzt Wärmeerzeuger Gaskessel \(Zentralheizung\) → Monoblock 8 kW im Bestand/.test(t) && /Heizung klärt \d+ % der Unsicherheit/.test(t) && /Rückbau „Etagenheizung“: Der Baukasten hat dafür keine Vorlage/.test(t), `neue Wärmepumpe: Kosten ${vorher} → ${mitWp} €, der Bestand ist jetzt eine Rückfrage, was der Baukasten nicht kennt, steht da`);
+  ok(mitWp > vorher + 15000 && /Was sich ändert – Heizung/.test(t) && /ersetzt Wärmeerzeuger Gaskessel \(Zentralheizung\) → Monoblock 8 kW im Bestand/.test(t) && /Heizung klärt \d+ % der Unsicherheit|Womit wird heute geheizt\?/.test(t) && /Rückbau „Etagenheizung“: Der Baukasten hat dafür keine Vorlage/.test(t), `neue Wärmepumpe: Kosten ${vorher} → ${mitWp} €, der Bestand ist jetzt eine Rückfrage, was der Baukasten nicht kennt, steht da`);
   await wahl('Heizung heute', 'Ölkessel (Zentralheizung)'); await wahl('Leistung der neuen Heizung', 'Monoblock 12 kW im Bestand'); t = await text();
   ok(kosten(t) > mitWp && /Rückbau: Ölkessel und Öltank bis 5\.000 l entsorgen/.test(t) && !/Etagenheizung“: Der Baukasten/.test(t) && /Heizung heute Ölkessel \(Zentralheizung\) festgestellt/.test(t), `Ölkessel festgestellt, 12 kW: ${mitWp} → ${kosten(t)} €, der Tank geht mit`);
   await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Heizung' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-heizung.png' });
@@ -189,7 +188,7 @@ t = await text(); ok(/Heizung heute Gaskessel \(Zentralheizung\) angenommen, tri
 { t = await text(); const vorher = kosten(t);
   ok(/Lüftung heute keine angenommen, trifft zu 9\d % zu/.test(t) && /Solarthermie heute keine angenommen/.test(t) && /Photovoltaik heute keine angenommen/.test(t), 'Lüftung und Solaranlagen heute: angenommen, mit Trefferchance');
   await wahl('Neue Photovoltaik', 'Photovoltaik mit Batteriespeicher'); await wahl('Neue Lüftung', 'zentral mit Wärmerückgewinnung, je Wohnung'); await a.waitForTimeout(1500); t = await text();
-  ok(kosten(t) > vorher + 12000 && /Was sich ändert – Photovoltaik/.test(t) && /PV Aufdach 8 kWp/.test(t) && /Batteriespeicher LFP nutzbar 10 kWh/.test(t) && /Was sich ändert – Lüftung/.test(t) && /Lüftungsgerät mit WRG bis 200 m³\/h/.test(t) && /Lüftung [^–]*nein 9\d % · /.test(t), `neu gewählt: Photovoltaik mit Speicher und Wohnungslüftung rechnen mit (${vorher} → ${kosten(t)})`);
+  ok(kosten(t) > vorher + 12000 && /Was sich ändert – Photovoltaik/.test(t) && /PV Aufdach 8 kWp/.test(t) && /Batteriespeicher LFP nutzbar 10 kWh/.test(t) && /Was sich ändert – Lüftung/.test(t) && /Lüftungsgerät mit WRG bis 200 m³\/h/.test(t) && /Lüftungsanlage nein 9\d % · /.test(t), `neu gewählt: Photovoltaik mit Speicher und Wohnungslüftung rechnen mit (${vorher} → ${kosten(t)})`);
   await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Photovoltaik' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-anlagen.png' });
   const s1 = await S(), da = (l) => l.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:(lueftung|photovoltaik|solarthermie)/.test(String(x.werte.kennung))).map((x) => `${x.werte.kennung} ${x.werte.art}`).sort().join();
   ok(da(s1.bauteil) === 'gw:lueftung:ziel lueftung,gw:photovoltaik:ziel elektro' && da(s1.leistung) === 'gw:lueftung:herstellen herstellen,gw:photovoltaik:herstellen herstellen', 'im Gebäudemodell: die neuen Anlagen als Technik, ohne Bestand · ' + da(s1.bauteil));

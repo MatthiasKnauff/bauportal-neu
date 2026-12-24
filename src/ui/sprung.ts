@@ -16,7 +16,7 @@ export function springeZu(objekt: string, id: string, o: { projekt?: string | nu
   const modell = m.objekte.find((x) => x.name === objekt) ?? z!.module.flatMap((x) => x.objekte).find((x) => x.name === objekt);
   if (o.projekt && objekt !== 'projekt') setProjektId(o.projekt);
   if (o.projekt && o.version && modell?.versionsBereich) waehleVersion(o.projekt, modell.versionsBereich, o.version);
-  setSprung({ objekt, id, modul: m.id, ansicht: o.ansicht ?? m.ansichten.find((a) => a.objekt === objekt)?.id ?? '', still: o.still });
+  setSprung({ objekt, id, modul: m.id, ansicht: o.ansicht ?? m.ansichten.find((a) => a.objekt === objekt && !a.ohneEintraege)?.id ?? '', still: o.still });
 }
 
 /** Nur eine App (und Ansicht) öffnen, ohne Eintrag – z. B. vom Bautagebuch zu den Kontakten des Projekts. */

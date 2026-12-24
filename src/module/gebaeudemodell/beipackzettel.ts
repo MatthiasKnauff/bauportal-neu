@@ -1,5 +1,6 @@
 // Modul Gebäudemodell: Gebäude, Geschosse, Räume, Aufbauten mit Schichten und Bauteile (mit Kostengruppe nach DIN 276)
 // in Versionen – gespeist aus IFC, von Hand und aus dem Gebäudewissen.
+import { ZWECKE } from '../gebaeudewissen/fragen';
 import type { Beipackzettel } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
@@ -93,6 +94,7 @@ export const gebaeude: ObjektModell = {
     { name: 'denkmal', titel: 'Denkmal', art: 'ja_nein', gruppe: 'Gebäude' },
     { name: 'wohnflaeche', titel: 'Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Größe' },
     { name: 'einheiten', titel: 'Einheiten (Wohnungen, Mieteinheiten)', art: 'zahl', gruppe: 'Größe' },
+    { name: 'zwecke', titel: 'Wofür gebraucht', art: 'mehrfach', optionen: ZWECKE.map(({ wert, titel }) => ({ wert, titel })), verborgen: true },   // gewählt im Assistenten: Danach richtet sich, was er fragt
     { name: 'geschosszahl', titel: 'Geschosse (ohne Keller und Dach)', art: 'zahl', gruppe: 'Größe' },
     // danach richtet sich, wie viel Außenwand ein Wohngebäude hat (module/gebaeudewissen/flaechen.ts)
     { name: 'nachbarn', titel: 'Nachbarhäuser direkt angebaut', art: 'auswahl', gruppe: 'Größe', wenn: { nutzung: ['efh', 'mfh'] }, optionen: wahl(['frei', 'keins – freistehend'], ['eins', 'eins (Doppelhaus, Reihenende)'], ['zwei', 'zwei (Reihenmitte, Baulücke)']) },
@@ -363,11 +365,12 @@ export const gebaeudemodell: Beipackzettel = {
   braucht: ['projekte', 'kataloge'],
   objekte: [gebaeude, gebaeudeteil, geschoss, raum, aufbau, aufbauSchicht, bauteil, ...WISSEN_OBJEKTE],
   ansichten: [
+    // der Assistent steht vorn (Entscheidung 22.12.2026): Aus vier Angaben entsteht das Haus, gefragt wird nur, was zählt
+    { id: 'wissen', titel: 'Assistent', abschnitt: 'Gebäude', zeichen: 'assistent', objekt: 'gebaeude', ohneEintraege: true, brauchtProjekt: true,
+      hilfe: 'Vier Angaben genügen: Gebäudeart, Baujahr, Geschosse und Grundfläche. Daraus steht das Haus im Gebäudemodell – mit Bauteilen, wie sie damals üblich waren, jede Annahme mit Quelle und Trefferchance.\n\nDann sagst du, wofür du es brauchst (Kosten, Wärmeschutz, Ausschreibung, Termine) und was am Ende anders sein soll. Gefragt wird danach nur, was an diesem Ergebnis viel ändert – die wichtigste Frage zuerst; „weiß ich nicht“ ist immer eine Antwort. Klärt keine Frage mehr als 5 % der Unsicherheit, ist Schluss.\n\nAm Ende stehen U-Werte, Kosten und Dauer als Spanne, was sich an jedem Bauteil ändert, mögliche Schadstoffe und ein LV-Entwurf. Jede Antwort ist eine Aussage mit Beleg; die Bauteile führt das Bauportal selbst nach.' },
     { id: 'gebaeude', titel: 'Gebäude', abschnitt: 'Gebäude', zeichen: 'gebaeude', objekt: 'gebaeude', brauchtProjekt: true },
     { id: 'geschosse', titel: 'Geschosse', abschnitt: 'Gebäude', zeichen: 'liste', objekt: 'geschoss', baum: ['gebaeude'], brauchtProjekt: true },
     { id: 'raeume', titel: 'Räume', abschnitt: 'Gebäude', zeichen: 'kacheln', objekt: 'raum', baum: ['geschoss'], brauchtProjekt: true },
-    { id: 'wissen', titel: 'Wissen (Versuch)', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'gebaeude', brauchtProjekt: true,
-      hilfe: 'Versuch zum neuen Gebäudemodell: Hülle (Außenwände, Fenster, Dach, oberste Decke, Kellerdecke) und Technik (Heizung, Lüftung, Solar) – Angaben mit Beleg, Bandbreiten für U-Wert, Kosten und Dauer, Rückfragen nach Wirkung und ein LV-Entwurf.\n\nWas hier gewählt wird, steht als Angabe mit ihrem Beleg am Gebäude; Rückgängig nimmt die letzte Antwort zurück.' },
     { id: 'modell3d', titel: '3D', abschnitt: 'Modell', zeichen: 'modell3d', objekt: 'bauteil', brauchtProjekt: true,
       hilfe: 'Das Gebäude aus dem eingelesenen Plan (IFC) in 3D.\n\nZiehen dreht, das Mausrad zoomt, mit der rechten Taste (oder Umschalt) verschieben. Ein Klick auf ein Bauteil zeigt rechts seine Karte, Strg + Klick wählt dazu. Oben Geschosse und Dach ein- und ausblenden und die Geschosse auseinanderziehen; unten färben nach Bauteilart, Lage oder Aufbau.\n\nLinks filtern (z. B. Fenster ODER Türen, NICHT Innenwände): das Modell zeigt nur, was der Filter durchlässt. „Gemeinsam bearbeiten“ ändert alle gefilterten Bauteile in einer Maske.' },
     { id: 'grundriss', titel: 'Grundriss', abschnitt: 'Modell', zeichen: 'grundriss', objekt: 'raum', brauchtProjekt: true,

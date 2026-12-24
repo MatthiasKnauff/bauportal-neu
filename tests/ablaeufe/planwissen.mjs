@@ -1,8 +1,9 @@
-// Ein eingelesener Plan wirkt in „Wissen (Versuch)“ (24.12.2026) – mit einer echten IFC-Datei über die Oberfläche: haus.ifc (EG und OG mit je
+// Ein eingelesener Plan wirkt im Assistenten (24.12.2026) – mit einer echten IFC-Datei über die Oberfläche: haus.ifc (EG und OG mit je
 // einer Außenwand) und dachhaus.ifc (mit Dachgeschoss und Dach), beide aus dienste/ifcdienst/test_dienst.py <Ordner>. Zeigt die Datei nur einen Teil, bleibt die Schätzung und das Ergebnis sagt das; zeigt sie
 // das ganze Gebäude, lösen ihre Wände die geschätzten ihres Geschosses ab. Läuft nach f2, positionen und gebaeudewissen (Kataloge eingespielt).
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { assistentAlles } from './_assistent.mjs';
 import { belegVorgeben, planFragen } from './_beleg.mjs';
 const B = 'http://localhost:8000', DATEIEN = readFileSync('/tmp/pruef/ifc.txt', 'utf8').trim();
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -19,9 +20,9 @@ await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
 await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Plan in Wissen/ }).click();
-const wissen = async () => { await a.getByText('Wissen (Versuch)').click(); await a.locator('.gw').waitFor({ timeout: 15000 }); await a.waitForTimeout(1200); };
+const wissen = async () => { await assistentAlles(a); await a.waitForTimeout(1200); };
 const wahl = async (zeile, name) => { await a.locator('.gw .fb-zeile').filter({ hasText: zeile }).getByRole('radio', { name, exact: true }).click(); await a.waitForTimeout(600); };
-await wissen(); await wahl('Baujahr', '1969–1978'); await wahl('Neue Dämmung', '16 cm'); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
+await wissen(); await wahl('Neue Dämmung', '16 cm'); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
 const hinweis = async () => (await a.locator('.gw-masshinweis').innerText()).replace(/\s+/g, ' ');
 const teile = async () => { const o = await S(); return { b: o.bauteil.filter((x) => !x.geloescht && x.werte.version === v), z: o.beziehung.filter((x) => !x.geloescht && x.werte.version === v && x.werte.art === 'ersetzt'), g: o.geschoss.filter((x) => !x.geloescht && x.werte.version === v) }; };
 const bestand = (t) => t.b.filter((x) => /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).map((x) => x.werte.name).sort();
@@ -80,7 +81,7 @@ v = v2; await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
     { objekt: 'gebaeude', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: p.id, version: v, name: 'Haus mit Dach', nutzung: 'efh', wohnflaeche: 160, geschosszahl: 1, keller: 'ohne', dach_oben: 'ausgebaut', dachform: 'sattel' } }]);
   ok(r2.every((e) => !e.fehler), 'Version mit einem Haus mit ausgebautem Dachgeschoss ' + (r2.find((e) => e.fehler)?.fehler ?? '')); }
 await a.reload(); await a.locator('.platz-links .versionswahl .auswahlliste-knopf').waitFor(); await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Dach in Wissen/ }).click();
-await wissen(); await wahl('Baujahr', '1969–1978'); await wahl('Dach dämmen', /von außen/); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
+await wissen(); await wahl('Dach dämmen', /von außen/); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 });
 const drempel = () => a.locator('.gw .fb-zeile').filter({ hasText: /Drempelhöhe|Dachneigung/ }).count();
 ok(await drempel() === 2 && (await teile()).b.some((x) => x.werte.kennung === 'gw:dach:bestand'), 'ohne Plan: nach Drempel und Neigung wird gefragt, das Dach ist geschätzt');
 await lies(/Das ganze Gebäude/, 'dachhaus.ifc', false);   // ein anderes Haus, nicht der neue Stand von haus.ifc

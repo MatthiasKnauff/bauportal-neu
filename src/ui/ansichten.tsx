@@ -36,7 +36,7 @@ import { BueroStempel } from './stempel';
 import { KatalogNetz } from './katalognetz';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
-import { Gebaeudewissen } from './gebaeudewissen';
+import { GebaeudeAssistent } from './gebaeudeassistent';
 import { NachRaum, raumBauteil, setRaumBauteil } from './nachraum';
 import { Vergleich } from './vergleich';
 import { Massnahmen } from './massnahmen';
@@ -538,9 +538,10 @@ const ANPASSUNG: Record<string, Anpassung> = {
       // ohne Gebäude: wie im bisherigen Bauportal fragen, wie man beginnen will
       leer: (z: Record<string, string | number | boolean | null>, neu: () => void) => (
         <LeereSeite mitte titel="Noch kein Gebäude in diesem Projekt">
-          <p class="still-text">Wie willst du beginnen? Am genauesten mit dem Plan aus dem CAD-Programm (IFC). Ohne Plan legst du das Gebäude mit wenigen Angaben an. Unter „Wissen“ rechnet das Bauportal daraus, was über das Haus anzunehmen ist, und fragt nach dem, was am Ergebnis am meisten ändert.</p>
+          <p class="still-text">Wie willst du beginnen? Am genauesten mit dem Plan aus dem CAD-Programm (IFC). Ohne Plan genügen dem Assistenten vier Angaben: Er nimmt an, was bei Baujahr und Gebäudeart üblich ist, und fragt nach dem, was am Ergebnis am meisten ändert.</p>
           <Show when={darf('bauteil', 'schreiben')}><div class="reihe">
             <button class="knopf haupt" onClick={() => ifcEinlesen(String(z.projekt), String(z.version))}>Plan einlesen (IFC) …</button>
+            <button class="knopf" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Mit dem Assistenten beginnen</button>
             <button class="knopf" onClick={neu}>Gebäude anlegen …</button>
           </div></Show>
         </LeereSeite>
@@ -843,7 +844,7 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'ava.tueren': tuerAnsicht('tuer'),
   'ava.fenster': tuerAnsicht('fenster'),
   'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
-  'gebaeudemodell.wissen': { mitte: (m) => <Gebaeudewissen {...m} />, ohneNeu: true, ohneDetails: true },
+  'gebaeudemodell.wissen': { mitte: (m) => <GebaeudeAssistent {...m} />, ohneNeu: true, ohneDetails: true },
   // Maßnahmen (Entwurf „Maßnahme und Leistung“, 23.12.2026): rechts die Karte der Maßnahme – oder der angeklickten Leistung, des Bauteils, des Raums
   'gebaeudemodell.massnahmen': { mitte: (m) => <Massnahmen {...m} />, ohneDrucken: true, detailsHinweis: 'Eine Maßnahme oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
     detailsFremd: (id, heftzwecke, zu) => { for (const o of ['leistung', 'bauteil', 'raum']) { const z = sicht[o]?.[id]; if (z && !z.geloescht) return <Detailkarte modell={modell(o)} {...karteVon(o)} zeile={z} heftzwecke={heftzwecke()} onZu={zu} />; } return undefined; } },

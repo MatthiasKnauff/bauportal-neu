@@ -127,7 +127,7 @@ export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befun
 export function gespeichertes(zeilen: { id: string; werte: Werte }[]) {
   const eigene = (eig: string, zustand = 'bestand') => zeilen.find((z) => z.werte.eigenschaft === eig && z.werte.zustand === zustand);
   const wort = (eig: string) => String(eigene(eig)?.werte.wort ?? '');
-  return { eigene, wort, zeit: bauzeit(wort('baujahr')), region: (wort('landesteil') || 'nord') as Region };
+  return { eigene, wort, zeit: bauzeit(Number(eigene('baujahr')?.werte.zahl) || wort('baujahr')), region: (wort('landesteil') || 'nord') as Region };
 }
 
 /** Die Aussagen, die jemand zum Gebäude gesagt hat – ohne die Annahmen, die das Programm aus den Bibliotheken führt. Gibt es zu einer Eigenschaft mehrere

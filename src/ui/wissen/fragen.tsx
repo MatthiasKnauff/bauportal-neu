@@ -1,0 +1,59 @@
+// Assistent, Schritt 4 „Rückfragen“ (Konzept: „gezielte Rückfragen … nur dort, wo fehlende Informationen einen wesentlichen Einfluss auf das Ergebnis haben“):
+// immer die eine Frage, die gerade am meisten bringt, mit den möglichen Antworten, ihrer Häufigkeit und dem, was jede bedeutet. „Weiß ich nicht“ ist immer
+// eine Antwort. Welche Frage dran ist und wann Schluss ist, rechnet module/gebaeudewissen/fragen.ts. Eine Antwort ist eine Aussage mit dem Beleg, der als
+// „Woher weißt du das?“ gewählt ist.
+import { For, Show, createMemo, createSignal } from 'solid-js';
+import { euro0 } from '../../kern/werttext';
+import type { Wert } from '../../module/gebaeudewissen/aussagen';
+import { GRENZE, massVon, rangliste, uebergangen, zuFragen, type Rangfrage } from '../../module/gebaeudewissen/fragen';
+import { EINHEIT, NAME, wertText } from '../../module/gebaeudewissen/namen';
+import type { Durchstich, Zweck } from '../../module/gebaeudewissen/wand';
+import { belegWaehlen } from '../gebaeudeeingabe';
+import type { WissenRechnung } from './rechnung';
+
+/** Folgen einer Antwort sind Mittelwerte vieler möglicher Häuser – drei Stellen genügen. */
+export const gerundet = (n: number): number => { const s = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(n) || 1)) - 2); return Math.round(n / s) * s; };
+const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+/** Übersprungene Fragen je Gebäude – sie stehen am Ende noch einmal da; gespeichert wird nichts: Es wurde ja nichts gesagt. */
+const [uebersprungen, setUebersprungen] = createSignal<ReadonlySet<string>>(new Set());
+const FRAGE: Record<string, string> = { bauart: 'Wie ist die Außenwand gebaut?', wandbaustoff: 'Woraus ist die Außenwand gemauert?', dicke_cm: 'Wie dick ist das Mauerwerk?', gedaemmt: 'Ist die Außenwand schon gedämmt?', daemmung_cm: 'Wie dick ist die vorhandene Dämmung der Außenwand?',
+  verglasung: 'Welche Verglasung haben die Fenster heute?', rahmen: 'Woraus sind die Fensterrahmen?', dach_oben: 'Was liegt über dem obersten Geschoss?', dach_gedaemmt: 'Ist das Dach schon gedämmt?', dach_daemmung_cm: 'Wie dick ist die vorhandene Dämmung im Dach?',
+  ogd_gedaemmt: 'Ist die oberste Geschossdecke schon gedämmt?', ogd_daemmung_cm: 'Wie dick ist die vorhandene Dämmung der obersten Decke?', unter_eg: 'Was liegt unter dem Erdgeschoss?', kellerdecke: 'Woraus ist die Kellerdecke?', kd_gedaemmt: 'Ist die Kellerdecke schon gedämmt?',
+  kd_daemmung_cm: 'Wie dick ist die vorhandene Dämmung der Kellerdecke?', nachbarn: 'Wie viele Nachbarhäuser sind direkt angebaut?', drempel_m: 'Wie hoch ist die Wand unter der Dachschräge (Drempel)?', dachneigung: 'Wie steil ist das Dach?', heizung: 'Womit wird heute geheizt?',
+  lueftung: 'Gibt es eine Lüftungsanlage?', solarthermie: 'Gibt es eine Solarthermie?', photovoltaik: 'Gibt es eine Photovoltaikanlage?' };
+const MASS: Record<Zweck, { bei: string; folge: (n: number) => string }> = { kosten: { bei: 'bei den Kosten', folge: (n) => `rund ${euro0(gerundet(n))}` }, waerme: { bei: 'beim Wärmeverlust der Hülle', folge: (n) => `rund ${zahl(n)} W/K` }, tage: { bei: 'bei der Dauer', folge: (n) => `rund ${zahl(Math.ceil(n))} Arbeitstage` } };
+
+export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
+  const { gebaeude, zwecke, vorOrt, antwortBeleg: beleg, gespeichert, belege } = w, projekt = () => String(gebaeude()?.werte.projekt ?? '');
+  const rang = createMemo(() => rangliste(e(), massVon(zwecke())));
+  const offen = createMemo(() => zuFragen(rang(), e().offen, uebersprungen())), jetzt = () => offen()[0];
+  const weg = createMemo(() => uebergangen(e().offen, uebersprungen())), spaeter = createMemo(() => rang().filter((f) => weg().has(f.name) && f.anteil >= GRENZE)), wenig = createMemo(() => rang().filter((f) => f.anteil < GRENZE && !offen().includes(f)));
+  const klaert = (f: Rangfrage) => f.je.filter((x) => x.anteil >= 0.005).map((x) => `${zahl(x.anteil * 100)} % der Unsicherheit ${MASS[x.mass].bei}`).join(' und ');
+  const antworten = (f: Rangfrage, wert: Wert) => vorOrt(f.eigenschaft, `${NAME[f.eigenschaft] ?? f.eigenschaft} setzen`, typeof wert === 'number' ? EINHEIT[f.eigenschaft] ?? '' : undefined)(wert as string | number);
+  const weissNicht = (f: Rangfrage) => setUebersprungen((s) => new Set([...s, f.name]));
+  const zeile = (f: Rangfrage) => <p class="gw-zeile"><b>{NAME[f.eigenschaft] ?? f.eigenschaft}</b> <span class="klein-text">{klaert(f) ? `klärt ${klaert(f)}` : 'davon hängt ab, was danach gefragt wird'}</span></p>;
+  // was jemand gesagt hat oder festgestellt ist – mit seinem Beleg, ohne die Annahmen der Bibliotheken
+  const gesagt = createMemo(() => gespeichert().filter((z) => z.werte.zustand === 'bestand').map((z) => { const b = belege().get(String(z.werte.beleg ?? '')), eig = String(z.werte.eigenschaft); return { eig, text: wertText(eig, (z.werte.zahl != null ? Number(z.werte.zahl) : String(z.werte.wort ?? ''))), stufe: b?.stufe ?? 'D', quelle: b?.quelle ?? '' }; }));
+  return <>
+    <Show when={jetzt()} keyed fallback={<section class="gw-kasten"><h4>Keine Rückfrage mehr, die sich lohnt</h4>
+      <p class="still-text">{rang().some((f) => f.anteil > 0) || spaeter().length ? `Was noch offen ist, klärt jeweils weniger als ${zahl(GRENZE * 100)} % der Unsicherheit${spaeter().length ? ' – oder du weißt es nicht' : ''}.` : massVon(zwecke()).every((m) => m !== 'waerme') ? 'Noch ist nichts geplant – ohne Ziel kostet es nichts, und keine Angabe ändert etwas. Ein Ziel steht in Schritt 3.' : 'Alles, was für dieses Ergebnis zählt, ist gesagt.'} Genauer wird es jetzt am ehesten mit einem Plan: Er ersetzt die geschätzten Flächen.</p></section>}>{(f) =>
+      <section class="gw-kasten as-frage" aria-label="Rückfrage">
+        <p class="still-text klein-text as-frage-kopf">{offen().some((x) => x.anteil > f.anteil) ? 'Zuerst das – daran hängen die nächsten Fragen' : 'Bringt gerade am meisten'}{offen().length > 1 ? ` · danach noch ${offen().length - 1}` : ''}</p>
+        <h4>{FRAGE[f.eigenschaft] ?? `${NAME[f.eigenschaft] ?? f.eigenschaft}?`}</h4>
+        <div class="as-antworten"><For each={f.moeglich.slice(0, 10)}>{(m) => <button type="button" class="as-antwort" onClick={() => antworten(f, m.wert)}>
+          <b>{wertText(f.eigenschaft, m.wert)}</b><span>{zahl(m.gewicht * 100)} %</span><small>{f.je.flatMap((x) => { const y = x.anteil >= 0.005 ? x.folgen.find((z) => z.wert === m.wert) : undefined; return y ? [`→ ${MASS[x.mass].folge(y.mittel)}`] : []; }).join(' · ')}</small></button>}</For>
+          <button type="button" class="as-antwort still" onClick={() => weissNicht(f)}><b>weiß ich nicht</b><small>bleibt offen, gerechnet wird mit allen Möglichkeiten</small></button></div>
+        <p class="gw-zeile klein-text">Woher weißt du das? <span class={`belegstufe stufe-${beleg().stufe.toLowerCase()}`}>{beleg().stufe}</span> {beleg().quelle} <button type="button" class="verweis-knopf" onClick={() => belegWaehlen(projekt())}>ändern</button></p>
+        <p class="still-text klein-text">Klärt {klaert(f)}. Etwas anderes als hier steht? Unten unter „Weitere Angaben“. Quelle der Häufigkeiten: {f.quelle}</p>
+      </section>}</Show>
+    <Show when={offen().length > 1 || spaeter().length || wenig().length}><section class="gw-kasten"><h4>{offen().length > 1 ? 'Was danach kommt' : 'Was offen bleibt'}</h4>
+      <For each={offen().slice(1)}>{zeile}</For>
+      <Show when={spaeter().length}><p class="gw-zeile still-text klein-text">Weißt du nicht: {spaeter().map((f) => NAME[f.eigenschaft] ?? f.eigenschaft).join(', ')} <button type="button" class="verweis-knopf" onClick={() => setUebersprungen(new Set<string>())}>noch einmal fragen</button></p></Show>
+      <Show when={wenig().length}><p class="gw-zeile still-text klein-text">Bringt weniger als {zahl(GRENZE * 100)} %: {wenig().map((f) => NAME[f.eigenschaft] ?? f.eigenschaft).join(', ')}</p></Show>
+      <p class="still-text klein-text">Der Anteil sagt, wie viel der Streuung des Ergebnisses im Mittel wegfällt, wenn die Angabe bekannt ist (gemessen an der Varianz). Gemeint ist nur, was am Gebäude offen ist – die Preisstreuung am Markt bleibt bis zur Vergabe. Die Grenze von {zahl(GRENZE * 100)} % ist gesetzt, nicht belegt.</p>
+    </section></Show>
+    <Show when={gesagt().length}><section class="gw-kasten"><h4>Schon gesagt</h4>
+      <p class="gw-zeile klein-text"><For each={gesagt()}>{(x, i) => <span title={x.quelle}>{i() ? ' · ' : ''}{(NAME[x.eig] ?? x.eig).replace(/\?$/, '')}: <b>{x.text}</b> <span class={`belegstufe stufe-${x.stufe.toLowerCase()}`}>{x.stufe}</span></span>}</For></p>
+      <p class="still-text klein-text">Ändern: unter „Weitere Angaben“ – oder mit „Zurück“ oben links die letzte Antwort zurücknehmen.</p></section></Show>
+  </>;
+}
