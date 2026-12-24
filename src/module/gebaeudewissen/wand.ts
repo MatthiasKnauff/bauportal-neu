@@ -63,6 +63,8 @@ export const BRUTTO = 'brutto_m2';
 const EIGEN_BRUTTOWAND = [BRUTTO, 'oeffnungen_m2', 'fensterbank_m'];
 /** Eine Wand eines Wohngebäudes ohne Maße: der Teil ihres Geschosses an der Fassade eines Vollgeschosses (flaechen.ts) – die hängt an den Nachbarhäusern. */
 const EIGEN_FASSADE = [GESCHOSSANTEIL, 'oeffnungen_m2', 'fensterbank_m'];
+/** Der Rest eines Geschosses, von dem ein Plan nur einen Teil zeigt: was dessen Wände mit ihren Öffnungen schon ausmachen. */
+export const IM_PLAN = 'im_plan_m2';
 const EIGEN_DACHWAND = ['haus_laenge', 'haus_breite', 'oeffnungen_m2', 'fensterbank_m'];
 const EIGEN_DACH = ['dachform', 'dachneigung', 'drempel_m'];   // an der Hülle – nur gefragt, wenn es eine Dachwand gibt
 const EIGEN_DECKE = ['haus_laenge', 'haus_breite'];
@@ -239,10 +241,10 @@ export function deckeRegeln(d: string, h: string, k: Katalog, gemessen = false):
 }
 
 /** `mass`: woraus die Fläche folgt – die Nettofläche (Plan), die Fläche mit Öffnungen (3D-Gebäudemodell des Landes), die Fassade eines Geschosses (Wohngebäude)
- *  oder nichts davon. `nachbarn`: An den Nachbarhäusern hat eine Giebelwand keine Außenfläche. */
-export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false, mass: typeof FLAECHE | typeof BRUTTO | typeof GESCHOSSANTEIL | null = null, nachbarn = false): Regel<unknown>[] {
+ *  oder nichts davon. `abzug`: Einen Teil des Geschosses zeigt ein Plan – hier steht der Rest. `nachbarn`: An den Nachbarhäusern hat eine Giebelwand keine Außenfläche. */
+export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false, mass: typeof FLAECHE | typeof BRUTTO | typeof GESCHOSSANTEIL | null = null, nachbarn = false, abzug = false): Regel<unknown>[] {
   const n = (e: string) => `${w}.${e}`, hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
-  return [
+  const brutto: Regel<unknown> =
     mass === BRUTTO ? { ziel: n('brutto'), aus: [n(BRUTTO)], rechne: (v) => z(v[n(BRUTTO)]), text: 'freie Wandfläche mit Öffnungen' }
     : mass === FLAECHE ? { ziel: n('brutto'), aus: [n(FLAECHE), n('oeffnungen_m2')], rechne: (v) => z(v[n(FLAECHE)]) + z(v[n('oeffnungen_m2')]), text: 'Fläche aus dem Plan + Öffnungen' }
     : mass === GESCHOSSANTEIL ? { ziel: n('brutto'), aus: [n(GESCHOSSANTEIL), hn(FASSADE)], rechne: (v) => z(v[n(GESCHOSSANTEIL)]) * z(v[hn(FASSADE)]), text: 'Fassade eines Geschosses (nach Wohnfläche und Nachbarhäusern) × Anteil des Geschosses' }
@@ -253,7 +255,9 @@ export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false, m
           const b = z(v[n('haus_breite')]), an = nachbarn ? NACHBARSCHAFT.indexOf(v[hn(NACHBARN)] as Nachbarschaft) : 0;
           return d.giebel + d.drempel - an * b * ((v[hn('dachform')] === 'walm' ? 0 : d.firsthoehe / 2) + z(v[hn('drempel_m')]));
         }, text: 'Giebel über dem Drempel + Drempel ringsum, aus Dachform, Neigung und Drempelhöhe' }
-      : { ziel: n('brutto'), aus: [n('laenge'), n('hoehe')], rechne: (v) => z(v[n('laenge')]) * z(v[n('hoehe')]), text: 'Länge × Höhe' },
+      : { ziel: n('brutto'), aus: [n('laenge'), n('hoehe')], rechne: (v) => z(v[n('laenge')]) * z(v[n('hoehe')]), text: 'Länge × Höhe' };
+  return [
+    abzug ? { ...brutto, aus: [...brutto.aus, n(IM_PLAN)], rechne: (v) => Math.max(0, z(brutto.rechne(v)) - z(v[n(IM_PLAN)])), text: `${brutto.text} − was der Plan davon zeigt` } : brutto,
     mass === FLAECHE ? { ziel: n('flaeche'), aus: [n(FLAECHE)], rechne: (v) => z(v[n(FLAECHE)]), text: 'Nettofläche aus dem Plan' }
     : { ziel: n('flaeche'), aus: [n('brutto'), n('oeffnungen_m2')], rechne: (v) => Math.max(0, z(v[n('brutto')]) - z(v[n('oeffnungen_m2')])), text: 'Bruttofläche − Öffnungen' },
     { ziel: n('teile'), aus: [n('flaeche'), n('brutto'), n('fensterbank_m'), hn('ziel_daemmung_cm'), hn('vergleich'), hn('je_m2')],
@@ -398,7 +402,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   for (const e of EIGEN_DACH) if (dachwand || (daecher.length && dachBraucht(e))) nimm(huelle.id, e, 'bestand', `${huelle.id}.${e}`);
   if (daecher.length) nimm(huelle.id, 'dach_verfahren', 'ziel', `${huelle.id}.ziel_dach_verfahren`);
   for (const d of daecher) for (const e of gemessen(d.id) ? [FLAECHE, ...EIGEN_DECKE] : EIGEN_DECKE) nimm(d.id, e, 'bestand', `${d.id}.${e}`);
-  for (const w of waende) for (const e of { [FLAECHE]: EIGEN_PLANWAND, [BRUTTO]: EIGEN_BRUTTOWAND, [GESCHOSSANTEIL]: EIGEN_FASSADE, '': w.art === 'dachwand' ? EIGEN_DACHWAND : EIGEN_WAND }[wandMass(w.id) ?? '']!) nimm(w.id, e, 'bestand', `${w.id}.${e}`);
+  for (const w of waende) for (const e of { [FLAECHE]: EIGEN_PLANWAND, [BRUTTO]: EIGEN_BRUTTOWAND, [GESCHOSSANTEIL]: EIGEN_FASSADE, '': w.art === 'dachwand' ? EIGEN_DACHWAND : EIGEN_WAND }[wandMass(w.id) ?? '']!.concat(hat(w.id, IM_PLAN) ? [IM_PLAN] : [])) nimm(w.id, e, 'bestand', `${w.id}.${e}`);
   // Rückschluss (Satz von Bayes): Steht der Stein fest, bleiben die Bauarten, bei denen es ihn gibt – gewichtet damit, wie üblich er dort ist
   for (const r of rueckschluss) {
     const bezug = offen.find((o) => o.name === r.bezug && !o.nach);
@@ -417,7 +421,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const bestimmt = (o: OffeneEigenschaft) => !!o.nach && o.moeglich.length <= 1 && Object.values(o.nach.je).every((m) => m.length <= 1);
   const gefragt = offen.filter((o) => !bestimmt(o));
 
-  const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, waende.filter((w) => w.art !== 'dachwand').map((w) => w.id), waende.filter((w) => w.art === 'dachwand').map((w) => w.id)) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn)),
+  const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, waende.filter((w) => w.art !== 'dachwand').map((w) => w.id), waende.filter((w) => w.art === 'dachwand').map((w) => w.id)) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn, hat(w.id, IM_PLAN))),
     ...(fenster.length ? fensterRegeln(huelle.id, k, fenster) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt)), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k))]);
   for (const [n, w] of Object.entries(fest)) netz.setze(n, w);
   // Offene Entscheidungen streuen nicht: gerechnet wird mit der ersten Möglichkeit, bis gewählt ist (die Wahl kommt über `wahl`)

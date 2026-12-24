@@ -786,8 +786,8 @@ test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Au�
     b('n1', { art: 'aussenwand', geschoss: 'eg', flaeche: 99, zustand: '' }), b('k1', { art: 'aussenwand', geschoss: 'kg', flaeche: 40, zustand: 'bestand' }),   // nur geplant; Keller
   ];
   const plan = planmasse(teile, geschosse, new Set(['ifc']));
-  // zeigt die Quelle nur einen Teil (die Wände einer Wohnung) oder ist es eine einzelne Wand von Hand, bleibt die Schätzung: nicht alle Wände des Geschosses
-  assert.equal(planmasse(teile, geschosse, new Set()).ebenen.size, 0);
+  // zeigt die Quelle nur einen Teil (die Wände einer Wohnung) oder ist es eine einzelne Wand von Hand, lösen sie die Schätzung nicht ab: nicht alle Wände des Geschosses
+  { const nurTeil = planmasse(teile, geschosse, new Set()); assert.deepEqual([nurTeil.ebenen.size, [...nurTeil.teile.entries()].map(([e, x]) => [e, x.waende.map((w) => w.id)])], [0, [[0, ['w1', 'w2']], [1, ['w3']]]]); }
   assert.equal(planmasse([b('h1', { art: 'aussenwand', geschoss: 'eg', flaeche: 12, zustand: 'bestand' }, { flaeche: 'hand' })], geschosse, new Set(['ifc'])).ebenen.size, 0);
   // „das ganze Gebäude“ sagt der neueste Stand einer Datei – auch für das, was unverändert am älteren steht
   { const bel = belegeAusZeilen([{ id: 'alt', werte: { stufe: 'B', quelle: 'a.ifc', umfang: 'teil' } }, { id: 'neu', werte: { stufe: 'B', quelle: 'a2.ifc', umfang: 'ganz', loest_ab: 'alt' } }, { id: 'hand', werte: { stufe: 'A', quelle: 'Aufmaß' } },
@@ -809,8 +809,8 @@ test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Au�
   const gl = geltung(mit.aussagen, eid, 'flaeche_m2', 'bestand'), go = geltung(mit.aussagen, eid, 'oeffnungen_m2', 'bestand');
   assert.deepEqual([gl.gilt!.wert, gl.gilt!.stufe, gl.gilt!.quelle, gl.gilt!.beleg, gl.ueberholt.map((x) => x.stufe), go.gilt!.wert, go.gilt!.stufe], [56, 'B', 'Bestand.ifc', 'ifc', ['C'], 5.04, 'B']);
   assert.ok(!mit.aussagen.some((x) => x.element === eid && ['laenge', 'hoehe'].includes(x.eigenschaft)), 'nach Länge und Höhe fragt die Rechnung hier nicht mehr');
-  assert.deepEqual([[...ohne.planTeile.keys()], [...mit.planTeile.keys()], mit.planTeile.get(eid)!.map((w) => w.id)], [[], [eid], ['w1', 'w2']]);
-  assert.equal(geltung(mit.aussagen, mit.elemente.filter((e) => e.art === 'aussenwand')[1]!.id, 'geschossanteil', 'bestand').gilt!.stufe, 'C');   // das Obergeschoss folgt weiter aus der Wohnfläche
+  assert.deepEqual([[...ohne.planTeile.keys()], [...mit.planTeile.keys()], mit.planTeile.get(eid)!.map((w) => w.id)], [[], [eid, 'wand.geschoss:1.plan'], ['w1', 'w2']]);
+  assert.equal(geltung(mit.aussagen, 'wand.geschoss:1', 'geschossanteil', 'bestand').gilt!.stufe, 'C');   // im Obergeschoss zählt die Wand mit Fläche, der Rest folgt weiter aus der Wohnfläche
 });
 
 test('Generator mit Wänden aus dem Plan: kein eigenes Bestands-Bauteil – das geplante Bauteil und der Rückbau je Wand aus dem Plan, mit ihrer Fläche', () => {
@@ -1323,4 +1323,30 @@ test('Flächen eines Wohngebäudes nach dem Flächenschätzverfahren des IWU (24
   // ein Bürogebäude: keine Untersuchung, eigene Richtwerte – kein Beleg an der Menge, Stufe D in der Rechnung
   const buero = rech({ ...g, nutzung: 'buero', dach_oben: 'nichts', dachform: 'flach' });
   assert.deepEqual([buero.h.flaechenBeleg.size, buero.h.aussagen.filter((x) => ['laenge', 'hoehe', 'oeffnungen_m2'].includes(x.eigenschaft)).every((x) => x.stufe === 'D')], [0, true]);
+});
+
+test('Teilplan (Entscheidung vom 24.12.2026): Zeigt ein Plan nur einen Teil eines Geschosses, zählen seine Wände und Fenster mit ihrem Beleg – der Rest des Geschosses bleibt geschätzt; zusammen ist es so viel Wand wie ohne Plan', async () => {
+  const { planmasse } = await import('../src/module/gebaeudewissen/plan');
+  const k = katalogGanz('1958–1968'), g = { nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, nachbarn: 'zwei', dach_oben: 'kalt', dachform: 'sattel', keller: 'ohne' };
+  const belegListe = () => belegeAusZeilen([{ id: 'hand', werte: { stufe: 'A', quelle: 'vor Ort', methode: 'gemessen' } }, { id: 'ifc', werte: { stufe: 'B', quelle: 'Wohnung.ifc', methode: 'plan', umfang: 'teil' } }, { id: 'land', werte: { stufe: 'B', quelle: '3D-Gebäudemodell', methode: 'plan' } }]);
+  const a = (eigenschaft: string, w: string | number, beleg = 'hand', zustand = 'bestand') => ({ id: eigenschaft + zustand, werte: { gebaeude: 'H', eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand, beleg } as Werte });
+  const wandZeile = (id: string, flaeche: number) => ({ id, werte: { art: 'aussenwand', geschoss: 'eg', name: `Wand ${id}`, flaeche, zustand: 'bestand' } as Werte, beleg: { flaeche: 'ifc' } });
+  const fenster = { id: 'f1', werte: { art: 'fenster', geschoss: 'eg', laenge: 1.25, hoehe: 1.6, menge: 2, einheit: 'stk', zustand: 'bestand' } as Werte, beleg: { laenge: 'ifc' } };
+  const rech = (teile: Parameters<typeof planmasse>[0], ...mehr: ReturnType<typeof a>[]) => { const belege = belegListe(), z = [a('baujahr', '1958–1968'), a('daemmung_cm', 16, 'hand', 'ziel'), a('bauart', 'einschalig'), a('gedaemmt', 'nein'), ...mehr]; annahmenSpeichern(g, 'H', z, belege, k.bestand);
+    const h = hausAus(g, 'H', z, belege, k.bestand, planmasse(teile, [{ id: 'eg', werte: { ebene: 0 } }], new Set()))!, d = durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256); return { h, d, soll: sollAus('H', d.bauteile, stoffquelle(k), h.planTeile, d.bestand, h.flaechenBeleg) }; };
+  const r = (x: number) => Math.round(x * 10) / 10, wand = (x: ReturnType<typeof rech>, id: string) => { const b = x.d.bauteile.find((y) => y.element === id); return b ? r(b.flaeche) : null; }, summe = (x: ReturnType<typeof rech>) => r(x.d.bauteile.filter((b) => b.art === 'aussenwand').reduce((m, b) => m + b.flaeche, 0));
+  // das Reihenmittelhaus hat je Geschoss 56,2 m² Fassade, davon 14 m² Fenster: 42,2 m² netto. Der Plan zeigt 20 m² Wand und 4 m² Fenster davon
+  const ohne = rech([]), teil = rech([wandZeile('w1', 12), wandZeile('w2', 8), fenster]);
+  assert.deepEqual([wand(ohne, 'wand.geschoss:0'), wand(teil, 'wand.geschoss:0.plan'), wand(teil, 'wand.geschoss:0'), wand(teil, 'wand.geschoss:1')], [42.2, 20, 22.2, 42.2]);
+  assert.deepEqual([summe(ohne), summe(teil)], [84.4, 84.4]);
+  const st = (x: ReturnType<typeof rech>, el: string, eig: string) => x.h.aussagen.filter((y) => y.element === el && y.eigenschaft === eig).map((y) => [y.wert, y.stufe]);
+  assert.deepEqual([st(teil, 'wand.geschoss:0.plan', 'flaeche_m2'), st(teil, 'wand.geschoss:0', 'im_plan_m2'), st(teil, 'wand.geschoss:0', 'geschossanteil'), st(teil, 'wand.geschoss:0', 'oeffnungen_m2')], [[[20, 'B']], [[24, 'B']], [[1, 'C']], [[10, 'C']]]);
+  // im Gebäudemodell: das Geplante hängt an den zwei Wänden aus dem Plan, daneben führt der Generator nur den Rest
+  assert.deepEqual(teil.soll.bauteile.filter((b) => /^gw:wand\.geschoss:0/.test(b.kennung)).map((b) => [b.kennung, b.werte.menge, b.ersetzt ?? null]).sort(), [['gw:wand.geschoss:0.plan:ziel:w1', 12, 'w1'], ['gw:wand.geschoss:0.plan:ziel:w2', 8, 'w2'], ['gw:wand.geschoss:0:bestand', 22.2, null], ['gw:wand.geschoss:0:ziel', 22.2, null]]);
+  assert.ok(Math.abs(teil.d.kosten!.mitte - ohne.d.kosten!.mitte) < ohne.d.kosten!.mitte * 0.03, `${teil.d.kosten!.mitte} ${ohne.d.kosten!.mitte}`);
+  // zeigt der Teilplan mehr, als geschätzt war, bleibt kein Rest – und keine leere Zeile im Gebäudemodell
+  const mehr = rech([wandZeile('w1', 70)]);
+  assert.deepEqual([wand(mehr, 'wand.geschoss:0.plan'), wand(mehr, 'wand.geschoss:0'), mehr.soll.bauteile.filter((b) => /^gw:wand\.geschoss:0:/.test(b.kennung)).length], [70, 0, 0]);
+  // mit den Maßen vom Land ist der Rest, was von dessen Fassade bleibt
+  const land = rech([wandZeile('w1', 20)], a('haus_fassade_m2', 120, 'land')); assert.equal(r(land.d.bauteile.find((b) => b.element === 'wand.geschoss:0')!.flaeche + Number(st(land, 'wand.geschoss:0', 'oeffnungen_m2')[0]![0])), 40);
 });

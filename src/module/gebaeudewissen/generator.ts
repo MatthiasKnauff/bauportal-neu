@@ -90,6 +90,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   const teileVon = (b: Bauteilbild) => {
     const plan = planTeile.get(b.element);
     return plan?.length ? plan.map((t) => ({ name: t.name || b.name, flaeche: t.flaeche, id: t.id, nr: [t.id], woher: ' aus dem Plan', ort: t.ort, mehr: { belege: (t.beleg ? { menge: t.beleg } : {}) as Belege } }))
+      : b.flaeche < 0.05 ? []   // der Rest eines Geschosses, das der Plan schon ganz zeigt
       : [{ name: b.name, flaeche: b.flaeche, id: null, nr: [], woher: '', ort: {} as Werte, mehr: { belege: (flaechenBeleg.has(b.element) ? { menge: flaechenBeleg.get(b.element)! } : {}) as Belege } }];
   };
   type Baustelle = ReturnType<typeof teileVon>[number];

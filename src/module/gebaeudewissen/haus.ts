@@ -16,7 +16,7 @@ import { dach, type Dachform } from './dach';
 import { BODENFLAECHE, DACHGESCHOSS_ANTEIL, DACHSCHRAEGE, FASSADE, GESCHOSSANTEIL, NACHBARN, QUELLE_FLAECHEN, flaechenAnnahmen, wohnhausFlaechen, type Nachbarschaft } from './flaechen';
 import { STOFFE } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
-import { BRUTTO, FLAECHE, type Element, type Katalog, type Preis } from './wand';
+import { BRUTTO, FLAECHE, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
@@ -176,6 +176,11 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Plan
   const geschaetzt = flaechen?.boden ?? Math.max(...s.geschosse.filter((x) => x.ebene >= 0).map((x) => x.flaeche)), grund = Number(eigene(HAUSMASS.grund)?.werte.zahl) || geschaetzt, hausBreite = Math.sqrt(grund / SEITEN), hausLaenge = hausBreite * SEITEN;
   // die Wand des neuen Dachgeschosses: Giebel und Drempel – Fenster darin sind nicht bekannt
   if (ausbau) waende.push({ id: `wand.geschoss:${oberstes + 1}`, ebene: oberstes + 1, name: 'Dachgeschoss', hoehe: 0, netto: flaechen ? fassade * DACHGESCHOSS_ANTEIL : dach(form as Dachform, hausLaenge, hausBreite, NEIGUNG[form]!).giebel, fenster: 0, dach: true, anteil: flaechen && !dachMasse ? DACHGESCHOSS_ANTEIL : null, plan: plan?.ebenen.get(oberstes + 1) });
+  // Zeigt ein Plan nur einen Teil eines Geschosses, sind das zwei Wände: die aus dem Plan mit ihren Maßen und der geschätzte Rest (Entscheidung vom 24.12.2026)
+  const alleWaende = waende.flatMap((w) => { const t = plan?.teile.get(w.ebene); if (!t || w.plan) return [{ ...w, ganz: w.netto + w.fenster, imPlan: 0, imPlanBeleg: null as string | null }];
+    const zeigt = t.waende.reduce((m, x) => m + x.flaeche, 0) + (t.fenster ?? 0);
+    return [{ ...w, id: `${w.id}.plan`, name: `${w.name} (im Plan)`, netto: 0, fenster: 0, ganz: 0, anteil: null, plan: t, imPlan: 0, imPlanBeleg: null },
+      { ...w, name: `${w.name} (übrige)`, netto: Math.max(0, w.netto + w.fenster - zeigt - Math.max(0, w.fenster - (t.fenster ?? 0))), fenster: Math.max(0, w.fenster - (t.fenster ?? 0)), ganz: w.netto + w.fenster, imPlan: zeigt, imPlanBeleg: t.waende[0]!.beleg }]; });
   // die Geschosse des Hauses: Grundfläche wie belegt, sonst geschätzt; ein Dach- oder Staffelgeschoss im Verhältnis der Schätzung, ein Keller auch, wenn er nur
   // hier gesagt ist. Der Dachausbau bringt geplant ein Geschoss dazu. Eine einzelne Wohnung hat keine eigenen Geschosse.
   const belegGrund = eigene(HAUSMASS.grund)?.werte.beleg as string | undefined;
@@ -187,7 +192,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], plan?: Plan
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
   // das geneigte Dach: nach der festgestellten Neigung über der Grundfläche – sonst nach dem Flächenschätzverfahren, bei anderen Gebäuden nach den Richtwerten
   const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, dachflaeche = flaechen ? (neigung ? grund / Math.cos((neigung * Math.PI) / 180) : flaechen.schraege) : s.bauteile.filter((t) => t.art === 'dach').reduce((m, t) => m + t.menge, 0);
-  return { eigene, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, unten, waende, hausBreite, hausLaenge };
+  return { eigene, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, unten, waende: alleWaende, hausBreite, hausLaenge };
 }
 type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;
 
@@ -288,7 +293,8 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   const flaecheAus = (el: string, teile: PlanTeil[] | undefined, geschaetzt: number) => {
     const beleg = teile?.length ? schwaechster(teile.map((x) => x.beleg), (id) => belege.get(id)?.stufe) : null; if (!beleg || !belege.has(beleg)) return;
     planTeile.set(el, teile!);
-    ausPlan.push(belegt(el, FLAECHE, cm2(teile!.reduce((m, x) => m + x.flaeche, 0)), beleg), a(el, FLAECHE, runde(geschaetzt), stufe, schaetz));
+    // die Schätzung daneben – der gezeigte Teil eines Geschosses hat für sich keine
+    ausPlan.push(belegt(el, FLAECHE, cm2(teile!.reduce((m, x) => m + x.flaeche, 0)), beleg), ...(geschaetzt > 0 ? [a(el, FLAECHE, runde(geschaetzt), stufe, schaetz)] : []));
   };
   for (const w of waende) {
     flaecheAus(w.id, w.plan?.waende, w.netto);
@@ -304,12 +310,12 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     const wert = Number(z.werte.zahl) * teil; ausPlan.push(belegt(el, eig, cm2(wert), beleg), a(el, eig, runde(schaetzung), stufe, schaetz));
     if (eig === BRUTTO) fensterteil.set(el, schaetzung > 0 ? wert / schaetzung : 1); else flaechenBeleg.set(el, beleg);
   };
-  const voll = waende.filter((w) => !w.dach), summe = voll.reduce((m, w) => m + w.netto + w.fenster, 0);
-  for (const w of voll) mass(w.id, BRUTTO, HAUSMASS.fassade, (w.netto + w.fenster) / summe, w.netto + w.fenster);
-  for (const w of waende) if (w.dach) mass(w.id, BRUTTO, HAUSMASS.giebel, 1, w.netto + w.fenster);
+  const voll = waende.filter((w) => !w.dach), summe = voll.reduce((m, w) => m + w.ganz, 0);
+  for (const w of voll) mass(w.id, BRUTTO, HAUSMASS.fassade, w.ganz / summe, w.ganz);
+  for (const w of waende) if (w.dach) mass(w.id, BRUTTO, HAUSMASS.giebel, 1, w.ganz);
   if (geneigt || ausbau) mass('dach', FLAECHE, HAUSMASS.dach, 1, dachflaeche);
   // die Fenster je Wand, in der sie sitzen – ihre Fläche ist die der Öffnungen; aus dem Plan steht jedes für sich da
-  const fenster = bibliothek?.fenster ? waende.filter((w) => w.fenster > 0 || planTeile.has(w.id)).map((w) => ({ w, id: w.id.replace(/^wand/, 'fenster') })) : [];
+  const fenster = bibliothek?.fenster ? waende.filter((w) => w.fenster > 0 || (planTeile.has(w.id) && (w.ganz > 0 || !!w.plan?.fenster))).map((w) => ({ w, id: w.id.replace(/^wand/, 'fenster') })) : [];
   for (const f of fenster) if (planTeile.has(f.w.id) && f.w.plan?.fenster != null && f.w.plan.fensterTeile.length) planTeile.set(f.id, f.w.plan.fensterTeile);
   // die untere Grenze: über einem unbeheizten Keller seine Decke, ohne Keller der Boden – ein beheizter Keller hat seine eigene Hülle (noch nicht gerechnet)
   const untenEl = !bibliothek?.unten ? null : l.unten === 'keller_kalt' ? { id: 'kellerdecke', art: 'kellerdecke' as const, teilVon: huelle, ebene: -1, name: 'Kellerdecke' } : l.unten === 'kein_keller' ? { id: 'boden', art: 'boden' as const, teilVon: huelle, ebene: 0, name: 'Bodenplatte' } : null;
@@ -334,9 +340,10 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   const aussagen: Aussage[] = [
     ...ausPlan,
     ...waende.flatMap((w) => [
+      ...(w.imPlan && w.imPlanBeleg && belege.has(w.imPlanBeleg) ? [belegt(w.id, IM_PLAN, cm2(w.imPlan), w.imPlanBeleg)] : []),
       ...(planTeile.has(w.id) || fensterteil.has(w.id) ? [] : w.anteil != null ? [belegtDurchFormel(a(w.id, GESCHOSSANTEIL, w.anteil, stufe, schaetz))] : w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'D', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'D', rechteck)]
-        : [a(w.id, 'laenge', runde((w.netto + w.fenster) / w.hoehe), stufe, schaetz), a(w.id, 'hoehe', w.hoehe, stufe, schaetz)]),
-      ausbau && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : g.fensteranteil === 'gross' ? a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), 'D', `${schaetz}, 1,4-fach für große Fenster`) : belegtDurchFormel(a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), stufe, schaetz)), a(w.id, 'fensterbank_m', runde((w.fenster * (fensterteil.get(w.id) ?? 1)) / 1.3), 'D', 'Fensterfläche ÷ 1,30 m Höhe')]),
+        : [a(w.id, 'laenge', runde(w.ganz / w.hoehe), stufe, schaetz), a(w.id, 'hoehe', w.hoehe, stufe, schaetz)]),
+      !w.ganz ? a(w.id, 'oeffnungen_m2', 0, 'D', 'der Plan zeigt hier keine Fenster mit Maßen') : ausbau && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : g.fensteranteil === 'gross' ? a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), 'D', `${schaetz}, 1,4-fach für große Fenster`) : belegtDurchFormel(a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), stufe, schaetz)), a(w.id, 'fensterbank_m', runde((w.fenster * (fensterteil.get(w.id) ?? 1)) / 1.3), 'D', 'Fensterfläche ÷ 1,30 m Höhe')]),
     // Wohngebäude: die Fassade eines Geschosses je nach Nachbarhäusern – am Gebäude angegeben, hier gesagt oder angenommen
     ...(l.flaechen ? [...(l.nachbarn && !eigene(NACHBARN) ? [a(huelle, NACHBARN, l.nachbarn, 'B', 'Angabe am Gebäude')] : []), ...gespeichert(teil.nachbarn), ...formel.filter((x) => x.eigenschaft === FASSADE)] : []),
     // Dach: Form aus den Angaben zum Gebäude

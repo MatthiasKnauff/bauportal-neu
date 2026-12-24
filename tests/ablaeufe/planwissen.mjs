@@ -50,7 +50,9 @@ const lies = async (umfang, datei = 'haus.ifc', neuerStand = true) => {
   await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.getByText(/ist ins Gebäudemodell übernommen/).first().waitFor({ timeout: 30000 }); await a.waitForTimeout(1200); await wissen(); return t.replace(/\s+/g, ' '); };
 await lies(/Nur einen Teil/);
 { const t = await teile(), f = t.b.find((x) => x.werte.art === 'fenster' && !String(x.werte.kennung).startsWith('gw:'));
-  ok(bestand(t).length === 3 && /2 Außenwände im Gebäudemodell zählen hier nicht/.test(await hinweis()), 'Datei zeigt einen Teil: Die Schätzung bleibt, das Ergebnis sagt, dass zwei Wände nicht zählen');
+  // Entscheidung vom 24.12.2026: Die Wände des Teilplans zählen, der Rest ihres Geschosses bleibt geschätzt
+  ok(bestand(t).join() === 'Außenwand 1. Obergeschoss (übrige),Außenwand 2. Obergeschoss,Außenwand Erdgeschoss (übrige)' && /Gerechnet wird mit 2 Außenwänden .*wo der Plan nur einen Teil des Geschosses zeigt, bleibt der Rest geschätzt/.test(await hinweis()),
+    'Datei zeigt einen Teil: Ihre zwei Wände zählen, der Rest beider Geschosse bleibt geschätzt · ' + bestand(t).join() + ' · ' + await hinweis());
   ok(f && f.werte.laenge === 1.26 && f.werte.hoehe === 1.38, 'das Fenster kennt Breite und Höhe als Zahlen – ' + JSON.stringify([f?.werte.laenge, f?.werte.hoehe])); }
 const vorschau = await lies(/Das ganze Gebäude/);
 { const t = await teile(), plan = t.b.filter((x) => x.werte.art === 'aussenwand' && !String(x.werte.kennung).startsWith('gw:')), neu = t.b.filter((x) => /:ziel:/.test(String(x.werte.kennung)));

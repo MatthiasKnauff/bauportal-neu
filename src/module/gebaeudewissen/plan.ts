@@ -17,7 +17,7 @@ export interface PlanTeil { id: string; name: string; /** Fläche netto in m² (
 export interface PlanEbene { ebene: number; waende: PlanTeil[]; fenster: number | null; fensterBeleg: string | null; fensterTeile: PlanTeil[] }
 /** `dach`: die Dachflächen des Gebäudes (geneigte Fläche, wie der Plan sie zeigt – mit Überstand); leer, wenn der Plan keine vollständige zeigt.
  *  `decken`: Ein Plan des ganzen Gebäudes zeigt Decken – zu welchem Geschoss eine gehört (dem darunter oder dem darüber), sagt eine Datei nicht einheitlich. */
-export interface Planmasse { ebenen: Map<number, PlanEbene>; dach: PlanTeil[]; decken?: boolean }
+export interface Planmasse { ebenen: Map<number, PlanEbene>; /** Ebenen, von denen nur ein Teil dasteht (die Wände einer Wohnung, eine Wand von Hand): Diese Wände zählen, der Rest bleibt geschätzt */ teile: Map<number, PlanEbene>; dach: PlanTeil[]; decken?: boolean }
 /** Arten von Bauteilen, die als Maße gelesen werden (Ansicht und Server fragen nur diese ab). */
 export const PLANARTEN = ['aussenwand', 'fenster', 'dach', 'decke'];
 export interface PlanZeile { id: string; werte: Werte; /** Beleg je Feld (Zeile.beleg) */ beleg?: Record<string, string> }
@@ -33,8 +33,9 @@ export function zeigtGanzes(belege: Map<string, BelegDaten>): Set<string> {
 /** Eine Außenwand des Bestands, die als Bauteil dasteht: nicht vom Programm geführt, nicht vom früheren Assistenten geschätzt. */
 export const istPlanteil = (w: Werte): boolean => { const k = String(w.kennung ?? ''); return !istGefuehrt(k) && !k.startsWith(ASSISTENT) && !!w.zustand; };   // Bestand oder Abbruch: beides gibt es heute
 /** Die Außenwände und Fenster des Bestands je Ebene und die Dachflächen – aus den Bauteilen einer Version, die nicht das Programm führt und nicht geschätzt sind.
- *  Eine Ebene zählt nur, wenn ihre Außenwände vollständig sind: Eine Quelle, die das ganze Gebäude zeigt (`ganze`), hat dort Wände – die Wände
- *  einer einzelnen Wohnung oder eine von Hand eingetragene Wand sind nicht alle Wände des Geschosses – und zu jeder steht eine Fläche da. */
+ *  Eine Ebene löst die Schätzung ganz ab, wenn ihre Außenwände vollständig sind: Eine Quelle, die das ganze Gebäude zeigt (`ganze`), hat dort Wände, und zu
+ *  jeder steht eine Fläche da. Sonst – die Wände einer einzelnen Wohnung, eine von Hand eingetragene Wand – zählen die Wände, deren Fläche dasteht, und der
+ *  Rest des Geschosses bleibt geschätzt (`teile`; Entscheidung von Matthias, 24.12.2026). */
 export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte: Werte }[], ganze: Set<string>): Planmasse {
   const ebeneVon = new Map(geschosse.map((g) => [g.id, geschossEbene(g.werte)])), aus = new Map<number, PlanEbene>(), unvollstaendig = new Set<number>(), vollstaendig = new Set<number>();
   const eigen = bauteile.filter((b) => istPlanteil(b.werte));
@@ -53,7 +54,6 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
     eintrag(e).waende.push(t);
     if (zeigt(t)) vollstaendig.add(e);
   }
-  for (const e of [...aus.keys()]) if (unvollstaendig.has(e) || !vollstaendig.has(e)) aus.delete(e);
   // Fenster: Breite × Höhe × Anzahl – nur, wenn jedes Fenster der Ebene seine Maße hat
   const offen = new Set<number>();
   for (const b of eigen.filter((x) => x.werte.art === 'fenster' && x.werte.lage !== 'innen')) {
@@ -66,8 +66,10 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
     x.fensterTeile.push({ id: b.id, name: String(b.werte.name ?? ''), flaeche: f, beleg, ort: ort(b, ['geschoss', 'raum', 'wand', 'laenge', 'hoehe', 'bruestung', 'abmessung']) });
   }
   for (const e of offen) { const x = aus.get(e); if (x) { x.fenster = null; x.fensterBeleg = null; x.fensterTeile = []; } }
+  const teile = new Map<number, PlanEbene>();
+  for (const [e, x] of [...aus]) if (unvollstaendig.has(e) || !vollstaendig.has(e)) { aus.delete(e); if (x.waende.every((w) => w.beleg)) teile.set(e, x); }
   // Dach: alle Dachflächen des Gebäudes, gleich an welchem Geschoss sie hängen – nur, wenn jede ihre Fläche hat
   const flaechen = eigen.filter((x) => x.werte.art === 'dach').map(teil), dach = flaechen.filter((t) => t != null);
   const decken = eigen.filter((x) => x.werte.art === 'decke').map(teil).some((t) => !!t && zeigt(t));
-  return { ebenen: aus, decken, dach: dach.length === flaechen.length && dach.some(zeigt) ? dach : [] };
+  return { ebenen: aus, teile, decken, dach: dach.length === flaechen.length && dach.some(zeigt) ? dach : [] };
 }
