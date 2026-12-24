@@ -141,7 +141,7 @@ export function vorschlaege(q: StatQuellen, a: Antworten): Record<number, Vorsch
   const hz = String(g.heizung ?? '');
   const heiz: Record<string, [string, string, string]> = { wp_luft: ['3', '07', '02'], wp_sole: ['3', '06', '02'], gas: ['3', '03', ''], fernwaerme: ['1', '05', '08'], pellet: ['3', '09', '01'] };
   if (heiz[hz]) { setz(19, heiz[hz]![0], GM); setz(20, heiz[hz]![1], GM); setz(22, heiz[hz]![1], `${GM} (wie die Heizung)`); }
-  const lu = ({ zentral: '1', fenster: '3' } as Record<string, string>)[String(g.lueftung ?? '')]; setz(24, lu, GM);
+  const lu = ({ zentral: '1', keine: '3' } as Record<string, string>)[String(g.lueftung ?? '')]; setz(24, lu, GM);
   const geg = [heiz[hz]?.[2], g.lueftung === 'zentral' ? '05' : ''].filter(Boolean).join(','); setz(26, geg, GM);
   setz(27, zahl(g.bri) != null ? Math.round(zahl(g.bri)!) : null, GM);
   if (q.vollgeschosse) setz(28, String(q.vollgeschosse), 'Berechnungen zum Antrag (§ 2 Abs. 6 BauO NRW)');

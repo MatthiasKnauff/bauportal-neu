@@ -1,5 +1,4 @@
-// Gebäudeteile (Bestand, Anbau, Aufstockung …) in der Gebäudekarte und im Reiter „Planung“. Die geführten Schritte zum Gebäude
-// sind der Reiter „Planung“ (ui/planung.tsx) – derselbe im Gebäudemodell und im Bauzeitenplan.
+// Gebäudeteile (Bestand, Anbau, Aufstockung …) in der Gebäudekarte. Geführt entsteht ein Anbau im Assistenten (ui/wissen/anbau.tsx).
 import { Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { modell } from './unterbau/api';

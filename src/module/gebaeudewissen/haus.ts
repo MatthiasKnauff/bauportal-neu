@@ -26,7 +26,7 @@ import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, type Element, type Katalog, type Pre
 import type { PlanTeil, Planmasse } from './plan';
 import { alsNeubau, imHaus, type Anbau } from './anbau';
 import { innenElemente, type Innenstand } from './innen';
-import { NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, entschiedenAus, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, passende, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
+import { ALS_ANGABE, NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, entschiedenAus, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, passende, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
 import { huelleLesen } from './planwand';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
@@ -150,12 +150,13 @@ export function eigeneZeilen<Z extends { id: string; werte: Werte }>(zeilen: Z[]
   return vorn.size ? [...eigen.filter((z) => vorn.has(z.id)), ...eigen.filter((z) => !vorn.has(z.id))] : eigen;
 }
 
-/** Das Gebäude, wie es im Zustand `zustand` beschrieben ist: Was „Wissen“ zu Dachgeschoss, Dachform, Keller und Nachbarhäusern als Aussage kennt, geht vor
- *  der Angabe am Gebäude. Für Rechnungen, die diese Angaben lesen (Kostenrahmen). `zeilen`: die Aussagen am Gebäude ohne Träger. */
+/** Das Gebäude, wie es im Zustand `zustand` beschrieben ist: Was „Wissen“ zu Dachgeschoss, Dachform, Keller, Nachbarhäusern und Tragwerk als Aussage kennt, geht vor
+ *  der Angabe am Gebäude; Wärmeerzeuger und Lüftung gibt es nur als Aussage. Für alle, die das Haus im Ganzen beschreiben (Kostenrahmen, Bauantrag). `zeilen`: die Aussagen am Gebäude ohne Träger. */
 export function gebaeudeMitAussagen(g: Werte, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, zustand: Zustand): Werte {
   const a = aussagenAusZeilen(eigeneZeilen(zeilen, belege), belege), gilt = (eig: string) => { const x = a.find((y) => y.eigenschaft === eig); return x ? geltung(a, x.element, eig, zustand).gilt?.wert : undefined; };
   const unten = gilt('unter_eg'), aus: Werte = { ...g };
   for (const eig of ['dach_oben', 'dachform', 'nachbarn'] as const) { const w = gilt(eig); if (w != null) aus[eig] = String(w); }
+  for (const [feld, { teil, wege }] of Object.entries(ALS_ANGABE)) { const w = gilt(feld) ?? wege[String(gilt(neuEigenschaft(teil)))]; if (w != null) aus[feld] = String(w); }
   if (unten === 'kein_keller') aus.keller = 'ohne'; else if (unten != null && (!g.keller || g.keller === 'ohne')) aus.keller = 'vorhanden';
   return aus;
 }
@@ -195,7 +196,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   const dachMasse = !!eigene('dachneigung') && !!eigene('drempel_m');
   // je oberirdischem Geschoss eine Wand – Flächen aus der Größenschätzung (das Dachgeschoss zählt dort nur mit Giebel und Drempel)
   const waende = s.geschosse.filter((x) => x.ebene >= 0 && x.hoehe > 0).flatMap((x) => {
-    const von = (art: string) => s.bauteile.filter((t) => t.art === art && t.geschoss === x.schluessel).reduce((m, t) => m + t.menge, 0);
+    const von = (art: string) => s.flaechen.filter((t) => t.art === art && t.geschoss === x.schluessel).reduce((m, t) => m + t.m2, 0);
     const amDach = mitDg && x.ebene === oberstes, anteil = amDach ? DACHGESCHOSS_ANTEIL : 1, fenster = flaechen ? (flaechen.fenster * anteil) / flaechen.geschosse * (g.fensteranteil === 'gross' ? 1.4 : 1) : von('fenster');
     const netto = flaechen ? Math.max(0, fassade * anteil - fenster) : von('aussenwand');
     // was der Plan zu dieser Ebene sagt – im Dachgeschoss sind das Giebel und Drempel
@@ -224,7 +225,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
     .map((x) => { const voll = Math.abs(x.flaeche - geschaetzt) < 0.05; return { ebene: x.ebene, name: x.name, hoehe: x.hoehe, flaeche: Math.round((x.flaeche * grund) / geschaetzt * 10) / 10, ...('neu' in x ? { neu: true } : {}), ...(voll && belegGrund ? { beleg: belegGrund } : {}) }; });
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
   // das geneigte Dach: nach der festgestellten Neigung über der Grundfläche – sonst nach dem Flächenschätzverfahren, bei anderen Gebäuden nach den Richtwerten
-  const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, dachflaeche = flaechen ? (neigung ? grund / Math.cos((neigung * Math.PI) / 180) : flaechen.schraege) : s.bauteile.filter((t) => t.art === 'dach').reduce((m, t) => m + t.menge, 0);
+  const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, dachflaeche = flaechen ? (neigung ? grund / Math.cos((neigung * Math.PI) / 180) : flaechen.schraege) : s.flaechen.filter((t) => t.art === 'dach').reduce((m, t) => m + t.m2, 0);
   return { neu, nutz: Number(g.wohnflaeche) || 0, laenge: hausLaenge, breite: hausBreite, ueblich, grad, eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, unten, waende: alleWaende, hausBreite, hausLaenge };
 }
 type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;

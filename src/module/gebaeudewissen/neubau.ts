@@ -176,6 +176,11 @@ export const passende = (teile: Neuteil[], gesagt: (teil: string) => string | un
 /** Der entschiedene Weg je Teil aus den Aussagen, die jemand gemacht hat. */
 export const entschiedenAus = (eigen: { werte: Werte }[]) => (teil: string): string | undefined => { const w = eigen.find((z) => z.werte.eigenschaft === neuEigenschaft(teil))?.werte.wort; return w == null || w === '' ? undefined : String(w); };
 
+/** Was eine Entscheidung im Neubau für das ganze Haus heißt, in den Wörtern des Bestands: Wärmeerzeuger und Lüftung (technik.ts), Tragwerk (Feld am Gebäude). */
+export const ALS_ANGABE: Record<'heizung' | 'lueftung' | 'tragwerk', { teil: string; wege: Record<string, string> }> = {
+  heizung: { teil: 'heizung', wege: { '421.01': 'wp_luft', '421.03': 'wp_sole', '421.07': 'fernwaerme', '421.06': 'pellet' } },
+  lueftung: { teil: 'lueftung', wege: { '431.01': 'zentral', fenster: 'keine' } }, tragwerk: { teil: 'aussenwand', wege: { '331.07': 'holzrahmen' } } };
+
 /** Wie die Aussage zu einem Teil heißt: der gewählte Weg – und die gewählten Schichten einer Vorlage (die Kürzel ihrer Optionen als Liste). */
 export const neuEigenschaft = (teil: string) => `neu_${teil}`, schichtenEigenschaft = (vorlage: string) => `neu_schichten_${vorlage}`;
 /** Zu welcher Vorlage eine Aussage über gewählte Schichten gehört – null: Es ist keine. */

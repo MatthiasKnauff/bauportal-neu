@@ -310,8 +310,8 @@ export function AppBauzeitenplan() {
     <Haken zeile titel="Beim Löschen von Leistungen fragen" wert={fragen()} onWert={(an) => { setFragen(an); merken('bzp.loeschfragen', an); }} />
     <Haken zeile titel="Neue Leistungen automatisch mit der vorherigen verknüpfen" wert={autom()} onWert={(an) => { setAutom(an); merken('bzp.autom', an); }} />
     <p class="still-text klein-text">Gilt auf diesem Gerät. Beides lässt sich auch im Plan umschalten.</p>
-    <p><b>Kataloge, Phasen, Firmen und Vorlagen</b></p>
-    <p class="still-text klein-text">Leistungskatalog und Vorlagen pflegst du im Bauzeitenplan unter „Leistungskatalog“, die Angaben zum Gebäude im Reiter „Planung“.</p>
+    <p><b>Leistungen und ihre Dauern</b></p>
+    <p class="still-text klein-text">Den Leistungskatalog pflegst du im Bauzeitenplan unter „Leistungskatalog“. Welche Leistungen ein Plan bekommt und wie lange sie dauern, folgt aus dem Gebäudemodell (Reiter „Gebäudemodell“ im Bauzeitenplan).</p>
   </Kartenrahmen></section>} />;
 }
 export function Darstellung() {

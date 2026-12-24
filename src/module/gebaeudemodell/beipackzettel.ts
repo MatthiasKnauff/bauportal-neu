@@ -19,14 +19,9 @@ const basis = { projektFeld: 'projekt', jeProjekt: true, versionsBereich: 'gebae
 
 const wahl = (...paare: [string, string][]) => [{ wert: '', titel: 'noch offen' }, ...paare.map(([wert, titel]) => ({ wert, titel }))];
 // Hierarchie der Fragen (Wunsch 20.12.2026): Was frühere Antworten ausschließen, erscheint gar nicht – Stellschraube „wenn“ am Feld
-// (die Frage fällt weg) und an der Option (nur diese Antwort fällt weg). Die Hausregeln rechnen für weggefallene Fragen mit ihrer Vorgabe.
+// (die Frage fällt weg) und an der Option (nur diese Antwort fällt weg).
 const nur = (o: { wert: string; titel: string }[], wenn: Record<string, string[]>, ...werte: string[]) => o.map((x) => (werte.includes(x.wert) ? { ...x, wenn } : x));
-const GENEIGT = ['', 'sattel', 'walm', 'pult'], MIT_DACH = ['', 'ausgebaut', 'kalt'], FLACH = ['', 'nichts', 'staffel'];
-// Maßnahmen, bei denen ein Bestand da ist – nur dann gelten die Fragen der Gruppe „Bestand“
-const NEU = ['', 'neubau', 'anbau', 'aufstockung'];
-const IM_BESTAND = ['anbau', 'aufstockung', 'umbau', 'wohnungssanierung', 'kernsanierung', 'energetisch', 'instandsetzung', 'innenausbau', 'abbruch', 'dachausbau'];
-/** Gebäudearten mit mehreren Geschossen und Treppenhaus – dort kann ein Aufzug nötig sein (Frage, keine Vorgabe: Entscheidung 21.12.2026) */
-const MIT_AUFZUG = ['mfh', 'wohn_geschaeft', 'buero', 'bildung', 'gesundheit', 'handel', 'sonder'];
+const MIT_DACH = ['', 'ausgebaut', 'kalt'], FLACH = ['', 'nichts', 'staffel'];
 
 
 /** Gebäudearten – wie bisher als Kacheln (grafische Gebäudeauswahl): Zeichen, Name und wofür sie steht */
@@ -45,19 +40,8 @@ const NUTZUNGEN = [
   { wert: 'sonder', titel: 'Sonderbau / Sonstiges', zeichen: '🏟️', beschreibung: 'Feuerwehr, Sport, Kirche' },
   { wert: 'garage', titel: 'Garage / Tiefgarage', zeichen: '🚗', beschreibung: 'auch Carport, Parkhaus' },
   { wert: 'landwirtschaft', titel: 'Landwirtschaft', zeichen: '🌾', beschreibung: 'Stall, Scheune, Maschinenhalle' }];
-/** Bauteilgruppen: was im Bestand erneuert, neu gebaut oder zurückgebaut wird (Entscheidung 21.12.2026); „haustechnik“ nur noch für alte Antworten */
-export const BEREICHE = [
-  { wert: 'rohbau', titel: 'Tragwerk, Wände, Decken (Rohbau)' }, { wert: 'dach', titel: 'Dach' }, { wert: 'fassade', titel: 'Fassade, Dämmung' },
-  { wert: 'fenster', titel: 'Fenster, Außentüren' }, { wert: 'tueren', titel: 'Innentüren' }, { wert: 'boeden', titel: 'Böden (Estrich, Belag)' },
-  { wert: 'waende', titel: 'Oberflächen Wände, Decken' }, { wert: 'baeder', titel: 'Bäder, Sanitär' }, { wert: 'kuechen', titel: 'Küchen' },
-  { wert: 'heizung', titel: 'Heizung' }, { wert: 'elektro', titel: 'Elektro, Daten, Rauchmelder' }, { wert: 'lueftung', titel: 'Lüftung' },
-  { wert: 'keller', titel: 'Keller' }, { wert: 'barrierefrei', titel: 'Treppenhaus, Aufzug' }, { wert: 'brandschutz', titel: 'Brandschutz' },
-  { wert: 'schadstoffe', titel: 'Schadstoffe' }, { wert: 'aussenanlagen', titel: 'Außenanlagen' }, { wert: 'tiefgarage', titel: 'Tiefgarage' },
-  { wert: 'haustechnik', titel: 'Haustechnik (alt)' },
-];
-
-// Das Gebäude trägt auch Angaben zu Größe, Bauweise, Technik und Bestand (früher Antworten des Assistenten, der am 24.12.2026 weggefallen ist).
-// „Wissen“ rechnet aus Größe, Dach und Keller die Hülle (schaetzung.ts).
+// Am Gebäude steht, was für das ganze Haus gilt: Gebäudeart, Größe, Dach und Keller, Tragwerk. Alles andere (Fassade, Fenster, Technik, Ausbau, was erneuert wird) sagen
+// Aussagen und Entscheidungen im Assistenten; die Antwortfelder des früheren Assistenten dazu sind weggefallen (Plan-Dokument, 24.12.2026).
 export const gebaeude: ObjektModell = {
   ...basis, name: 'gebaeude', titel: 'Gebäude', titelMehrzahl: 'Gebäude', anzeigeFeld: 'name',
   felder: [
@@ -72,28 +56,6 @@ export const gebaeude: ObjektModell = {
       { wert: 'instandsetzung', titel: 'Instandsetzung' }, { wert: 'innenausbau', titel: 'Innenausbau' }, { wert: 'abbruch', titel: 'Abbruch / Rückbau' },
       { wert: 'dachausbau', titel: 'Dachgeschossausbau' }, { wert: 'aussenanlagen', titel: 'Außenanlagen' },
     ] },
-    // Was im Bestand erneuert wird (21.12.2026, vorher „Betroffene Bereiche“): leer bei Kern-/Wohnungssanierung = Bäder, Elektro, Böden, Wände/Decken
-    // Bauteiltabelle (Entscheidung 21.12.2026): je Bauteilgruppe bleibt · erneuern · neu · Rückbau – „erneuern“ (mit Rückbau des Alten) steht hier,
-    // „neu“ (ohne Rückbau, kommt dazu) und „Rückbau“ (fällt ersatzlos weg) in den beiden Feldern danach; was in keinem steht, bleibt
-    { name: 'bereiche', titel: 'Was wird im Bestand erneuert?', art: 'mehrfach', gruppe: 'Gebäude', wenn: { massnahme: IM_BESTAND }, optionen: BEREICHE },
-    { name: 'bereiche_neu', titel: 'Was kommt im Bestand neu dazu?', art: 'mehrfach', gruppe: 'Gebäude', wenn: { massnahme: IM_BESTAND }, optionen: BEREICHE },
-    { name: 'bereiche_rueckbau', titel: 'Was fällt ersatzlos weg (Rückbau)?', art: 'mehrfach', gruppe: 'Gebäude', wenn: { massnahme: IM_BESTAND }, optionen: BEREICHE },
-    { name: 'nutzung_vorher', titel: 'Gebäudeart bisher (Nutzungsänderung)', art: 'auswahl', gruppe: 'Gebäude', wenn: { massnahme: ['umbau'] }, optionen: NUTZUNGEN },
-    { name: 'aufzug', titel: 'Aufzug', art: 'ja_nein', gruppe: 'Technik und Ausbau', wenn: { nutzung: MIT_AUFZUG } },
-    // sanierte Wohnungen (21.12.2026): Fläche je Wohnung, Kosten wahlweise je Wohnung getrennt
-    { name: 'saniert_flaechen', titel: 'Flächen der sanierten Wohnungen bzw. des Ausbaus in m² (je Wohnung, mit Komma – leer: das ganze Gebäude)', art: 'text', gruppe: 'Bestand', wenn: { massnahme: ['wohnungssanierung', 'kernsanierung', 'innenausbau', 'instandsetzung', 'umbau', 'dachausbau'] } },
-    { name: 'je_wohnung', titel: 'Kosten je Wohnung getrennt ausweisen', art: 'ja_nein', gruppe: 'Bestand', wenn: { massnahme: ['wohnungssanierung', 'kernsanierung', 'innenausbau', 'instandsetzung', 'umbau'] } },
-    // der Anbau als eigener kleiner Neubau (21.12.2026): eigene Fläche, Geschosse, Keller, Dach – Bauweise wie das Gebäude
-    { name: 'anbau_flaeche', titel: 'Anbau: Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] } },
-    { name: 'anbau_geschosse', titel: 'Anbau: Geschosse', art: 'zahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] } },
-    { name: 'anbau_keller', titel: 'Anbau: Keller / Gründung', art: 'auswahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] }, optionen: wahl(['ohne', 'kein Keller – Bodenplatte'], ['wu', 'Keller aus WU-Beton'], ['gemauert', 'Keller gemauert']) },
-    { name: 'anbau_dachform', titel: 'Anbau: Dach', art: 'auswahl', gruppe: 'Anbau', wenn: { massnahme: ['anbau'] }, optionen: wahl(['flach', 'Flachdach'], ['pult', 'Pultdach'], ['sattel', 'Satteldach']) },
-    // die Aufstockung wie der Anbau als eigener Teil (Entscheidung 21.12.2026), Holz- oder Massivbau – das alte Dach wird abgebrochen
-    { name: 'aufstockung_flaeche', titel: 'Aufstockung: Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Aufstockung', wenn: { massnahme: ['aufstockung'] } },
-    { name: 'aufstockung_geschosse', titel: 'Aufstockung: Geschosse', art: 'zahl', gruppe: 'Aufstockung', wenn: { massnahme: ['aufstockung'] } },
-    { name: 'aufstockung_bauweise', titel: 'Aufstockung: Bauweise', art: 'auswahl', gruppe: 'Aufstockung', wenn: { massnahme: ['aufstockung'] }, optionen: wahl(['holzrahmen', 'Holzrahmenbau'], ['brettsperrholz', 'Brettsperrholz'], ['massiv', 'Massivbau']) },
-    { name: 'aufstockung_dachform', titel: 'Aufstockung: Dach', art: 'auswahl', gruppe: 'Aufstockung', wenn: { massnahme: ['aufstockung'] }, optionen: wahl(['flach', 'Flachdach'], ['pult', 'Pultdach'], ['sattel', 'Satteldach']) },
-    { name: 'denkmal', titel: 'Denkmal', art: 'ja_nein', gruppe: 'Gebäude' },
     { name: 'wohnflaeche', titel: 'Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Größe' },
     { name: 'einheiten', titel: 'Einheiten (Wohnungen, Mieteinheiten)', art: 'zahl', gruppe: 'Größe' },
     { name: 'zwecke', titel: 'Wofür gebraucht', art: 'mehrfach', optionen: ZWECKE.map(({ wert, titel }) => ({ wert, titel })), verborgen: true },   // gewählt im Assistenten: Danach richtet sich, was er fragt
@@ -108,37 +70,7 @@ export const gebaeude: ObjektModell = {
     { name: 'kellernutzung', titel: 'Kellernutzung', art: 'auswahl', gruppe: 'Bauweise', wenn: { keller: ['wu', 'gemauert', 'fertig'] }, optionen: wahl(['nutz', 'Nutzkeller (ungedämmt, Kellerfenster)'], ['wohn', 'Wohnkeller (gedämmt, Lichtschächte)']) },
     { name: 'tragwerk', titel: 'Tragwerk', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['massiv', 'Massivbau (Mauerwerk)'], ['stahlbeton', 'Stahlbeton'], ['holzrahmen', 'Holzrahmenbau'], ['brettsperrholz', 'Brettsperrholz'], ['gemischt', 'gemischt']) },
     { name: 'dachform', titel: 'Dachform', art: 'auswahl', gruppe: 'Bauweise', optionen: nur(nur(wahl(['sattel', 'Satteldach'], ['walm', 'Walmdach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']), { dach_oben: MIT_DACH }, 'sattel', 'walm', 'pult'), { dach_oben: FLACH }, 'flach') },
-    { name: 'dachdeckung', titel: 'Dachdeckung', art: 'auswahl', gruppe: 'Bauweise', optionen: nur(nur(wahl(['ziegel', 'Dachziegel / Betondachstein'], ['schiefer', 'Schiefer'], ['bitumen', 'Bitumenbahnen'], ['kunststoff', 'Kunststoffbahnen'], ['gruen', 'Gründach'], ['metall', 'Metall (Stehfalz)']), { dachform: GENEIGT }, 'ziegel', 'schiefer', 'metall'), { dachform: ['', 'flach'] }, 'bitumen', 'kunststoff', 'gruen') },
-    { name: 'fassade', titel: 'Fassade', art: 'auswahl', gruppe: 'Bauweise', optionen: nur(wahl(['putz', 'Putzfassade'], ['wdvs', 'WDVS mit Putz'], ['klinker', 'Klinker'], ['vhf', 'vorgehängt hinterlüftet'], ['holz', 'Holzfassade'], ['keine', 'keine Arbeiten']), { tragwerk: ['', 'massiv', 'stahlbeton', 'gemischt'] }, 'putz') },
-    { name: 'fenster', titel: 'Fenster', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['kunststoff', 'Kunststoff'], ['holz', 'Holz'], ['holzalu', 'Holz-Alu'], ['alu', 'Aluminium']) },
     { name: 'fensteranteil', titel: 'Fensterflächen', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['normal', 'üblich'], ['gross', 'groß, bodentiefe Fenster']) },
-    { name: 'dachfenster', titel: 'Dachflächenfenster (Anzahl)', art: 'zahl', gruppe: 'Bauweise', wenn: { dach_oben: ['ausgebaut'] } },
-    { name: 'balkon', titel: 'Balkon / Terrasse', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['keine', 'keine'], ['terrasse', 'Terrasse am Haus'], ['balkon', 'Balkon je Wohnung'], ['beides', 'Terrasse und Balkone']) },
-    { name: 'garage', titel: 'Garage / Carport', art: 'auswahl', gruppe: 'Bauweise', wenn: { massnahme: ['neubau', 'anbau'] }, optionen: wahl(['keine', 'keine'], ['carport', 'Carport'], ['garage', 'Fertiggarage'], ['doppel', 'Doppelgarage']) },
-    { name: 'heizung', titel: 'Wärmeerzeuger', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: nur(wahl(['bleibt', 'unverändert'], ['wp_luft', 'Luft-Wasser-Wärmepumpe'], ['wp_sole', 'Sole-Wärmepumpe mit Erdsonden'], ['gas', 'Gas-Brennwert'], ['fernwaerme', 'Fernwärme'], ['pellet', 'Pelletkessel']), { massnahme: IM_BESTAND }, 'bleibt') },
-    { name: 'kamin', titel: 'Kaminofen mit Schornstein', art: 'auswahl', gruppe: 'Technik und Ausbau', wenn: { heizung: ['', 'wp_luft', 'wp_sole', 'fernwaerme', 'bleibt'] }, optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
-    { name: 'lueftung', titel: 'Lüftung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['fenster', 'Fensterlüftung'], ['dezentral', 'dezentrale Geräte'], ['zentral', 'zentral mit Wärmerückgewinnung']) },
-    { name: 'waermeverteilung', titel: 'Wärmeverteilung', art: 'auswahl', gruppe: 'Technik und Ausbau', wenn: { heizung: ['', 'wp_luft', 'wp_sole', 'gas', 'fernwaerme', 'pellet'] }, optionen: wahl(['fbh', 'Fußbodenheizung'], ['heizkoerper', 'Heizkörper']) },
-    { name: 'pv', titel: 'Photovoltaik', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['keine', 'keine'], ['pv', 'PV-Anlage'], ['pv_speicher', 'PV mit Speicher']) },
-    { name: 'estrich', titel: 'Estrich', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['zement', 'Zementestrich'], ['calciumsulfat', 'Calciumsulfat-Fließestrich'], ['trocken', 'Trockenestrich']) },
-    { name: 'innenausbau', titel: 'Wände und Decken innen', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['putz', 'Innenputz'], ['trockenbau', 'Trockenbau'], ['beides', 'Putz und Trockenbau']) },
-    { name: 'bodenbelag', titel: 'Bodenbelag', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['parkett', 'Parkett'], ['massivparkett', 'Massivparkett'], ['vinyl', 'Vinyl / Designbelag'], ['teppich', 'Teppich'], ['fliesen', 'Fliesen']) },
-    // Neu 20.12.2026 (Konzept Kostenberechnung): was die Hausregeln für das ganze Haus brauchen – jede Frage hat eine Vorgabe
-    { name: 'baeder', titel: 'Bäder', art: 'zahl', gruppe: 'Technik und Ausbau' },
-    { name: 'badausstattung', titel: 'Ausstattung der Bäder', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['standard', 'Standard'], ['barrierefrei', 'barrierefrei / gehoben']) },
-    { name: 'wc', titel: 'Gäste-WC', art: 'zahl', gruppe: 'Technik und Ausbau' },
-    { name: 'treppe', titel: 'Treppen', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['beton', 'Stahlbeton mit Belag'], ['holz', 'Holz'], ['stahl', 'Stahl']) },
-    { name: 'sonnenschutz', titel: 'Sonnenschutz', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['keiner', 'keiner'], ['rollladen', 'Rollläden'], ['raffstore', 'Raffstores']) },
-    { name: 'elektro', titel: 'Elektro-Ausstattung', art: 'auswahl', gruppe: 'Technik und Ausbau', optionen: wahl(['einfach', 'einfach'], ['mittel', 'mittel'], ['gehoben', 'gehoben'], ['smarthome', 'Smart Home']) },
-    { name: 'bodenklasse', wenn: { massnahme: NEU }, titel: 'Baugrund', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['leicht', 'leicht lösbar'], ['mittel', 'mittelschwer lösbar'], ['schwer', 'schwer lösbar / Fels']) },
-    { name: 'grundwasser', titel: 'Grundwasser im Bereich des Kellers', art: 'auswahl', gruppe: 'Baustelle', wenn: { keller: ['', 'wu', 'gemauert', 'fertig'] }, optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
-    { name: 'entsorgung', wenn: { massnahme: NEU }, titel: 'Boden entsorgen als', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['z0', 'Z0'], ['z11', 'Z1.1'], ['z12', 'Z1.2'], ['z2', 'Z2']) },
-    { name: 'baustelle', wenn: { massnahme: NEU }, titel: 'Lage der Baustelle', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['frei', 'frei'], ['luecke', 'Baulücke'], ['hang', 'Hang']) },
-    { name: 'aussenanlagen', titel: 'Außenanlagen mitrechnen (KG 500)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
-    { name: 'erschliessung', titel: 'Öffentliche Erschließung mitrechnen (KG 220)', art: 'auswahl', gruppe: 'Baustelle', optionen: wahl(['nein', 'nein'], ['ja', 'ja']) },
-    // nur wenn im Bestand der Keller erneuert wird (Wunsch 21.12.2026: sonst stört die Frage) – steht im Schritt „Dach und Keller“
-    { name: 'tg_stellplaetze', titel: 'Tiefgarage: Stellplätze', art: 'zahl', gruppe: 'Bestand', wenn: { massnahme: IM_BESTAND, bereiche: ['tiefgarage'] } },
-    { name: 'bestandskeller', titel: 'Was passiert mit dem Keller?', art: 'auswahl', gruppe: 'Bestand', wenn: { massnahme: IM_BESTAND, bereiche: ['keller'] }, optionen: wahl(['bleibt', 'keiner / unverändert'], ['aussen', 'von außen abdichten'], ['innen', 'von innen abdichten'], ['beides', 'außen und innen'], ['ausbau', 'abdichten und ausbauen']) },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
   ],
@@ -146,7 +78,7 @@ export const gebaeude: ObjektModell = {
 
 // Gebäudeteile (Bestand und Anbau, Aufstockung …): Das Gebäude ist der erste Teil. Ein weiterer Teil nennt nur, was bei
 // ihm anders ist – leer heißt „wie das Hauptgebäude“ (Entscheidung 25.11.2026: eigene Einträge, erben vom ersten Teil).
-const JE_TEIL = ['programm', 'geschosszahl', 'wohnflaeche', 'dach_oben', 'keller', 'tragwerk', 'dachform', 'dachdeckung', 'fassade', 'fenster', 'lueftung', 'waermeverteilung', 'estrich', 'innenausbau', 'bodenbelag'];
+const JE_TEIL = ['programm', 'geschosszahl', 'wohnflaeche', 'dach_oben', 'keller', 'dachform'];
 /** Temperaturzonen eines Raums. Die Schlüssel „19“ und „12“ sind die der Innentemperatur im Wärmeschutz-Nachweis (GEG: ≥ 19 °C, 12 bis < 19 °C). */
 export const TEMPERATURZONEN = [{ wert: '', titel: 'noch offen' }, { wert: '19', titel: 'beheizt, ≥ 19 °C' }, { wert: '12', titel: 'niedrig beheizt, 12 bis < 19 °C' }, { wert: 'unbeheizt', titel: 'unbeheizt' }];
 

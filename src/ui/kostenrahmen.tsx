@@ -2,10 +2,14 @@
 // module/gebaeudemodell/kosten.ts, Kennwerte und Index aus den Katalogen). Zeigt die Spanne Standardstufe 3 bis 4.
 import { Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
+import type { Werte } from '../kern/modell';
 import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { gebaeudeMitAussagen } from '../module/gebaeudewissen/haus';
+import { WERT } from '../module/gebaeudewissen/namen';
+import { ANLAGEN, istAnlage } from '../module/gebaeudewissen/technik';
 import { bgfAus, kostenrahmen, type Indexwert, type Kennwert } from '../module/gebaeudemodell/kosten';
 import { lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { modell } from './unterbau/api';
 import { euro0 } from '../kern/werttext';
 
 const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
@@ -14,7 +18,12 @@ const INDEX = () => lebende('baupreisindex').map((x): Indexwert => ({ jahr: Numb
 /** Brutto-Grundfläche eines Gebäudes, das auf dem Gerät ist (Rechnung: module/gebaeudemodell/kosten.ts). */
 export const bgfVon = (g: Zeile) => bgfAus(g.werte, lebendeMit('geschoss', 'gebaeude', g.id), (id) => sicht.beleg?.[id]?.werte.stufe);
 /** Das Gebäude, wie es das Gebäudemodell für den geplanten Zustand beschreibt – mit dem, was „Wissen“ dazu kennt. */
-const beschrieben = (g: Zeile) => gebaeudeMitAussagen(g.werte, lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !z.werte.traeger), belegeAusZeilen(lebendeMit('beleg', 'projekt', String(g.werte.projekt ?? ''))), 'ziel');
+export const beschrieben = (g: Zeile) => gebaeudeMitAussagen(g.werte, lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !z.werte.traeger), belegeAusZeilen(lebendeMit('beleg', 'projekt', String(g.werte.projekt ?? ''))), 'ziel');
+/** Eine Angabe zum Gebäude im Wortlaut, z. B. „Gebäudeart: Mehrfamilienhaus“ – leer, wenn nichts dazu gesagt ist (Texte für die KI). `g`: das beschriebene Gebäude. */
+export function gebaeudeAngabe(g: Werte, name: string): string {
+  const w = g[name], f = modell('gebaeude').felder.find((x) => x.name === name), a = istAnlage(name) ? ANLAGEN[name] : null; if (w == null || w === '') return '';
+  return `${a?.name ?? f?.titel ?? name}: ${String(w).split(',').map((x) => (a ? WERT[x] : f?.optionen?.find((o) => o.wert === x)?.titel) ?? x).join(', ')}`;
+}
 /** Kostenrahmen eines Gebäudes aus den Gebäudekennwerten der Kataloge und dem Baupreisindex (Rechnung: module/gebaeudemodell/kosten.ts). */
 export const rahmenVon = (g: Zeile, bgf = bgfVon(g)) => kostenrahmen(beschrieben(g), bgf.m2,
   lebende('gebaeudekennwert').map((k): Kennwert => ({ nummer: String(k.werte.nummer ?? ''), gebaeudeart: String(k.werte.gebaeudeart ?? ''), ausfuehrung: String(k.werte.ausfuehrung ?? ''),

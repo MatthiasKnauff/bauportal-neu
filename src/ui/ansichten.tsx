@@ -920,7 +920,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   };
   // Versionen links oben in der Gliederung (wie im bisherigen Bauportal); die Dialoge hängen einmal an der Seite
   const appOben = LINKS_OBEN[p.modul.id];
-  const linksOben = () => <>{appOben?.()}{versionen_?.Wahl()}{aktiv() && UNTER_VERSION[p.modul.id]?.(projekt()!.id, aktiv()!.id)}</>;
+  const linksOben = () => <>{appOben?.()}{versionen_?.Wahl()}{aktiv() && UNTER_VERSION[p.modul.id] && <div class="unter-version">{UNTER_VERSION[p.modul.id]!(projekt()!.id, aktiv()!.id)}</div>}</>;
   const versionen_ = bereich ? versionenBauen({
     get titel() { return bereich!.titel; }, kennung: p.modul.id, get versionen() { return versionen(); }, get aktiv() { return aktiv()?.id ?? null; },
     wege: bereich.wege, get darfAendern() { return darf('version', 'schreiben'); }, vorlagen,

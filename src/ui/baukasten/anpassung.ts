@@ -24,7 +24,7 @@ export interface Mitte {
   onOeffnen: () => void;                // Karte zeigen, ins erste Feld
   setReihe: (ids: string[]) => void;    // Reihenfolge, in der die Mitte die Einträge zeigt – danach blättert die Karte
   setKnoepfe: (k: Knopf[]) => void;
-  detailsZeigen?: () => void;           // die rechte Seite zeigen, wenn sie eingeklappt ist (z. B. „Assistent“ → Reiter „Planung“)
+  detailsZeigen?: () => void;           // die rechte Seite zeigen, wenn sie eingeklappt ist (z. B. ein Knopf öffnet einen Reiter rechts)
   auswahl?: Auswahl;                    // mehrere gewählt (Strg-Klick) – dieselbe Auswahl wie in der Tabelle, mit der Leiste unten („Gemeinsam bearbeiten …“)
   suchfeld?: () => JSX.Element;         // das Suchfeld der Ansicht (mit Zähler) – für „sucheInMitte“
   setNeu: (f: () => void) => void;      // „Neu“ in der Menüleiste legt so an (z. B. Balkenplan: unterhalb der markierten Leistung)     // Befehle der Mitte für die Menüleiste (z. B. Kritischer Weg, Zoom im Balkenplan)

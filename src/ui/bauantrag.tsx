@@ -15,6 +15,7 @@ import { wertAusText, jsonAus } from '../kern/werttext';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { Dialog } from './baukasten/dialog';
 import { datenVon, kostenVersionen } from './baukosten';
+import { beschrieben, gebaeudeAngabe } from './kostenrahmen';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { mailSchreiben } from './versand';
@@ -57,7 +58,7 @@ const gebaeude = () => {
   const pr = projektId(); if (!pr) return [];
   const v = lebende('version').filter((x) => x.werte.projekt === pr && x.werte.bereich === 'gebaeudemodell');
   const g = v.find((x) => x.werte.gueltig) ?? v[0];
-  return g ? lebendeMit('gebaeude', 'version', g.id).map((x) => x.werte) : [];
+  return g ? lebendeMit('gebaeude', 'version', g.id).map(beschrieben) : [];
 };
 
 /** Kennzahlen aus den Berechnungen zum Antrag (gültige Gebäudemodell-Version) – Vorschläge, wenn am Gebäude nichts steht. */
@@ -1077,8 +1078,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
   const weiter = (schritt: number) => { const L = fragen(), i = L.findIndex((f) => f.nr === frage()?.nr), n = L[i + schritt]; setNr(n ? n.nr : schritt > 0 ? 'uebersicht' : L[0]!.nr); setKi(null); };
   // KI (Datenschutz zuerst: über den KI-Ausgang, anonymisiert; nur Angaben zum Gebäude, keine Namen) – ein Vorschlag, übernommen wird von Hand
   const [ki, setKi] = createSignal<{ nr: number; wert: string; begruendung: string } | 'laeuft' | null>(null);
-  const beschreibung = () => { const g = gebaeude()[0] ?? {}; const t = (k: string) => { const f = modell('gebaeude').felder.find((x) => x.name === k); const w = g[k];
-    if (w === null || w === undefined || w === '') return ''; const o = f?.optionen; const txtw = o ? String(w).split(',').map((x) => o.find((y) => y.wert === x)?.titel ?? x).join(', ') : String(w); return `${f?.titel ?? k}: ${txtw}`; };
+  const beschreibung = () => { const g = gebaeude()[0] ?? {}, t = (k: string) => gebaeudeAngabe(g, k);
     return [txt(d.wirksam('antrag', 'bezeichnung')) && `Vorhaben: ${txt(d.wirksam('antrag', 'bezeichnung'))}`, ...['nutzung', 'massnahme', 'einheiten', 'geschosszahl', 'wohnflaeche', 'bri', 'tragwerk', 'heizung', 'lueftung', 'dach_oben', 'keller'].map(t),
       ...fragen().filter((f) => beantwortet(f) && f.nr !== frage()?.nr).map((f) => `Frage ${f.nr} (${f.titel}): ${antwortText(f, wirksam()[f.nr])}`)].filter(Boolean).join('\n'); };
   const kiFragen = async (f: StatFrage) => {

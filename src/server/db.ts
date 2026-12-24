@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import type { Feld, ObjektModell } from '../kern/modell';
 import { ADMIN_ROLLE, ROLLEN, rolleId } from '../kern/rechte';
+import { antwortfelderEntfallen } from './entfallen';
 
 pg.types.setTypeParser(20, Number);     // bigint  -> Zahl (Protokollnummern)
 pg.types.setTypeParser(1700, Number);   // numeric -> Zahl
@@ -468,6 +469,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       do $$ begin if to_regclass('o_leistungsvorlage') is not null then
         update o_leistungsvorlage set _stand = _stand - array['bezug', 'fest', 'bezugsgroesse', 'leistungswert', 'kolonnen', 'voraussetzung'] where _stand ?| array['bezug', 'fest', 'bezugsgroesse', 'leistungswert', 'kolonnen', 'voraussetzung'];
         update o_zeitplan set _stand = _stand - 'assistent' where _stand ? 'assistent'; end if; end $$`);
+    await antwortfelderEntfallen(c);
     // Objekte, die es nicht mehr gibt (ENTFALLENE_OBJEKTE): Ihre Tabellen gehen und mit ihnen ihre Einträge im Protokoll – niemand könnte sie mehr lesen
     await c.query(`drop table if exists ${ENTFALLENE_OBJEKTE.map(tabelle).join(', ')}`);
     await c.query('delete from kern_befehl where objekt = any($1)', [ENTFALLENE_OBJEKTE]);

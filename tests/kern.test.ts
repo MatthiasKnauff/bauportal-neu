@@ -720,16 +720,13 @@ test('Größenschätzung; ein Plan ersetzt, was der frühere Assistent geschätz
   assert.equal(pruefeWerte(gebaeudeModell, { massnahme: 'umbau,neubau' }, false).massnahme, 'neubau,umbau', 'gespeichert in der Reihenfolge der Optionen');
   assert.throws(() => pruefeWerte(gebaeudeModell, { massnahme: 'neubau,quatsch' }, false), Eingabefehler);
   // Die Rechnung: EFH, 2 Geschosse, Keller, ausgebautes Satteldach, 150 m² Wohnfläche
-  const efh = { nutzung: 'efh', wohnflaeche: 150, geschosszahl: 2, keller: 'wu', dachform: 'sattel', dach_oben: 'ausgebaut', tragwerk: 'massiv', fassade: 'wdvs', fenster: 'holz' };
+  const efh = { nutzung: 'efh', wohnflaeche: 150, geschosszahl: 2, keller: 'wu', dachform: 'sattel', dach_oben: 'ausgebaut', tragwerk: 'massiv' };
   const NEIGUNG = { sattel: 35, walm: 30, pult: 12 }, s = schaetzen(efh, NEIGUNG);
   assert.ok(!('fehlt' in s));
   assert.deepEqual(s.geschosse.map((g) => [g.name, g.ebene]), [['Keller', -1], ['Erdgeschoss', 0], ['1. Obergeschoss', 1], ['Dachgeschoss', 2]]);
   assert.equal(s.bgf, 274.1, '150 m² / 0,75 liegen in 2,7 Geschossen, der Keller kommt dazu');
-  const teil = (k: string) => s.bauteile.find((b) => b.schluessel === k);
-  assert.equal(teil('aussenwand:0')!.aufbau, 'Massivbau (Mauerwerk), WDVS mit Putz');
-  assert.equal(teil('aussenwand:-1')!.name, 'Kellerwand Keller');
-  assert.equal(teil('decke:2'), undefined, 'über dem ausgebauten Dach liegt keine Decke');
-  assert.ok(teil('decke:1') && teil('dach:x') && teil('bodenplatte:-1') && !teil('fundament:-1'));
+  const m2 = (x: typeof s, art: string, geschoss: string | null) => x.flaechen.find((f) => f.art === art && f.geschoss === geschoss)!.m2;
+  assert.ok(m2(s, 'aussenwand', 'geschoss:0') > m2(s, 'aussenwand', 'geschoss:2') && m2(s, 'fenster', 'geschoss:-1') === 0 && m2(s, 'fenster', 'geschoss:0') > 0, 'im Dachgeschoss nur Giebel und Drempel, im Keller keine Fenster');
   assert.ok('fehlt' in schaetzen({ nutzung: 'efh' }, NEIGUNG), 'ohne Fläche keine Schätzung');
   // nur Grundfläche und Geschosszahl (24.12.2026; das Beispiel des Konzepts: zwei Geschosse, 120 m² Grundfläche): Jedes Geschoss ist so groß wie der Umriss
   const grund = schaetzen({ nutzung: 'efh', grundflaeche: 120, geschosszahl: 2, keller: 'gemauert' }, NEIGUNG);
@@ -739,9 +736,9 @@ test('Größenschätzung; ein Plan ersetzt, was der frühere Assistent geschätz
   assert.ok(!('fehlt' in st));
   assert.deepEqual(st.geschosse.map((g) => g.name), ['Keller', 'Erdgeschoss', '1. Obergeschoss', 'Staffelgeschoss']);
   assert.equal(st.geschosse[3]!.flaeche, Math.round(st.geschosse[1]!.flaeche * 0.7 * 10) / 10);
-  assert.ok(!st.bauteile.find((b) => b.schluessel === 'decke:2') && st.bauteile.find((b) => b.schluessel === 'decke:1'));
+  assert.equal(m2(st, 'dach', null), Math.round((st.geschosse[1]!.flaeche) * 1.05 * 10) / 10, 'flaches Dach mit Attika');
   const flach = schaetzen({ nutzung: 'buero', bgf: 900, geschosszahl: 3, dachform: 'flach' }, NEIGUNG);
-  assert.ok(!('fehlt' in flach) && flach.bauteile.filter((b) => b.art === 'decke').length === 2 && flach.bauteile.some((b) => b.art === 'fundament'));
+  assert.ok(!('fehlt' in flach) && flach.geschosse.length === 3 && flach.flaechen.length === 7);
 
   const { db, weg } = await frischeDb();
   try {
@@ -771,7 +768,7 @@ test('Größenschätzung; ein Plan ersetzt, was der frühere Assistent geschätz
     await vorgangAusfuehren(db, register, wer, c.liste);
     o = await lies();
     assert.equal(o.gebaeude!.filter((x) => !x.geloescht).length, 1);
-    assert.deepEqual([o.gebaeude![0]!.id, o.gebaeude![0]!.werte.name, o.gebaeude![0]!.werte.kennung, o.gebaeude![0]!.werte.fassade], [haus.id, 'Wohnhaus', 'haus', 'wdvs'], 'der von Hand vergebene Name bleibt');
+    assert.deepEqual([o.gebaeude![0]!.id, o.gebaeude![0]!.werte.name, o.gebaeude![0]!.werte.kennung, o.gebaeude![0]!.werte.tragwerk], [haus.id, 'Wohnhaus', 'haus', 'massiv'], 'der von Hand vergebene Name bleibt');
     assert.deepEqual([o.geschoss!.find((x) => x.id === eg.id)!.werte.kennung, o.geschoss!.find((x) => x.id === eg.id)!.werte.name], ['eg', 'EG']);
     assert.deepEqual(o.bauteil!.filter((x) => !x.geloescht).map((x) => x.werte.kennung), ['w1'], 'nur, was im Plan steht – Technik und Baustelle ergänzt das Einlesen nicht mehr');
   } finally { await weg(); }
@@ -1557,7 +1554,11 @@ test('Kostenrahmen: passende NHK-Zeile, Hochrechnung mit dem Baupreisindex, Gren
     const belege = belegeAusZeilen([{ id: 'b', werte: { stufe: 'A', quelle: 'Ortstermin' } }]);
     const an = (id: string, eigenschaft: string, wort: string, zustand = 'bestand') => ({ id, werte: { gebaeude: 'g', eigenschaft, wort, zustand, beleg: 'b' } });
     const g = gebaeudeMitAussagen({ nutzung: 'efh', geschosszahl: 1, keller: 'wu', dach_oben: 'nichts' }, [an('1', 'unter_eg', 'kein_keller'), an('2', 'dach_oben', 'kalt'), an('3', 'dach_oben', 'ausgebaut', 'ziel'), an('4', 'nachbarn', 'zwei')], belege, 'ziel');
-    assert.deepEqual([g.keller, g.dach_oben, g.nachbarn, nhkNummer(g)], ['ohne', 'ausgebaut', 'zwei', '3.21']); }
+    assert.deepEqual([g.keller, g.dach_oben, g.nachbarn, nhkNummer(g)], ['ohne', 'ausgebaut', 'zwei', '3.21']);
+    // Wärmeerzeuger, Lüftung und Tragwerk: geplant im Bestand, im Neubau aus dem gewählten Weg – was nicht gesagt ist, bleibt offen
+    const w = (...l: ReturnType<typeof an>[]) => { const x = gebaeudeMitAussagen({ nutzung: 'efh', tragwerk: 'massiv' }, l, belege, 'ziel'); return [x.heizung, x.lueftung, x.tragwerk]; };
+    assert.deepEqual([w(), w(an('1', 'heizung', 'gaskessel')), w(an('1', 'heizung', 'gaskessel'), an('2', 'heizung', 'wp_luft', 'ziel'), an('3', 'lueftung', 'zentral', 'ziel')), w(an('1', 'neu_heizung', '421.03', 'ziel'), an('2', 'neu_lueftung', 'fenster', 'ziel'), an('3', 'neu_aussenwand', '331.07', 'ziel'))],
+      [[undefined, undefined, 'massiv'], ['gaskessel', undefined, 'massiv'], ['wp_luft', 'zentral', 'massiv'], ['wp_sole', 'keine', 'holzrahmen']]); }
   const r = kostenrahmen({ nutzung: 'efh', massnahme: 'neubau', keller: 'wu', geschosszahl: 2, dach_oben: 'ausgebaut' }, 200, kw, ix);
   assert.ok('von' in r);
   assert.equal(r.von, Math.round(835 * 141.7 / 70.8));   // Beispiel aus der Hilfe: ≈ 1.671 €/m²
@@ -3563,6 +3564,22 @@ test('Baukosten ohne eigene Menge (24.12.2026): Was von Hand dastand, bleibt im 
     assert.equal((await eine('select notiz from o_version where id = $1', v)).notiz, 'erster Wurf\nMenge von Hand in den Baukosten (bis 24.12.2026): Außenwand EG 120,5 statt 100 m2');
     assert.deepEqual([await eine('select ep, geloescht from o_kostenansatz where id = $1', a1), await eine('select ep, geloescht from o_kostenansatz where id = $1', a2)], [{ ep: 50, geloescht: false }, { ep: null, geloescht: true }]);
     assert.equal((await eine('select menge from o_bauteil where id = $1', b)).menge, 100, 'das Gebäudemodell bleibt, wie es ist');
+  } finally { await weg(); }
+});
+
+test('Umstellung (24.12.2026): Die Antwortfelder des früheren Assistenten gehen, was jemand eingetragen hatte, steht in der Notiz des Gebäudes', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db), [p, v, g, leer, t] = Array.from({ length: 5 }, () => randomUUID()) as [string, string, string, string, string];
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus' } }); await tun(db, admin, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Entwurf' } });
+    for (const [id, name] of [[g, 'Haus A'], [leer, 'Haus B']] as const) await tun(db, admin, { objekt: 'gebaeude', art: 'anlegen', objektId: id, werte: { projekt: p, version: v, name, tragwerk: 'massiv', ...(id === g ? { notiz: 'mit Garten' } : {}) } });
+    await tun(db, admin, { objekt: 'gebaeudeteil', art: 'anlegen', objektId: t, werte: { projekt: p, version: v, gebaeude: g, name: 'Anbau', lage: 'anbau' } });
+    await db.query(`begin; select set_config('bp.system', 'an', true); alter table o_gebaeude add column fassade text default '', add column bereiche text default '', add column anbau_flaeche double precision, add column aufzug boolean default false; alter table o_gebaeudeteil add column tragwerk text default '';
+      update o_gebaeude set fassade = 'wdvs', bereiche = 'dach,fenster', anbau_flaeche = 24.5, aufzug = true, _stand = _stand || '{"fassade": {"seq": 1}}' where id = '${g}'; update o_gebaeudeteil set tragwerk = 'holzrahmen' where id = '${t}'; commit`);
+    await schemaAnlegen(db, register); await schemaAnlegen(db, register);   // beim nächsten Start geschieht nichts mehr
+    const eine = async (id: string) => (await db.query('select * from o_gebaeude where id = $1', [id])).rows[0];
+    assert.equal((await eine(g)).notiz, 'mit Garten\nAngaben aus dem früheren Assistenten: Was wird im Bestand erneuert: Dach, Fenster, Außentüren · Aufzug: ja · Anbau: Wohn-/Nutzfläche in m²: 24,5 · Fassade: WDVS mit Putz\nAnbau: Tragwerk: Holzrahmenbau');
+    assert.ok(!(await eine(leer)).notiz, 'nichts eingetragen: keine Notiz'); assert.ok(!('fassade' in (await eine(g))) && !('fassade' in (await eine(g))._stand)); assert.equal((await eine(g)).tragwerk, 'massiv', 'das Tragwerk gilt weiter für das ganze Haus');
   } finally { await weg(); }
 });
 

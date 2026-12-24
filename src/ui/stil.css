@@ -4058,6 +4058,10 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .beleg-neu label { display: flex; flex-direction: column; gap: 4px; }
 .beleg-neu .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 
+/* was unter der Versionswahl steht, beginnt und endet an derselben Kante wie sie */
+.unter-version { display: flex; flex-direction: column; flex: none; margin: 0 calc(8 * var(--px)) calc(8 * var(--px)); }
+.unter-version .modell-wege { margin-top: 0; }
+.unter-version .modell-wege .knopf { flex: 1; text-align: left; justify-content: flex-start; }
 .beleg-vorgabe { display: flex; flex-direction: column; gap: calc(3 * var(--px)); margin: calc(6 * var(--px)) 0; }
 .beleg-vorgabe .knopf { text-align: left; white-space: normal; }
 .beleg-vorgabe .belegstufe { margin-left: 0; }

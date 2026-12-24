@@ -4,9 +4,9 @@
 import { Show, createSignal, type JSX } from 'solid-js';
 import type { Ergebnis, Kostenzeile } from '../module/baukosten/rechnen';
 import type { Wert } from '../kern/modell';
-import { modell } from './unterbau/api';
 import { KiBefunde, kiAn, kiFragenJson, type KiBefund } from './baukasten/ki';
 import { groessenHolen, kennwerteVon } from './baukosten';
+import { beschrieben, gebaeudeAngabe } from './kostenrahmen';
 
 const z = (v: number | null | undefined) => (v == null ? '–' : v.toLocaleString('de-DE', { maximumFractionDigits: 2 }));
 const z0 = (v: number) => Math.round(v).toLocaleString('de-DE');
@@ -15,9 +15,8 @@ const ART: Record<string, string> = { fehlt: 'fehlt', menge: 'Menge', preis: 'Pr
 
 /** Beschreibung für die KI – ohne Namen und Adressen: Gebäude, Berechnung, Summen, Vergleichswerte. */
 export function pruefText(projekt: string, ergebnis: Ergebnis, stufe: string): string {
-  const k = kennwerteVon(() => projekt), m = modell('gebaeude');
-  const titel = (name: string, w: Wert) => { const f = m.felder.find((x) => x.name === name); const o = f?.optionen; return o ? String(w ?? '').split(',').map((x) => o.find((y) => y.wert === x)?.titel ?? x).join(', ') : String(w ?? ''); };
-  const geb = k.gebaeude().map((g) => ['Gebäude:', ...['nutzung', 'massnahme', 'tragwerk', 'dach_oben', 'keller', 'heizung', 'fassade', 'standard'].map((n) => (g.werte[n] == null || g.werte[n] === '' ? '' : `${m.felder.find((x) => x.name === n)?.titel ?? n}: ${titel(n, g.werte[n])}`)).filter(Boolean),
+  const k = kennwerteVon(() => projekt);
+  const geb = k.gebaeude().map((g) => ['Gebäude:', ...['nutzung', 'massnahme', 'tragwerk', 'dach_oben', 'keller', 'heizung'].map((n) => gebaeudeAngabe(beschrieben(g), n)).filter(Boolean),
     `BGF ${z(Number(g.werte.bgf) || null)} m², BRI ${z(Number(g.werte.bri) || null)} m³, Wohn-/Nutzfläche ${z(Number(g.werte.wohnflaeche) || null)} m², Geschosse ${z(Number(g.werte.geschosszahl) || null)}, Einheiten ${z(Number(g.werte.einheiten) || null)}`].join(' | '));
   const zeilen = ergebnis.zeilen.map((x: Kostenzeile) => `${x.schluessel} | KG ${x.kg} | ${x.name} | ${z(x.menge)} ${x.einheit} | EP ${x.ep == null ? 'kein Preis' : z(x.ep)} € | ${z0(x.betrag)} €`);
   const kg = Object.entries(ergebnis.kg2).sort().map(([g, b]) => `KG ${g}: ${z0(b)} €`);
