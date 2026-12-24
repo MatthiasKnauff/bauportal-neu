@@ -12,4 +12,9 @@ export function geltendeVersion(projekt: string, bereich: string): Zeile | undef
   const v = lebende('version').filter((x) => x.werte.projekt === projekt && x.werte.bereich === bereich);
   return v.find((x) => x.id === gewaehlteVersion(projekt, bereich)) ?? v.find((x) => x.werte.gueltig) ?? v[0];
 }
+/** Die gültige Version, sonst die erste – unabhängig davon, welche man gerade ansieht: Was von selbst folgt (LV, Fensterliste, Terminplan), folgt ihr, auf dem Server wie hier. */
+export function gueltigeVersion(projekt: string, bereich: string): Zeile | undefined {
+  const v = lebende('version').filter((x) => x.werte.projekt === projekt && x.werte.bereich === bereich);
+  return v.find((x) => x.werte.gueltig) ?? v[0];
+}
 export function waehleVersion(projekt: string, bereich: string, id: string): void { setVersionen(`${projekt}:${bereich}`, id); merken('bp_versionen', { ...versionen }); }

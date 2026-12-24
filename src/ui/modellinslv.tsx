@@ -5,7 +5,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
 import { MODELL, ohneAufbau } from '../module/ava/modellplan';
-import { lvAbgleichen, modellBauteile, modellQuelle, positionenVon } from './lvquelle';
+import { lvAbgleichen, lvVersion, modellBauteile, modellQuelle, positionenVon } from './lvquelle';
 import { Haken } from './baukasten/haken';
 
 export function ModellInsLv(p: { lv: Zeile }) {
@@ -13,7 +13,7 @@ export function ModellInsLv(p: { lv: Zeile }) {
   const q = modellQuelle(projekt), plan = createMemo(() => q.plan(p.lv));
   const imLv = createMemo(() => new Set(positionenVon(p.lv.id).filter((x) => quelleVon(x) === MODELL).map((x) => String(x.werte.quelle))));
   const [wahl, setWahl] = createSignal<Set<string>>(new Set());
-  const ohne = () => ohneAufbau(modellBauteile(projekt));
+  const ohne = () => ohneAufbau(modellBauteile(projekt, lvVersion(projekt)));
   /** Titel (KG) → Aufbauten → Positionen, für die Anzeige. */
   const baum = createMemo(() => {
     const aus: { titel: string; schluessel: string; aufbauten: { titel: string; schluessel: string; pos: { schluessel: string; text: string; menge: string }[] }[] }[] = [];

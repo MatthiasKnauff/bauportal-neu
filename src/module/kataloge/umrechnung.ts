@@ -39,6 +39,14 @@ export function umrechnung(reihe: Indexwert[], stand: string, regional = 1, regi
   return { faktor: f, text: teile.join(' · ') };
 }
 
+/** Umrechnung für ein Projekt: dessen Regionalfaktor, wenn eingetragen, sonst der des Büros (20.12.2026) – im Browser und auf dem Server dieselbe. */
+export function umrechnungFuerProjekt(reihe: Indexwert[], stand: unknown, buero: Record<string, unknown> | undefined, projekt: Record<string, unknown> | undefined): Umrechnung {
+  const eigen = Number(projekt?.regionalfaktor) > 0 ? Number(projekt!.regionalfaktor) : 0;
+  return umrechnung(reihe, String(stand ?? ''), eigen || Number(buero?.regionalfaktor) || 1, eigen ? 'des Projekts' : String(buero?.regionalfaktor_name ?? ''));
+}
+/** Eine Zeile des Baupreisindex aus ihren gespeicherten Werten. */
+export const indexwertAus = (w: Record<string, unknown>): Indexwert => ({ jahr: Number(w.jahr), quartal: String(w.quartal ?? ''), wohn: Number(w.wohn), buero: Number(w.buero), gewerbe: Number(w.gewerbe) });
+
 export const umrechnen = (preis: unknown, u: Umrechnung): number | null =>
   (preis == null || preis === '' || !Number.isFinite(Number(preis)) ? null : Math.round(Number(preis) * u.faktor * 100) / 100);
 

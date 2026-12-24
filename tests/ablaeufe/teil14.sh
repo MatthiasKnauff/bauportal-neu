@@ -54,4 +54,5 @@ for x in neueablaeufe akte alledateien pdfblaettern gmbaum projektarchiv baumspr
   r=$(timeout 400 node "$R/$s.mjs" 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "$s: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 done
 lauf; echo "todosandere: $(timeout 300 node todosandere.mjs 2>&1 | grep -cE "^FEHLT|Error")"
+lauf; timeout 300 node positionen.mjs >/dev/null 2>&1; r=$(timeout 300 node lvfolge.mjs 2>&1); n=$(echo "$r" | grep -cE "^FEHLT|Error"); echo "lvfolge: $n"; [ $n != 0 ] && echo "$r" | grep -v "^\s*at " | grep -E "^FEHLT|Error|waiting for" | head -3
 lauf; echo "todoimport: $(timeout 300 node todoimport.mjs 2>&1 | grep -cE "^FEHLT|Error")"

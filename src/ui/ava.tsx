@@ -15,6 +15,7 @@ import { herkunftLesen } from '../module/ava/kopierquelle';
 import { quelleVon } from '../module/ava/lvplan';
 import { quelleLesen } from '../module/ava/tueren';
 import { MODELL, herkunftImModell } from '../module/ava/modellplan';
+import { PositionAusModell } from './lvfolge';
 import { modellQuelle } from './lvquelle';
 import { listeWaehlen } from './tuerliste';
 import { Tabelle } from './baukasten/tabelle';
@@ -204,6 +205,7 @@ export function LvDetailsOben(p: { zeile: Zeile }): JSX.Element {
       <span>Beauftragt an {firma()} – {s() === 'frei' ? 'Bearbeiten freigeschaltet' : 'Positionen gesperrt'}</span>
       <button type="button" class="knopf klein" onClick={() => b()?.freischalten()}>{s() === 'frei' ? 'Wieder sperren' : 'Freischalten'}</button></div>}</Show>
     {/* die Ordnungszahl in Blöcken – von Hand änderbar (16.12.2026); Hinweistexte haben keine */}
+    <PositionAusModell pos={p.zeile} />
     <Show when={!istHinweis(p.zeile.werte.art)}><OzBloecke pos={p.zeile} gesperrt={b()?.sperre() === 'gesperrt'} /></Show>
   </Show>;
 }

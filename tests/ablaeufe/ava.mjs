@@ -88,7 +88,7 @@ ok(true, 'Vergeben: beauftragt');
 await a.screenshot({ path: '/tmp/pruef/ava.png' });
 await a.getByRole('tab', { name: 'Leistungsverzeichnis', exact: true }).click(); await a.locator('.lvt-lv.offen').click(); await a.waitForTimeout(200); await k.waitFor();
 const kt = await k.innerText(); console.log('     Karte: ' + kt.replace(/\s+/g, ' ').slice(-260));
-ok(/Auftrag\s*2\.220 €\s*Maler Kunz/.test(kt) && /vergeben/.test(await a.locator('.lvt-lv.offen').innerText()), 'LV: vergeben, Auftrag in der Karte');
+ok(/Auftrag\s*2\.220 €\s*Maler Kunz/.test(kt) && /abgerechnet/.test(await a.locator('.lvt-lv.offen').innerText()), 'LV: im Baum derselbe Stand wie im Kopf (abgerechnet, eine Rechnung ist da), Auftrag in der Karte');
 // GAEB: X83 ausgeben (Leiste „Export“), als neues LV wieder einlesen (Neu → LV → aus GAEB); X84 (Angebot) zum LV (Preisspiegel → Import)
 const leisteM = a.getByRole('toolbar', { name: 'Menüleiste' });
 const [dl] = await Promise.all([a.waitForEvent('download'), (async () => { await leisteM.getByRole('button', { name: 'Export' }).click(); await a.getByRole('menuitem', { name: 'GAEB X83' }).click(); })()]);

@@ -27,7 +27,10 @@ await zeile('Mauerwerk').hover(); await zeile('Mauerwerk').getByRole('button', {
 S = await snap();
 ok(oz('Mauerwerk') === '02' && oz('Wand 24') === '02.0010' && oz('Aushub') === '01.0010', `⇤: wieder oben (${oz('Mauerwerk')})`);
 // vor dem Versand weder Ergänzung noch Nachtrag, nach dem Versand Ergänzung, nach der Vergabe Nachtrag (Entscheidung 14.12.2026)
-const stand = async (status) => { await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'aendern', objektId: lv2, werte: { status } }] } }); await a.waitForTimeout(900); };
+// der Stand folgt aus dem, was geschehen ist (24.12.2026): eine Firma ist angeschrieben – oder beauftragt
+const firma = crypto.randomUUID(), angebot = crypto.randomUUID(), sende = (...L) => a.request.post(B + '/api/befehle', { data: { befehle: L.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, art: 'aendern', ...x })) } });
+await sende({ objekt: 'kontakt', art: 'anlegen', objektId: firma, werte: { name: 'Muster Rohbau', art: 'firma' } }, { objekt: 'angebot', art: 'anlegen', objektId: angebot, werte: { projekt: S.lv.find((x) => x.id === lv2).werte.projekt, lv: lv2, bieter: firma } });
+const stand = async (status) => { await sende({ objekt: 'angebot', objektId: angebot, werte: { angeschrieben: status === 'bearbeitung' ? null : '2026-12-20', beauftragt: status === 'vergeben' } }, { objekt: 'lv', objektId: lv2, werte: { status: status === 'vergeben' ? 'vergeben' : 'bearbeitung' } }); await a.waitForTimeout(900); };
 await zeile('Mauerwerk').hover();
 ok(await zeile('Mauerwerk').getByRole('button', { name: 'NT' }).count() === 0 && await zeile('Mauerwerk').getByRole('button', { name: 'Erg.' }).count() === 0, 'Entwurf: weder NT noch Erg.');
 await stand('versendet'); await zeile('Mauerwerk').hover();

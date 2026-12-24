@@ -4,9 +4,8 @@
 import type { Meldung } from './baukasten/meldesymbol';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { naechsteLaufnummer, type Werte } from '../kern/modell';
-import { lvZeilen, maskeLesen, nummerieren, type LvZeile } from '../module/ava/lvbaum';
-import { istHinweis } from '../kern/lvarten';
-import { abgleichen, quelleVon, skizzeFuer, skizzeWerte, standVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
+import { abgleichen, quelleVon, teilplan, type Abgleich, type LvZeilePlan } from '../module/ava/lvplan';
+import { zeilenBefehle } from '../module/ava/lvzeilen';
 import { MODELL, bauteileInsLv, modellCodes, gliederungLesen } from '../module/ava/modellplan';
 import { oeffnungenVon, type Oeffnungen } from '../module/ava/uebermessung';
 import { postenAus } from '../module/baukosten/rechnen';
@@ -17,8 +16,9 @@ import { gattungVon, insLvArt, quellenId, tuerenInsLv, type Gattung } from '../m
 import type { Gebaeudedaten } from '../module/ava/fensterzubehoer';
 import { nachherDa } from '../module/gebaeudewissen/aussagen';
 import { traufhoehe } from '../module/gebaeudemodell/schaetzung';
-import { geltendeVersion } from './projekt';
+import { geltendeVersion, gueltigeVersion } from './projekt';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { lvVersandt } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 /** Warum ein LV nicht mehr geändert wird – nach seinem Stand (Wunsch 07.12.2026: nicht immer „vergeben“) */
@@ -38,9 +38,10 @@ export const positionenVon = (lv: string) => lebendeMit('lv_position', 'lv', lv)
 export function modellVersion(projekt: string): Zeile | undefined {
   return geltendeVersion(projekt, 'gebaeudemodell');
 }
+/** Die Version, der LVs und Fensterlisten folgen: die gültige – auch wenn man im Gebäudemodell gerade eine andere ansieht. */
+export const lvVersion = (projekt: string): Zeile | undefined => gueltigeVersion(projekt, 'gebaeudemodell');
 /** Bauteile der gewählten (sonst gültigen) Version des Gebäudemodells. */
-export function modellBauteile(projekt: string): Zeile[] {
-  const version = modellVersion(projekt);
+export function modellBauteile(projekt: string, version = modellVersion(projekt)): Zeile[] {
   return lebende('bauteil').filter((b) => b.werte.projekt === projekt && (!version || b.werte.version === version.id));
 }
 /** … davon, was nach der Maßnahme dasteht, jedes Bauteil einmal (ohne Abbruch; die gedämmte Wand statt der ungedämmten daneben) – für alles,
@@ -49,28 +50,27 @@ export function bauteileNachher(version: string | undefined): Zeile[] {
   return version ? nachherDa(lebendeMit('bauteil', 'version', version), lebendeMit('beziehung', 'version', version).filter((z) => z.werte.art === 'ersetzt')) : [];
 }
 /** Bauteile und Leistungen der gewählten (sonst gültigen) Version – was Kosten und Ausschreibung aus dem Gebäudemodell lesen. */
-export function modellPosten(projekt: string): Zeile[] {
-  const version = modellVersion(projekt);
+export function modellPosten(projekt: string, version = modellVersion(projekt)): Zeile[] {
   const leistungen = lebende('leistung').filter((l) => l.werte.projekt === projekt && (!version || l.werte.version === version.id));
-  return postenAus(modellBauteile(projekt), leistungen);
+  return postenAus(modellBauteile(projekt, version), leistungen);
 }
 /** Die Öffnungen in den Wänden dieser Posten – für das Übermessen nach VOB/C im LV. */
-export function modellOeffnungen(projekt: string, posten: Zeile[]): Map<string, Oeffnungen> {
-  const v = modellVersion(projekt)?.id ?? '', m = modellsicht(v);
+export function modellOeffnungen(projekt: string, posten: Zeile[], version = modellVersion(projekt)): Map<string, Oeffnungen> {
+  const v = version?.id ?? '', m = modellsicht(v);
   return oeffnungenVon(posten, lebendeMit('bauteil', 'version', v), lebendeMit('beziehung', 'version', v).filter((z) => z.werte.art === 'ersetzt'), m.alle('raum').map((r) => ({ ...r, teile: m.raumTeile(r.id) })));
 }
 export const modellQuelle = (projekt: string): LvQuelle => ({
   id: MODELL, titel: 'dem Gebäudemodell', teil: true,
   plan: (lv) => {
-    const b = modellPosten(projekt), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
+    const v = lvVersion(projekt), b = modellPosten(projekt, v), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
     // Schätzpreis je Position nach ihrer Nummer – derselbe wie in den Baukosten (24.12.2026: vorher nach ähnlichem Text gesucht, obwohl die Nummer feststeht)
-    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)), (w) => katalogPreis(w, 'ep_mittel', projekt), gliederungLesen(lv?.werte.kosten_gliederung), modellOeffnungen(projekt, b));
+    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)), (w) => katalogPreis(w, 'ep_mittel', projekt), gliederungLesen(lv?.werte.kosten_gliederung), modellOeffnungen(projekt, b, v));
   },
-  bereit: () => positionenGeholt(modellCodes(modellPosten(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
+  bereit: () => positionenGeholt(modellCodes(modellPosten(projekt, lvVersion(projekt)), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
 });
 /** Was die Fensterliste vom Gebäude braucht: die Traufhöhe aus der Version des Gebäudemodells (höchstes Gebäude). */
 export function gebaeudedaten(projekt: string): Gebaeudedaten {
-  const v = modellVersion(projekt), inV = (z: Zeile) => z.werte.projekt === projekt && (!v || z.werte.version === v.id);
+  const v = lvVersion(projekt), inV = (z: Zeile) => z.werte.projekt === projekt && (!v || z.werte.version === v.id);
   const th = lebende('gebaeude').filter(inV).map((g) => traufhoehe(lebende('geschoss').filter((x) => inV(x) && x.werte.gebaeude === g.id)
     .map((x) => ({ ebene: Number(x.werte.ebene ?? 0), hoehe: Number(x.werte.hoehe) || 0 })), Number(g.werte.geschosszahl) || null)).filter((x): x is number => x !== null);
   return { traufhoehe: th.length ? Math.max(...th) : null };
@@ -124,47 +124,6 @@ export const quellenVon = (projekt: string): LvQuelle[] => [modellQuelle(projekt
 const planFuer = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>) => (q.teil ? teilplan(q.plan(lv), positionenVon(lv.id), q.id, gewaehlt) : q.plan(lv));
 export const lvAbgleich = (lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>): Abgleich => abgleichen(planFuer(lv, q, gewaehlt), positionenVon(lv.id), q.id);
 
-/** Gleiche Segmente am Anfang zweier Schlüssel. */
-const gemeinsam = (a: string, b: string) => { const x = a.split('|'), y = b.split('|'); let i = 0; while (i < x.length && x[i] === y[i]) i++; return i; };
-
-/** Befehle, die ein LV auf den Stand der Quelle bringen. Eine neue Zeile kommt hinter die letzte Zeile mit dem ähnlichsten Schlüssel
- *  (gleicher Titel, gleicher Aufbau …) und unter deren Titel; ein neuer Titel ans Ende. Danach wird nummeriert. */
-function lvBefehle(lv: Zeile, a: Abgleich, loeschen: string[] = []): Vorlage[] {
-  // loeschen: diese Positionen hat die Quelle nicht mehr – sie werden gelöscht statt auf Menge 0 gesetzt (Zubehör am Element, Wunsch 11.12.2026)
-  // und zählen beim Nummerieren nicht mehr mit
-  const weg = new Set(loeschen);
-  const vorhanden = positionenVon(lv.id).filter((p) => !weg.has(p.id)), ordnung: LvZeile[] = lvZeilen(vorhanden);
-  const schluessel = new Map<string, string>(vorhanden.map((p) => [p.id, String(p.werte.quelle ?? '')]));
-  const neuWerte = new Map<string, Werte>();
-  for (const z of a.neu) {
-    const id = neueKennung();
-    // mindestens dieselbe Quelle; bei Gleichstand die letzte Zeile. Vorher „Quelle und Titel“: am direkt angehängten Element (Schlüssel
-    // „…|element“) teilt das Zubehör („…|Fenster|zub|…“) nur die Quelle – es fand keinen Nachbarn und landete oben im LV (13.12.2026)
-    let nach = -1, bester = 1;
-    ordnung.forEach((x, i) => { const g = gemeinsam(schluessel.get(x.id) ?? '', z.schluessel); if (g >= bester) { bester = g; nach = i; } });
-    // ein Titel kommt unter den Titel, dessen Schlüssel vor seinem steht (z. B. Gruppe unter Obertitel), ans Ende von dessen Abschnitt
-    const oben = z.art === 'titel' ? [...ordnung].reverse().find((x) => x.titel && z.schluessel.startsWith(`${schluessel.get(x.id)}|`)) : undefined;
-    if (oben) { const unter = new Set([oben.id]); ordnung.forEach((x, i) => { if (x.eltern && unter.has(x.eltern)) { unter.add(x.id); nach = i; } }); if (nach < 0 || !unter.has(ordnung[nach]!.id)) nach = ordnung.indexOf(oben); }
-    const vor = oben ? ordnung[nach]! : z.art === 'titel' || nach < 0 ? null : ordnung[nach]!;
-    // unter den Titel der Nachbarzeile – oder unter sie selbst, wenn sie der Titel dieser Zeile ist
-    const titel = oben ? oben.id : vor ? (vor.titel && z.schluessel.startsWith(`${schluessel.get(vor.id)}|`) ? vor.id : vor.eltern) : null;
-    const zeile: LvZeile = { id, ebene: titel ? (ordnung.find((x) => x.id === titel)?.ebene ?? 0) + 1 : 0, titel: z.art === 'titel', oz: '', eltern: titel, ...(istHinweis(z.art) ? { text: true } : {}) };   // Hinweistext ohne eigene Nummer, wie lvZeilen
-    if (vor) ordnung.splice(nach + 1, 0, zeile); else ordnung.push(zeile);
-    schluessel.set(id, z.schluessel);
-    neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z), ...kgWerte(z, lv), ...(z.katalog ? { katalog: z.katalog } : {}), ...(skizzeFuer(z, {}) ? skizzeWerte(z, {}) : {}), ...(z.ep != null ? { ep: z.ep } : {}), ...(z.rechenweg ? { mengen_rechenweg: z.rechenweg } : {}) });
-  }
-  const oz = nummerieren(ordnung, maskeLesen(lv.werte.oz_maske));
-  const befehle: Vorlage[] = [...neuWerte].map(([id, w]) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: id, werte: { ...w, oz: oz.get(id) ?? '' } }));
-  const aendern = new Map(a.aendern.map((x) => [x.id, { ...x.werte }]));
-  for (const id of weg) befehle.push({ objekt: 'lv_position', art: 'loeschen', objektId: id });
-  for (const id of a.null) if (!weg.has(id)) aendern.set(id, { ...aendern.get(id), menge: 0 });
-  const ozJetzt = new Map(vorhanden.map((p) => [p.id, String(p.werte.oz ?? '')]));
-  // nur, wo sich die OZ ändert – sonst war das LV nie „schon auf dem Stand“ (jede Zeile bekam ihre eigene OZ noch einmal)
-  for (const [id, neu] of oz) if (!neuWerte.has(id) && ozJetzt.get(id) !== neu) aendern.set(id, { ...aendern.get(id), oz: neu });
-  for (const [id, werte] of aendern) befehle.push({ objekt: 'lv_position', art: 'aendern', objektId: id, werte });
-  return befehle;
-}
-
 /** Ein neues LV (noch nicht angelegt – der Befehl läuft mit dem Abgleich in einem Vorgang). */
 export function neuesLv(projekt: string, name: string): Zeile {
   // die nächste freie Nummer (wie bisher, nicht „Anzahl + 1“ – das ergab doppelte; doppelte lehnt der Server ab)
@@ -187,20 +146,24 @@ export function lvAbgleichen(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, dav
   return true;
 }
 
-/** Die Befehle, die ein LV auf den Stand der Quelle bringen (mit `gewaehlt` kommen diese Zeilen dazu) – zum Bündeln mehrerer LVs in einem Schritt. */
+/** Die Befehle, die ein LV auf den Stand der Quelle bringen (mit `gewaehlt` kommen diese Zeilen dazu) – zum Bündeln mehrerer LVs in einem Schritt.
+ *  loeschen: diese Positionen hat die Quelle nicht mehr – gelöscht statt auf Menge 0 gesetzt (Zubehör am Element, Wunsch 11.12.2026). Aus dem Gebäudemodell
+ *  kommen hier nur neue Zeilen: Was schon im LV steht, folgt dem Modell (lvfolge.tsx). */
 export function lvAbgleichBefehle(lv: Zeile, q: LvQuelle, gewaehlt?: Set<string>, loeschen: string[] = []): { abgleich: Abgleich; befehle: Vorlage[] } {
-  const abgleich = lvAbgleich(lv, q, gewaehlt);
-  return { abgleich, befehle: lvBefehle(lv, abgleich, loeschen) };
+  const a = lvAbgleich(lv, q, gewaehlt), abgleich = q.id === MODELL ? { ...a, aendern: [], null: [] } : a, weg = new Set(loeschen), versandt = lvVersandt(lv);
+  const aendern = new Map(abgleich.aendern.map((x) => [x.id, { ...x.werte }])); for (const id of abgleich.null) if (!weg.has(id)) aendern.set(id, { ...aendern.get(id), menge: 0 });
+  return { abgleich, befehle: zeilenBefehle(lv, positionenVon(lv.id), { neu: abgleich.neu, aendern: [...aendern].map(([id, werte]) => ({ id, werte })), loeschen, neueKennung,
+    ...(q.id === MODELL && versandt ? { nummernFest: true } : {}), dazu: (z) => ({ ...kgWerte(z, lv), ...(q.id === MODELL && versandt ? { ergaenzung: true } : {}) }) }) };
 }
 
 /** Wie viele Änderungen der Quelle noch nicht im LV sind. */
 export function offenIm(lv: Zeile, q: LvQuelle): number { const a = lvAbgleich(lv, q); return a.neu.length + a.aendern.length + a.null.length; }
 
-/** Meldungen zu den Quellen eines LV (fürs Meldesymbol im Tabellenkopf, 09.12.2026): nur, wo Änderungen der Quelle noch nicht im LV
- *  stehen – „auf dem Stand“ ist keine Meldung. */
+/** Meldungen zu den Fenster- und Türlisten eines LV (fürs Meldesymbol im Tabellenkopf, 09.12.2026): nur, wo Änderungen der Quelle noch nicht im LV
+ *  stehen – „auf dem Stand“ ist keine Meldung. Zum Gebäudemodell steht es im Band über dem LV (lvfolge.tsx). */
 export function quellenMeldungen(lv: Zeile): Meldung[] {
   const da = new Set(positionenVon(lv.id).map(quelleVon).filter(Boolean));
   const darfAbgleichen = darf('lv_position', 'schreiben') && lvOffen(lv);
-  return quellenVon(String(lv.werte.projekt)).filter((q) => da.has(q.id)).map((q) => ({ q, offen: offenIm(lv, q) })).filter((s) => s.offen)
+  return quellenVon(String(lv.werte.projekt)).filter((q) => q.id !== MODELL && da.has(q.id)).map((q) => ({ q, offen: offenIm(lv, q) })).filter((s) => s.offen)
     .map((s) => ({ titel: `Aus ${s.q.titel}`, text: `${s.offen} ${s.offen === 1 ? 'Änderung' : 'Änderungen'} noch nicht im LV`, ...(darfAbgleichen ? { knopf: { titel: 'Abgleichen', tun: () => { lvAbgleichen(lv, s.q); } } } : {}) }));
 }

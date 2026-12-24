@@ -4143,3 +4143,15 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .alt-hinweis { margin-top: calc(6 * var(--px)); width: 100%; text-align: left; white-space: normal; border-color: #b7791f; color: #6b4e00; background: #fdf6e3; }
 .mn-frei { border-style: dashed; }
 .mn-frei .nr-kopf { cursor: default; }
+
+/* LV und Gebäudemodell (lvfolge.tsx): das Band über dem LV, die Karte an der Position, die Marke in der Zeile */
+.lvf-band { display: flex; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; margin: 0 0 calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--warn-hell); font-size: calc(13 * var(--px)); }
+.lvf-band > span { flex: 1; min-width: calc(200 * var(--px)); } .lvf-band.still { background: var(--still); }
+.lvf-karte { display: grid; gap: calc(6 * var(--px)); justify-items: start; margin: 0 0 calc(10 * var(--px)); padding: calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); font-size: calc(13 * var(--px)); }
+.lvf-karte.offen { border-color: var(--warn); background: var(--warn-hell); }
+.lvf-paar { display: grid; grid-template-columns: calc(64 * var(--px)) 1fr; gap: calc(6 * var(--px)); width: 100%; } .lvf-text { white-space: pre-wrap; max-height: calc(220 * var(--px)); overflow-y: auto; margin: calc(4 * var(--px)) 0 0; }
+.lvf-marke { flex: none; display: inline-grid; place-items: center; width: calc(18 * var(--px)); height: calc(18 * var(--px)); border-radius: calc(5 * var(--px)); background: var(--warn-hell); color: var(--warn); border: 1px solid var(--warn); } .lvf-marke.offen { background: var(--warn); color: #fff; }
+.lvf-tabelle .lvf-oz { width: calc(96 * var(--px)); } .lvf-tabelle .lvf-alt { width: calc(190 * var(--px)); } .lvf-tabelle .lvf-neu { width: calc(240 * var(--px)); } .lvf-tabelle tr.lvf-weg td:nth-child(2) { text-decoration: line-through; }
+.lvt-zelle.aus-modell { color: var(--text-still, var(--text)); }
+.lvt-zelle.aus-modell::before { content: ''; float: left; width: calc(10 * var(--px)); height: calc(10 * var(--px)); margin: calc(4 * var(--px)) 0 0; background: currentColor; opacity: .55; -webkit-mask: var(--schloss) center / contain no-repeat; mask: var(--schloss) center / contain no-repeat; }
+:root { --schloss: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }

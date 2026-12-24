@@ -31,12 +31,10 @@ import { istZuschlag, summeGeschaetzt, zaehlt, zahl } from '../module/ava/rechnu
 import { Dialog } from './baukasten/dialog';
 import { langtextMenue, ErgaenzungFenster } from './textergaenzung';
 import { elementArt, elementOeffnen, elementeVon } from './lvelement';
-import { lvOffen, modellQuelle, quellenMeldungen } from './lvquelle';
+import { LvFolgeBand, ModellMarke, ausModell, imModellAendern } from './lvfolge';
+import { lvOffen, quellenMeldungen } from './lvquelle';
 import { Meldesymbol, type Meldung } from './baukasten/meldesymbol';
 import { lvWiederherstellen } from './lvloeschen';
-import { MODELL } from '../module/ava/modellplan';
-import { imLvGeaendert, standVon, type LvZeilePlan } from '../module/ava/lvplan';
-import { rueckgabe, type Rueckgabe } from '../module/ava/rueckfuehrung';
 import { NeuesLv } from './neueslv';
 import { projektId } from './projekt';
 import { AusBaukosten } from './baukosten';
@@ -45,7 +43,7 @@ import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from '
 import { lvTeilWahl } from '../kern/druck';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
-import { allePositionenVon, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, nachtragAnlegen, nachtragNeu } from './avadaten';
+import { allePositionenVon, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, lvStandVon, lvVersandt, nachtragAnlegen, nachtragNeu } from './avadaten';
 import { LvExcelFenster, lvExcelAusgeben } from './lvexcel';
 import { LvAusDateiFenster } from './lvausdatei';
 import { lvImport, lvImportDatei } from './lvimport';
@@ -56,7 +54,7 @@ import type { Knopf } from './baukasten/menueleiste';
 import { spaltenwahl, zusatzMessen, type Spaltenart } from './baukasten/spalten';
 import { Zeichen } from './baukasten/zeichen';
 import { zeilenwahl } from './baukasten/zeilenwahl';
-import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, nachEigenemSchritt, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, fest, lebende, lebendeMit, nachEigenemSchritt, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { eigenesLoeschen } from './baukasten/detailkarte';
 import { ablageZiel, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
@@ -163,7 +161,7 @@ nachEigenemSchritt.add(({ wieder }) => {
   const heute = new Date().toLocaleDateString('sv');
   try { if (localStorage.getItem(HEUTE_STILL) === heute) return; } catch { /* ohne Speicher: Hinweis jedes Mal */ }
   const lvIds = new Set(wieder.filter((v) => v.objekt === 'lv_position').map((v) => String(v.werte?.lv ?? sicht.lv_position?.[v.objektId]?.werte.lv ?? '')));
-  const lv = [...lvIds].map((id) => sicht.lv?.[id]).find((l) => l && ['versendet', 'angebote'].includes(String(l.werte.status)));
+  const lv = [...lvIds].map((id) => sicht.lv?.[id]).find((l) => l && lvVersandt(l));
   if (!lv) return;
   hinweis(`LV ${[lv.werte.nummer, lv.werte.name].filter(Boolean).join(' · ')} ist schon versandt – die Bieter:innen erfahren die Änderung nur über eine Nachfrage.`,
     { aktion: { titel: 'Heute nicht mehr zeigen', tun: () => { try { localStorage.setItem(HEUTE_STILL, heute); } catch { /* ohne Speicher */ } } } });
@@ -209,7 +207,7 @@ export const LV_SPALTEN: BaumSpalte[] = [
       if (!bezugMoeglich(q.werte, ziel, (z) => lvVergleich(z, q) < 0)) return 'Als Bezug geht nur eine vollständig beschriebene Position davor mit derselben Einheit.';
       aendern(q.id, { bezug: ziel.id }, 'Bezug auf Position');
     } },
-  { id: 'menge', titel: 'Menge', breite: 70, rechts: true, wert: (q) => zahlText(q.werte.menge),
+  { id: 'menge', titel: 'Menge', breite: 70, rechts: true, wert: (q) => zahlText(q.werte.menge), klasse: (q) => (ausModell(q) ? 'aus-modell' : undefined),
     // Rechenweg direkt in der Zelle (16.12.2026, wie im Aufmaß): „4,5*5 + 2*16,25“ wird Rechenweg der Position, die Menge sein Ergebnis;
     // eine Zahl ist die Menge (ein alter Rechenweg passt dann nicht mehr und geht weg)
     roh: (q) => String(q.werte.mengen_rechenweg ?? '').trim() || zahlText(q.werte.menge),
@@ -315,7 +313,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   const maske = () => maskeLesen(lv()?.werte.oz_maske);
   const vergeben = () => lv()?.werte.status === 'vergeben' || lv()?.werte.status === 'abgerechnet';
   // vor dem Versand weder Ergänzung noch Nachtrag, nach dem Versand Ergänzung, nach der Vergabe Nachtrag (Entscheidung 14.12.2026)
-  const versandt = () => lv()?.werte.status === 'versendet' || lv()?.werte.status === 'angebote';
+  const versandt = createMemo(() => !!lv() && lvVersandt(lv()!));
   const gesperrt = () => { frei(); return lvGesperrt(lv()); };
   const schreiben = () => darf('lv_position', 'schreiben') && !gesperrt();
   // Hinweistexte ohne Nummer (16.12.2026, „Automatisch umstellen“): ältere LVs, die noch nicht versandt sind, bekommen beim Öffnen einmal
@@ -430,6 +428,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   };
   const bearbeiten = (id: string, s: string, text?: string, alles = false) => {
     const z = nachZeile().get(id), q = nachId(id); if (!z || !q || !bearbeitbar(z, s) || (p.struktur ? !schreiben() : false)) return;
+    if (fest('lv_position', q.werte, s)) { setSpalte(s); wahl.setMarkiert(id); hinweis('Leistung und Menge kommen aus dem Gebäudemodell – geändert werden sie dort.', { aktion: { titel: 'Im Gebäudemodell ändern', tun: () => imModellAendern(q) } }); return; }
     const sp = spalteVon(s);
     setSpalte(s); wahl.setMarkiert(id); setEdit({ id, spalte: s, text: text ?? (s === 'oz' ? z.oz : sp ? (sp.roh ?? sp.wert)(q) : ''), alles, liste: !!sp?.auswahl && text === undefined });
   };
@@ -831,10 +830,10 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // ---------- Zeilen über dem LV-Inhalt: Projekt und LVs ----------
   const lvTitel = (l: Zeile) => nummerUndName(l.werte);
   // Stand und Firma als zwei farbige Ovale (Wunsch 09.12.2026), davor das Gewerk, dahinter „im Archiv“
-  const LV_STAND: Record<string, [string, string]> = { bearbeitung: ['Entwurf', 'entwurf'], versendet: ['versandt', 'versandt'], vergeben: ['vergeben', 'vergeben'], abgerechnet: ['abgerechnet', 'abgerechnet'], aufgehoben: ['aufgehoben', 'aufgehoben'] };
+  const LV_STAND: Record<string, [string, string]> = { bearbeitung: ['Entwurf', 'entwurf'], versendet: ['versandt', 'versandt'], angebote: ['Angebote da', 'versandt'], vergeben: ['vergeben', 'vergeben'], abgerechnet: ['abgerechnet', 'abgerechnet'], aufgehoben: ['aufgehoben', 'aufgehoben'] };
   const lvHinweis = (l: Zeile): JSX.Element => {
     const auftrag = lebende('angebot').find((a) => a.werte.lv === l.id && a.werte.beauftragt === true);
-    const st = LV_STAND[String(l.werte.status ?? 'bearbeitung')], firma = auftrag ? sicht.kontakt?.[String(auftrag.werte.bieter ?? '')]?.werte.name : undefined;
+    const st = LV_STAND[lvStandVon(l)], firma = auftrag ? sicht.kontakt?.[String(auftrag.werte.bieter ?? '')]?.werte.name : undefined;
     const gewerk = sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name;
     return <>{l.werte.lv_weg ? <button type="button" class="pille lvt-weg" title={`LV gelöscht am ${String(l.werte.lv_weg)} – Angebote, Auftrag und Rechnungen sind geblieben. Klick: LV wiederherstellen`} onClick={(e) => { e.stopPropagation(); lvWiederherstellen(l.id); }}>LV gelöscht ↩</button> : null}{gewerk ? <span class="lvt-gewerk">{String(gewerk)}</span> : null}{st ? <span class={`pille lvt-stand ${st[1]}`}>{st[0]}</span> : null}
       {firma ? <span class="pille lvt-firma">{String(firma)}</span> : null}{l.werte.archiviert ? <span class="lvt-gewerk">im Archiv</span> : null}</>;
@@ -880,21 +879,6 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     const an = !nachId(z.id)?.werte.ergaenzung;
     ausfuehrenMehrere(mitUnterzeilen(zeilen(), z.id).map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x.id, werte: { ergaenzung: an } })), an ? 'Ergänzung nach dem Versand' : 'Ergänzung aufheben');
   };
-  // ↩ ins Gebäudemodell (Wunsch 05.12.2026): je Zeile aus dem Modell, was im LV geändert ist und zurück kann
-  const modellPlan = createMemo((): Map<string, LvZeilePlan> => {
-    const l = lv();
-    if (!l || !positionen().some((x) => String(x.werte.quelle ?? '').startsWith(`${MODELL}|`))) return new Map();
-    return new Map(modellQuelle(String(l.werte.projekt)).plan(l).map((z) => [z.schluessel, z]));
-  });
-  const zurueck = (id: string): Rueckgabe | null => {
-    const q = nachId(id), z = q && modellPlan().get(String(q.werte.quelle ?? ''));
-    return q && z ? rueckgabe(q, z.herkunft, imLvGeaendert(q, z), sicht.bauteil ?? {}, sicht.aufbau ?? {}, lebende('aufbau_schicht')) : null;
-  };
-  const insModell = (id: string, r: Rueckgabe) => {
-    const q = nachId(id)!;
-    ausfuehrenMehrere([...r.befehle, { objekt: 'lv_position', art: 'aendern', objektId: id, werte: { quelle_stand: standVon(q.werte) } }], 'Ins Gebäudemodell zurück');
-    hinweis(`Ins Gebäudemodell übernommen: ${r.was}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
-  };
   /** Eingabe einer Zelle (F2, Enter, Tippen, neue Zeile) – in der Kurztext-Spalte an der Stelle von OZ bzw. Text, eingerückt wie die Zeile.
    *  Nur die Kennung: die Zeile erst beim Tastendruck lesen – sonst baut jede Änderung an der Zeile (z. B. Nummerieren) das Feld neu und es verliert den Fokus. */
   const eingabeFeld = (titel: string, id: string, rechenweg?: boolean) => <input class="lvt-edit" value={edit()!.text} aria-label={titel} data-rechenweg={rechenweg ? '' : undefined} ref={(el) => fokus(el, () => { if (edit()?.alles) el.select(); else el.setSelectionRange(el.value.length, el.value.length); })}
@@ -914,7 +898,6 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
       <button type="button" class="lvt-akt" title="Eigenschaften … (Fenster mit allen Angaben, ‹ › blättert)" aria-label="Eigenschaften" onClick={() => eigenschaften(z.id)}><Zeichen name="bearbeiten" groesse={13} /></button>
       <button type="button" class="lvt-akt" classList={{ an: lang().has(z.id) || !!q()?.werte.langtext }} title="Langtext" onClick={() => umschaltenLang(z.id)}>¶</button>
       <Show when={darfL()}><button type="button" class="lvt-akt" title="Position löschen" aria-label="Position löschen" onClick={weg}><Zeichen name="loeschen" groesse={13} /></button></Show>
-      <Show when={darfS() && darf('aufbau', 'schreiben') && zurueck(z.id)}>{(r) => <button type="button" class="lvt-akt" title={`Im LV geändert – ins Gebäudemodell zurückgeben: ${r().was}`} aria-label="Ins Gebäudemodell zurück" onClick={() => insModell(z.id, r())}>↩</button>}</Show>
     </>;
   };
   const Art = (q: Zeile | undefined) => { const k = ART_KURZ[String(q?.werte.art ?? 'normal')] ?? 'N'; return <i class={`lvt-art a-${k}`} classList={{ nt: !!q?.werte.nachtrag || !!q?.werte.ergaenzung }} aria-hidden="true">{k === 'N' || k === 'H' ? '' : k}</i>; };
@@ -938,6 +921,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
         <Show when={treffer()}><p class="still-text klein-text lvt-treffer">{[...treffer()!].filter((id) => !zeilen().find((z) => z.id === id)?.titel).length} Treffer{suche().trim() ? ` für „${suche().trim()}“` : ''}{spFilterAn().length ? ' mit Spaltenfilter' : ''} in diesem LV
           <Show when={spFilterAn().length}> <button type="button" class="knopf klein still" onClick={() => setSpFilter({})}>Filter aufheben</button></Show></p></Show>
         {p.oben?.(lv()!)}
+        <Show when={p.struktur}><LvFolgeBand lv={lv()!} /></Show>
         <Show when={numFenster()}><NummerierenFenster maske={maske()} beispiel={zeilen()} onZu={() => setNumFenster(false)} onFertig={(m) => { setNumFenster(false); neuNummerieren(m); }} /></Show>
         <Show when={p.struktur}><ErgaenzungFenster /></Show>
         <Show when={schaetzOffen()}>{(o) => <SchaetzpreisFenster offen={o()} setzen={schaetzSetzen} onZu={() => setSchaetzOffen(null)} />}</Show>
@@ -976,7 +960,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                         {/* OZ und Text werden an ihrer Stelle eingetippt – eingerückt wie die Zeile (14.12.2026: das Feld stand ganz links) */}
                         <Show when={edit()?.id === z().id && edit()?.spalte === 'oz'} fallback={<span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().text ? '' : z().oz}</span>}>{eingabeFeld('OZ', id)}</Show>
                         <Show when={edit()?.id === z().id && edit()?.spalte === 'kurztext'} fallback={<span class="lvt-text">{wert(z(), s)}</span>}>{eingabeFeld(s.titel, id)}</Show><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
-                          onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show></span> : <>{(() => { const q = !z().titel ? nachId(id) : undefined, k = q && s.knopf?.(q); return k ? <button type="button" class="lvt-zellknopf" title={k.titel} aria-label={k.titel}
+                          onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show><Show when={p.struktur && !z().titel}><ModellMarke pos={nachId(id)} /></Show></span> : <>{(() => { const q = !z().titel ? nachId(id) : undefined, k = q && s.knopf?.(q); return k ? <button type="button" class="lvt-zellknopf" title={k.titel} aria-label={k.titel}
                         onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}<Show when={s.auswahl && wahl.markiert() === z().id && spalte() === s.id && bearbeitbar(z(), s.id) && (!p.struktur || schreiben())}>
                         <button type="button" class="zelle-wahl" aria-label={`${s.titel} wählen`} title={`${s.titel} wählen (auch F2 oder Enter)`} onClick={(e) => { e.stopPropagation(); bearbeiten(id, s.id); }} onDblClick={(e) => e.stopPropagation()}>▾</button></Show></>}>
                       <Show when={edit()?.liste && s.auswahl} fallback={eingabeFeld(s.titel, id, s.rechenweg)}>{(feld) => { const f = modell('lv_position').felder.find((x) => x.name === feld())!; return (

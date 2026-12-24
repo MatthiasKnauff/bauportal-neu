@@ -118,20 +118,9 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   let o2; for (let i = 0; i < 40; i++) { o2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte; if ((o2.lv_position ?? []).some((x) => !x.geloescht && pos.some((p) => p.id === x.id) && x.werte.ep != null && x.werte.ep !== '')) break; await a.waitForTimeout(500); }
   const mitEp = (o2.lv_position ?? []).filter((x) => !x.geloescht && pos.some((p) => p.id === x.id) && x.werte.ep != null && x.werte.ep !== '');
   ok(mitEp.length > 0 && mitEp.filter((x) => x.werte.katalog).every((x) => !x.werte.ep_herkunft), `Schätzpreise gleich mit: ${mitEp.length} von ${pos.length} Positionen haben einen EP – mit Nummer der Baudaten den Preis dieser Position, nicht den einer ähnlichen`); }
-// ↩ ins Gebäudemodell (Wunsch 05.12.2026): im LV eine andere Katalog-Position eingesetzt – der Pfeil gibt sie an die Schicht zurück
-{ let o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
-  const offen = await a.locator('.lvt-zeile[data-id]:not(.titel)').first().getAttribute('data-id');
-  const pz = o.lv_position.find((x) => x.id === offen), teile = String(pz.werte.quelle).split('|'), alt = teile[teile.length - 2];
-  const neu = alt.replace(/\d$/, (d) => String((Number(d) + 1) % 10));
-  await a.request.post('http://localhost:8000/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, art: 'aendern', objekt: 'lv_position', objektId: offen, werte: { katalog: neu } }] } });
-  const pfeil = a.locator(`.lvt-zeile[data-id="${offen}"]`).locator('button[aria-label="Ins Gebäudemodell zurück"]');   // erscheint wie die anderen Knöpfe der Zeile beim Darüberfahren
-  await a.reload(); await a.locator(`.lvt-zeile[data-id="${offen}"]`).waitFor({ timeout: 15000 });   // die Änderung kam über eine andere Verbindung
-  await pfeil.waitFor({ state: 'attached', timeout: 10000 });
-  ok(/→/.test(await pfeil.getAttribute('title')), '↩ am Ende der Zeile: ' + await pfeil.getAttribute('title'));
-  await pfeil.click({ force: true }); await a.waitForTimeout(800);
-  o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
-  const imModell = [...o.aufbau_schicht, ...o.aufbau].filter((x) => !x.geloescht && String(x.werte.teile ?? '').includes(`"${neu}"`));
-  ok(imModell.length >= 1 && String(o.lv_position.find((x) => x.id === offen).werte.quelle).includes(`|${neu}|`), `↩: Position ${alt} → ${neu} in der Schicht, die Zeile bleibt verbunden`); }
+// Was aus dem Modell kommt, wird dort geändert (Entscheidung 24.12.2026; wie das LV dem Modell folgt: lvfolge.mjs)
+{ const m = a.locator('.lvt-zeile[data-id]:not(.titel) .lvt-zelle[data-spalte="menge"].aus-modell').first(); await m.click(); await a.keyboard.press("F2"); await a.getByText('Leistung und Menge kommen aus dem Gebäudemodell').first().waitFor();
+  ok(await a.locator('.lvt-edit').count() === 0, 'die Menge einer Position aus dem Modell lässt sich im LV nicht eintippen – der Hinweis führt ins Gebäudemodell'); }
 await zu(a, 'Gebäudemodell');
 // Raumbuch (wie bisher): Plan ohne Räume → zwei Räume aus den Wänden; „Raumbuch: Vorschläge“ gibt Boden, Wand, Decke aus dem Baukasten –
 // gleiche Aufbauten = eine Zeile der Bauteile (Böden 11,88 + 11,44 m², Wände Umfang × Höhe), Rückgängig nimmt alles zurück.

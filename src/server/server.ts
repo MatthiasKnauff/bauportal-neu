@@ -51,6 +51,9 @@ import { maildateiRouten } from './maildatei';
 import { onlineEingangRouten } from './onlineeingang';
 import { uebernahmeRouten } from './uebernahme';
 import { druckRouten } from './druck';
+import { LISTEN_NACHLAUF } from './fensterliste';
+import { LV_NACHLAUF } from './lvfolgen';
+import { nachlaufEinrichten } from './nachlauf';
 import { modelleNachrechnen } from './nachrechnen';
 import { planAssistentRouten, bauzeitenplanRouten, planEinlesenRouten } from './bauzeitenplan';
 import { kiRouten } from './ki';
@@ -180,7 +183,10 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
       }
       if (rechteGeaendert) g.r.write('event: rechte\ndata: {}\n\n');
     }
+    nachlauf.anstossen();
   });
+  // hat sich am Gebäudemodell etwas geändert, ziehen die LVs nach (lvfolgen.ts)
+  const nachlauf = nachlaufEinrichten({ db, register, nachBefehlen: () => void verteilen(), fehler: (name, projekt, grund) => app.log.error({ nachlauf: name, projekt, grund }, 'Nachlauf') }, [LISTEN_NACHLAUF, LV_NACHLAUF]);
   const puls = setInterval(() => { for (const g of geraete) g.r.write(': puls\n\n'); }, 25000);
   app.addHook('onClose', async () => { clearInterval(puls); for (const g of geraete) g.r.end(); });
 
@@ -516,6 +522,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   altdbRouten(app, { db, register, nurAngemeldet });
   // Ein neuer Katalog und ein neues Programm stoßen eine Neuberechnung der Gebäudemodelle an – nach dem Einspielen und beim Start
   const nachrechnen = () => void modelleNachrechnen(db, register, { programm: `${e.version} ${e.stand ?? ''}`, nachBefehlen: () => void verteilen(), fehler: (version, grund) => app.log.error({ version, grund }, 'Gebäudemodell nicht nachgerechnet') })
+    .then((n) => (n ? nachlauf.alles() : nachlauf.anstossen()))
     .catch((grund: unknown) => app.log.error({ grund }, 'Gebäudemodelle nachrechnen'));
   app.addHook('onListen', async () => nachrechnen());
   updateRouten(app, { db, register, version: e.version, umgebung: e.umgebung, nurAngemeldet, eingespielt: nachrechnen });

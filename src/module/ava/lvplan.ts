@@ -14,6 +14,8 @@ export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'n
   kg?: string;
   /** Rechenweg der Menge (kern/rechenweg.ts), wo die Quelle ihn nennt: netto und übermessen nach VOB/C */
   rechenweg?: string;
+  /** Wo die Zeile in der Quelle sitzt (Gebäudemodell: Bauteil und Schicht) – daran findet das LV sie wieder, wenn dort eine andere Position steht (lvfolgen.ts) */
+  stellen?: string[];
   /** Stichwort für den Leistungsbereich (Gewerk), wo die Quelle es kennt – gesetzt nur, wenn genau ein Gewerk dazu passt */
   gewerkWort?: string }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste, skizzeMass: dieselbe mit Maßen; massVorgabe: mit Maßen, solange die Position nichts anderes sagt   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 
@@ -32,22 +34,17 @@ export const skizzeWerte = (z: LvZeilePlan, w: Werte): { skizze: string | null; 
   const s = skizzeFuer(z, w);
   return { skizze: s || null, skizze_ohne: s && z.skizze && s !== z.skizze ? z.skizze : null };
 };
+/** Die Stellen, wie sie an der Position gemerkt sind – höchstens die ersten zwölf Bauteile: Zum Wiederfinden reicht eines davon. */
+export const stellenText = (l: string[]): string => { const je = [...new Set(l)].sort(), teile = new Set([...new Set(je.map((x) => x.split(/[.~]/)[0]!))].slice(0, 12)); return je.filter((x) => teile.has(x.split(/[.~]/)[0]!)).join(' '); };
 export const quelleVon = (p: E) => String(p.werte.quelle ?? '').split('|')[0] ?? '';
 
 /** Stand der Quelle bei der letzten Übernahme (Wunsch 05.12.2026): je Feld ein Fingerabdruck. Damit ist klar, wer geändert hat –
- *  die Quelle (Abgleichen bringt es ins LV) oder das LV (bleibt, bis ↩ es ins Gebäudemodell zurückgibt). */
+ *  die Quelle (kommt ins LV) oder jemand im LV (bleibt). */
 const FELDER = ['kurztext', 'langtext', 'menge'] as const;
-type StandFeld = typeof FELDER[number];
-const fp = (f: StandFeld, v: unknown) => (f === 'menge' ? String(v == null ? '' : Number(v)) : abdruck(String(v ?? '')));
+export type StandFeld = typeof FELDER[number];
+export const fp = (f: StandFeld, v: unknown) => (f === 'menge' ? String(v == null ? '' : Number(v)) : abdruck(String(v ?? '')));
 export const standVon = (w: { kurztext?: unknown; langtext?: unknown; menge?: unknown }): string => FELDER.map((f) => fp(f, w[f])).join('|');
-const standLesen = (t: unknown): Record<StandFeld, string> | null => { const x = String(t ?? '').split('|'); return x.length === 3 ? { kurztext: x[0]!, langtext: x[1]!, menge: x[2]! } : null; };
-/** Felder, die im LV geändert sind, während die Quelle noch auf dem Stand der letzten Übernahme ist – die gibt ↩ zurück. */
-export function imLvGeaendert(p: E, z: LvZeilePlan): StandFeld[] {
-  const st = standLesen(p.werte.quelle_stand);
-  if (!st) return [];
-  return FELDER.filter((f) => (f !== 'langtext' || z.art !== 'titel') && fp(f, p.werte[f]) !== st[f] && fp(f, z[f]) === st[f]);
-}
-
+export const standLesen = (t: unknown): Record<StandFeld, string> | null => { const x = String(t ?? '').split('|'); return x.length === 3 ? { kurztext: x[0]!, langtext: x[1]!, menge: x[2]! } : null; };
 export interface Abgleich { neu: LvZeilePlan[]; aendern: { id: string; werte: Werte }[]; null: string[]; gleich: number }
 /** Was sich im LV ändern muss, damit es zur Quelle passt: neue Zeilen, geänderte Mengen und Texte, weggefallene Positionen auf Menge 0
  *  (OZ, Preise und Vergabe bleiben – gelöscht wird nichts). Nur Zeilen mit dem Schlüssel dieser Quelle zählen. */

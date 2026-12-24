@@ -20,6 +20,8 @@ const nimmt = (b: E) => !!b.werte.aufbau && b.werte.art !== 'fenster' && b.werte
 /** Bauteile, die nicht ins LV gehen, weil ihnen der Aufbau fehlt (ohne Fenster und Türen). */
 export const ohneAufbau = (bauteile: E[]) => bauteile.filter((b) => !b.werte.aufbau && b.werte.art !== 'fenster' && b.werte.art !== 'tuer');
 
+/** Der Anfang einer Kennung – genug, um ein Bauteil oder eine Schicht im selben Projekt wiederzuerkennen. */
+const kurz8 = (id: string) => id.slice(0, 8);
 /** Text einer Schicht: „Kalksandstein, d = 17,5 cm“. */
 export const schichtText = (s: E) => `${t(s.werte, 'material') || 'Schicht'}${Number(s.werte.dicke) ? `, d = ${zahl(Number(s.werte.dicke), 1)} cm` : ''}`;
 
@@ -72,7 +74,9 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
       // woher die Mengen kommen (Bauteile, Aufbau) steht nicht im Langtext – den lesen die Bieter:innen als Leistung; der Quellverweis an der
       // Position zeigt es aus dem Modell (21.12.2026)
       const menge = (be: E[]) => Math.round(be.reduce((x, b) => x + (Number(b.werte.menge) || 0), 0) * 100) / 100;
-      const dazu = (z: LvZeilePlan, w?: Werte, mass?: Pos['mass']) => blk.pos.push({ ...z, ...(mass ? { mass } : {}), aufteilung: t(w, 'bereich') || (kg === 'ohne' ? 'Weitere Leistungen' : kgTitel), bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), text: posText(w) });
+      const dazu = (z: LvZeilePlan, w?: Werte, mass?: Pos['mass']) => blk.pos.push({ ...z, stellen: stellenVon(z, t(w, 'gruppe')), ...(mass ? { mass } : {}), aufteilung: t(w, 'bereich') || (kg === 'ohne' ? 'Weitere Leistungen' : kgTitel), bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), text: posText(w) });
+      // die Stelle im Modell: Bauteil und Schicht (genau diese), Bauteil und Gruppe der Positionsdatenbank (für einen ganz anderen Aufbau)
+      const stellenVon = (z: LvZeilePlan, gruppe: string) => { const s = kurz8(z.schluessel.split('|')[3] ?? ''); return z.herkunft.flatMap((b) => [`${kurz8(b)}.${s}`, ...(gruppe ? [`${kurz8(b)}~${abdruck(gruppe)}`] : [])]); };
       // weder Schichten noch Positionen: eine Position für den ganzen Aufbau (trägt er selbst Positionen, stehen die darunter – sonst käme dieselbe Leistung zweimal)
       if (!S.length && !teileLesen(a.werte.teile).length) for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: an, einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: '', herkunft: be.map((b) => b.id) });
       // Positionen aus dem Baukasten: Menge = Bauteilmenge × Faktor, Text und Einheit von der Position
@@ -125,7 +129,7 @@ function gliedern(bloecke: Block[], g: LvGliederung): LvZeilePlan[] {
       // eine der beiden ist aufgemessen: Die Rechenwege laufen zusammen, die andere zählt netto
       const regel = x.p.mass?.regel ?? p.mass?.regel, a = (q: Pos) => q.mass ?? { netto: q.menge ?? 0, ueber: 0, anzahl: 0 };
       if (regel) { const [m, n] = [a(x.p), a(p)]; x.p = { ...x.p, mass: { regel, netto: m.netto + n.netto, ueber: m.ueber + n.ueber, anzahl: m.anzahl + n.anzahl } }; const r = rechenwegText(x.p.mass!, regel); x.z.menge = mengeAus(x.p.mass!); if (r) x.z.rechenweg = r; }
-      x.p = { ...x.p, menge: x.z.menge }; x.z.herkunft = [...new Set([...x.z.herkunft, ...p.herkunft])]; continue; }
+      x.p = { ...x.p, menge: x.z.menge }; x.z.herkunft = [...new Set([...x.z.herkunft, ...p.herkunft])]; x.z.stellen = [...new Set([...(x.z.stellen ?? []), ...(p.stellen ?? [])])]; continue; }
     const k = `${MODELL}|L|${tk}|${bk}|${p.katalog || abdruck(p.kurztext)}|${p.einheit}`;
     L.push({ z: { ...ohneMeta(p), schluessel: k, langtext: p.text }, p });
   }

@@ -99,8 +99,10 @@ export function nachtragAnlegen(lv: Zeile, name: string, positionen: Record<stri
 
 /** Stand eines LV aus seinen Daten (module/ava/lvstand.ts, Wunsch 09.12.2026: nicht mehr von Hand) – „aufgehoben“ setzt nur „Nicht vergeben“. */
 export function lvStandVon(lv: Zeile): LvStand {
-  const ang = lebendeMit('angebot', 'lv', lv.id), mitPreis = new Set([...preiseVon(ang).values()].map((x) => String(x.werte.angebot)));
+  const ang = lebendeMit('angebot', 'lv', lv.id);
   return lvStand({ aufgehoben: lv.werte.status === 'aufgehoben', angeschrieben: ang.filter((a) => a.werte.angeschrieben).length,
-    eingegangen: ang.filter((a) => a.werte.eingang || mitPreis.has(a.id)).length, vergeben: ang.some((a) => a.werte.beauftragt === true),
-    abgerechnet: !lv.werte.auftrag_ruht && lebende('rechnung').some((r) => r.werte.lv === lv.id) });
+    eingegangen: ang.filter((a) => a.werte.eingang || lebendeMit('angebot_preis', 'angebot', a.id).length).length, vergeben: ang.some((a) => a.werte.beauftragt === true),
+    abgerechnet: !lv.werte.auftrag_ruht && lebendeMit('rechnung', 'lv', lv.id).length > 0 });
 }
+/** Liegt das LV schon bei den Bieter:innen (und ist noch nicht vergeben)? Dann gehen Änderungen als Ergänzung hinaus. */
+export const lvVersandt = (lv: Zeile): boolean => ['versendet', 'angebote'].includes(lvStandVon(lv));

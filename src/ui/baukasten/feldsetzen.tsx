@@ -3,12 +3,12 @@
 // wo alle Einträge denselben Wert haben, steht er drin, sonst „verschieden“ mit den häufigsten Werten. Was geändert wird,
 // ist markiert und lässt sich einzeln zurücknehmen; OK setzt alle Änderungen bei allen in einem Schritt (ein Rückgängig).
 // Felder, die eindeutig sein müssen, verborgen sind oder vom Zusammenhang kommen, stehen nicht in der Maske; ein Feld mit
-// Bedingung („wenn“) wird nur bei den Einträgen gesetzt, für die es gilt.
+// Bedingung („wenn“) wird nur bei den Einträgen gesetzt, für die es gilt und nicht gesperrt ist.
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { createStore, produce } from 'solid-js/store';
 import { gilt, type Feld, type Wert, type Werte } from '../../kern/modell';
 import type { Vorlage } from '../../kern/befehl';
-import { ausfuehrenMehrere, rueckgaengig, sicht } from '../unterbau/abgleich';
+import { ausfuehrenMehrere, fest, rueckgaengig, sicht } from '../unterbau/abgleich';
 import { modell } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { Dialog } from './dialog';
@@ -25,9 +25,10 @@ function Fenster(p: { objekt: string; ids: string[]; fest: string[]; wie?: strin
   const eintraege = p.ids.map((id) => sicht[p.objekt]?.[id]).filter((z) => z && !z.geloescht).map((z) => z!);
   const n = eintraege.length, zu = () => setOffen(null);
   const name = (k: number) => (k === 1 ? m.titel : m.titelMehrzahl);
+  const geht = (f: Feld, z: { werte: Werte }) => gilt(f, z.werte, m) && !fest(p.objekt, z.werte, f.name);   // gesperrte Felder (Menge aus dem Gebäudemodell) sind auch hier nicht zu ändern
   // je Feld: bei wie vielen es gilt und welche Werte dort stehen (häufigste zuerst)
   const stand = m.felder.filter((f) => !f.verborgen && !f.eindeutig && !p.fest.includes(f.name) && f.name !== m.anzeigeFeld).map((f) => {
-    const bei = eintraege.filter((z) => gilt(f, z.werte, m));
+    const bei = eintraege.filter((z) => geht(f, z));
     const zahl = new Map<string, { w: Wert; n: number }>();
     for (const z of bei) { const w = z.werte[f.name] ?? null, k = JSON.stringify(w === '' ? null : w); const x = zahl.get(k); if (x) x.n++; else zahl.set(k, { w, n: 1 }); }
     return { f, bei: bei.length, werte: [...zahl.values()].sort((a, b) => b.n - a.n) };
@@ -47,7 +48,7 @@ function Fenster(p: { objekt: string; ids: string[]; fest: string[]; wie?: strin
     const vs: Vorlage[] = [];
     for (const z of eintraege) {
       const werte: Werte = {};
-      for (const { f } of felder) if (gilt(f, z.werte, m) && !gleich(z.werte[f.name], neu[f.name])) werte[f.name] = neu[f.name] ?? null;
+      for (const { f } of felder) if (geht(f, z) && !gleich(z.werte[f.name], neu[f.name])) werte[f.name] = neu[f.name] ?? null;
       if (Object.keys(werte).length) vs.push({ objekt: p.objekt, art: 'aendern', objektId: z.id, werte });
     }
     zu();

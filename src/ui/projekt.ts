@@ -15,7 +15,7 @@ export const projektName = (id: string): string => projektTitel(sicht.projekt?.[
 export const gewaehltesProjekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
 
 // gewählte Version je Projekt und Bereich: unterbau/versionswahl.ts (auch die Bausteine brauchen sie)
-export { gewaehlteVersion, geltendeVersion, waehleVersion } from './unterbau/versionswahl';
+export { gewaehlteVersion, geltendeVersion, gueltigeVersion, waehleVersion } from './unterbau/versionswahl';
 
 /** Name der Bauherr:in eines Projekts (Kontakt aus den Projektdaten). */
 export const bauherrVon = (w: Record<string, unknown> | undefined, kontakte: Record<string, { werte: Record<string, unknown> }> | undefined): string =>

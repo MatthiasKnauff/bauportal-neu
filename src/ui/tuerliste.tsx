@@ -8,11 +8,12 @@ import type { Auswahl } from './baukasten/auswahl';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { Schwebefenster } from './baukasten/schwebefenster';
-import { lvAbgleichen, lvName, lvOffen, bauteileNachher, modellVersion, neuesLv, offenIm, positionenVon, tuerPlan, tuerQuelle } from './lvquelle';
+import { lvAbgleichen, lvName, lvOffen, bauteileNachher, lvVersion, neuesLv, offenIm, positionenVon, tuerPlan, tuerQuelle } from './lvquelle';
 import { springeZu } from './sprung';
 import { RaumWahl, raeumeVon } from './raumwahl';
 import { tuerPruefen } from '../module/ava/tuerpruefung';
 import { gattungVon, quellenId, type Gattung } from '../module/ava/tueren';
+import { AUS_LISTE } from '../module/ava/listenmodell';
 import { normmass } from '../module/ava/tuerbau';
 import { tabelleEinlesen } from './baukasten/tabelleeinlesen';
 import { herunterladen } from './unterbau/herunterladen';
@@ -51,14 +52,14 @@ const stueckAusFlaeche = (b: Zeile): number | null => { const m = masseVon(b); r
 interface ModellZeile { bauteil: string; name: string; werte: Zeile['werte']; hinweis: string }
 const [vorschlag, setVorschlag] = createSignal<{ projekt: string; liste?: string; g: Gattung; zeilen: ModellZeile[] } | null>(null);
 export function ausDemModell(projekt: string, listeGewaehlt: string | undefined, g: Gattung): void {
-  const alle = bauteileNachher(modellVersion(projekt)?.id).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
+  const alle = bauteileNachher(lvVersion(projekt)?.id).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
   // die Liste führt einzelne Fenster: Eine Fläche in m² ohne Maße (aus den Angaben zum Gebäude geschätzt) ist keines
   const bauteile = alle.filter((b) => b.werte.einheit !== 'm2' || stueckAusFlaeche(b) != null);
   if (!bauteile.length) { hinweis(alle.length ? `Im Gebäudemodell stehen nur geschätzte Flächen, keine einzelnen ${NAME[g].eintraege} (Plan einlesen oder Bauteile anlegen).` : `Im Gebäudemodell gibt es keine ${NAME[g].eintraege} (IFC einlesen oder Bauteile anlegen).`, { art: 'fehler' }); return; }
   const liste = listeGewaehlt ?? listenVon(projekt)[0]?.id;
   const schon = new Set(liste ? lebendeMit('tuer', 'liste', liste).map((t) => t.werte.bauteil) : []);
   const geschoss = (id: unknown) => verweisname('geschoss', String(id ?? ''));
-  const neu = bauteile.filter((b) => !schon.has(b.id)).sort((a, b) => geschoss(a.werte.geschoss).localeCompare(geschoss(b.werte.geschoss), 'de', { numeric: true }) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
+  const neu = bauteile.filter((b) => !schon.has(b.id) && !String(b.werte.kennung ?? '').startsWith(AUS_LISTE)).sort((a, b) => geschoss(a.werte.geschoss).localeCompare(geschoss(b.werte.geschoss), 'de', { numeric: true }) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
   if (!neu.length) { hinweis(`Alle ${NAME[g].eintraege} des Gebäudemodells stehen schon in der Liste.`); return; }
   setVorschlag({ projekt, liste, g, zeilen: neu.map((b) => {
     const fenster = b.werte.art === 'fenster', aussen = b.werte.lage === 'aussen', m = masseVon(b);

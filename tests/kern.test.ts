@@ -39,6 +39,8 @@ import { uWert } from '../src/module/waermeschutz/physik';
 import { fehlt, rechenmodell, typVonArt } from '../src/module/waermeschutz/regeln';
 import { geheimnisLesen, geheimnisSetzen } from '../src/server/ablage';
 import { einrichtungAusUmgebung } from '../src/server/einrichtungumgebung';
+import { LISTEN_NACHLAUF } from '../src/server/fensterliste';
+import { nachlaufEinrichten } from '../src/server/nachlauf';
 import { planen, staendeZu } from '../src/server/ifc';
 import { seiteBauen } from '../src/server/druck';
 import { kiText } from '../src/server/ki';
@@ -536,6 +538,37 @@ test('Beleg je Wert im Protokoll: gespeichert je Feld, im Schnappschuss und beim
     await tun(db, leitung, { objekt: 'bauteil', objektId: w, werte: { menge: 40 } });
     o = await lies();
     assert.equal(o.bauteil!.find((x) => x.id === w)!.beleg!.menge, undefined);
+  } finally { await weg(); }
+});
+
+test('Fenster- & Türliste ohne Gebäudemodell legt ihre Bauteile selbst an (Entscheidung 24.12.2026): mit Beleg, folgt der Liste, weicht einem Plan', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db), p = randomUUID(), liste = randomUUID(), [f1, f2, t1] = [randomUUID(), randomUUID(), randomUUID()] as [string, string, string];
+    let gemeldet = 0; const fehler: unknown[] = [], n = nachlaufEinrichten({ db, register, nachBefehlen: () => { gemeldet++; }, fehler: (...x) => { fehler.push(x); } }, [LISTEN_NACHLAUF]);
+    n.anstossen(); await n.fertig();   // erster Start: gemerkt wird nur, wo das Protokoll steht
+    const mach = async (objekt: string, art: 'anlegen' | 'aendern' | 'loeschen' | 'wiederherstellen', objektId: string, werte?: Werte) => { await tun(db, leitung, { objekt, art, objektId, ...(werte ? { werte } : {}) }); n.anstossen(); await n.fertig(); assert.deepEqual(fehler, []); };
+    const stand = async () => { const o = (await schnappschuss(db, register, leitung)).objekte, lebt = (k: string) => o[k]!.filter((z) => !z.geloescht); return { versionen: lebt('version'), bauteile: lebt('bauteil').sort((a, b) => String(a.werte.name).localeCompare(String(b.werte.name))), belege: lebt('beleg'), angaben: lebt('angabe'), tueren: lebt('tuer'), geschosse: lebt('geschoss') }; };
+    await mach('projekt', 'anlegen', p, { name: 'Ohne Modell' }); await mach('tuerliste', 'anlegen', liste, { projekt: p, name: 'Fensterliste Altbau' });
+    assert.equal((await stand()).versionen.length, 0, 'eine leere Liste sagt nichts');
+    await mach('tuer', 'anlegen', f1, { projekt: p, liste, nr: 'F01', art: 'Fenster', b: 1260, h: 1.38, bruestung: 0.9, anzahl: 4, geschoss: 'EG' }); await mach('tuer', 'anlegen', t1, { projekt: p, liste, nr: 'T01', art: 'Drehtür', b: 0.885, h: 2.01 });
+    let s = await stand(); assert.deepEqual(s.versionen.map((v) => [v.werte.name, v.werte.gueltig]), [['Startversion', true]]);
+    const kurz = (b: { werte: Werte }) => [b.werte.name, b.werte.art, b.werte.lage, Number(b.werte.menge), b.werte.einheit, Number(b.werte.laenge), Number(b.werte.hoehe), b.werte.zustand ?? ''];
+    assert.deepEqual(s.bauteile.map(kurz), [['F01 Fenster', 'fenster', 'aussen', 4, 'stk', 1.26, 1.38, ''], ['T01 Drehtür', 'tuer', 'innen', 1, 'stk', 0.885, 2.01, '']], 'Maße in m, auch wenn sie in mm dastehen; geplant, also neu');
+    assert.deepEqual(s.belege.map((b) => [b.werte.quelle, b.werte.stufe, b.werte.methode]), [['Fensterliste Altbau', 'B', 'entscheidung']]); assert.ok(s.angaben.length > 6 && s.angaben.every((a) => a.werte.beleg === s.belege[0]!.id && a.werte.zustand === 'ziel'), 'jeder Wert ist eine Aussage mit der Liste als Beleg');
+    assert.equal(s.bauteile[0]!.werte.geschoss ?? null, null, 'ein Geschoss, das es im Modell nicht gibt, wird nicht erfunden'); assert.equal(s.tueren.find((x) => x.id === f1)!.werte.bauteil, s.bauteile[0]!.id);
+    // die Liste ändert sich: dieselbe Aussage, dasselbe Bauteil; die Ausführung allein geht das Modell nichts an
+    const eg = randomUUID(), geb = randomUUID(), v = s.versionen[0]!.id, anzahl = s.angaben.length, id = s.bauteile[0]!.id;
+    await mach('gebaeude', 'anlegen', geb, { projekt: p, version: v, name: 'Haus' }); await tun(db, leitung, { objekt: 'geschoss', art: 'anlegen', objektId: eg, werte: { projekt: p, version: v, gebaeude: geb, name: 'Erdgeschoss', ebene: 0 } });
+    await mach('tuer', 'aendern', f1, { anzahl: 5 }); s = await stand(); assert.deepEqual([s.bauteile[0]!.id, Number(s.bauteile[0]!.werte.menge), s.bauteile[0]!.werte.geschoss, s.angaben.length], [id, 5, eg, anzahl], '„EG“ ist jetzt das Erdgeschoss');
+    const vorher = gemeldet; await mach('tuer', 'aendern', f1, { glas: '3-fach' }); assert.equal(gemeldet, vorher);
+    // gelöscht und zurückgeholt; ein zweites Fenster
+    await mach('tuer', 'loeschen', f1); assert.deepEqual((await stand()).bauteile.map((b) => b.werte.name), ['T01 Drehtür']); await mach('tuer', 'wiederherstellen', f1); assert.deepEqual((await stand()).bauteile.map((b) => b.id).includes(id), true); await mach('tuer', 'anlegen', f2, { projekt: p, liste, nr: 'F02', art: 'Fenstertür', b: 1, h: 2.2 });
+    assert.equal((await stand()).bauteile.length, 3);
+    // ein Plan bringt Fenster: die der Liste gehen, die Tür bleibt – und der Verweis im Eintrag geht mit
+    const plan = randomUUID(); await mach('bauteil', 'anlegen', plan, { projekt: p, version: v, name: 'Fenster aus dem Plan', art: 'fenster', kennung: '3aBcD', menge: 1, einheit: 'stk' }); s = await stand();
+    assert.deepEqual(s.bauteile.map((b) => b.werte.name), ['Fenster aus dem Plan', 'T01 Drehtür']); assert.equal(s.tueren.find((x) => x.id === f1)!.werte.bauteil ?? null, null);
+    await mach('tuerliste', 'loeschen', liste); assert.deepEqual((await stand()).bauteile.map((b) => b.werte.name), ['Fenster aus dem Plan']);
   } finally { await weg(); }
 });
 

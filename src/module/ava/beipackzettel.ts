@@ -33,6 +33,8 @@ export const FRISTARTEN = [{ wert: 'kt', titel: 'Kalendertagen (Mo–So)' }, { w
 export const ONLINE_AENDERN = [{ wert: 'fertig', titel: 'bis sie „Fertig“ sagt' }, { wert: 'frist', titel: 'bis zur Angebotsfrist (der letzte Stand gilt)' }];
 /** Online-Angebot: Bedarfspositionen Pflicht wie im LV (zählt in die Summe), nie oder immer. */
 export const ONLINE_BEDARF = [{ wert: 'lv', titel: 'wie im LV' }, { wert: 'nie', titel: 'nie Pflicht' }, { wert: 'immer', titel: 'immer Pflicht' }];
+/** Folgt ein LV dem Gebäudemodell? Leer (ab Werk): von selbst. */
+export const FOLGT_MODELL = [{ wert: 'selbst', titel: 'von selbst' }, { wert: 'knopf', titel: 'auf Knopfdruck' }];
 /** Abschnitte der Ausschreibungsdaten – am LV und am Projekt dieselben (15.12.2026) */
 export const LV_ABSCHNITTE = ['Ausschreibung', 'Angebotsaufforderung', 'Vertragsbedingungen', 'Ausführung'];
 export const lv: ObjektModell = {
@@ -54,6 +56,9 @@ export const lv: ObjektModell = {
     { name: 'versand_ohne_x83', titel: 'GAEB-Datei nicht mitschicken', art: 'ja_nein', verborgen: true },
     // Gliederung aus Gebäudemodell bzw. Kostenermittlung (modellplan.ts gliederungText) – der Abgleich nimmt dieselbe
     { name: 'kosten_gliederung', titel: 'Gliederung aus den Bauteilen', art: 'text', verborgen: true },
+    // Folgt dem Gebäudemodell (Entscheidung 24.12.2026): vor dem Versand von selbst, umstellbar je LV, Projekt und Büro (module/ava/lvfolgen.ts)
+    { name: 'folgt_modell', titel: 'Folgt dem Gebäudemodell (vor dem Versand)', art: 'auswahl', optionen: FOLGT_MODELL, erbt: true, gruppe: 'Ausschreibung' },
+    { name: 'modell_entfallen', titel: 'Mit dem Gebäudemodell entfallene Positionen', art: 'text', verborgen: true, grenze: 200000 },   // JSON, bis es jemand gesehen hat
     { name: 'versand_texte', titel: 'Eigene Versandtexte (je Lauf)', art: 'langtext', verborgen: true },   // JSON {lauf: {betreff, text}} – „Text für dieses LV merken“
     { name: 'nicht_vergeben_am', titel: 'am', art: 'datum', kartenBreite: 2, gruppe: 'Leistungsverzeichnis', wenn: { status: ['aufgehoben'] } },
     { name: 'archiviert', titel: 'Im Archiv (aus den Listen genommen, alles bleibt erhalten)', art: 'ja_nein', gruppe: 'Leistungsverzeichnis' },
@@ -149,6 +154,8 @@ export const POSITIONSARTEN = [
   { wert: 'zuschlag', titel: 'Zuschlag (% auf Positionen)' },
 ];
 
+/** Leistung und Menge einer Position aus dem Gebäudemodell gehören dem Modell (Entscheidung 24.12.2026) – module/ava/lvfolgen.ts */
+const AUS_MODELL = { feld: 'quelle', beginnt: 'modell|' };
 export const lvPosition: ObjektModell = {
   name: 'lv_position', titel: 'Position', titelMehrzahl: 'Positionen', anzeigeFeld: 'kurztext', ersatzName: ['oz'], sortierFeld: 'oz',
   artTitel: { feld: 'art', titel: { titel: 'Gliederungspunkt', hinweis: 'Hinweistext', vorbemerkung: 'Vorbemerkung' } },
@@ -164,11 +171,11 @@ export const lvPosition: ObjektModell = {
     { name: 'kurztext', titel: 'Kurztext', art: 'text', pflicht: true, inListe: true, breite: 360, kartenBreite: 6, gruppe: 'Position' },
     { name: 'langtext', titel: 'Langtext', art: 'langtext', zeilen: 12, gruppe: 'Position', ki: { aufgaben: ['langtext_mittel', 'langtext_kurz', 'langtext_lang'], aus: ['kurztext', 'einheit'] } },
     { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276, leer: wie das LV)', art: 'verweis', ziel: 'kostengruppe', spalte: true, breite: 200, kartenBreite: 6, gruppe: 'Position' },
-    { name: 'menge', titel: 'Menge', art: 'zahl', einheit: 'einheit', inListe: true, breite: 90, kartenBreite: 2, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
+    { name: 'menge', festWenn: AUS_MODELL, titel: 'Menge', art: 'zahl', einheit: 'einheit', inListe: true, breite: 90, kartenBreite: 2, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     // Einheit (Wunsch 21.12.2026): kleine Auswahl der üblichen Mengeneinheiten, dazu frei eintragbar (GAEB kennt keine feste Liste)
-    { name: 'einheit', titel: 'Einheit', art: 'auswahl', optionen: EINHEITEN_AUSWAHL, eigeneWerte: true, eigenerWert: { titel: 'andere Einheit …', beispiel: 'z. B. Wo, Satz, Mon' }, gleichsetzen: MENGENEINHEITEN, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
+    { name: 'einheit', festWenn: AUS_MODELL, titel: 'Einheit', art: 'auswahl', optionen: EINHEITEN_AUSWAHL, eigeneWerte: true, eigenerWert: { titel: 'andere Einheit …', beispiel: 'z. B. Wo, Satz, Mon' }, gleichsetzen: MENGENEINHEITEN, inListe: true, breite: 70, kartenBreite: 1, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'ep', titel: 'EP geschätzt in €', titelJe: { feld: 'art', titel: { zuschlag: 'Zuschlag: Satz in %' } }, kurz: 'EP geschätzt (€)', art: 'zahl', inListe: true, breite: 110, kartenBreite: 3, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
-    { name: 'mengen_rechenweg', titel: 'Rechenweg der Menge (z. B. 2 × 12,40 × 2,75 – 3 × 1,01 × 2,13)', kurz: 'Rechenweg Menge, z. B. 2 × 12,40 × 2,75', art: 'text', kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
+    { name: 'mengen_rechenweg', festWenn: AUS_MODELL, titel: 'Rechenweg der Menge (z. B. 2 × 12,40 × 2,75 – 3 × 1,01 × 2,13)', kurz: 'Rechenweg Menge, z. B. 2 × 12,40 × 2,75', art: 'text', kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn'] } },
     { name: 'mit_gp', titel: 'Mit Gesamtpreis (zählt in die Summe)', art: 'ja_nein', spalte: true, kartenBreite: 6, gruppe: 'Menge und Preis', wenn: { art: ['bedarf'] } },
     // Weiteres (wie bisher Reiter „Weiteres“ der Eigenschaften)
     { name: 'entfaellt', titel: 'Position entfällt', art: 'ja_nein', spalte: true, kartenBreite: 3, gruppe: 'Weiteres', wenn: { art: ['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag'] } },
@@ -182,12 +189,18 @@ export const lvPosition: ObjektModell = {
     { name: 'nachtrag', titel: 'Nachtrag', art: 'verweis', ziel: 'nachtrag', eltern: true, inListe: true, breite: 160, gruppe: 'Position' },   // leer: Position der Ausschreibung; mit Nachtrag: erst nach der Vergabe, nicht im Preisspiegel
     // Ergänzung (Entscheidung 14.12.2026): nach dem Versand, vor der Vergabe dazugekommen – gehört zur Ausschreibung, die Bieter:innen erfahren sie nachträglich
     { name: 'ergaenzung', titel: 'Ergänzung nach dem Versand', art: 'ja_nein', inListe: true, gruppe: 'Position' },
-    { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },
+    { name: 'quelle', titel: 'Aus Liste oder Modell', art: 'text', verborgen: true },   // Schlüssel „Quelle|Gruppe|…“ (module/ava/lvplan.ts) – hält LV und Quelle zusammen
     { name: 'skizze', titel: 'Ansicht (aus der Fenster- & Türliste)', art: 'text', verborgen: true, grenze: 200000 },
     { name: 'skizze_ohne', titel: 'Ansicht ohne Maße (wenn die Ansicht Maße trägt)', art: 'text', verborgen: true, grenze: 200000 },
     { name: 'ohne_skizze', titel: 'Ansicht nicht im LV', art: 'ja_nein', verborgen: true },
     { name: 'skizze_mass', titel: 'Ansicht mit Maßen', art: 'text', verborgen: true },   // „ja“/„nein“ – leer: Vorgabe mit Maßen (Türen und Fenster, 09.12.2026)   // die Ansicht wurde an der Position aus dem LV genommen – der Abgleich bringt sie nicht wieder (08.12.2026)
-    { name: 'quelle_stand', titel: 'Stand der Quelle bei der letzten Übernahme', art: 'text', verborgen: true },   // je Feld, was die Quelle zuletzt geliefert hat (module/ava/lvplan.ts standVon) – Änderungen im LV bleiben, bis ↩   // Schlüssel „Quelle|Gruppe|…“ (module/ava/lvplan.ts) – hält LV und Quelle abgleichbar
+    { name: 'quelle_stand', titel: 'Stand der Quelle bei der letzten Übernahme', art: 'text', verborgen: true },   // je Feld, was die Quelle zuletzt geliefert hat (module/ava/lvplan.ts standVon) – Änderungen im LV bleiben
+    // Aus dem Gebäudemodell (module/ava/lvfolgen.ts): wo die Position im Modell sitzt, ihr Schätzpreis von dort, was sich geändert hat (bis es jemand
+    // gesehen hat) und was das Modell sagt, wo hier ein eigener Text, Preis oder eine eigene Menge steht
+    { name: 'quelle_stellen', titel: 'Stellen im Gebäudemodell', art: 'text', verborgen: true, grenze: 20000 },
+    { name: 'quelle_ep', titel: 'Schätzpreis aus dem Gebäudemodell', art: 'zahl', verborgen: true },
+    { name: 'modell_vorher', titel: 'Vor der Änderung am Gebäudemodell', art: 'text', verborgen: true, grenze: 20000 },
+    { name: 'modell_sagt', titel: 'Was das Gebäudemodell sagt', art: 'text', verborgen: true, grenze: 200000 },
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (GAEB)', art: 'text', verborgen: true },
   ],
