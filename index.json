@@ -206,12 +206,12 @@
     {
       "id": "baustoffe",
       "titel": "Baustoffe (Wärmeschutz)",
-      "beschreibung": "491 Baustoffe mit λ, Rohdichte, μ und Wärmekapazität – für U-Wert, Tauwasser und sommerlichen Wärmeschutz.",
-      "version": 1,
-      "stand": "2026-11",
-      "quelle": "Baustoff-Datenbank des bisherigen Bauportals (App Wärmeschutz, Stand 2026-11-12): DIN 4108-4:2020-11, DIN EN ISO 10456, DIN EN ISO 6946 und Herstellerangaben",
-      "datei": "baustoffe/baustoffe-1.json",
-      "sha256": "052a8e3b26198e6b1da39c251d9e2219201e7d520dce789d16897e75aae9a46a"
+      "beschreibung": "493 Baustoffe mit λ, Rohdichte, μ und Wärmekapazität – für U-Wert, Tauwasser und sommerlichen Wärmeschutz.",
+      "version": 2,
+      "stand": "2026-12",
+      "quelle": "Baustoff-Datenbank des bisherigen Bauportals (App Wärmeschutz, Stand 2026-11-12): DIN 4108-4:2020-11, DIN EN ISO 10456, DIN EN ISO 6946 und Herstellerangaben; Dämmung im Bestand ohne bekannten Stoff: Bekanntmachung zur Datenaufnahme im Wohngebäudebestand (8.10.2020)",
+      "datei": "baustoffe/baustoffe-2.json",
+      "sha256": "04d273b80cdd322a9a39f100032a46f7f435ef1c155445746291553083137f22"
     },
     {
       "id": "bestandsaufbauten",
@@ -222,6 +222,26 @@
       "quelle": "Bekanntmachung Datenaufnahme Wohngebäudebestand 8.10.2020, Tabelle 2 und 3 (amtliche Pauschalwerte); IWU, Deutsche Wohngebäudetypologie 2015 (Beispielgebäude, Bauweisen je Baualtersklasse); Baustoffwerte aus dem Katalog „Baustoffe (Wärmeschutz)“. Schadstoffe: LfU Bayern, Schadstoffratgeber Gebäuderückbau; TRGS 521; Gefahrstoffverordnung in der Fassung vom 5.12.2024. Zusammenstellung GK3, 24.12.2026 – die Varianten einer Bauzeit ohne Häufigkeit, die Dicken als übliche Maße.",
       "datei": "bestandsaufbauten/bestandsaufbauten-3.json",
       "sha256": "1023cbedaca825990396936487bd9fb50628181cd7c10146f4198414bf0db1e3"
+    },
+    {
+      "id": "baualtersklassen",
+      "titel": "Baualtersklassen (Häufigkeiten im Bestand)",
+      "beschreibung": "296 Häufigkeiten im Wohngebäudebestand nach Baujahr, Landesteil und Hausart: Bauart der Außenwand, nachträgliche Dämmung und ihre Dicke, Verglasung, Dachgeschoss und Keller, Heizung, Lüftung, Solaranlagen, Nachbarhäuser – jede Zahl mit Fundstelle, Stand und Fehlerangabe. Daraus nimmt das Gebäudemodell seine Annahmen. Dazu übliche Drempelhöhen und Dachneigungen (keine Statistik) und ein Kennwert für die Innenwandfläche.",
+      "version": 1,
+      "stand": "2016",
+      "quelle": "Cischinsky, Diefenbach: Datenerhebung Wohngebäudebestand 2016. Institut Wohnen und Umwelt, Darmstadt 2018 (16.982 Gebäude; Fehlerangabe = Standardfehler des Berichts). Drempelhöhen und Dachneigungen: Richtwerte, keine Statistik. Innenwandfläche: Stoy u. a., BBSR 2012 (957 Gebäude). Zusammenstellung GK3, 24.12.2026.",
+      "datei": "baualtersklassen/baualtersklassen-1.json",
+      "sha256": "8c7a0dc015113e8699ab2394912c7c0345c73505a3d73b269082df7b8e33694e"
+    },
+    {
+      "id": "preisstreuung",
+      "titel": "Streuung der Angebotspreise",
+      "beschreibung": "Wie weit Angebote um das mittlere Angebot streuen: für die Summe eines Gewerks, für einzelne Positionen nach ihrer Größe, und wo das günstigste liegt. Daraus wird im Gebäudemodell die Spanne der Kosten.",
+      "version": 1,
+      "stand": "2026-12",
+      "quelle": "Angebote aus 13 ORCA-Projekten des Büros (7.351 Einheitspreise, 144 Gewerksummen); Auswertung GK3, 22.12.2026",
+      "datei": "preisstreuung/preisstreuung-1.json",
+      "sha256": "03cc1171054bbfc95496452ac2fbcca78cc1e09bd2bce06894c988c3ef5e9a08"
     }
   ]
 }
