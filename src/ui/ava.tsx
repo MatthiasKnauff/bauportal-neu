@@ -15,6 +15,9 @@ import { herkunftLesen } from '../module/ava/kopierquelle';
 import { quelleVon } from '../module/ava/lvplan';
 import { quelleLesen } from '../module/ava/tueren';
 import { MODELL, herkunftImModell } from '../module/ava/modellplan';
+import { schwaechsteStufe } from '../module/gebaeudewissen/gefuehrt';
+import { Stufe } from './baukasten/belegstufe';
+import { mengeZeigen, mengenstufe } from './gebaeudeeingabe';
 import { PositionAusModell } from './lvfolge';
 import { modellQuelle } from './lvquelle';
 import { listeWaehlen } from './tuerliste';
@@ -354,9 +357,12 @@ export function PreisImNetz(p: { pos: Zeile }): JSX.Element {
 export function Quellverweis(p: { pos: Zeile }): JSX.Element {
   const h = () => herkunftLesen(p.pos.werte.herkunft);
   // aus dem Gebäudemodell (21.12.2026 – vorher als Türliste „nicht mehr vorhanden“ gezeigt): die Aufbauten mit ihren Mengen, live aus dem Plan
+  const baustein = (id: string) => sicht.bauteil?.[id] ?? sicht.leistung?.[id];
+  /** das Bauteil mit der schwächsten Belegstufe – dort steht, was die Menge genauer machen würde */
+  const schwach = (ids: string[]) => { const l = ids.map((id) => ({ id, stufe: mengenstufe(baustein(id)!) })), s = schwaechsteStufe(l.map((x) => x.stufe)); return s ? l.find((x) => x.stufe === s) : undefined; };
   const modell = createMemo(() => { if (quelleVon(p.pos) !== MODELL) return null; const lv = sicht.lv?.[String(p.pos.werte.lv ?? '')]; if (!lv) return [];
     const z = modellQuelle(String(p.pos.werte.projekt ?? '')).plan(lv).find((x) => x.schluessel === p.pos.werte.quelle);
-    return z ? herkunftImModell(z.herkunft, sicht.bauteil ?? {}, sicht.aufbau ?? {}) : []; });
+    return z ? herkunftImModell(z.herkunft, baustein, sicht.aufbau ?? {}) : []; });
   const liste = () => { const q = quelleVon(p.pos); if (!q || q === MODELL) return null; const { liste: id, gattung } = quelleLesen(q); const l = sicht.tuerliste?.[id];
     return { id, gattung, name: l && !l.geloescht ? `${gattung === 'fenster' ? 'Fensterliste' : 'Türliste'} ${String(l.werte.name ?? '')}` : 'Fenster- & Türliste (nicht mehr vorhanden)', da: !!l && !l.geloescht }; };
   const [offen, setOffen] = createSignal<{ titel: string; zeile: Zeile | null; quelle: string; zusatz?: string } | null>(null);
@@ -371,7 +377,7 @@ export function Quellverweis(p: { pos: Zeile }): JSX.Element {
   };
   return <div class="feld quellverweis"><label>Quellverweis</label>
     <Show when={modell()}>{(m) => <span class="quell-modell">Gebäudemodell{m().length ? ':' : ' – nicht mehr im Modell'} <For each={m()}>{(x, i) => <>{i() ? ' · ' : ''}<button type="button" class="verweis" title="Den Aufbau im Gebäudemodell öffnen"
-      onClick={() => springeZu('aufbau', x.aufbau, { modul: 'gebaeudemodell', ansicht: 'aufbauten' })}>{x.name}</button> ({zahlText(x.menge)} {x.einheit})</>}</For></span>}</Show>
+      onClick={() => springeZu('aufbau', x.aufbau, { modul: 'gebaeudemodell', ansicht: 'aufbauten' })}>{x.name}</button> ({zahlText(x.menge)} {x.einheit}<Show when={schwach(x.ids)}>{(s) => <Stufe stufe={s().stufe!} woher="zum Bauteil im Gebäudemodell" onKlick={() => mengeZeigen(s().id)} />}</Show>)</>}</For></span>}</Show>
     <Show when={!modell() && (h() || liste())} fallback={<Show when={!modell()}><span class="still-text">eingegeben (ohne Quelle)</span></Show>}>
       <Show when={h()} fallback={<Show when={liste()}>{(l) => <button type="button" class="verweis" disabled={!l().da} title="Zur Liste springen"
         onClick={() => { listeWaehlen(String(p.pos.werte.projekt ?? ''), l().id); springeZu('tuerliste', l().id, { modul: 'ava', ansicht: l().gattung === 'fenster' ? 'fenster' : 'tueren' }); }}>{l().name}</button>}</Show>}>

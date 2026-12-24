@@ -31,6 +31,12 @@ export function Belegstufe(p: { zeile: Zeile; feld: string; beleg?: string; onKl
   </Show>;
 }
 
+/** Der Buchstabe allein, wo die Stufe schon dasteht (LV: die schwächste der Bauteile, aus denen die Menge kommt). `woher`: ergänzt den Hinweis. */
+export const Stufe = (p: { stufe: string; woher: string; onKlick?: () => void }) => <Show when={STUFE_TEXT[p.stufe]}>
+  <Show when={p.onKlick} fallback={<span class={`belegstufe stufe-${p.stufe.toLowerCase()}`} title={`${p.stufe} – ${STUFE_TEXT[p.stufe]} · ${p.woher}`}>{p.stufe}</span>}>
+    <button type="button" class={`belegstufe stufe-${p.stufe.toLowerCase()}`} aria-label={`Belegstufe ${p.stufe} – was dazu gesagt ist`} title={`${p.stufe} – ${STUFE_TEXT[p.stufe]} · ${p.woher}`} onClick={(e) => { e.stopPropagation(); p.onKlick!(); }}>{p.stufe}</button></Show>
+</Show>;
+
 /** Stellschraube: was bei einem Wert steht, der noch offen ist – seine Trefferchance („45 %“) oder „offen“, wenn er noch zu entscheiden ist (Neubau) –, null, wenn er feststeht
  *  (Gebäudemodell: der angenommene Aufbau). */
 let chance: ((z: Zeile, feld: string) => string | null) | null = null;

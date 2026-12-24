@@ -41,7 +41,7 @@ export function zeilenBefehle(lv: E, positionen: E[], a: Einzusetzen): Vorlage[]
     schluessel.set(id, z.schluessel);
     neuWerte.set(id, { projekt: lv.werte.projekt ?? null, lv: lv.id, art: z.art, kurztext: z.kurztext, langtext: z.langtext || null, menge: z.menge, einheit: z.einheit || null, quelle: z.schluessel, quelle_stand: standVon(z),
       ...(z.katalog ? { katalog: z.katalog } : {}), ...(skizzeFuer(z, {}) ? skizzeWerte(z, {}) : {}), ...(z.ep != null ? { ep: z.ep, quelle_ep: z.ep } : {}), ...(z.rechenweg ? { mengen_rechenweg: z.rechenweg } : {}),
-      ...(z.stellen?.length ? { quelle_stellen: stellenText(z.stellen) } : {}), ...(a.dazu?.(z) ?? {}) });
+      ...(z.stellen?.length ? { quelle_stellen: stellenText(z.stellen) } : {}), ...(z.stufe ? { quelle_stufe: z.stufe } : {}), ...(a.dazu?.(z) ?? {}) });
   }
   const oz = a.nummernFest ? new Map(ordnung.map((z) => [z.id, z.oz])) : nummerieren(ordnung, maske);
   const befehle: Vorlage[] = [...neuWerte].map(([id, w]) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: id, werte: { ...w, oz: oz.get(id) ?? '' } }));

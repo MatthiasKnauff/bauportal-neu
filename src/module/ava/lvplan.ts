@@ -16,6 +16,8 @@ export interface LvZeilePlan { schluessel: string; art: 'titel' | 'hinweis' | 'n
   rechenweg?: string;
   /** Wo die Zeile in der Quelle sitzt (Gebäudemodell: Bauteil und Schicht) – daran findet das LV sie wieder, wenn dort eine andere Position steht (lvfolgen.ts) */
   stellen?: string[];
+  /** Belegstufe der Menge (Gebäudemodell): die schwächste der Bauteile, aus denen sie kommt */
+  stufe?: string;
   /** Stichwort für den Leistungsbereich (Gewerk), wo die Quelle es kennt – gesetzt nur, wenn genau ein Gewerk dazu passt */
   gewerkWort?: string }   // skizze: Ansicht (SVG) aus der Fenster- & Türliste, skizzeMass: dieselbe mit Maßen; massVorgabe: mit Maßen, solange die Position nichts anderes sagt   // ep: Schätzpreis (nur beim Anlegen, z. B. aus der Kostenermittlung)
 

@@ -6,7 +6,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
 import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, schwaechster, type Aussage, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
-import { ABBRUCH, ANGENOMMEN, GW, ohneQuelle } from '../module/gebaeudewissen/gefuehrt';
+import { ABBRUCH, ANGENOMMEN, GW, belegstufe, ohneQuelle } from '../module/gebaeudewissen/gefuehrt';
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
 import { folgtAus, wirktAuf, type Bezug, type Modellsicht } from '../module/gebaeudewissen/abhaengig';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
@@ -126,6 +126,13 @@ function Fenster(p: { projekt: string; danach?: () => void }) {
 const [gewaehlt, setGewaehlt] = createSignal<{ id: string; feld: string } | null>(null);
 /** Die Eigenschaftskarte zu einem Wert öffnen – rechts im Detailbereich, über der Karte des Bausteins. */
 export const eigenschaftZeigen = (id: string, feld: string) => setGewaehlt({ id, feld });
+/** Aus einer anderen App zum Bauteil oder zur Leistung, mit der Eigenschaftskarte der Menge: was dazu gesagt ist und woraus sie folgt. */
+export const mengeZeigen = (id: string): void => {
+  const objekt = sicht.bauteil?.[id] ? 'bauteil' : 'leistung', z = sicht[objekt]?.[id]; if (!z) return;
+  eigenschaftZeigen(id, 'menge'); springeZu(objekt, id, { projekt: String(z.werte.projekt ?? ''), version: String(z.werte.version ?? ''), modul: 'gebaeudemodell', ansicht: objekt === 'bauteil' ? 'bauteile' : 'massnahmen' });
+};
+/** Die Belegstufe der Menge eines Bauteils oder einer Leistung. */
+export const mengenstufe = (z: Pick<Zeile, 'werte' | 'herkunft' | 'beleg'>): string | null => belegstufe(z, 'menge', (b) => sicht.beleg?.[b]?.werte.stufe);
 const VERTRAUEN: Record<string, string> = { A: 'hohe Verlässlichkeit', B: 'quellengebunden', C: 'plausible Annahme', D: 'Prüfbedarf' };
 const [aendern, setAendern] = createSignal<{ objekt: string; id: string; feld: string } | null>(null);
 

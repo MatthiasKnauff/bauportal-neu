@@ -2677,7 +2677,7 @@ test('LV aus der Kostenermittlung: Gliederung je Leistung oder je Aufbau, eine E
   assert.doesNotMatch(lb[2]!.langtext, /aus:|Bauteile:/, 'keine Herkunft im Langtext');
   assert.deepEqual(lb[2]!.herkunft, ['b1', 'b2']);
   // Quellverweis: je Aufbau Name und Bauteilmenge (die Fläche, aus der die Position ihre Menge rechnet)
-  assert.deepEqual(m.herkunftImModell(lb[2]!.herkunft, Object.fromEntries(B.map((b) => [b.id, b])), aufbauten).map((x) => `${x.name} (${x.menge} ${x.einheit})`), ['AW Beton (100 m²)', 'Decke Beton (50 m²)']);
+  assert.deepEqual(m.herkunftImModell(lb[2]!.herkunft, (id) => B.find((b) => b.id === id), aufbauten).map((x) => `${x.name} (${x.menge} ${x.einheit})`), ['AW Beton (100 m²)', 'Decke Beton (50 m²)']);
   assert.ok(lb[1]!.schluessel.startsWith(`${lb[0]!.schluessel}|`), 'Untertitel unter dem Titel (Schlüssel)');
   // eine Ebene: keine Titel, je Block ein Hinweis als Überschrift (bei mehreren Titeln mit dem Titel davor)
   const eine = m.bauteileInsLv(B, aufbauten, S, kgs, pos, undefined, { bloecke: 'leistung', ebenen: 'eine', titel: 'lb' });

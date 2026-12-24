@@ -9,6 +9,7 @@ import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
 import { aufmessen, rechenwegText, regelFuer, type Aufgemessen, type Oeffnungen, type Uebermessen } from './uebermessung';
 import { teileLesen, type Teil } from '../gebaeudemodell/baukasten';
+import { schwaechsteStufe } from '../gebaeudewissen/gefuehrt';
 
 type E = { id: string; werte: Werte };
 export const MODELL = 'modell';
@@ -50,12 +51,13 @@ export function gliederungLesen(t: unknown): LvGliederung {
 type Pos = LvZeilePlan & { bereich: string; gruppe: string; text: string; mass?: Aufgemessen & { regel: Uebermessen } };   // text: Text der Position (ohne Herkunft); mass: netto und übermessen (VOB/C)
 interface Block { kg: string; kgTitel: string; aufbau: string; hinweis?: LvZeilePlan; pos: Pos[] }
 
-/** `preis`: Schätzpreis je Position (z. B. Mittelpreis × Faktor auf heute) – dann trägt jede Position aus dem Baukasten ihren EP mit (LV aus der Kostenermittlung). */
+/** `stufe`: die Belegstufe der Menge eines Bauteils – an der Position steht die schwächste (Entscheidung vom 24.12.2026).
+ *  `preis`: Schätzpreis je Position (z. B. Mittelpreis × Faktor auf heute) – dann trägt jede Position aus dem Baukasten ihren EP mit (LV aus der Kostenermittlung). */
 export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>, positionen: Record<string, Werte | undefined> = {},
-  preis?: (w: Werte) => number | null, gliederung: LvGliederung = GLIEDERUNG_AB_WERK, oeffnungen: Map<string, Oeffnungen> = new Map()): LvZeilePlan[] {
+  preis?: (w: Werte) => number | null, gliederung: LvGliederung = GLIEDERUNG_AB_WERK, oeffnungen: Map<string, Oeffnungen> = new Map(), stufe?: (b: E) => string | null): LvZeilePlan[] {
   const bloecke: Block[] = [];
   const kgNr = (b: E) => t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer') || 'ohne';
-  const jeKg = new Map<string, E[]>();
+  const jeKg = new Map<string, E[]>(), stufen = new Map(stufe ? bauteile.map((b) => [b.id, stufe(b)]) : []), stufeVon = (ids: string[]) => { const s = schwaechsteStufe(ids.map((id) => stufen.get(id))); return s ? { stufe: s } : {}; };
   for (const b of bauteile.filter((x) => nimmt(x) && aufbauten[String(x.werte.aufbau)])) (jeKg.get(kgNr(b)) ?? jeKg.set(kgNr(b), []).get(kgNr(b))!).push(b);
   const nach = [...jeKg.keys()].sort((a, b) => (a === 'ohne' ? 1 : b === 'ohne' ? -1 : a.localeCompare(b, 'de', { numeric: true })));
   for (const kg of nach) {
@@ -74,7 +76,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
       // woher die Mengen kommen (Bauteile, Aufbau) steht nicht im Langtext – den lesen die Bieter:innen als Leistung; der Quellverweis an der
       // Position zeigt es aus dem Modell (21.12.2026)
       const menge = (be: E[]) => Math.round(be.reduce((x, b) => x + (Number(b.werte.menge) || 0), 0) * 100) / 100;
-      const dazu = (z: LvZeilePlan, w?: Werte, mass?: Pos['mass']) => blk.pos.push({ ...z, stellen: stellenVon(z, t(w, 'gruppe')), ...(mass ? { mass } : {}), aufteilung: t(w, 'bereich') || (kg === 'ohne' ? 'Weitere Leistungen' : kgTitel), bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), text: posText(w) });
+      const dazu = (z: LvZeilePlan, w?: Werte, mass?: Pos['mass']) => blk.pos.push({ ...z, ...stufeVon(z.herkunft), stellen: stellenVon(z, t(w, 'gruppe')), ...(mass ? { mass } : {}), aufteilung: t(w, 'bereich') || (kg === 'ohne' ? 'Weitere Leistungen' : kgTitel), bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), text: posText(w) });
       // die Stelle im Modell: Bauteil und Schicht (genau diese), Bauteil und Gruppe der Positionsdatenbank (für einen ganz anderen Aufbau)
       const stellenVon = (z: LvZeilePlan, gruppe: string) => { const s = kurz8(z.schluessel.split('|')[3] ?? ''); return z.herkunft.flatMap((b) => [`${kurz8(b)}.${s}`, ...(gruppe ? [`${kurz8(b)}~${abdruck(gruppe)}`] : [])]); };
       // weder Schichten noch Positionen: eine Position für den ganzen Aufbau (trägt er selbst Positionen, stehen die darunter – sonst käme dieselbe Leistung zweimal)
@@ -129,7 +131,8 @@ function gliedern(bloecke: Block[], g: LvGliederung): LvZeilePlan[] {
       // eine der beiden ist aufgemessen: Die Rechenwege laufen zusammen, die andere zählt netto
       const regel = x.p.mass?.regel ?? p.mass?.regel, a = (q: Pos) => q.mass ?? { netto: q.menge ?? 0, ueber: 0, anzahl: 0 };
       if (regel) { const [m, n] = [a(x.p), a(p)]; x.p = { ...x.p, mass: { regel, netto: m.netto + n.netto, ueber: m.ueber + n.ueber, anzahl: m.anzahl + n.anzahl } }; const r = rechenwegText(x.p.mass!, regel); x.z.menge = mengeAus(x.p.mass!); if (r) x.z.rechenweg = r; }
-      x.p = { ...x.p, menge: x.z.menge }; x.z.herkunft = [...new Set([...x.z.herkunft, ...p.herkunft])]; x.z.stellen = [...new Set([...(x.z.stellen ?? []), ...(p.stellen ?? [])])]; continue; }
+      x.p = { ...x.p, menge: x.z.menge }; x.z.herkunft = [...new Set([...x.z.herkunft, ...p.herkunft])]; x.z.stellen = [...new Set([...(x.z.stellen ?? []), ...(p.stellen ?? [])])];
+      const s = schwaechsteStufe([x.z.stufe, p.stufe]); if (s) x.z.stufe = s; else delete x.z.stufe; continue; }
     const k = `${MODELL}|L|${tk}|${bk}|${p.katalog || abdruck(p.kurztext)}|${p.einheit}`;
     L.push({ z: { ...ohneMeta(p), schluessel: k, langtext: p.text }, p });
   }
@@ -146,12 +149,13 @@ function gliedern(bloecke: Block[], g: LvGliederung): LvZeilePlan[] {
   return aus;
 }
 
-/** Woher eine Position aus dem Modell ihre Menge hat (Quellverweis): je Aufbau Name und Summe der Bauteilmengen – aus den Kennungen der Bauteile im Plan. */
-export function herkunftImModell(ids: string[], bauteile: Record<string, (E & { geloescht?: boolean }) | undefined>, aufbauten: Record<string, E | undefined>): { aufbau: string; name: string; menge: number; einheit: string }[] {
-  const je = new Map<string, { aufbau: string; name: string; menge: number; einheit: string }>();
-  for (const id of ids) { const b = bauteile[id]; if (!b || b.geloescht) continue;
+/** Woher eine Position aus dem Modell ihre Menge hat (Quellverweis): je Aufbau Name und Summe der Mengen, dazu die Bauteile und Leistungen selbst – aus ihren Kennungen im Plan. */
+export interface Mengenquelle { aufbau: string; name: string; menge: number; einheit: string; ids: string[] }
+export function herkunftImModell(ids: string[], baustein: (id: string) => (E & { geloescht?: boolean }) | undefined, aufbauten: Record<string, E | undefined>): Mengenquelle[] {
+  const je = new Map<string, Mengenquelle>();
+  for (const id of ids) { const b = baustein(id); if (!b || b.geloescht) continue;
     const a = String(b.werte.aufbau ?? ''), e = t(b.werte, 'einheit') || 'm2', k = `${a}|${e}`;
-    const x = je.get(k) ?? je.set(k, { aufbau: a, name: t(aufbauten[a]?.werte, 'name') || t(b.werte, 'name'), menge: 0, einheit: EINHEIT[e] ?? e }).get(k)!;
-    x.menge = Math.round((x.menge + (Number(b.werte.menge) || 0)) * 100) / 100; }
+    const x = je.get(k) ?? je.set(k, { aufbau: a, name: t(aufbauten[a]?.werte, 'name') || t(b.werte, 'name'), menge: 0, einheit: EINHEIT[e] ?? e, ids: [] }).get(k)!;
+    x.ids.push(id); x.menge = Math.round((x.menge + (Number(b.werte.menge) || 0)) * 100) / 100; }
   return [...je.values()].sort((x, y) => x.name.localeCompare(y.name, 'de', { numeric: true }));
 }

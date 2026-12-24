@@ -28,7 +28,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { feldAendern } from './baukasten/detailkarte';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
-import { appOeffnen, springeZu } from './sprung';
+import { appOeffnen } from './sprung';
 import { druckOeffnen } from './druck';
 import { KostenPruefung } from './kostenpruefung';
 import { GRADE, GRAD_QUELLE, gradVon } from '../module/baukosten/grad';
@@ -46,7 +46,7 @@ import { Haken } from './baukasten/haken';
 import { Belegstufe } from './baukasten/belegstufe';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
-import { eigenschaftZeigen } from './gebaeudeeingabe';
+import { mengeZeigen, mengenstufe } from './gebaeudeeingabe';
 
 const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
 
@@ -141,8 +141,6 @@ export function datenVon(projekt: () => string, version: () => string) {
 type Daten = ReturnType<typeof daten>;
 const feld = (name: string) => modell('kostenermittlung').felder.find((f) => f.name === name)!;
 const MENGE: Feld = { name: 'menge', titel: 'Menge', art: 'zahl' };
-/** Zum Baustein im Gebäudemodell, mit der Eigenschaftskarte seiner Menge: was dazu gesagt ist und woraus sie folgt. */
-const mengeZeigen = (b: { objekt: string; zeile: Zeile }) => { eigenschaftZeigen(b.zeile.id, 'menge'); springeZu(b.objekt, b.zeile.id, { projekt: String(b.zeile.werte.projekt ?? ''), version: String(b.zeile.werte.version ?? ''), modul: 'gebaeudemodell', ansicht: b.objekt === 'bauteil' ? 'bauteile' : 'massnahmen' }); };
 const EXCEL_NAME: Feld = { name: 'name', titel: 'Bezeichnung', art: 'text' }, EXCEL_KG: Feld = { name: 'kg', titel: 'Kostengruppe', art: 'text' };
 
 /** Zahl der Kostenermittlung als Eingabe (Baustein Feld), grau die Vorgabe. */
@@ -302,7 +300,7 @@ function Bauteile(p: Mitte) {
                     <Show when={d.schreiben()}>{' '}<button type="button" class="knopf klein" title="Betrag entfernen" aria-label={`„${z.name}“ entfernen`} onClick={() => d.excelAendern('Betrag entfernt', (zs) => zs.filter((x) => x.schluessel !== z.schluessel))}>✕</button></Show></td></Show>
                 <td class="z"><span class="kos-menge" title={d.mengeAenderbar(z) ? undefined : 'Errechnet das Bauportal aus dem Gebäudemodell – ein Klick auf den Buchstaben zeigt, woraus'}>
                   <FeldEingabe feld={MENGE} ohneBeschriftung gesperrt={!d.schreiben() || !d.mengeAenderbar(z)} wert={z.menge} onWert={(w) => d.menge(z, w)} />
-                  <Show when={d.baustein(z)}>{(b) => <Belegstufe zeile={b().zeile} feld="menge" onKlick={() => mengeZeigen(b())} />}</Show></span></td>
+                  <Show when={d.baustein(z)}>{(b) => <Belegstufe zeile={b().zeile} feld="menge" onKlick={() => mengeZeigen(b().zeile.id)} />}</Show></span></td>
                 <td>{z.einheit}</td>
                 <td class="z"><FeldEingabe feld={fa('ep')} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.handEp ? z.ep : null}
                   erbe={{ wert: z.epModell, von: z.art === 'excel' ? 'Excel-Liste' : 'Positionsdatenbank' }} onWert={(w) => d.preis(z, w)} /></td>
@@ -450,7 +448,7 @@ export function kostenQuelle(d: ReturnType<typeof datenVon>, kgs: () => Set<stri
   };
   const oeffnungen = () => modellOeffnungen(projektId() ?? '', bauteile());   // übermessen wie aus dem Gebäudemodell
   const codes = () => modellCodes(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'));
-  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w, 'ep_mittel', projektId() || undefined), gliederung(), oeffnungen());
+  const plan = () => bauteileInsLv(bauteile(), sicht.aufbau ?? {}, lebende('aufbau_schicht'), sicht.kostengruppe ?? {}, positionenZu(codes()), (w) => katalogPreis(w, 'ep_mittel', projektId() || undefined), gliederung(), oeffnungen(), mengenstufe);
   return { id: MODELL, titel: 'der Kostenermittlung', teil: true, plan, bereit: () => positionenGeholt(codes()),
     alle: () => new Set(plan().filter((z) => z.art === 'normal').map((z) => z.schluessel)) };
 }

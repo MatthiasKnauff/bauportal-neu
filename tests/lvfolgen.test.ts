@@ -14,11 +14,11 @@ const P: Record<string, Werte> = Object.fromEntries([['D16', 'WDVS EPS 032, 16 c
   ['GR', 'Fassadengerüst', '001 Gerüstarbeiten', 'Gerüst', 9.5], ['SO', 'Sockelputz', '023 Putz- und Stuckarbeiten', 'Sockel', 45]].map(([code, kurz, bereich, gruppe, ep]) => [code as string, { code, kurz, langtext: `${String(kurz)} – Langtext`, einheit: 'm²', bereich, gruppe, ep } as Werte]));
 const LEISTUNG: LvGliederung = { bloecke: 'leistung', ebenen: 'gliederung', titel: 'kg' }, AUFBAU: LvGliederung = { bloecke: 'aufbau', ebenen: 'gliederung', titel: 'kg' };
 /** Zwei Außenwände mit WDVS und Oberputz, ein Gerüst; `daemmung`: welche Position die Dämmschicht trägt. */
-const plan = (o: { daemmung?: string; menge?: number; sockel?: boolean; ohneGeruest?: boolean; g?: LvGliederung } = {}): LvZeilePlan[] => {
+const plan = (o: { daemmung?: string; menge?: number; sockel?: boolean; ohneGeruest?: boolean; g?: LvGliederung; stufen?: Record<string, string> } = {}): LvZeilePlan[] => {
   const b = (id: string, aufbau: string, menge: number): E => ({ id, werte: { art: 'sonstiges', aufbau, menge, einheit: 'm2', kostengruppe: 'k335' } });
   const schichten: E[] = [{ id: 'schicht-d', werte: { aufbau: 'a1', material: 'Dämmung', reihe: 1, teile: JSON.stringify([[o.daemmung ?? 'D16', 1]]) } }, { id: 'schicht-o', werte: { aufbau: 'a1', material: 'Oberputz', reihe: 2, teile: '[["OP",1]]' } }, { id: 'schicht-g', werte: { aufbau: 'a2', material: 'Gerüst', reihe: 1, teile: '[["GR",1]]' } }, { id: 'schicht-s', werte: { aufbau: 'a3', material: 'Sockel', reihe: 1, teile: '[["SO",1]]' } }];
   return bauteileInsLv([b('wand-nor', 'a1', o.menge ?? 100), b('wand-sue', 'a1', 114), ...(o.ohneGeruest ? [] : [b('geruest-', 'a2', 230)]), ...(o.sockel ? [b('sockel--', 'a3', 12)] : [])], { a1: { id: 'a1', werte: { name: 'WDVS' } }, a2: { id: 'a2', werte: { name: 'Gerüst' } }, a3: { id: 'a3', werte: { name: 'Sockel' } } }, schichten,
-    { k335: { id: 'k335', werte: { nummer: '335', name: 'Außenwandbekleidungen' } } }, P, (w) => Number(w.ep), o.g ?? LEISTUNG);
+    { k335: { id: 'k335', werte: { nummer: '335', name: 'Außenwandbekleidungen' } } }, P, (w) => Number(w.ep), o.g ?? LEISTUNG, undefined, o.stufen ? (x) => o.stufen![x.id] ?? null : undefined);
 };
 /** Eine kleine Datenbank: LVs und Positionen, auf die die Befehle wirken. */
 function buero() {
@@ -103,4 +103,17 @@ test('Stand je Feld (Fenster- & Türliste): Änderungen im LV bleiben, Änderung
   const p: E = { id: 'p', werte: { quelle: z.schluessel, kurztext: 'Fenster 1,20 weiß', langtext: 'L', menge: 10, quelle_stand: standVon(z), art: 'normal' } };
   assert.equal(abgleichen([z], [p], 'liste').aendern.length, 0); const a = abgleichen([{ ...z, menge: 12 }], [p], 'liste'); assert.equal(a.aendern[0]!.werte.menge, 12); assert.equal(a.aendern[0]!.werte.kurztext, undefined);
   assert.equal(abgleichen([z], [{ id: 'p', werte: { ...p.werte, quelle_stand: null } }], 'liste').aendern[0]!.werte.kurztext, 'Fenster 1,20', 'ohne Stand (ältere Zeilen): die Quelle gilt');
+});
+
+test('LV folgt dem Modell: neben der Menge steht die schwächste Belegstufe ihrer Bauteile – sie folgt ohne Hinweis und fehlt, wo ein Bauteil keine hat oder die Menge eine eigene ist', () => {
+  for (const g of [LEISTUNG, AUFBAU]) {
+    const b = buero(), S = { 'wand-nor': 'A', 'wand-sue': 'C', 'geruest-': 'D' }; b.neuesLv('l1', plan({ g, stufen: S }));
+    const p = b.zeile('l1', /WDVS EPS/), stufe = () => b.pos.get(p.id)!.werte.quelle_stufe ?? null;
+    assert.equal(stufe(), 'C'); assert.equal(b.zeile('l1', /Fassadengerüst/).werte.quelle_stufe, 'D'); assert.equal(b.folge(plan({ g, stufen: S })).befehle.length, 0);
+    // festgestellt: bessere Stufe, dieselbe Menge – kein „geändert“
+    const r = b.folge(plan({ g, stufen: { ...S, 'wand-sue': 'A' } })); assert.equal(stufe(), 'A'); assert.equal(r.folgen[0]!.anders.length, 0); assert.ok(!b.pos.get(p.id)!.werte.modell_vorher);
+    b.folge(plan({ g, stufen: { 'wand-nor': 'A', 'geruest-': 'D' } })); assert.equal(stufe(), null, 'einem Bauteil fehlt die Stufe');
+    // aus einer Zeit ohne Folgen: die eigene Menge bleibt stehen, die Stufe des Modells gehört nicht dazu
+    b.folge(plan({ g, stufen: S })); b.setze(p, { menge: 200, quelle_stand: standVon({ ...p.werte, menge: 199 }) }); b.folge(plan({ g, stufen: S, menge: 101 })); assert.equal(b.pos.get(p.id)!.werte.menge, 200); assert.equal(stufe(), null);
+  }
 });

@@ -69,6 +69,7 @@ import { geld, nummerUndName, projektTitel } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
+import { Stufe } from './baukasten/belegstufe';
 import { fokus } from './baukasten/fokus';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
@@ -89,6 +90,8 @@ export interface BaumSpalte {
   /** das Feld nimmt angetippte Zahlen auf (Baustein Zahl aufnehmen, z. B. aus der Rechnung im Dokument) */
   rechenweg?: boolean;
   klasse?: (pos: Zeile) => string | undefined;
+  /** Belegstufe des Werts (A–D), wo er aus dem Gebäudemodell kommt – der Buchstabe steht hinter ihm */
+  stufe?: (pos: Zeile) => string | undefined;
   /** Hinweis zur Zelle (Tooltip, kleine Marke in der Ecke), z. B. die Bieterangaben zu einem Preis */
   hinweis?: (pos: Zeile) => string | undefined;
   /** frei: nicht in der Spaltenwahl, immer hinten (z. B. je Bieter:in eine Spalte) */
@@ -207,7 +210,7 @@ export const LV_SPALTEN: BaumSpalte[] = [
       if (!bezugMoeglich(q.werte, ziel, (z) => lvVergleich(z, q) < 0)) return 'Als Bezug geht nur eine vollständig beschriebene Position davor mit derselben Einheit.';
       aendern(q.id, { bezug: ziel.id }, 'Bezug auf Position');
     } },
-  { id: 'menge', titel: 'Menge', breite: 70, rechts: true, wert: (q) => zahlText(q.werte.menge), klasse: (q) => (ausModell(q) ? 'aus-modell' : undefined),
+  { id: 'menge', titel: 'Menge', breite: 88, rechts: true, wert: (q) => zahlText(q.werte.menge), klasse: (q) => (ausModell(q) ? 'aus-modell' : undefined), stufe: (q) => (ausModell(q) ? String(q.werte.quelle_stufe ?? '') || undefined : undefined),
     // Rechenweg direkt in der Zelle (16.12.2026, wie im Aufmaß): „4,5*5 + 2*16,25“ wird Rechenweg der Position, die Menge sein Ergebnis;
     // eine Zahl ist die Menge (ein alter Rechenweg passt dann nicht mehr und geht weg)
     roh: (q) => String(q.werte.mengen_rechenweg ?? '').trim() || zahlText(q.werte.menge),
@@ -961,7 +964,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
                         <Show when={edit()?.id === z().id && edit()?.spalte === 'oz'} fallback={<span class="lvt-oz" title={p.struktur ? 'Zum Verschieben die Zeile greifen und ziehen (Strg: kopieren)' : undefined}>{z().text ? '' : z().oz}</span>}>{eingabeFeld('OZ', id)}</Show>
                         <Show when={edit()?.id === z().id && edit()?.spalte === 'kurztext'} fallback={<span class="lvt-text">{wert(z(), s)}</span>}>{eingabeFeld(s.titel, id)}</Show><Show when={!z().titel && (mitAnhang().has(id) || !!nachId(id)?.werte.skizze)}><span class="lvt-anhang" title="Fotos oder Dokumente an dieser Position"><Zeichen name="foto" groesse={17} /></span></Show><Show when={!z().titel && !istText(nachId(id)?.werte.art) && elementArt(nachId(id))}>{(g) => <button type="button" class="lvt-marke element" aria-label={g() === 'fenster' ? 'Fenster bearbeiten' : 'Tür bearbeiten'} title={g() === 'fenster' ? 'Fenster aus der Fensterliste – Klick öffnet es im Fensterbau' : 'Tür aus der Türliste – Klick öffnet sie im Türbauer'}
                           onClick={(e) => { e.stopPropagation(); const x = elementeVon(nachId(id)!); if (x?.ids.length) elementOeffnen(x.ids[0]!, x.g, x.ids); else hinweis('Das Element steht nicht mehr in der Liste.'); }} onDblClick={(e) => e.stopPropagation()}>{g() === 'fenster' ? 'F' : 'T'}</button>}</Show><Show when={!z().titel && nachId(id)?.werte.schwerpunkt === true}><span class="lvt-marke" title="Schwerpunktposition">S</span></Show><Show when={p.struktur && !z().titel}><ModellMarke pos={nachId(id)} /></Show></span> : <>{(() => { const q = !z().titel ? nachId(id) : undefined, k = q && s.knopf?.(q); return k ? <button type="button" class="lvt-zellknopf" title={k.titel} aria-label={k.titel}
-                        onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}<Show when={s.auswahl && wahl.markiert() === z().id && spalte() === s.id && bearbeitbar(z(), s.id) && (!p.struktur || schreiben())}>
+                        onClick={(e) => { e.stopPropagation(); k.tun(); }} onDblClick={(e) => e.stopPropagation()}>{k.text}</button> : null; })()}{abweichungVon(z(), s)}{wert(z(), s)}<Show when={!z().titel && !!nachId(id) && s.stufe?.(nachId(id)!)}>{(x) => <Stufe stufe={x()} woher="die schwächste der Bauteile, aus denen die Menge kommt – welche, steht in den Eigenschaften unter „Quellverweis“" />}</Show><Show when={s.auswahl && wahl.markiert() === z().id && spalte() === s.id && bearbeitbar(z(), s.id) && (!p.struktur || schreiben())}>
                         <button type="button" class="zelle-wahl" aria-label={`${s.titel} wählen`} title={`${s.titel} wählen (auch F2 oder Enter)`} onClick={(e) => { e.stopPropagation(); bearbeiten(id, s.id); }} onDblClick={(e) => e.stopPropagation()}>▾</button></Show></>}>
                       <Show when={edit()?.liste && s.auswahl} fallback={eingabeFeld(s.titel, id, s.rechenweg)}>{(feld) => { const f = modell('lv_position').felder.find((x) => x.name === feld())!; return (
                         <FeldEingabe feld={f} wert={nachId(id)?.werte[f.name] ?? null} ohneBeschriftung objekt="lv_position" zusammenhang={nachId(id)?.werte} gleichAuf={() => { setEdit(null); flaeche.focus(); }}

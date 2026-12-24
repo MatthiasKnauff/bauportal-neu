@@ -12,14 +12,16 @@ import { postenAus } from '../module/baukosten/rechnen';
 import { gebaeudemodell } from '../module/gebaeudemodell/beipackzettel';
 import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
+import { belegstufe } from '../module/gebaeudewissen/gefuehrt';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
 import { indexwertAus, loehneLesen, preisMitLohn, umrechnungFuerProjekt } from '../module/kataloge/umrechnung';
 import type { Verbindung } from './db';
 import type { Nachlauf } from './nachlauf';
+import { kennzeichen } from './protokoll';
 
 type E = { id: string; werte: Werte };
 /** Woran sich ein LV aus dem Modell ändern kann. */
-const MODELLOBJEKTE = ['bauteil', 'leistung', 'aufbau', 'aufbau_schicht', 'beziehung', 'raum', 'version'];
+const MODELLOBJEKTE = ['bauteil', 'leistung', 'aufbau', 'aufbau_schicht', 'beziehung', 'raum', 'version', 'beleg'];
 const RAUM = gebaeudemodell.objekte.find((m) => m.name === 'raum')!;
 
 /** Die Befehle, die alle folgenden LVs eines Projekts auf den Stand der gültigen Version seines Gebäudemodells bringen. */
@@ -47,7 +49,9 @@ export async function lvsNachfuehren(c: Pick<Verbindung, 'query'>, projekt: stri
   const gesagt = beziehungenAlsAussagen(RAUM, beziehungen.filter((z) => z.werte.art === 'hat_aufbau'), belege);
   const oeffnungen = oeffnungenVon(posten, bauteile, beziehungen.filter((z) => z.werte.art === 'ersetzt'), raeume.map((r) => ({ ...r, teile: raumTeile(gesagt, r.id) })));
   const reihe = index.map((x) => indexwertAus(x.werte)), loehne = loehneLesen(buero[0]?.werte.verrechnungsloehne), preis = (w: Werte) => preisMitLohn(w, 'ep_mittel', umrechnungFuerProjekt(reihe, w.preisstand, buero[0]?.werte, pr[0]?.werte), loehne);
-  const plaene = new Map<string, LvStand['plan']>(), plan = (g: unknown) => { const k = String(g ?? ''); let p = plaene.get(k); if (!p) plaene.set(k, p = bauteileInsLv(posten, je, schichten, Object.fromEntries(kgs.map((k2) => [k2.id, k2])), katalog, preis, gliederungLesen(g), oeffnungen)); return p; };
+  const stufen = new Map((await c.query('select id, stufe from o_beleg where projekt = $1 and not geloescht', [projekt])).rows.map((r: { id: string; stufe: string }) => [r.id, r.stufe]));
+  const stufe = (b: E) => belegstufe({ werte: b.werte, ...kennzeichen(b.werte) }, 'menge', (id) => stufen.get(id));
+  const plaene = new Map<string, LvStand['plan']>(), plan = (g: unknown) => { const k = String(g ?? ''); let p = plaene.get(k); if (!p) plaene.set(k, p = bauteileInsLv(posten, je, schichten, Object.fromEntries(kgs.map((k2) => [k2.id, k2])), katalog, preis, gliederungLesen(g), oeffnungen, stufe)); return p; };
   const { folgen } = lvFolgen(lvs.map((lv): LvStand => { const P = positionen.filter((p) => p.werte.lv === lv.id); return { lv, positionen: P.filter((p) => !p.werte.geloescht), geloescht: P.filter((p) => p.werte.geloescht), plan: plan(lv.werte.kosten_gliederung) }; }));
   const jetzt = new Date().toISOString();
   return folgen.filter((f) => vonSelbst(f.lv)).flatMap((f) => f.befehle({ neueKennung: randomUUID, jetzt }))

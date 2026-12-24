@@ -1,6 +1,7 @@
 // Geführte Zeilen des Gebäudemodells: Was aus anderen Daten folgt, schreibt nur das Programm – erkennbar an der Kennung. Wer eine Zeile von Hand
 // ändern, als Plan lesen oder als Wert von früher übernehmen will, fragt hier.
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
+import { schwaechster, type Stufe } from './aussagen';
 
 /** … aus den Angaben zum Gebäude (generator.ts) */
 export const GW = 'gw:';
@@ -22,3 +23,7 @@ export const ANGENOMMEN = '(angenommen)';
  *  24.12.2026). Angezeigt wird sie an Flächen und Höhen, gespeichert ist sie nicht (Punkt 45). */
 export const ohneQuelle = (z: Marken & { werte: Record<string, unknown> }, feld: string): boolean => z.herkunft?.[feld] === GENERATOR && !z.beleg?.[feld] && z.werte[feld] != null && z.werte[feld] !== ''
   && (['flaeche', 'hoehe'].includes(feld) || (feld === 'menge' && z.werte.einheit === 'm2'));
+/** Die Belegstufe eines Werts am Gebäudemodell: die seines Belegs, D bei eigenen Richtwerten ohne Quelle, null: nichts dazu gesagt. `stufe`: die eines Belegs. */
+export const belegstufe = (z: Marken & { werte: Record<string, unknown> }, feld: string, stufe: (beleg: string) => unknown): string | null => { const id = z.beleg?.[feld]; return (id ? String(stufe(id) ?? '') : ohneQuelle(z, feld) ? 'D' : '') || null; };
+/** Die schwächste von mehreren Stufen – null, wenn einem Eingang die Stufe fehlt (wie `schwaechster`). */
+export const schwaechsteStufe = (stufen: (string | null | undefined)[]): string | null => schwaechster(stufen, (s) => s as Stufe);

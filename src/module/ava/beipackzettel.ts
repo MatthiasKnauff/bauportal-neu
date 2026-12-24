@@ -199,6 +199,7 @@ export const lvPosition: ObjektModell = {
     // Aus dem Gebäudemodell (module/ava/lvfolgen.ts): wo die Position im Modell sitzt, ihr Schätzpreis von dort, was sich geändert hat (bis es jemand
     // gesehen hat) und was das Modell sagt, wo hier ein eigener Text, Preis oder eine eigene Menge steht
     { name: 'quelle_stellen', titel: 'Stellen im Gebäudemodell', art: 'text', verborgen: true, grenze: 20000 },
+    { name: 'quelle_stufe', titel: 'Belegstufe der Menge', art: 'text', verborgen: true },   // A–D: die schwächste der Bauteile, aus denen die Menge kommt
     { name: 'quelle_ep', titel: 'Schätzpreis aus dem Gebäudemodell', art: 'zahl', verborgen: true },
     { name: 'modell_vorher', titel: 'Vor der Änderung am Gebäudemodell', art: 'text', verborgen: true, grenze: 20000 },
     { name: 'modell_sagt', titel: 'Was das Gebäudemodell sagt', art: 'text', verborgen: true, grenze: 200000 },

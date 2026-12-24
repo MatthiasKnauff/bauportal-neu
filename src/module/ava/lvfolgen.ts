@@ -71,6 +71,8 @@ function unterschied(p: E, z: LvZeilePlan, jetzt: string): Werte {
     else if (alt?.weg || !eigen('menge')) { w.menge = z.menge; delete sagt.menge; }
     else if (quelleNeu('menge') || !p.werte.quelle_stellen) sagt.menge = z.menge;
     const menge = w.menge !== undefined ? w.menge : zahl(p.werte.menge);
+    // die Belegstufe gehört zur Menge des Modells – neben einer eigenen steht keine
+    const stufe = menge === z.menge ? z.stufe ?? null : null; if (stufe !== oderNull(p.werte.quelle_stufe)) w.quelle_stufe = stufe;
     if (menge === z.menge && String(p.werte.mengen_rechenweg ?? '') !== (z.rechenweg ?? '') && (w.menge !== undefined || z.rechenweg)) w.mengen_rechenweg = z.rechenweg ?? null;
   }
   if (andere) {
@@ -126,7 +128,7 @@ export function lvFolgen(alle: LvStand[]): { folgen: Folge[]; offen: LvZeilePlan
         for (const p of fort) {
           const v: Vorher = { ...(vorherLesen(p.werte) ?? {}), zeit: jetzt, weg: true };
           if (!ergaenzung && unberuehrt(p, s.positionen)) { loeschen.push(p.id); aendern.push({ id: p.id, werte: { modell_vorher: JSON.stringify(v) } }); entfallen.push({ id: p.id, oz: String(p.werte.oz ?? ''), kurztext: String(p.werte.kurztext ?? ''), menge: zahl(p.werte.menge), einheit: String(p.werte.einheit ?? ''), ep: zahl(p.werte.ep) }); }
-          else aendern.push({ id: p.id, werte: { menge: 0, mengen_rechenweg: null, modell_vorher: JSON.stringify({ ...v, menge: v.menge !== undefined ? v.menge : zahl(p.werte.menge) }), ...(ergaenzung ? { ergaenzung: true } : {}) } });
+          else aendern.push({ id: p.id, werte: { menge: 0, mengen_rechenweg: null, quelle_stufe: null, modell_vorher: JSON.stringify({ ...v, menge: v.menge !== undefined ? v.menge : zahl(p.werte.menge) }), ...(ergaenzung ? { ergaenzung: true } : {}) } });
         }
         // Titel und Aufbau-Hinweise, unter denen nichts mehr steht, gehen mit – solange niemand ihren Text geändert hat
         const weg = new Set(loeschen), leer = (p: E) => { const k = String(p.werte.quelle), st = standLesen(p.werte.quelle_stand); return !!st && fp('kurztext', p.werte.kurztext) === st.kurztext && !genommen.some((g) => g.startsWith(`${k}|`)) && !s.positionen.some((x) => x.id !== p.id && !weg.has(x.id) && !ohne.includes(x) && String(x.werte.oz ?? '').startsWith(`${String(p.werte.oz ?? '')}.`)); };
@@ -153,7 +155,7 @@ const sichtbar = (w: Werte): boolean => ['kurztext', 'langtext', 'menge', 'ep', 
 export const modellNehmen = (w: Werte): Werte => { const s = sagtLesen(w) ?? {}; return { ...s, ...(s.ep != null ? { ep_herkunft: null } : {}), modell_sagt: null }; };
 export const eigenerStimmt = (): Werte => ({ modell_sagt: null });
 /** Eine Position, die nicht mehr im Modell steht, als freie Position behalten – mit der Menge von vorher. */
-export const alsFreie = (w: Werte): Werte => { const v = vorherLesen(w); return { quelle: null, quelle_stand: null, quelle_stellen: null, quelle_ep: null, modell_vorher: null, modell_sagt: null, ...(v?.menge != null ? { menge: v.menge } : {}) }; };
+export const alsFreie = (w: Werte): Werte => { const v = vorherLesen(w); return { quelle: null, quelle_stand: null, quelle_stellen: null, quelle_stufe: null, quelle_ep: null, modell_vorher: null, modell_sagt: null, ...(v?.menge != null ? { menge: v.menge } : {}) }; };
 /** Gesehen: Die Hinweise auf Geändertes gehen; was nicht mehr im Modell steht, bleibt gekennzeichnet, bis es entschieden ist. */
 export const gesehen = (positionen: E[], lv: E): Vorlage[] => [...positionen.filter((p) => p.werte.modell_vorher && !vorherLesen(p.werte)?.weg).map((p) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: p.id, werte: { modell_vorher: null } })),
   ...(lv.werte.modell_entfallen ? [{ objekt: 'lv', art: 'aendern' as const, objektId: lv.id, werte: { modell_entfallen: null } }] : [])];

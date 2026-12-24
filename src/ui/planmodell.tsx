@@ -9,6 +9,7 @@ import { alsGefuehrt, leuteSetzen, planEntfallen, planFolgen, planFolgtVonSelbst
 import { FOLGT_MODELL } from '../module/gebaeudewissen/gefuehrt';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Belegstufe } from './baukasten/belegstufe';
+import { mengeZeigen } from './gebaeudeeingabe';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { Haken } from './baukasten/haken';
@@ -149,7 +150,7 @@ export function VorgangAusModell(p: { vorgang: Zeile }): JSX.Element {
         <button type="button" class="knopf klein" onClick={() => setzen({ objekt: 'vorgang', art: 'aendern', objektId: p.vorgang.id, werte: { kennung: '', modell_vorher: null, aus_modell: null } }, 'Als eigene Leistung behalten')}>Als eigene Leistung behalten</button><button type="button" class="knopf klein" onClick={() => setzen({ objekt: 'vorgang', art: 'loeschen', objektId: p.vorgang.id }, 'Löschen')}>Löschen</button></span></Show></div></Show>
     <Show when={quellen().length} fallback={<Show when={!m()?.weg}><div class="lvf-karte"><b>Aus dem Leistungskatalog dazu</b><span class="still-text">Steht nicht im Gebäudemodell. Weglassen kannst du sie im Reiter „{PLAN_REITER}“ oder indem du sie löschst.</span></div></Show>}>
       <div class="lvf-karte"><b>Woher die Dauer kommt</b>
-        <table class="pam-q"><tbody><For each={quellen()}>{(x) => <tr><td><button type="button" class="link-knopf" title="Im Gebäudemodell ansehen" onClick={() => hin(x.id)}>{x.name}</button></td><td class="rechts">{zahlText(x.menge)} {x.einheit}<Show when={baustein(x.id)}>{(b) => <Belegstufe zeile={b()} feld="menge" onKlick={() => hin(x.id)} />}</Show></td><td class="rechts">{zahlText(x.stunden)} h</td></tr>}</For>
+        <table class="pam-q"><tbody><For each={quellen()}>{(x) => <tr><td><button type="button" class="link-knopf" title="Im Gebäudemodell ansehen" onClick={() => hin(x.id)}>{x.name}</button></td><td class="rechts">{zahlText(x.menge)} {x.einheit}<Show when={baustein(x.id)}>{(b) => <Belegstufe zeile={b()} feld="menge" onKlick={() => mengeZeigen(x.id)} />}</Show></td><td class="rechts">{zahlText(x.stunden)} h</td></tr>}</For>
           <tr class="summe"><td>Stunden der Positionen</td><td /><td class="rechts">{zahlText(h())} h</td></tr></tbody></table>
         <span class="pam-zeile"><label>÷ <input type="number" min={1} max={50} value={leute()} disabled={!schreiben()} aria-label="Leute" onChange={(e) => { const n = Math.max(1, Math.min(50, Math.round(Number(e.currentTarget.value)) || LEUTE)); e.currentTarget.value = String(n); if (n !== leute()) setzen(leuteSetzen(g(), n), 'Leute'); }} /> Leute</label><span>× {STUNDEN_JE_TAG} h = <b>{tage(Math.max(1, Math.ceil(h() / (leute() * STUNDEN_JE_TAG) - 1e-6)))}</b></span></span>
         <Show when={!g().gefuehrt('dauer')}><span class="still-text">Du hast die Dauer selbst gesetzt: {tage(Number(w().dauer ?? 0))}. <Show when={schreiben()}><button type="button" class="knopf klein still" onClick={() => setzen({ ...leuteSetzen({ ...g(), gefuehrt: () => true }, leute()) }, 'Dauer rechnen')}>Wieder rechnen</button></Show></span></Show></div></Show>
