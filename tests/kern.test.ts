@@ -5672,9 +5672,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     { const eg = randomUUID(), pw = randomUUID(), bestandVorher = nach(/^gw:wand\..+:bestand$/).map((b) => b.kennung);
       await tun(db, leitung, { objekt: 'geschoss', art: 'anlegen', objektId: eg, herkunft: 'ifc', beleg, werte: { projekt: p, version: v, name: 'EG', ebene: 0, gebaeude: g } });
       await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId: pw, herkunft: 'ifc', beleg, werte: { projekt: p, version: v, kennung: 'ifc-wand-1', name: 'Außenwand Süd (Plan)', art: 'aussenwand', lage: 'aussen', geschoss: eg, flaeche: 50, menge: 50, einheit: 'm2', zustand: 'bestand' } });
-      // solange die Quelle nicht das ganze Gebäude zeigt, bleibt die geschätzte Wand des Geschosses – eine Wand ist nicht alle Wände
+      // zeigt die Quelle nur einen Teil, zählt die Wand mit ihrer Fläche, und der Rest des Geschosses bleibt als geschätzte Wand daneben
       m = await gefuehrt();
-      assert.deepEqual([m.bauteile.filter((b) => String(b.kennung).includes(':ziel:')).length, nach(/^gw:wand\..+:bestand$/).length], [0, bestandVorher.length]);
+      assert.deepEqual([m.bauteile.filter((b) => String(b.kennung).includes(':ziel:')).map((b) => Number(b.menge)), nach(/^gw:wand\..+:bestand$/).length], [[50], bestandVorher.length]);
       await tun(db, leitung, { objekt: 'beleg', art: 'aendern', objektId: beleg, werte: { umfang: 'ganz' } });
       m = await gefuehrt();
       const geplant = m.bauteile.filter((b) => String(b.kennung).endsWith(':ziel:' + pw));
