@@ -14,7 +14,7 @@ import dienst  # noqa: E402
 run = ifcopenshell.api.run
 
 
-def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, georeferenz: bool = False) -> None:
+def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, georeferenz: bool = False, schichten_aw=(("Außenputz", 20.0), ("Mauerwerk", 365.0), ("Innenputz", 15.0))) -> None:
     f = ifcopenshell.api.run("project.create_file", version="IFC4")
     projekt = run("root.create_entity", f, ifc_class="IfcProject", name="Test")
     run("unit.assign_unit", f)   # Millimeter, wie viele CAD-Programme
@@ -57,7 +57,7 @@ def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, geo
 
     aw = wand("Außenwand Nord", "EG", 8.0, True, flaeche=22.0)
     schichten = run("material.add_material_set", f, name="AW 36,5", set_type="IfcMaterialLayerSet")
-    for name, dicke in (("Außenputz", 20.0), ("Mauerwerk", 365.0), ("Innenputz", 15.0)):
+    for name, dicke in schichten_aw:
         schicht = run("material.add_layer", f, layer_set=schichten, material=run("material.add_material", f, name=name))
         run("material.edit_layer", f, layer=schicht, attributes={"LayerThickness": dicke})
     run("material.assign_material", f, products=[aw], type="IfcMaterialLayerSetUsage", material=schichten)
@@ -250,6 +250,8 @@ def main() -> None:
         if len(sys.argv) > 1:   # Testdatei(en) für andere Prüfungen ablegen
             testdatei(f"{sys.argv[1]}/haus.ifc")
             testdatei(f"{sys.argv[1]}/haus-neuer-stand.ifc", og_wand_laenge=7.5, mit_tuer=False)
+            testdatei(f"{sys.argv[1]}/haus-allplan.ifc", schichten_aw=(("331.02.004", 405.0),))   # Code des Bauteil-Baukastens als Material, wie im Allplan-Katalog
+            testdatei(f"{sys.argv[1]}/haus-schichten.ifc", schichten_aw=(("Außenputz", 20.0), ("Mauerwerk KS", 240.0), ("Innenputz", 15.0)))
             raumdatei(f"{sys.argv[1]}/raeume.ifc")
             dachdatei(f"{sys.argv[1]}/dachhaus.ifc")
             raumdatei(f"{sys.argv[1]}/raeume-teil.ifc", mit_raum=True)
