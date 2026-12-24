@@ -79,3 +79,16 @@ test('Wand gefliest und übrige Wand sind zwei Flächen (Entscheidung 23.12.2026
     [`${RAUMBUCH}wand:fliese`, 'Wände: fliese', '', 37, '1.01, 1.02'],
   ]);
 });
+
+test('Raumbuch: je Sammelzeile die Belege ihrer Eingänge – daraus der schwächste an Menge und Aufbau (Entscheidung 23.12.2026)', () => {
+  const soll = raumbuchBauteile([
+    { werte: { nummer: '1', flaeche: 10, hoehe: 2.5, umfang: 12, zustand: 'bestand', fliesen: '120' }, beleg: { flaeche: 'aufmass', hoehe: 'plan', umfang: 'aufmass', fliesen: 'foto' },
+      teile: { boden: { bestand: 'alt', ziel: 'neu', belege: { bestand: 'aufmass', ziel: 'entwurf' } }, wand: { bestand: 'putz', ziel: 'putz', belege: { bestand: 'foto', ziel: 'foto' } } } },
+    { werte: { nummer: '2', flaeche: 5, zustand: '' }, beleg: { flaeche: 'plan' }, teile: { boden: { bestand: null, ziel: 'neu', belege: { bestand: null, ziel: 'entwurf' } } } },
+    { werte: { nummer: '3', flaeche: 7, boden: 'frueher' } },                                                       // Werte von früher: ohne Beleg
+    { werte: { nummer: '4', zustand: '' }, teile: { decke: { bestand: null, ziel: 'neu', belege: { bestand: null, ziel: 'entwurf' } } } },   // keine Fläche: die Menge ist unvollständig
+  ], (id) => id);
+  assert.deepEqual(Object.fromEntries(soll.map((z) => [z.kennung.replace(RAUMBUCH, ''), [z.eingaenge.menge, z.eingaenge.aufbau]])), {
+    'boden:alt:abbruch': [['aufmass'], ['aufmass']], 'boden:neu': [['aufmass', 'plan'], ['entwurf', 'entwurf']], 'boden:frueher': [[null], [null]],
+    'wand:putz:bestand': [['aufmass', 'plan', 'foto'], ['foto']], 'decke:neu': [[null], ['entwurf']] });
+});

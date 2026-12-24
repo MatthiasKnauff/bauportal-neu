@@ -6,13 +6,13 @@ import { gebaeudemodell, kostengruppeNummer } from '../module/gebaeudemodell/bei
 import { Eingabefehler, type Werte } from '../kern/modell';
 import { BAUSTEINE } from '../module/gebaeudemodell/wissenmodell';
 import { tabelle } from './db';
-import { ERRECHNETE } from './darstellung';
+import { ERRECHNETE, belegBefehle, belegeJeFeld } from './darstellung';
 import { feldwert } from '../module/gebaeudewissen/darstellung';
 import { randomUUID } from 'node:crypto';
 import { Ablehnung, einmal, regelAnmelden } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, type RaumTeile } from '../module/gebaeudemodell/raumbuch';
-import { GIBT_ES, belegeAusZeilen, geltung } from '../module/gebaeudewissen/aussagen';
+import { GIBT_ES, belegeAusZeilen, geltung, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
 import type { Eintrag } from './uebernahme';
@@ -38,18 +38,27 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   const gesagt = beziehungenAlsAussagen(RAUM, beziehungen.map((z) => ({ id: z.id, werte: z })), belege);
   const raeume = zeilen.map((z) => { const teile: RaumTeile = {};
     for (const t of RAUMFLAECHEN) if (gesagt.some((a) => a.element === z.id && a.eigenschaft === t.teil)) {
-      const gilt = (zustand: 'bestand' | 'ziel') => { const g = geltung(gesagt, z.id, t.teil, zustand).gilt; return g ? String(g.wert) : null; };
-      teile[t.teil] = { bestand: gilt('bestand'), ziel: gilt('ziel') }; }
-    return { werte: z as Werte, teile }; });
+      const b = geltung(gesagt, z.id, t.teil, 'bestand').gilt, n = geltung(gesagt, z.id, t.teil, 'ziel').gilt;
+      teile[t.teil] = { bestand: b ? String(b.wert) : null, ziel: n ? String(n.wert) : null, belege: { bestand: b?.beleg ?? null, ziel: n?.beleg ?? null } }; }
+    return { werte: z as Werte, teile, beleg: belegeJeFeld(z) }; });
   const ids = [...new Set(raeume.flatMap((r) => RAUMFLAECHEN.flatMap((t) => [r.werte[t.teil], r.teile[t.teil]?.bestand, r.teile[t.teil]?.ziel]).filter(Boolean) as string[]))];
   const namen = new Map<string, string>(ids.length ? (await c.query('select id, name from o_aufbau where id = any($1)', [ids])).rows.map((z: Werte) => [String(z.id), String(z.name ?? '')]) : []);
   const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
   const kopf = { objekt: 'bauteil', herkunft: 'raumbuch' };
-  const { anlegen, aendern, loeschen } = abgleich(raumbuchBauteile(raeume, (id) => namen.get(id) || 'ohne Namen'), vorhanden);
+  const soll = raumbuchBauteile(raeume, (id) => namen.get(id) || 'ohne Namen');
+  const { anlegen, aendern, loeschen, ids: daIds } = abgleich(soll, vorhanden);
+  // die Belegstufe an Menge und Aufbau: der schwächste Beleg der Räume, aus denen die Zeile kommt – ihre Stufen dazu (auch die der Raumfelder)
+  const alleIds = [...new Set(soll.flatMap((x) => [...x.eingaenge.menge, ...x.eingaenge.aufbau]).filter((x): x is string => !!x))];
+  const stufen = new Map(alleIds.length ? (await c.query('select id, stufe from o_beleg where id = any($1) and not geloescht', [alleIds])).rows.map((z: Werte) => [String(z.id), z.stufe as Stufe]) : []);
+  const neuId = new Map(anlegen.map((x) => [x.kennung, randomUUID()])), stand = new Map(vorhanden.map((z) => [z.id, belegeJeFeld(z.werte)]));
   const projekt = raeume[0]?.werte.projekt ?? vorhanden[0]?.werte.projekt ?? (await c.query('select projekt from o_version where id = $1', [version])).rows[0]?.projekt ?? null;
   return [
-    ...anlegen.map((x): Befehl => ({ ...kopf, id: randomUUID(), art: 'anlegen', objektId: randomUUID(), werte: { projekt, version: version as string, kennung: x.kennung, ...x.werte } })),
+    ...anlegen.map((x): Befehl => ({ ...kopf, id: randomUUID(), art: 'anlegen', objektId: neuId.get(x.kennung)!, werte: { projekt, version: version as string, kennung: x.kennung, ...x.werte } })),
     ...aendern.map((x): Befehl => ({ ...kopf, id: randomUUID(), art: 'aendern', objektId: x.id, werte: x.werte })),
+    ...soll.flatMap((x) => { const id = daIds.get(x.kennung) ?? neuId.get(x.kennung)!, geaendert = aendern.find((y) => y.id === id)?.werte ?? {};
+      const an = (feld: 'menge' | 'aufbau') => schwaechster(x.eingaenge[feld], (b) => stufen.get(b));
+      // ein geänderter Wert steht zunächst ohne Beleg da (der Befehl darüber trägt keinen)
+      return belegBefehle({ ...kopf, objektId: id }, x.werte, { menge: an('menge'), aufbau: an('aufbau') }, (feld) => (feld in geaendert ? null : stand.get(id)?.[feld] ?? null)); }),
     ...loeschen.map((id): Befehl => ({ ...kopf, id: randomUUID(), art: 'loeschen', objektId: id })),
   ];
 }
@@ -114,6 +123,10 @@ export function gebaeudemodellRegelnAnmelden(): void {
   // ein Boden im Bestand neben dem geplanten) – einmal am Ende des Vorgangs
   regelAnmelden('beziehung', 'raumbuch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
     return w.art === 'hat_aufbau' && w.von_art === 'raum' && w.version ? { schluessel: 'raumbuch', gegenstand: [String(w.version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v)))).flat() } : null; } });
+  // … und wenn ein Beleg eine andere Stufe bekommt: Dann kann ein anderer der schwächste sein
+  regelAnmelden('beleg', 'raumbuch', { amEnde: (b) => (b.art === 'aendern' && 'stufe' in (b.werte ?? {}) ? { schluessel: `raumbuch:beleg:${b.objektId}`, tun: async (c) => {
+    const versionen = (await c.query("select distinct version from o_angabe where beleg = $1 and not geloescht and traeger_art = 'raum' union select distinct version from o_beziehung where beleg = $1 and not geloescht and von_art = 'raum'", [b.objektId])).rows as { version: string }[];
+    return (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v.version)))).flat(); } } : null) });
   regelAnmelden('aufbau', 'raumbuch', {
     async nach(c, b, vorher, werte) {
       if (b.art === 'loeschen' || !werte || !('name' in werte)) return [];

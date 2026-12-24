@@ -8,12 +8,12 @@ import { SEITEN } from '../../kern/massenmodell';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { schaetzen } from '../gebaeudemodell/schaetzung';
 import type { Stoff } from '../waermeschutz/physik';
-import { BIBLIOTHEK, aussagenAusZeilen, sonstText, wennText, type Aussage, type BelegDaten, type Stufe } from './aussagen';
+import { BIBLIOTHEK, aussagenAusZeilen, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe } from './aussagen';
 import { bestandLesen, vorwissenBestand, type Bestandsbauart } from './bestand';
 import { QUELLE, bauzeit, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
 import { STOFFE } from './stoffe';
 import type { Element, Katalog, Preis } from './wand';
-import { wandBeleg, type PlanWand, type Planmasse } from './plan';
+import type { PlanWand, Planmasse } from './plan';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
 export const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BANK_BREIT = '022.03.001.02001';
@@ -207,7 +207,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // Öffnungen – mit dem Beleg der Bauteile, aus denen sie kommen (bei mehreren Wänden der schwächste)
   const planWaende = new Map<string, PlanWand[]>(), ausPlan: Aussage[] = [];
   for (const w of waende) { const p = w.plan; if (!p) continue;
-    const beleg = wandBeleg(p, (id) => belege.get(id)?.stufe), b = beleg ? belege.get(beleg) : undefined; if (!beleg || !b) continue;
+    const beleg = schwaechster(p.waende.map((x) => x.beleg), (id) => belege.get(id)?.stufe), b = beleg ? belege.get(beleg) : undefined; if (!beleg || !b) continue;
     const fb = p.fenster != null && p.fensterBeleg ? belege.get(p.fensterBeleg) : undefined, fenster = fb ? p.fenster! : w.fenster;
     planWaende.set(w.id, p.waende);
     ausPlan.push({ id: `${w.id}.laenge.plan`, element: w.id, eigenschaft: 'laenge', wert: Math.round((p.aussenwand + fenster) / w.hoehe * 1000) / 1000, stufe: b.stufe, quelle: b.quelle, zustand: 'bestand', beleg });

@@ -9,7 +9,8 @@ import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
 import { flaechenVon, type Im } from '../module/gebaeudewissen/raumansicht';
 import { TECHNIK_ARTEN } from '../module/gebaeudemodell/beipackzettel';
-import { raumFlaeche } from '../module/gebaeudemodell/raumbuch';
+import { mengeAus, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
+import { schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import type { Mitte } from './baukasten/anpassung';
 import { Klappe } from './baukasten/baum';
 import { Belegstufe, belegVon } from './baukasten/belegstufe';
@@ -20,16 +21,13 @@ import { lebendeMit, sicht } from './unterbau/abgleich';
 /** Das Bauteil, dessen Karte rechts steht (statt der Karte des Raums) – gewählt in der Ansicht „Nach Raum“. */
 export const [raumBauteil, setRaumBauteil] = createSignal<string | null>(null);
 
-/** woraus die Fläche eines Teils gerechnet ist (module/gebaeudemodell/raumbuch.ts: Wand = Umfang × lichte Höhe) */
-const EINGAENGE: Record<string, string[]> = { boden: ['flaeche'], wand: ['umfang', 'hoehe'], wand_rest: ['umfang', 'hoehe'], decke: ['flaeche'] };
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 /** Technik – Elektro, Sanitär, Heizung, Lüftung (Bauteilart) – steht für sich, alles andere unter den Stückteilen. */
 const istTechnik = (b: Zeile) => TECHNIK_ARTEN.includes(String(b.werte.art ?? ''));
-/** Der schwächste Beleg der Eingänge eines gerechneten Werts (Entscheidung zum Entwurf, 23.12.2026) – fehlt einem Eingang der Beleg: keiner. */
-function schwaechster(raum: Zeile, felder: string[]): { feld: string; beleg: string } | null {
-  let aus: { feld: string; beleg: string; stufe: string } | null = null;
-  for (const feld of felder) { const b = belegVon(raum, feld); if (!b) return null; const stufe = String(b.werte.stufe ?? ''); if (!aus || stufe > aus.stufe) aus = { feld, beleg: b.id, stufe }; }
-  return aus;
+/** Der schwächste Beleg der Eingänge eines gerechneten Werts, und das Feld des Raums, an dem er steht (dorthin führt der Klick). */
+function schwaechstesFeld(raum: Zeile, felder: string[]): { feld: string; beleg: string } | null {
+  const ids = felder.map((f) => belegVon(raum, f)?.id), beleg = schwaechster(ids, (id) => sicht.beleg?.[id]?.werte.stufe as Stufe | undefined);
+  return beleg ? { feld: felder[ids.indexOf(beleg)]!, beleg } : null;
 }
 const imKlasse = (im: Im) => `im-zustand ${im === 'neu' ? 'neu' : im === 'entfällt' ? 'weg' : ''}`;
 
@@ -78,7 +76,7 @@ export function NachRaum(p: Mitte) {
                 <thead><tr><th scope="col"><span>Was</span></th><th scope="col"><span>Im Zustand</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Aufbau / Ausführung</span></th></tr></thead>
                 <Show when={flaechen().length}><tbody>
                   <tr class="nr-gruppe"><th colspan="4" scope="rowgroup">Flächen mit Aufbau <span class="still-text">· Schichten, raumseitig</span></th></tr>
-                  <For each={flaechen()}>{(f) => { const m = raumFlaeche(r.werte, f.teil), s = () => schwaechster(r, EINGAENGE[f.teil]!), a = sicht.aufbau?.[f.aufbau];
+                  <For each={flaechen()}>{(f) => { const m = raumFlaeche(r.werte, f.teil), s = () => schwaechstesFeld(r, mengeAus(r.werte, f.teil)), a = sicht.aufbau?.[f.aufbau];
                     return <tr class="nr-zeile" onClick={() => waehlen(r, null, f.teil)}>
                       <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); waehlen(r, null, f.teil); }}>{f.titel}</button></td>
                       <td><span class={imKlasse(f.im)}>{f.im}</span></td>

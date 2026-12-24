@@ -141,6 +141,13 @@ export function prueffaelle(alle: Aussage[], zustand: Zustand = 'bestand'): { el
 
 /** Was die Rechnung von einem Beleg braucht (Objekt „beleg“). */
 export interface BelegDaten { stufe: Stufe; quelle: string; vonKi?: boolean; kennung?: string; loestAb?: string[]; /** zeigt die Quelle das ganze Gebäude oder einen Teil (ohne: nicht gesagt) */ umfang?: 'ganz' | 'teil' }
+/** Der Beleg eines errechneten Werts: der schwächste seiner Eingänge (Entscheidung zum Entwurf, 23.12.2026: „errechneter Wert zeigt die
+ *  schwächste Stufe seiner Eingänge“) – bei gleicher Stufe der erste. null: Einem Eingang fehlt der Beleg, dann steht am Ergebnis keiner. */
+export function schwaechster(eingaenge: (string | null | undefined)[], stufe: (beleg: string) => Stufe | undefined): string | null {
+  let aus: string | null = null, rang = -1;
+  for (const id of eingaenge) { const s = id ? stufe(id) : undefined; if (!id || !s) return null; if (RANG[s] > rang) { rang = RANG[s]; aus = id; } }
+  return aus;
+}
 /** So beginnt die Kennung eines Belegs, den das Programm für eine Bibliothek führt (Häufigkeiten, Katalog, Regel) – dahinter die Prüfsumme
  *  ihres Inhalts. Ändert sich die Bibliothek, entsteht ein neuer Beleg; die Annahmen des alten bleiben daneben stehen (Entscheidung 38). */
 export const BIBLIOTHEK = 'bibliothek:';

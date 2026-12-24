@@ -6,7 +6,7 @@
 import type { Werte } from '../../kern/modell';
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
 import { GW } from './generator';
-import type { BelegDaten, Stufe } from './aussagen';
+import type { BelegDaten } from './aussagen';
 
 /** Kennung der Zeilen, die der bisherige Assistent geschätzt hat – sie sind selbst Schätzung und zählen nicht als Plan. */
 const ASSISTENT = 'assistent:';
@@ -52,13 +52,5 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
     x.fenster = (x.fenster ?? 0) + f; x.fensterBeleg = b.beleg?.laenge ?? b.beleg?.flaeche ?? b.beleg?.menge ?? x.fensterBeleg;
   }
   for (const e of offen) { const x = aus.get(e); if (x) { x.fenster = null; x.fensterBeleg = null; } }
-  return aus;
-}
-/** Der Beleg, auf den sich die Wandfläche einer Ebene stützt: der schwächste ihrer Wände (errechneter Wert zeigt die schwächste Stufe seiner
- *  Eingänge) – null, wenn eine Wand keinen Beleg trägt. */
-export function wandBeleg(e: PlanEbene, stufe: (beleg: string) => Stufe | undefined): string | null {
-  const RANG: Record<Stufe, number> = { A: 0, B: 1, C: 2, D: 3 };
-  let aus: string | null = null, rang = -1;
-  for (const w of e.waende) { const s = w.beleg ? stufe(w.beleg) : undefined; if (!w.beleg || !s) return null; if (RANG[s] > rang) { rang = RANG[s]; aus = w.beleg; } }
   return aus;
 }

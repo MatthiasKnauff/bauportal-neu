@@ -13,6 +13,7 @@ import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, annahmeSchluessel, annahmeWe
 import { planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
+import { belegBefehle, belegeJeFeld } from './darstellung';
 import type { Verbindung } from './db';
 import { kostengruppen } from './gebaeudemodell';
 import { Ablehnung, regelAnmelden, type Nacharbeit } from './protokoll';
@@ -89,7 +90,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
   // Außenwände und Fenster, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
   const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art in ('aussenwand', 'fenster') and coalesce(kennung, '') not like $2", [version, GW + '%']) : [];
-  const plan = planZeilen.length ? planmasse(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: Object.fromEntries(Object.entries((z._stand ?? {}) as Record<string, { beleg?: string }>).flatMap(([feld, x]) => (x.beleg ? [[feld, x.beleg]] : []))) })),
+  const plan = planZeilen.length ? planmasse(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z) })),
     (await lies('select id, ebene from o_geschoss where version = $1 and not geloescht', [version])).map((z) => ({ id: String(z.id), werte: z as Werte })), zeigtGanzes(belege)) : undefined;
   const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
 
@@ -147,8 +148,17 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     // Leistungen (Rückbau, Gerüst, Anschlüsse): Aufbau, Kostengruppe und das Bauteil, aus dem die Menge kommt, als Verweise
     const l = abgleich(soll.leistungen.map((x) => ({ kennung: x.kennung, werte: { ...x.werte, aufbau: x.aufbau ? aufbauId.get(x.aufbau)! : null, bauteil: x.bauteilId ?? ((x.bauteil && bauteilId.get(x.bauteil)) || null), kostengruppe: (x.kg && kg.get(x.kg)) || null } })),
       istLeistungen.filter((x) => x.gebaeude === id).map(vorhanden));
-    for (const x of l.anlegen) befehle.push(anlegen('leistung', randomUUID(), h.projekt, { kennung: x.kennung, ...x.werte }));
+    const leistungId = new Map(l.ids);
+    for (const x of l.anlegen) { const neu = randomUUID(); leistungId.set(x.kennung, neu); befehle.push(anlegen('leistung', neu, h.projekt, { kennung: x.kennung, ...x.werte })); }
     for (const x of l.aendern) befehle.push(aendern('leistung', x.id, x.werte));
+    // die Belegstufe an der Menge, wo sie aus einem Bauteil mit Beleg kommt (Wand aus dem Plan). Eine geschätzte Fläche hat keinen Beleg
+    // (Punkt 45: Schätzmaße sind keine Aussagen) – dort steht keiner. Von Hand Geändertes bleibt unberührt.
+    const mitBeleg = (objekt: string, teile: { kennung: string; belegMenge?: string; werte: Werte }[], ids: Map<string, string>, ist: Zeile[], geaendert: { id: string; werte: Werte }[]) => {
+      for (const x of teile) { const id = ids.get(x.kennung)!, da = ist.find((z) => z.id === id);
+        if (da && !vorhanden(da).gefuehrt!('menge')) continue;
+        const neuerWert = geaendert.some((y) => y.id === id && 'menge' in y.werte);
+        befehle.push(...belegBefehle({ objekt, objektId: id, herkunft: GEFUEHRT }, x.werte, { menge: x.belegMenge ?? null }, () => (da && !neuerWert ? belegeJeFeld(da).menge ?? null : null))); } };
+    mitBeleg('bauteil', soll.bauteile, bauteilId, istBauteile, b.aendern); mitBeleg('leistung', soll.leistungen, leistungId, istLeistungen, l.aendern);
     for (const x of l.loeschen) befehle.push(loeschen('leistung', x));
     // „wird ersetzt durch“ (Plan-Dokument, Zustände: „Ändert es sich, steht das geplante neben dem Bestand und ist mit ihm über ‚wird ersetzt durch‘
     // verbunden“): je Bauteil, das im Bestand und geplant dasteht, eine Beziehung für den geplanten Zustand – mit dem Beleg der Aussage, aus

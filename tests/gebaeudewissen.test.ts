@@ -749,8 +749,8 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
 });
 
 test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Außenwände aus dem Plan lösen die Schätzung ab, die Schätzung bleibt als überholt; das Geplante hängt an der Wand aus dem Plan', async () => {
-  const { planmasse, wandBeleg, zeigtGanzes } = await import('../src/module/gebaeudewissen/plan');
-  const { geltung } = await import('../src/module/gebaeudewissen/aussagen');
+  const { planmasse, zeigtGanzes } = await import('../src/module/gebaeudewissen/plan');
+  const { geltung, schwaechster } = await import('../src/module/gebaeudewissen/aussagen');
   const b = (id: string, werte: Werte, beleg: Record<string, string> = { flaeche: 'ifc', menge: 'ifc', laenge: 'ifc' }) => ({ id, werte, beleg });
   const geschosse = [{ id: 'eg', werte: { ebene: 0 } }, { id: 'og', werte: { ebene: 1 } }, { id: 'kg', werte: { ebene: -1 } }];
   const teile = [
@@ -771,7 +771,8 @@ test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Au�
   assert.deepEqual([...plan.keys()], [0]);
   const eg = plan.get(0)!;
   assert.deepEqual([eg.waende.map((w) => [w.id, w.flaeche, w.beleg]), eg.aussenwand, Math.round(eg.fenster! * 100) / 100, eg.fensterBeleg], [[['w1', 26, 'ifc'], ['w2', 30, 'ifc']], 56, 5.04, 'ifc']);
-  assert.equal(wandBeleg(eg, () => 'B'), 'ifc'); assert.equal(wandBeleg({ ...eg, waende: [...eg.waende, { id: 'x', name: '', flaeche: 1, beleg: null }] }, () => 'B'), null);
+  // der schwächste Beleg der Eingänge; fehlt einem Eingang der Beleg, steht am Ergebnis keiner; bei gleicher Stufe der erste
+  { const st = (id: string) => ({ a: 'A', b: 'B', b2: 'B', c: 'C' } as const)[id as 'a']; assert.deepEqual([schwaechster(['a', 'c', 'b'], st), schwaechster(['b2', 'b', 'a'], st), schwaechster(['a', null], st), schwaechster(['a', 'weg'], st), schwaechster([], st)], ['c', 'b2', null, null, null]); }
 
   // im Haus für die Rechnung: Länge und Öffnungen des Erdgeschosses aus dem Plan (Stufe B) gelten; die Schätzung (C) steht als überholt daneben
   const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel', nutzung: 'efh' };

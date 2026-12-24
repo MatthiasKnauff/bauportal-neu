@@ -22,6 +22,15 @@ export const ERRECHNETE = new Map<string, ObjektModell>(gebaeudemodell.objekte.f
 type Zeile = Record<string, unknown> & { id: string };
 const gleich = (a: unknown, b: unknown) => (typeof b === 'number' ? a != null && Number(a) === b : (a ?? '') === (b ?? ''));
 
+/** Die Belege, die an den Feldern einer gespeicherten Zeile stehen. */
+export const belegeJeFeld = (z: Record<string, unknown>): Record<string, string> => Object.fromEntries(Object.entries((z._stand ?? {}) as Record<string, { beleg?: string }>).flatMap(([feld, x]) => (x.beleg ? [[feld, x.beleg]] : [])));
+/** Befehle, die an die Felder einer geführten Zeile den Beleg schreiben, aus dem ihr Wert kommt (null: keiner) – nur, wo ein anderer steht.
+ *  Ein Befehl trägt einen Beleg: je Beleg ein Befehl, mit dem Wert, der ohnehin dasteht. */
+export function belegBefehle(kopf: { objekt: string; objektId: string; herkunft: string }, werte: Werte, soll: Record<string, string | null>, ist: (feld: string) => string | null): Befehl[] {
+  const je = new Map<string, Werte>();
+  for (const [feld, beleg] of Object.entries(soll)) if ((beleg ?? null) !== ist(feld)) (je.get(beleg ?? '') ?? je.set(beleg ?? '', {}).get(beleg ?? '')!)[feld] = werte[feld] ?? null;
+  return [...je].map(([beleg, w]) => ({ ...kopf, id: randomUUID(), art: 'aendern', werte: w, ...(beleg ? { beleg } : {}) }) as Befehl);
+}
 /** Die errechneten Felder der genannten Bausteine („art:kennung“; „beleg:kennung“ meint alles, was an diesem Beleg hängt) – als Folgebefehle. */
 export async function darstellungNachfuehren(c: Pick<Verbindung, 'query'>, gegenstaende: string[]): Promise<Befehl[]> {
   const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Zeile[];

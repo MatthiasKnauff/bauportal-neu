@@ -5,7 +5,9 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
-import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, type Aussage, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { GW } from '../module/gebaeudewissen/generator';
+import { RAUMBUCH } from '../module/gebaeudemodell/raumbuch';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { alsAussagen, istEingabe, werteVonFrueher } from '../module/gebaeudewissen/eingabe';
 import { METHODEN, STUFEN } from '../module/gebaeudemodell/wissenmodell';
@@ -145,10 +147,19 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
     const sonst = () => { const a = g().gilt; return [...g().widerspruch.filter((x) => x !== a).map((x) => ({ a: x, s: 'Widerspruch' })),
       ...g().ueberholt.map((x) => ({ a: x, s: a && String(x.wert) === String(a.wert) ? 'traf zu' : x.loestAb || x.stufe === 'C' || x.stufe === 'D' || (a?.loestAb ?? []).includes(x.beleg ?? '') ? 'überholt' : 'widerlegt' })),
       ...g().moeglich.map((x) => ({ a: x, s: x.gewicht != null ? `${Math.round(x.gewicht * 100)} %` : 'möglich' })), ...g().vorschlag.map((x) => ({ a: x, s: 'Vorschlag der KI' }))]; };
+    // eine Zeile, die das Programm führt (aus dem Raumbuch, vom Generator): An ihr selbst ist nichts gesagt – ihr Wert ist errechnet, der Beleg der
+    // schwächste seiner Eingänge; geändert wird er dort, wo er herkommt
+    const kennung = String(p.zeile.werte.kennung ?? ''), woher = kennung.startsWith(RAUMBUCH) ? 'den Räumen (Raumbuch)' : kennung.startsWith(GW) ? 'den Angaben zum Gebäude' : '';
+    const schwach = () => { const id = woher ? p.zeile.beleg?.[f.name] : undefined, b = id ? sicht.beleg?.[id] : undefined; return b && !b.geloescht ? b : undefined; };
     return <section class="eigenschaftskarte" aria-label={`Eigenschaft ${f.titel}`}>
       <div class="ek-kopf"><span class="still-text klein-text">{String(p.zeile.werte.name ?? '')} · {f.titel}</span>
         <button type="button" class="knopf klein" onClick={() => setGewaehlt(null)}>Schließen</button></div>
-      <div class="ek-wert">{g().gilt ? text(g().gilt!) : 'offen'} <span class="marke-klein">{status()}</span></div>
+      <Show when={woher} fallback={<div class="ek-wert">{g().gilt ? text(g().gilt!) : 'offen'} <span class="marke-klein">{status()}</span></div>}>
+        <div class="ek-wert">{anzeige(f, p.zeile.werte[f.name] as never)}{einheit() ? ` ${einheit()}` : ''} <span class="marke-klein">errechnet</span></div>
+        <Show when={schwach()} keyed>{(b) => { const st = String(b.werte.stufe ?? '') as Stufe; return <dl class="ek-liste">
+          <dt>Belegstufe</dt><dd><span class={`belegstufe stufe-${st.toLowerCase()}`}>{st}</span> {STUFEN.find((s) => s.wert === st)?.titel.replace(/^. – /, '')}</dd>
+          <dt>Schwächste Quelle</dt><dd>{String(b.werte.quelle ?? '')}</dd></dl>; }}</Show>
+        <p class="still-text klein-text">Errechnet aus {woher} – geändert wird der Wert dort.</p></Show>
       <Show when={g().gilt} keyed>{(a) => <dl class="ek-liste">
         <dt>Belegstufe</dt><dd><span class={`belegstufe stufe-${a.stufe.toLowerCase()}`}>{a.stufe}</span> {STUFEN.find((s) => s.wert === a.stufe)?.titel.replace(/^. – /, '')}</dd>
         <dt>Vertrauen</dt><dd>{VERTRAUEN[a.stufe]}</dd>
@@ -161,7 +172,7 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
       </dl>}</Show>
       <Show when={sonst().length}><div class="ek-sonst"><b>Was sonst gesagt ist</b>
         <For each={sonst()}>{(x) => <div class="ek-zeile"><span class={`belegstufe stufe-${x.a.stufe.toLowerCase()}`}>{x.a.stufe}</span><span>{text(x.a)} · {x.a.quelle}</span><small>{x.s}</small></div>}</For></div></Show>
-      <div class="reihe"><button type="button" class="knopf haupt" onClick={() => setAendern({ objekt: p.objekt, id: p.zeile.id, feld: f.name })}>Ändern …</button></div>
+      <Show when={!woher}><div class="reihe"><button type="button" class="knopf haupt" onClick={() => setAendern({ objekt: p.objekt, id: p.zeile.id, feld: f.name })}>Ändern …</button></div></Show>
     </section>;
   }}</Show>;
 }

@@ -34,6 +34,8 @@ export function vorschlag(name: unknown): { boden: string; wand: string; decke: 
   return { boden, wand, decke, fliesen: f && !/\b(bad|dusch)/i.test(String(name ?? '')) ? '120' : f };
 }
 
+/** Woraus die Fläche eines Teils gerechnet ist (raumFlaeche): die Felder des Raums. Wand = Umfang × lichte Höhe, davon der geflieste Anteil. */
+export const mengeAus = (r: Werte, teil: string): string[] => (teil !== 'wand' && teil !== 'wand_rest' ? ['flaeche'] : ['umfang', 'hoehe', ...(r.fliesen === '120' || r.fliesen === 'spritz' ? ['fliesen'] : [])]);
 /** Fläche, die ein Raum für einen Teil beisteuert (m²) – null, wenn Angaben fehlen. */
 export function raumFlaeche(r: Werte, teil: string): number | null {
   const fl = Number(r.flaeche) || 0;
@@ -48,13 +50,15 @@ export function raumFlaeche(r: Werte, teil: string): number | null {
 
 /** Was für Boden, Wand oder Decke eines Raums im Bestand heute und im geplanten Zustand gilt (Kennung des Aufbaus) – aus den Beziehungen
  *  „hat den Aufbau“ des Raums. Fehlt der Eintrag für einen Teil, ist dazu keine Beziehung gesagt: Dann zählt das Feld des Raums, als neu. */
-export type RaumTeile = Partial<Record<string, { bestand: string | null; ziel: string | null }>>;
+export type RaumTeile = Partial<Record<string, { bestand: string | null; ziel: string | null; /** Belege der beiden Aussagen */ belege?: { bestand: string | null; ziel: string | null } }>>;
+/** Eine Sammelzeile und je errechnetem Feld die Belege seiner Eingänge (null: ein Eingang ohne Beleg) – der schwächste steht dann am Feld. */
+export interface RaumbuchZeile extends SollZeile { eingaenge: { menge: (string | null)[]; aufbau: (string | null)[] } }
 const ZUSTAND_KENNUNG: Record<string, string> = { '': '', bestand: ':bestand', abbruch: ':abbruch' };
 
 /** Die Bauteile aus dem Raumbuch einer Version: je Teil, Aufbau und Zustand eine Zeile (Entscheidung von Matthias, 23.12.2026) – was bleibt,
  *  ist Bestand (kostet nichts); was geplant anders ist als im Bestand, ist neu, und der bisherige Aufbau ist Abbruch. aufbauName: Name des Aufbaus. */
-export function raumbuchBauteile(raeume: { werte: Werte; teile?: RaumTeile }[], aufbauName: (id: string) => string): SollZeile[] {
-  const je = new Map<string, { teil: (typeof RAUMFLAECHEN)[number]; aufbau: string; zustand: string; menge: number; nummern: string[]; fehlt: number }>();
+export function raumbuchBauteile(raeume: { werte: Werte; teile?: RaumTeile; /** Beleg je Feld des Raums */ beleg?: Record<string, string> }[], aufbauName: (id: string) => string): RaumbuchZeile[] {
+  const je = new Map<string, { teil: (typeof RAUMFLAECHEN)[number]; aufbau: string; zustand: string; menge: number; nummern: string[]; fehlt: number; belegMenge: (string | null)[]; belegAufbau: (string | null)[] }>();
   for (const r of raeume) for (const t of RAUMFLAECHEN) {
     // der Raum selbst (Feld „Zustand“, errechnet aus „gibt es“): Einen Raum, den es geplant nicht mehr gibt, verliert alles, was er im Bestand
     // hat; ein neuer Raum (auch: einer, zu dem „gibt es“ nicht gesagt ist) hat keinen Bestand, der entfallen könnte
@@ -64,16 +68,18 @@ export function raumbuchBauteile(raeume: { werte: Werte; teile?: RaumTeile }[], 
       : !g.ziel ? [] : !g.bestand || raum === '' ? [[g.ziel, '']] : g.bestand === g.ziel ? [[g.bestand, 'bestand']] : [[g.ziel, ''], [g.bestand, 'abbruch']];
     for (const [a, zustand] of posten) {
       const k = `${RAUMBUCH}${t.teil}:${a}${ZUSTAND_KENNUNG[zustand]}`;
-      const e = je.get(k) ?? { teil: t, aufbau: a, zustand, menge: 0, nummern: [], fehlt: 0 };
+      const e = je.get(k) ?? { teil: t, aufbau: a, zustand, menge: 0, nummern: [], fehlt: 0, belegMenge: [], belegAufbau: [] };
       const f = raumFlaeche(r.werte, t.teil);
       if (f === 0) continue;   // keine übrige Wand: die ganze Wand hat den einen Aufbau
-      if (f == null) e.fehlt++; else e.menge += f;
+      if (f == null) e.fehlt++; else { e.menge += f; e.belegMenge.push(...mengeAus(r.werte, t.teil).map((k) => r.beleg?.[k] ?? null)); }
+      // dass dieser Aufbau hier liegt, sagt die Aussage des Zustands, aus dem er kommt (neu: geplant; Bestand und Abbruch: Bestand heute)
+      e.belegAufbau.push((g ? (zustand === '' ? g.belege?.ziel : g.belege?.bestand) : r.beleg?.[t.teil]) ?? null);
       e.nummern.push(String(r.werte.nummer || r.werte.name || 'Raum'));
       je.set(k, e);
     }
   }
   return [...je.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([kennung, e]) => ({
-    kennung,
+    kennung, eingaenge: { menge: e.fehlt || !e.belegMenge.length ? [null] : e.belegMenge, aufbau: e.belegAufbau },
     werte: { name: `${e.teil.titel}: ${aufbauName(e.aufbau)}`, art: e.teil.art, lage: 'innen', zustand: e.zustand, menge: Math.round(e.menge * 100) / 100, einheit: 'm2', aufbau: e.aufbau,
       abmessung: e.nummern.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).join(', ') + (e.fehlt ? ` (${e.fehlt} ohne ${e.teil.teil === 'wand' || e.teil.teil === 'wand_rest' ? 'Umfang' : 'Fläche'})` : '') },
   }));

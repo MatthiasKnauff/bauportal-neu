@@ -25,10 +25,10 @@ export interface SollSchicht { kennung: string; werte: Werte }
 export interface SollAufbau { kennung: string; werte: Werte; schichten: SollSchicht[] }
 /** `aufbau`: Kennung des Aufbaus (ohne: Bauteil ohne Aufbau); `kg`: Nummer der Kostengruppe, wenn sie nicht aus Art und Lage folgt. */
 /** `ersetzt`: das Bauteil (seine Kennung in der Datenbank, nicht die des Generators), neben das dieses geplante tritt – eine Wand aus dem Plan. */
-export interface SollBauteil { kennung: string; aufbau: string | null; kg: string | null; werte: Werte; ersetzt?: string }
+export interface SollBauteil { kennung: string; aufbau: string | null; kg: string | null; werte: Werte; ersetzt?: string; /** Beleg der Menge, wenn sie aus einem Bauteil mit Beleg kommt (Wand aus dem Plan) */ belegMenge?: string }
 /** Eine Leistung aus dem Vergleich der Zustände: `aufbau` trägt ihre Positionen, `bauteil` ist die Kennung des Bauteils, aus dem die Menge kommt. */
 /** … `bauteilId`: dasselbe für ein Bauteil, das nicht der Generator führt (eine Wand aus dem Plan). */
-export interface SollLeistung { kennung: string; aufbau: string | null; kg: string | null; bauteil: string | null; bauteilId?: string; werte: Werte }
+export interface SollLeistung { kennung: string; aufbau: string | null; kg: string | null; bauteil: string | null; bauteilId?: string; belegMenge?: string; werte: Werte }
 export interface Soll { aufbauten: SollAufbau[]; bauteile: SollBauteil[]; leistungen: SollLeistung[] }
 /** Was der Generator aus den Katalogen braucht: den Baustoff zu einer Kennung und den Rechenwert λ eines Stoffs, den die Rechnung selbst vergibt. */
 export interface Stoffquelle { baustoffId: (kennung: string) => string | null; lambda: (stoff: string) => number | null }
@@ -56,13 +56,13 @@ const tragende = (lagen: Wandlage[]) => lagen.find((l) => l.id === 'trag') ?? la
 /** Die Zeilen des Gebäudemodells für die Hülle: aus den Bauteilbildern des wahrscheinlichsten Gebäudes. `gebaeude`: Kennung des Gebäudes.
  *  `planWaende`: je Wand des Rechenmodells die Außenwände, die schon als Bauteile im Gebäudemodell stehen (aus einem Plan) – ein Bauteil gibt
  *  es einmal: Für sie führt der Generator kein Bauteil im Bestand; das Geplante und der Rückbau hängen an ihnen. */
-export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planWaende: Map<string, { id: string; name: string; flaeche: number }[]> = new Map()): Soll {
+export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planWaende: Map<string, { id: string; name: string; flaeche: number; beleg?: string | null }[]> = new Map()): Soll {
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [];
   const de = (x: number) => rund(x).toLocaleString('de-DE');
-  const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte) => leistungen.push({ kennung, aufbau, kg, bauteil, werte: { ...werte, gebaeude } });
+  const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belegMenge?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { ...werte, gebaeude } });
   /** Was an einem geplanten Bauteil herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
-  const herstellen = (kennung: string, aufbau: string, kg: string, bauteil: string, name: string, teil: string, flaeche: number, woher: string) =>
-    leistung(kennung, aufbau, kg, bauteil, { name: `${name} – herstellen`, art: 'herstellen', teil, menge: rund(flaeche), einheit: 'm2', rechenweg: `Fläche von „${woher}“: ${de(flaeche)} m²` });
+  const herstellen = (kennung: string, aufbau: string, kg: string, bauteil: string, name: string, teil: string, flaeche: number, woher: string, mehr: { belegMenge?: string } = {}) =>
+    leistung(kennung, aufbau, kg, bauteil, { name: `${name} – herstellen`, art: 'herstellen', teil, menge: rund(flaeche), einheit: 'm2', rechenweg: `Fläche von „${woher}“: ${de(flaeche)} m²` }, mehr);
   // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“
   const k = (...teile: string[]) => `${GW}${teile.join(':')}`;
   const bauteil = (kennung: string, aufbau: string | null, kg: string | null, werte: Werte) => bauteile.push({ kennung, aufbau, kg, werte: { ...werte, gebaeude } });
@@ -83,9 +83,10 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
       const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant', plan = planWaende.get(w.element);
       if (plan?.length) {   // die Wände stehen schon da: das Geplante und der Rückbau je Wand aus dem Plan, mit ihrer Fläche
         for (const pw of plan) {
-          if (geaendert) { bauteile.push({ kennung: k(w.element, 'ziel', pw.id), aufbau: kZiel, kg: null, ersetzt: pw.id, werte: { ...kopf, menge: rund(pw.flaeche), name: `${pw.name || w.name}: ${neuName}`, zustand: '', gebaeude } });
-            herstellen(k(w.element, 'herstellen', pw.id), kZiel, '335', k(w.element, 'ziel', pw.id), `${pw.name || w.name}: ${neuName}`, 'aussenwand', pw.flaeche, pw.name || w.name); }
-          if (ab.length) leistungen.push({ kennung: k(w.element, 'rueckbau', pw.id), aufbau: kRueckbau, kg: '394', bauteil: null, bauteilId: pw.id,
+          const mitBeleg = pw.beleg ? { belegMenge: pw.beleg } : {};
+          if (geaendert) { bauteile.push({ kennung: k(w.element, 'ziel', pw.id), aufbau: kZiel, kg: null, ersetzt: pw.id, ...mitBeleg, werte: { ...kopf, menge: rund(pw.flaeche), name: `${pw.name || w.name}: ${neuName}`, zustand: '', gebaeude } });
+            herstellen(k(w.element, 'herstellen', pw.id), kZiel, '335', k(w.element, 'ziel', pw.id), `${pw.name || w.name}: ${neuName}`, 'aussenwand', pw.flaeche, pw.name || w.name, mitBeleg); }
+          if (ab.length) leistungen.push({ kennung: k(w.element, 'rueckbau', pw.id), aufbau: kRueckbau, kg: '394', bauteil: null, bauteilId: pw.id, ...mitBeleg,
             werte: { name: `${pw.name || w.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(pw.flaeche), einheit: 'm2', rechenweg: `Fläche von „${pw.name || w.name}“ aus dem Plan: ${de(pw.flaeche)} m²`, gebaeude } });
         }
         continue;

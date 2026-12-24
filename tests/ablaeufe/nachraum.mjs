@@ -48,6 +48,16 @@ await a.getByRole('radio', { name: 'Geplant' }).click(); await a.waitForTimeout(
 { const rb = (await snap()).bauteil.filter((x) => !x.geloescht && x.werte.version === v && String(x.werte.kennung ?? '').startsWith('raumbuch:')).map((x) => [x.werte.kennung, x.werte.zustand, x.werte.menge]).sort((a, b) => String(a[0]).localeCompare(String(b[0])));
   ok(JSON.stringify(rb) === JSON.stringify([[`raumbuch:boden:${alt}:abbruch`, 'abbruch', 4.8], [`raumbuch:boden:${neu}`, '', 4.8], [`raumbuch:decke:${putz}:bestand`, 'bestand', 4.8]].sort((a, b) => String(a[0]).localeCompare(String(b[0])))),
     'Raumbuch je Zustand: Boden alt = Abbruch, Boden neu = neu, Decke = Bestand – ' + JSON.stringify(rb.map((x) => [String(x[0]).split(':').filter((y) => y.length < 12).join(':'), x[1], x[2]]))); }
+// 1c) Menge und Aufbau der Sammelzeilen tragen den schwächsten Beleg ihrer Räume (Entscheidung 23.12.2026) – bekommt er eine andere Stufe, folgt die Zeile
+{ const zeileBoden = async () => (await snap()).bauteil.find((x) => !x.geloescht && x.werte.version === v && x.werte.kennung === `raumbuch:boden:${neu}`);
+  const b1 = await zeileBoden(); ok(b1?.beleg?.menge === beleg && b1?.beleg?.aufbau === beleg && !b1?.beleg?.name, 'Raumbuch-Zeile „Boden neu“: Menge und Aufbau zeigen auf den Beleg des Raums');
+  const auskunft = crypto.randomUUID(), an = crypto.randomUUID();
+  const r3 = await bef([{ objekt: 'beleg', art: 'anlegen', objektId: auskunft, werte: { projekt: p.id, quelle: 'Schätzung am Telefon', methode: 'annahme', stufe: 'D' } },
+    { objekt: 'raum', art: 'anlegen', objektId: an, werte: { ...z, name: 'Abstellraum' } }, bez(an, 'raum', 'gehoert_zu', og, 'geschoss', 'bestand')], crypto.randomUUID());
+  const r4 = await bef([{ ...gibt(an) }, { objekt: 'angabe', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...z, traeger: an, traeger_art: 'raum', eigenschaft: 'flaeche', zahl: 2, zustand: 'bestand', beleg: auskunft } }, bez(an, 'raum', 'hat_aufbau', neu, 'aufbau', 'ziel', 'boden')], crypto.randomUUID());
+  const b2 = await zeileBoden(); ok(![...r3, ...r4].some((e) => e.fehler) && b2?.werte.menge === 6.8 && b2?.beleg?.menge === auskunft && b2?.beleg?.aufbau === beleg, 'ein Raum mit geschätzter Fläche kommt dazu: Die Menge zeigt jetzt D, der Aufbau bleibt ' + ([...r3, ...r4].find((e) => e.fehler)?.fehler ?? ''));
+  await bef([{ objekt: 'raum', art: 'loeschen', objektId: an }]);
+  const b3 = await zeileBoden(); ok(b3?.werte.menge === 4.8 && b3?.beleg?.menge === beleg, 'der Raum ist wieder weg: Menge und Beleg wie vorher'); }
 // 2) Bestand heute: nur was da ist
 await a.getByRole('radio', { name: 'Bestand heute' }).click(); await a.waitForTimeout(300);
 { const t = await zeilen(); ok(t.length === 2 && /^Boden .*Fliese im Mörtelbett/.test(t[0]) && !/neu|entfällt/.test(t.join(' ')), 'Bestand heute: der alte Boden und die Decke · ' + t.join(' | ')); }

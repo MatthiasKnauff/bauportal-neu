@@ -5520,6 +5520,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const geplant = m.bauteile.filter((b) => String(b.kennung).endsWith(':ziel:' + pw));
       assert.deepEqual([geplant.length, Number(geplant[0]?.menge), m.leistungen.find((l) => l.bauteil === geplant[0]?.id && l.art === 'herstellen')?.kostengruppe, nach(/^gw:wand\..+:bestand$/).length], [1, 50, kg['335'], bestandVorher.length - 1], 'das Geplante hängt an der Wand aus dem Plan; ihre geschätzte Schwester gibt es nicht mehr');
       assert.ok(/^Außenwand Süd \(Plan\): /.test(String(geplant[0]!.name)));
+      // die Menge kommt aus der Wand des Plans: Ihr Beleg steht am geplanten Bauteil und an der Leistung – an einer geschätzten Fläche keiner
+      const belegAn = (z: Z | undefined) => (z?._stand as Record<string, { beleg?: string }>)?.menge?.beleg ?? null;
+      assert.deepEqual([belegAn(geplant[0]), belegAn(m.leistungen.find((l) => l.bauteil === geplant[0]!.id)), belegAn(m.bauteile.find((b) => /^gw:wand\..+:ziel$/.test(String(b.kennung))))], [beleg, beleg, null]);
       assert.deepEqual((await ersetzt()).filter((e) => e.nach === geplant[0]!.id).map((e) => [e.von, e.zustand, e.beleg]), [[pw, 'ziel', beleg]]);
       await tun(db, leitung, { objekt: 'bauteil', art: 'loeschen', objektId: pw });
       m = await gefuehrt();
