@@ -216,12 +216,12 @@
     {
       "id": "bestandsaufbauten",
       "titel": "Bestandsaufbauten nach Baualter",
-      "beschreibung": "6 Bauarten der Außenwand mit ihren Schichten und Varianten je Bauzeit (Baustoff, Dicke, amtlicher Pauschalwert) – daraus rechnet das Gebäudewissen den Bestand. Dach, Decken und Fenster folgen.",
-      "version": 1,
+      "beschreibung": "6 Bauarten der Außenwand mit ihren Schichten und Varianten je Bauzeit (Baustoff, Dicke, amtlicher Pauschalwert), Fenster je Verglasung (Rahmen, amtlicher U-Wert), Decke über dem Keller und Boden gegen Erdreich (amtlicher Pauschalwert) – daraus rechnet das Gebäudewissen den Bestand. Dach und oberste Decke folgen.",
+      "version": 2,
       "stand": "2026-12",
-      "quelle": "Bekanntmachung Datenaufnahme Wohngebäudebestand 8.10.2020, Tabelle 2 (amtliche Pauschalwerte); IWU, Deutsche Wohngebäudetypologie 2015 (Beispielgebäude, Bauweisen je Baualtersklasse); Baustoffwerte aus dem Katalog „Baustoffe (Wärmeschutz)“. Zusammenstellung GK3, 22.12.2026 – die Varianten einer Bauzeit ohne Häufigkeit, die Dicken als übliche Maße.",
-      "datei": "bestandsaufbauten/bestandsaufbauten-1.json",
-      "sha256": "2165c52705dc11b2b894f732df6d16ea93c355dedacbccbee810f140056420c2"
+      "quelle": "Bekanntmachung Datenaufnahme Wohngebäudebestand 8.10.2020, Tabelle 2 und 3 (amtliche Pauschalwerte); IWU, Deutsche Wohngebäudetypologie 2015 (Beispielgebäude, Bauweisen je Baualtersklasse); Baustoffwerte aus dem Katalog „Baustoffe (Wärmeschutz)“. Zusammenstellung GK3, 24.12.2026 – die Varianten einer Bauzeit ohne Häufigkeit, die Dicken als übliche Maße.",
+      "datei": "bestandsaufbauten/bestandsaufbauten-2.json",
+      "sha256": "d218a591bc2985d10cbd5e6f0087ded41e800857a83c23c86fb1903b8b1fe1f6"
     }
   ]
 }
