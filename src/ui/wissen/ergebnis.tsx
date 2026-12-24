@@ -17,6 +17,7 @@ import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
 import { appOeffnen } from '../sprung';
 import { appErlaubt, zustand } from '../unterbau/api';
+import { InnenErgebnis } from './innen';
 import type { WissenRechnung } from './rechnung';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
@@ -26,10 +27,12 @@ const aufzaehlen = (teile: string[]): string => { const t = teile.filter(Boolean
 const GENAU: Record<string, string> = { A: 'Standard', B: 'üblich', C: 'stark abhängig' };
 /** Wohin es vom Ergebnis aus weitergeht – jede App liest das Gebäudemodell selbst. */
 const APPS = [{ id: 'baukosten', titel: 'Kosten' }, { id: 'waermeschutz', titel: 'Wärmeschutz' }, { id: 'ava', titel: 'Ausschreibung' }, { id: 'bauzeitenplan', titel: 'Termine' }];
+/** Was an den Außenwänden kostet – nur daran hängt die Wandfläche. */
+const wandkosten = (e: Durchstich) => e.bauteile.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand').reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0);
 export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   const { ziel, setze, landZeilen, anlageVon, groesseAus, preise, aussagen, dachAusPlan, ausPlan, teilplan, fensterAusPlan, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage, wohnhaus, geschaetzt, ungenutzt, raumhoehe, verdacht, dachwege, spanne, pruefung, teilName, feste } = w;
   return <>
-          <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
+          <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{zahl(e().varianten)} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             {/* Entscheidung von Matthias, 23.12.2026: Für geschätzte Maße gibt es noch keine belegte Zahl – das steht am Ergebnis, sonst wirkte die Spanne genauer, als sie ist */}
             <p class="still-text klein-text gw-masshinweis"><Show when={ausPlan() || dachAusPlan()} fallback={landZeilen().length ? '' : `${wohnhaus() ? `Die Flächen von Wand, Fenstern, Dach, Decke und Boden folgen aus ${groesseAus()}, Geschossen und Nachbarhäusern – nach ${QUELLE_FLAECHEN}, Stufe C. Wie viele Nachbarhäuser angrenzen, ist in den Spannen enthalten, der übrige` : `Die Flächen von Wand und Dach sind aus ${groesseAus()} und Geschossen nach eigenen Richtwerten geschätzt (Stufe D). Ihr`} Spielraum noch nicht – die wahre Spanne ist weiter.`}>
               Gerechnet wird mit {aufzaehlen([ausPlan() ? `${ausPlan()} ${ausPlan() === 1 ? 'Außenwand' : 'Außenwänden'}` : '', fensterAusPlan() ? `${fensterAusPlan()} Fenster${fensterAusPlan() === 1 ? '' : 'n'}` : '', dachAusPlan() ? `${dachAusPlan()} ${dachAusPlan() === 1 ? 'Dachfläche (mit Überstand)' : 'Dachflächen (mit Überstand)'}` : ''])} aus dem Gebäudemodell (Plan) – ihre Flächen lösen die Schätzung ab{teilplan() ? '; wo der Plan nur einen Teil des Geschosses zeigt, bleibt der Rest geschätzt' : ''}.
@@ -63,13 +66,14 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
             <Show when={!preise()?.markt}><p class="gw-warn klein-text">Der Katalog „Streuung der Angebotspreise“ ist auf diesem Server nicht eingespielt (Verwaltung → Updates → Einspielen) – ohne ihn gibt es keine Spanne der Kosten.</p></Show>
             <Show when={e().kosten && e().kostenMarkt && e().kosten!.mitte > 0 && preise()?.markt}>{(m) => <>
               <p class="klein-text gw-zeile"><b>Woher die Spanne kommt</b> (um den mittleren Wert {euro0(e().kosten!.mitte)}):</p>
-              <p class="klein-text gw-zeile">Bestand offen: {e().kosten!.von === e().kosten!.bis ? 'nichts mehr' : `${euro0(e().kosten!.von)} bis ${euro0(e().kosten!.bis)}`}<br />
+              <p class="klein-text gw-zeile">Bestand offen: {euro0(e().kosten!.von) === euro0(e().kosten!.bis) ? 'nichts, was diese Kosten ändert' : `${euro0(e().kosten!.von)} bis ${euro0(e().kosten!.bis)}`}<br />
                 Preis am Markt: {spanneAmMarkt(m()).map((f) => euro0(e().kosten!.mitte * f)).join(' bis ')} <span class="still-text">– so weit streuen die Summen eines Gewerks um das mittlere Angebot ({m().quelle})</span><br />
-                Menge: je 10 % Wandfläche rund {euro0(e().kosten!.mitte * 0.1)} <span class="still-text">{geschaetzt('aussenwand') || geschaetzt('dachwand') ? '– die Wandfläche ist geschätzt (Stufe C); wie weit sie streut, ist noch nicht bestimmt' : '– die Wandflächen kommen aus dem Plan'}</span></p>
+                <Show when={wandkosten(e())}>{(x) => <>Menge: je 10 % Wandfläche rund {euro0(x() * 0.1)} <span class="still-text">{geschaetzt('aussenwand') || geschaetzt('dachwand') ? '– die Wandfläche ist geschätzt (Stufe C); wie weit sie streut, ist noch nicht bestimmt' : '– die Wandflächen kommen aus dem Plan'}</span></>}</Show></p>
               <p class="still-text klein-text">Die Spanne tief/hoch der Baudaten ist je Genauigkeitsklasse vergeben, keine gemessene Wahrscheinlichkeit – deshalb rechnet die Spanne oben mit den gemessenen Angeboten.
                 Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft.{m().guenstigstes ? ` Das günstigste Angebot lag im Mittel ${zahl((1 - m().guenstigstes!) * 100)} % unter dem mittleren.` : ''}</p>
             </>}</Show>
           </section>
+          <InnenErgebnis e={e} />
           <Show when={e().luecken.length}><p class="gw-warn klein-text">Nicht alle möglichen Gebäude ließen sich rechnen ({zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): {e().luecken.join('; ')}.</p></Show>
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – damit lässt sich das Ergebnis nicht rechnen.</p></Show>
           <For each={e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt' || !anlageVon(x.bauteil)) /* eine Anlage steht hier erst, wenn sich an ihr etwas ändert */}>{(x) => (

@@ -30,8 +30,8 @@ const besonders: Record<string, { name: string; optionen: ReturnType<typeof o>[]
   '391.07': [{ name: 'Projekt', optionen: [o('a', 'EFH, BGF 250 m²', 'BEE', true), o('b', 'MFH, BGF 1.500 m²', 'BEM')] }], '412.15': [{ name: 'Fliesen', optionen: [o('a', 'ohne Fliesen', 'BO', true), o('b', 'Abdichtung, Wandfliesen 20 m²', 'BF')] }],
   '331.02': [{ name: 'Tragschicht', optionen: [o('a', 'Planziegel 36,5 cm', 'PZ36', true), o('b', 'Planziegel 42,5 cm', 'PZ42')] }],
 };
-const vorlagen = vorlagenAus([{ code: '335.01', aufbau: JSON.stringify(vorlageWdvs) }, { code: '394.07', aufbau: JSON.stringify(vorlageRueckbau) }, ...NEUBAU_VORLAGEN.map((code) => ({ code, name: `Vorlage ${code} je ${einheit(code)}`, einheit: einheit(code), aufbau: JSON.stringify({ fest: [], schichten: besonders[code] ?? [{ name: 'Schicht', optionen: [o('', `Schicht ${code}`, `P${code}`, true)] }] }) }))] as Werte[], true).vorlagen!;
-const codes = [GERUEST, BANK_SCHMAL, BANK_BREIT, ...Object.values(OGD), ...Object.values(vorlagen.neubau!).flatMap((v) => v.daten.schichten.flatMap((s) => s.optionen.flatMap((x) => x.teile.map(([c]) => c))))];
+const vorlagen = vorlagenAus([{ code: '335.01', aufbau: JSON.stringify(vorlageWdvs) }, { code: '394.07', aufbau: JSON.stringify(vorlageRueckbau) }, ...NEUBAU_VORLAGEN.map((code) => ({ code, name: `Vorlage ${code} je ${einheit(code)}`, einheit: einheit(code), aufbau: JSON.stringify({ fest: [], schichten: besonders[code] ?? [{ name: 'Schicht', optionen: [o('', `Schicht ${code}`, `P${code}`, true)] }] }) }))] as Werte[], NEUBAU_VORLAGEN).vorlagen!;
+const codes = [GERUEST, BANK_SCHMAL, BANK_BREIT, ...Object.values(OGD), ...Object.values(vorlagen.bau!).flatMap((v) => v.daten.schichten.flatMap((s) => s.optionen.flatMap((x) => x.teile.map(([c]) => c))))];
 /** Preise: jede Position 1 €; `teurer` sagt, was mehr kostet. */
 const katalog = (teurer: Record<string, number> = {}) => katalogAus({ positionen: new Map(codes.map((code): [string, KatPos] => { const p = teurer[code] ?? 1; return [code, { code, kurz: code, einheit: 'm²', von: p, mittel: p, bis: p, stunden: 0.1, genauigkeit: 'A' }]; })), vorlagen, bestand: { wand: {} }, haeufigkeiten: HK, baustoffe: RECHENWERTE }, null, {}, true)!;
 const programm = (...z: [number, number, number][]) => JSON.stringify(z.map(([zimmer, anzahl, flaeche]) => ({ was: 'Wohnung', zimmer, anzahl, flaeche })));
@@ -40,7 +40,7 @@ const mfh: Werte = { nutzung: 'mfh', massnahme: 'neubau', geschosszahl: 3, progr
 function haus(g: Werte, gesagt: [string, string][] = [], k = katalog(), neu: Neubaustand = {}) {
   const belege = new Map<string, BelegDaten>([['E', { stufe: 'B', quelle: 'Entscheidung' }]]), zeilen = gesagt.map(([eigenschaft, wort]) => ({ id: randomUUID() as string, werte: { gebaeude: 'H', eigenschaft, wort, zustand: 'ziel', beleg: 'E' } as Werte })), eigen = eigeneZeilen(zeilen, belege);
   for (const gr of annahmenAus(g, 'H', eigen, null, HK)) { belege.set(gr.kennung, { stufe: gr.stufe, quelle: gr.quelle, kennung: gr.kennung }); for (const x of gr.aussagen) zeilen.push({ id: randomUUID(), werte: annahmeWerte('H', x, gr.kennung) }); }
-  const faelle = faelleAus(g, eigen, false, HK).map((f) => { const h = hausAus(g, 'H', zeilen, belege, null, HK, undefined, f.wahl, { vorlagen: vorlagen.neubau, ...neu })!; assert.deepEqual(h.fehlend, [], 'alle Annahmen stehen da'); return { ...f, haus: h, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256) }; });
+  const faelle = faelleAus(g, eigen, false, HK).map((f) => { const h = hausAus(g, 'H', zeilen, belege, null, HK, undefined, f.wahl, { vorlagen: vorlagen.bau, ...neu })!; assert.deepEqual(h.fehlend, [], 'alle Annahmen stehen da'); return { ...f, haus: h, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256) }; });
   return { faelle, h: faelle[0]!.haus, d: zusammenlegen(faelle, 'H', 'kosten'), belege };
 }
 const stoffe = { baustoffId: () => null, lambda: () => null };
@@ -48,7 +48,7 @@ const stoffe = { baustoffId: () => null, lambda: () => null };
 test('Neubau: erst das Flächenprogramm macht aus der Angabe „Neubau“ ein Haus des Assistenten', () => {
   assert.equal(istNeubau(mfh), true); assert.equal(istNeubau({ ...mfh, massnahme: ['neubau', 'anbau'] as never }), true);
   assert.equal(istNeubau({ ...mfh, programm: '' }), false, 'ein Neubau aus einem früheren Projekt hat seine Bauteile schon'); assert.equal(istNeubau({ ...mfh, massnahme: 'umbau' }), false); assert.equal(istNeubau({ ...mfh, nutzung: 'wohnung' }), false);
-  assert.equal(programmFlaeche(programmLesen(mfh.programm)), 410); assert.deepEqual(programmLesen('kein JSON'), []); assert.ok(vorlagenNummern(true).includes('331.01') && !vorlagenNummern(false).includes('331.01'));
+  assert.equal(programmFlaeche(programmLesen(mfh.programm)), 410); assert.deepEqual(programmLesen('kein JSON'), []); assert.ok(vorlagenNummern(NEUBAU_VORLAGEN).includes('331.01') && !vorlagenNummern().includes('331.01'));
 });
 
 test('Neubau: Dach und Keller sind Fälle mit gleichem Gewicht, bis sie entschieden sind; der Bestand ist leer', () => {
@@ -110,6 +110,6 @@ test('Neubau: eine Entscheidung rechnet in unter 50 ms neu', () => {
   const k = katalog(), belege = new Map<string, BelegDaten>([['E', { stufe: 'B', quelle: 'Entscheidung' }]]), zeilen: { id: string; werte: Werte }[] = [], merk = new Map<string, ReturnType<typeof merker>>();
   for (const gr of annahmenAus(mfh, 'H', [], null, HK)) { belege.set(gr.kennung, { stufe: gr.stufe, quelle: gr.quelle, kennung: gr.kennung }); for (const x of gr.aussagen) zeilen.push({ id: randomUUID(), werte: annahmeWerte('H', x, gr.kennung) }); }
   const lauf = (wahl: string) => { const z = [...zeilen, { id: 'w', werte: { gebaeude: 'H', eigenschaft: 'neu_fenster', wort: wahl, zustand: 'ziel', beleg: 'E' } as Werte }], eigen = eigeneZeilen(z, belege), t = performance.now();
-    const f = faelleAus(mfh, eigen, false, HK).map((x) => { const h = hausAus(mfh, 'H', z, belege, null, HK, undefined, x.wahl, { vorlagen: vorlagen.neubau })!, s = JSON.stringify(x.wahl); if (!merk.has(s)) merk.set(s, merker()); return { ...x, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256, merk.get(s)) }; }); const d = zusammenlegen(f, 'H', 'kosten'); void d.kosten; void d.rueckfragen; return performance.now() - t; };
+    const f = faelleAus(mfh, eigen, false, HK).map((x) => { const h = hausAus(mfh, 'H', z, belege, null, HK, undefined, x.wahl, { vorlagen: vorlagen.bau })!, s = JSON.stringify(x.wahl); if (!merk.has(s)) merk.set(s, merker()); return { ...x, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256, merk.get(s)) }; }); const d = zusammenlegen(f, 'H', 'kosten'); void d.kosten; void d.rueckfragen; return performance.now() - t; };
   for (let i = 0; i < 6; i++) lauf('334.01'); const zeiten = ['334.02', '334.03', '334.01', '334.02', '334.03'].map(lauf).sort((a, b) => a - b); assert.ok(zeiten[2]! < 50, `${zeiten[2]!.toFixed(1)} ms`);
 });

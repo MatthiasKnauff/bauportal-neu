@@ -40,10 +40,10 @@ ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand klärt 
 ok(/Der Anteil sagt, wie viel der Streuung des Ergebnisses im Mittel wegfällt/.test(t) && /Preisstreuung am Markt bleibt bis zur Vergabe/.test(t), 'Rückfragen: das Maß ist erklärt');
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
 ok(/Nachbarhäuser direkt angebaut klärt \d+ % der Unsicherheit|Wie viele Nachbarhäuser sind direkt angebaut\?/.test(t), 'Nachbarhäuser offen: als Rückfrage mit Wirkung (danach richtet sich die Außenwand)');
-const vorher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
+const vorher = Number((t.match(/([\d.]+) plausible/) ?? [])[1]?.replace(/\./g, ''));
 ok(/Dach dämmen – die beiden Wege im Vergleich/.test(t) && /von innen, zwischen den Sparren: rund [\d.]+ €/.test(t) && /von außen, auf den Sparren: rund [\d.]+ €/.test(t), 'Dach: beide Wege nebeneinander, bevor entschieden ist');
 await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,00 m'); await wahl('Nachbarhäuser direkt angebaut', 'keins – freistehend'); await wahl('Dach schon gedämmt?', 'nein');
-t = await text(); const nachher = Number((t.match(/(\d+) plausible/) ?? [])[1]);
+t = await text(); const nachher = Number((t.match(/([\d.]+) plausible/) ?? [])[1]?.replace(/\./g, ''));
 ok(/Was sich ändert – Außenwand/.test(t) && /neu Dämmung EPS 032, 16 cm/.test(t) && /bleibt Außenputz Kalkzementputz 2 cm/.test(t) && /bleibt Mauerwerk [A-ZÄÖÜ][^·]* \d+(,\d)? cm/.test(t), 'Was sich ändert: die Dämmung ist neu, Außenputz und Mauerwerk (aus dem Katalog der Bestandsaufbauten) bleiben');
 // Stein und Dicke sind offen: für den Wärmeschutz die Rückfrage mit dem U-Wert je Antwort; für die Kosten der Dämmung zählt der Stein nicht
 ok(/Bringt weniger als 5 %: [^.]*Wandbaustoff/.test(t), 'der Stein bewegt die Kosten der Dämmung nicht');
@@ -70,7 +70,7 @@ await wahl('Fenster heute: Verglasung', 'Wärmeschutzglas (ab 1995)'); await wah
 ok(/Fenster heute 1,9 W/.test(t), 'Verglasung und Rahmen festgestellt: ein U-Wert');
 // nachgesehen: Kalksand-Lochstein, 24 cm – ein Gebäude, ein U-Wert
 await wahl('Wandbaustoff', 'Kalksand-Lochstein'); await wahl('Dicke des Mauerwerks', '24 cm'); t = await text();
-ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 1440 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen sind nur noch die Technik (zehn Heizungen × drei Lüftungen × drei Solarthermien × zwei Photovoltaik) und der Keller (beheizt – oder unbeheizt mit sieben möglichen Decken) · ' + (t.match(/([\d.]+) plausible/) ?? [])[1]);
+ok(Number((t.match(/([\d.]+) plausible/) ?? [])[1]?.replace(/\./g, '')) === 1440 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen sind nur noch die Technik (zehn Heizungen × drei Lüftungen × drei Solarthermien × zwei Photovoltaik) und der Keller (beheizt – oder unbeheizt mit sieben möglichen Decken) · ' + (t.match(/([\d.]+) plausible/) ?? [])[1]);
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
 // gespeichert: als Angaben mit Beleg am Gebäude – nach dem Neuladen steht alles wieder da; Rückgängig nimmt die letzte Antwort zurück

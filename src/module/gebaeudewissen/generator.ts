@@ -16,6 +16,7 @@
 // Reine Rechnung ohne Datenbank: Den Abgleich mit dem, was schon im Gebäudemodell steht (kern/abgleich.ts), macht der Server
 // (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Gebäude und ihrer Kennung.
 import type { Werte } from '../../kern/modell';
+import { pruefsumme } from '../../kern/pruefsumme';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
 import type { PlanTeil } from './plan';
 import type { Haus } from './haus';
@@ -27,6 +28,7 @@ import { MIT_UEBERSTAND } from './dachbau';
 import { koerperArt, type Menge, type Neubaustueck } from './neubau';
 import { GW } from './gefuehrt';
 import { ANLAGEN, istAnlage } from './technik';
+import { istInnen, raumKoerperLesen } from './innen';
 export { GW };
 export interface SollSchicht { kennung: string; werte: Werte }
 /** Der Beleg, aus dem der Wert eines Felds kommt – der schwächste seiner Eingänge (Menge aus der Wand im Plan, Aufbau aus den Aussagen zur Bauart …). */
@@ -40,7 +42,9 @@ export interface SollBauteil { /** das Geschoss, in dem es steht, wenn es nicht 
 /** Eine Leistung aus dem Vergleich der Zustände: `aufbau` trägt ihre Positionen, `bauteil` ist die Kennung des Bauteils, aus dem die Menge kommt. */
 /** … `bauteilId`: dasselbe für ein Bauteil, das nicht der Generator führt (eine Wand aus dem Plan). */
 export interface SollLeistung { kennung: string; aufbau: string | null; kg: string | null; bauteil: string | null; bauteilId?: string; belege?: Belege; werte: Werte }
-export interface Soll { aufbauten: SollAufbau[]; bauteile: SollBauteil[]; leistungen: SollLeistung[] }
+/** Der geplante Aufbau einer Raumfläche: Er hängt am Raum („hat den Aufbau“, für den geplanten Zustand), mit dem Beleg der Entscheidung (innen.ts). */
+export interface SollRaumflaeche { raum: string; rolle: 'boden' | 'wand' | 'decke'; aufbau: string; beleg: string | null }
+export interface Soll { aufbauten: SollAufbau[]; bauteile: SollBauteil[]; leistungen: SollLeistung[]; raumflaechen: SollRaumflaeche[] }
 /** Was der Generator aus den Katalogen braucht: den Baustoff zu einer Kennung und den Rechenwert λ eines Stoffs, den die Rechnung selbst vergibt. */
 export interface Stoffquelle { baustoffId: (kennung: string) => string | null; lambda: (stoff: string) => number | null }
 
@@ -86,7 +90,7 @@ export const folgtLesen = (text: unknown): Eingang[] => { if (typeof text !== 's
  *  an den Bauteilen, die ihn haben.
  *  `flaechenBeleg`: woher die Fläche eines Teils kommt, das der Generator selbst führt (3D-Gebäudemodell des Landes) – der Beleg steht an der Menge. */
 export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planTeile: Map<string, PlanTeil[]> = new Map(), wissen: Partial<Durchstich['bestand']> = {}, flaechenBeleg: Map<string, string> = new Map()): Soll {
-  const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [];
+  const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [], raumflaechen: SollRaumflaeche[] = [];
   const de = (x: number) => rund(x).toLocaleString('de-DE');
   const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belege?: Belege; bauteilId?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { ...werte, gebaeude } });
   // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“
@@ -216,30 +220,37 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     }
   }
 
-  // ---------- Neubau: je Körper des Hauses ein Bauteil mit allen Schichten, und je Vorlage eine Leistung „herstellen“ mit ihren Positionen über seine Menge.
-  // Was an keinem Körper hängt (Baugrube, Gerüst, Reinigung), ist nur eine Leistung. ----------
-  const neueTeile = bilder.flatMap((b) => (b.neu ? [{ b, n: b.neu }] : [])), koerper = new Map<string, { m: Menge; stuecke: { b: Bauteilbild; n: NonNullable<Bauteilbild['neu']>; s: Neubaustueck; m: Menge }[] }>();
+  // ---------- Neubau und Innenausbau: je Körper des Hauses ein Bauteil mit allen Schichten, und je Vorlage eine Leistung „herstellen“ mit ihren Positionen
+  // über seine Menge. Was an keinem Körper hängt (Baugrube, Gerüst, Rückbau), ist nur eine Leistung. Boden, Wand und Decke eines Raums hängen am Raum:
+  // Ihr Aufbau trägt die Positionen, was daran zu leisten ist, führt das Raumbuch (raumvergleich.ts). ----------
+  const alleTeile = bilder.flatMap((b) => (b.neu ? [{ b, n: b.neu }] : [])), raumteile = alleTeile.flatMap(({ b, n }) => n.stuecke.flatMap((s) => s.mengen.flatMap((m) => { const x = raumKoerperLesen(m.koerper); return x ? [{ ...x, n, s }] : []; })));
+  // eine Vorlage gibt es im Bestand je Wohnung anders gewählt: Dann ist es ein anderer Aufbau
+  const nr = (b: Bauteilbild, s: Neubaustueck) => (istInnen(b.element) ? `${s.vorlage}-${pruefsumme(JSON.stringify(s.schichten.map((l) => [l.id, l.text]))).slice(0, 8)}` : s.vorlage), heisst = (s: Neubaustueck) => [s.name, ...(s.anders ?? [])].join(' · ');
+  for (const { raum, rolle, n, s } of raumteile) { const { art, einheit: e } = koerperArt(`raum_${rolle}`), kAufbau = k('innen', rolle, s.vorlage, pruefsumme(JSON.stringify(s.schichten.map((l) => [l.id, l.text]))).slice(0, 8)), fest = s.schichten.filter((l) => !l.schicht).flatMap((l) => l.teile);
+    if (!aufbauten.some((x) => x.kennung === kAufbau)) aufbau(kAufbau, { name: heisst(s), art, einheit: e, teile: fest.length ? json(fest) : null }, s.schichten.filter((l) => l.schicht).map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })), { name: n.beleg });
+    raumflaechen.push({ raum, rolle, aufbau: kAufbau, beleg: n.beleg }); }
+  const neueTeile = alleTeile.map(({ b, n }) => ({ b, n: { ...n, stuecke: n.stuecke.map((s) => ({ ...s, mengen: s.mengen.filter((m) => !raumKoerperLesen(m.koerper)) })).filter((s) => s.mengen.length) } })), koerper = new Map<string, { m: Menge; stuecke: { b: Bauteilbild; n: NonNullable<Bauteilbild['neu']>; s: Neubaustueck; m: Menge }[] }>();
   const einheit = (e: string) => ({ 'm²': 'm2', 'm³': 'm3', St: 'stk', psch: 'psch' }[e] ?? e), beleg = (m: Menge): Belege => ({ menge: (m.aus && flaechenBeleg.get(m.aus)) || null });
   for (const { b, n } of neueTeile) for (const s of n.stuecke) for (const m of s.mengen) if (m.koerper) { const da = koerper.get(m.koerper); if (da) da.stuecke.push({ b, n, s, m }); else koerper.set(m.koerper, { m, stuecke: [{ b, n, s, m }] }); }
-  for (const s of new Map(neueTeile.flatMap(({ n }) => n.stuecke).map((x) => [x.vorlage, x])).values())
-    aufbau(k('neu.vorlage', s.vorlage), { name: s.name, art: s.mengen[0]?.koerper ? koerperArt(s.mengen[0].koerper).art : 'sonstiges', einheit: einheit(s.einheit) }, s.schichten.map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })));
+  for (const [v, s] of new Map(neueTeile.flatMap(({ b, n }) => n.stuecke.map((x) => [nr(b, x), x] as const))))
+    aufbau(k('neu.vorlage', v), { name: heisst(s), art: s.mengen[0]?.koerper ? koerperArt(s.mengen[0].koerper).art : 'sonstiges', einheit: einheit(s.einheit) }, s.schichten.map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })));
   for (const [id, { m, stuecke }] of koerper) {
-    const { art, lage, grenzt_an, einheit: e } = koerperArt(id), vorlagen = stuecke.map((x) => x.s.vorlage).join('+'), kAufbau = k('neu.bau', art, vorlagen), offen = [...new Map(stuecke.filter((x) => x.n.offen.length > 1).map((x) => [x.b.element, x])).values()], dach = stuecke.some((x) => x.b.element === 'neu.oberste_decke');
+    const { art, lage, grenzt_an, einheit: e } = koerperArt(id), vorlagen = stuecke.map((x) => nr(x.b, x.s)).join('+'), kAufbau = k('neu.bau', art, vorlagen), offen = [...new Map(stuecke.filter((x) => x.n.offen.length > 1).map((x) => [x.b.element, x])).values()], dach = stuecke.some((x) => x.b.element === 'neu.oberste_decke');
     // der Aufbau eines Bauteils folgt aus den Entscheidungen zu allen Teilen, die an ihm gebaut werden (Decke: Rohdecke und Bekleidung)
     const woher = schwaechster(stuecke.map((x) => x.n.beleg), (b) => stuecke.find((x) => x.n.beleg === b)?.n.stufe);
-    if (!aufbauten.some((x) => x.kennung === kAufbau)) aufbau(kAufbau, { name: [...new Set(stuecke.map((x) => x.s.name))].join(' · '), art, einheit: e,
+    if (!aufbauten.some((x) => x.kennung === kAufbau)) aufbau(kAufbau, { name: [...new Set(stuecke.map((x) => heisst(x.s)))].join(' · '), art, einheit: e,
       moeglich: offen.length ? JSON.stringify({ entscheidung: true, wahl: offen.flatMap((x) => x.n.offen.map((t): [string, number] => [offen.length > 1 ? `${x.b.name}: ${t}` : t, rund(1 / x.n.offen.length, 3)])) } satisfies Moeglichkeiten) : '' },
     stuecke.flatMap((x) => x.s.schichten.filter((l) => l.schicht)).map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1)), { name: woher });
     // gebaut wird mitunter mehr, als das Bauteil groß ist (die Deckung mit Überstand) – seine Größe ist die kleinste Menge
     const eigen = stuecke.map((x) => x.m).reduce((x, y) => (y.menge < x.menge ? y : x), m);
-    bauteile.push({ kennung: k(`neu.${id}`, 'ziel'), aufbau: kAufbau, kg: null, ebene: m.ebene, belege: { ...beleg(eigen), aufbau: woher }, werte: { art, lage, einheit: e, ...(dach ? { grenzt_an: 'dachraum' } : id === 'decke.-1' ? { grenzt_an: 'keller' } : grenzt_an ? { grenzt_an } : {}), menge: rund(eigen.menge), name: m.name, zustand: '', gebaeude } });
+    bauteile.push({ kennung: k(`neu.${id}`, 'ziel'), aufbau: kAufbau, kg: null, ebene: m.ebene, belege: { ...beleg(eigen), aufbau: woher }, werte: { ...(m.geschoss ? { geschoss: m.geschoss } : {}), art, lage, einheit: e, ...(dach ? { grenzt_an: 'dachraum' } : id === 'decke.-1' ? { grenzt_an: 'keller' } : grenzt_an ? { grenzt_an } : {}), menge: rund(eigen.menge), name: m.name, zustand: '', gebaeude } });
   }
   for (const { b, n } of neueTeile) for (const s of n.stuecke) for (const m of s.mengen) {
     const kg = s.vorlage.slice(0, 3), art = m.koerper ? koerperArt(m.koerper).art : '';
-    leistung(k(b.element, 'herstellen', s.vorlage, m.koerper ?? ''), k('neu.vorlage', s.vorlage), kg, m.koerper ? k(`neu.${m.koerper}`, 'ziel') : null, { name: `${m.name}: ${s.name}`, art: kg === '392' ? 'geruest' : /^39/.test(kg) ? '' : 'herstellen',
+    leistung(k(b.element, 'herstellen', s.vorlage, m.koerper ?? ''), k('neu.vorlage', nr(b, s)), kg, m.koerper ? k(`neu.${m.koerper}`, 'ziel') : null, { name: `${m.name}: ${heisst(s)}`, ...(m.raeume?.length ? { raeume: m.raeume.join(',') } : {}), art: kg === '392' ? 'geruest' : kg === '394' ? 'rueckbau' : /^39/.test(kg) ? '' : 'herstellen',
       teil: { aussenwand: 'aussenwand', fenster: 'fenster', dach: 'dach', bodenplatte: 'unten', heizung: 'technik', lueftung: 'technik' }[art] ?? '', menge: rund(m.menge), einheit: einheit(s.einheit), rechenweg: m.text }, { belege: beleg(m) });
   }
-  return { aufbauten, bauteile, leistungen };
+  return { aufbauten, bauteile, leistungen, raumflaechen };
 }
 
 /** Was es am Haus noch gibt, ohne dass der Rechenkern damit rechnet (Konzept: der Geometriegenerator erzeugt „Geschosse, Räume, Wände, Decken, Dächer …“): die Decke

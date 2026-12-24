@@ -12,7 +12,8 @@ import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { haeufigkeitenAus } from '../module/gebaeudewissen/haeufigkeiten';
 import { VARIANTEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Katalogdaten } from '../module/gebaeudewissen/haus';
-import { istNeubau } from '../module/gebaeudewissen/neubau';
+import { NEUBAU_VORLAGEN, istNeubau } from '../module/gebaeudewissen/neubau';
+import { INNEN_VORLAGEN, innenAus } from '../module/gebaeudewissen/innen';
 import { PLANARTEN, eigeneArten, planSchichten, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
 import { geschossEbene } from '../module/gebaeudemodell/wohnflaeche';
@@ -55,11 +56,11 @@ const vorhanden = (z: Zeile): Vorhanden => ({ id: String(z.id), werte: z as Wert
 
 /** Was die Rechnung aus den Katalogen braucht, aus der Datenbank – gelesen mit denselben Funktionen wie in der Ansicht (haus.ts). Die
  *  Positionen kommen aus der Positionsdatenbank (Katalog „position“), aus der auch die Kostenberechnung die Preise der Aufbauten nimmt.
- *  `neubau`: dazu die Vorlagen, aus denen ein Neubau entsteht. */
-export async function katalogdatenLesen(c: Pick<Verbindung, 'query'>, neubau = false): Promise<{ daten: Katalogdaten; baustoffId: Map<string, string> }> {
+ *  `mehr`: dazu die Vorlagen, aus denen ein Neubau entsteht oder der Ausbau im Bestand erneuert wird. */
+export async function katalogdatenLesen(c: Pick<Verbindung, 'query'>, mehr: string[] = []): Promise<{ daten: Katalogdaten; baustoffId: Map<string, string> }> {
   const eintraege = async (name: string, codes?: string[]) => (await c.query(`select werte from kern_nachschlag where name = $1${codes ? " and werte->>'code' = any($2::text[])" : ''} order by reihe`,
     codes ? [name, codes] : [name])).rows.map((r: { werte: Werte }) => r.werte);
-  const { vorlagen } = vorlagenAus(await eintraege('bauteilvorlage', vorlagenNummern(neubau)), neubau);
+  const { vorlagen } = vorlagenAus(await eintraege('bauteilvorlage', vorlagenNummern(mehr)), mehr);
   const bestand = bestandsaufbautenAus(await eintraege('bestandsaufbau'));
   const haeufigkeiten = haeufigkeitenAus(await eintraege('haeufigkeit'));
   const positionen = positionenAus(await eintraege('position', positionsnummern(vorlagen)));
@@ -82,14 +83,18 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   // … und die der Bauteile aus dem Plan, mit deren Maßen gerechnet wird: alle Belege der Projekte (ein Beleg je Eingang – es sind wenige)
   // ein Neubau hat Angaben, sobald sein Flächenprogramm dasteht – auch bevor etwas entschieden ist
   const neubauten = (await lies("select id, projekt, to_jsonb(g) as gebaeude from o_gebaeude g where version = $1 and not geloescht and coalesce(programm, '') <> ''", [version])).filter((g) => istNeubau(g.gebaeude as Werte));
-  const belegZeilen = aussagen.length || neubauten.length ? await lies('select * from o_beleg where not geloescht and (id = any($1) or projekt = any($2))',
-    [[...new Set(aussagen.map((z) => z.beleg))], [...new Set([...aussagen, ...neubauten].map((z) => z.projekt))]]) : [];
+  // … und was innen neu werden soll: am Gebäude, an einer Wohnung oder an einem Geschoss gesagt
+  const zonen = await lies('select id, gebaeude, name from o_zone where version = $1 and not geloescht order by name, id', [version]), innenZiele = await lies("select * from o_angabe where version = $1 and not geloescht and zustand = 'ziel' and traeger_art in ('zone', 'geschoss') and eigenschaft like 'innen\\_%'", [version]);
+  const belegZeilen = aussagen.length || neubauten.length || innenZiele.length ? await lies('select * from o_beleg where not geloescht and (id = any($1) or projekt = any($2))',
+    [[...new Set([...aussagen, ...innenZiele].map((z) => z.beleg))], [...new Set([...aussagen, ...neubauten, ...innenZiele].map((z) => z.projekt))]]) : [];
   const belege = belegeAusZeilen(belegZeilen.map((z) => ({ id: String(z.id), werte: z as Werte })));
   const bibliothek = new Map(belegZeilen.filter((z) => String(z.kennung ?? '').startsWith(BIBLIOTHEK)).map((z) => [`${String(z.projekt)}|${String(z.kennung)}`, String(z.id)]));
   const jeGebaeude = new Map<string, { id: string; werte: Werte }[]>();
   for (const z of aussagen) { const g = String(z.gebaeude), l = jeGebaeude.get(g); if (l) l.push({ id: String(z.id), werte: z as Werte }); else jeGebaeude.set(g, [{ id: String(z.id), werte: z as Werte }]); }
+  const alleGeschosse = await lies("select * from o_geschoss where version = $1 and not geloescht order by ebene, id", [version]), ort = new Map([...zonen, ...alleGeschosse].map((z) => [String(z.id), String(z.gebaeude ?? '')]));
+  const mitInnen = innenZiele.length > 0 || aussagen.some((z) => String(z.eigenschaft).startsWith('innen_') && z.zustand === 'ziel');
   // „mit Angaben“: Jemand hat etwas zum Gebäude gesagt – die Annahmen, die das Programm selbst führt, zählen dafür nicht
-  const mitAngaben = [...new Set([...[...jeGebaeude].filter(([, zeilen]) => eigeneZeilen(zeilen, belege).length).map(([g]) => g), ...neubauten.map((g) => String(g.id))])];
+  const mitAngaben = [...new Set([...[...jeGebaeude].filter(([, zeilen]) => eigeneZeilen(zeilen, belege).length).map(([g]) => g), ...neubauten.map((g) => String(g.id)), ...innenZiele.flatMap((z) => ort.get(String(z.traeger)) || [])])];
   const huellen = mitAngaben.length ? await lies('select id, projekt, to_jsonb(g) as gebaeude from o_gebaeude g where id = any($1) and version = $2 and not geloescht order by id', [mitAngaben, version]) : [];
   const istBauteile = await lies('select * from o_bauteil where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   const istAufbauten = await lies('select * from o_aufbau where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
@@ -99,8 +104,11 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const istWeg = (await lies("select * from o_angabe where version = $1 and not geloescht and eigenschaft = $2 and zustand = 'ziel' and traeger_art = 'bauteil'", [version, GIBT_ES]));
   const istLeistungen = await lies('select * from o_leistung where version = $1 and not geloescht and kennung like $2', [version, GW + '%']);
   // die Geschosse der Version: geführte, und die, die jemand angelegt oder ein Plan gebracht hat – jede Ebene gibt es einmal
-  const alleGeschosse = await lies("select * from o_geschoss where version = $1 and not geloescht order by ebene, id", [version]), istGeschosse = alleGeschosse.filter((x) => String(x.kennung ?? '').startsWith(GW));
+  const istGeschosse = alleGeschosse.filter((x) => String(x.kennung ?? '').startsWith(GW));
   if (!huellen.length && !istBauteile.length && !istAufbauten.length && !istLeistungen.length && !istGeschosse.length) return [];
+  // die Räume mit ihren Aufbauten – die geplanten, die aus den Zielen folgen, führt der Generator
+  const raeume = mitInnen ? await lies('select * from o_raum where version = $1 and not geloescht order by id', [version]) : [];
+  const raumAufbauten = raeume.length || istAufbauten.length ? await lies("select * from o_beziehung where version = $1 and not geloescht and art = 'hat_aufbau' and von_art = 'raum'", [version]) : [];
   // woran etwas hängt, das nicht das Programm führt (ein Raum, ein Bauteil, eine Wohnung), das bleibt – auch wenn es aus den Angaben nicht mehr folgt
   const benutzt = new Set(istGeschosse.length ? (await lies(`select geschoss::text as id from o_raum where version = $1 and not geloescht and geschoss = any($2)
     union select geschoss::text from o_zone where version = $1 and not geloescht and geschoss = any($2)
@@ -118,7 +126,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const istAufbauVon = await lies("select z.* from o_beziehung z join o_bauteil b on b.id = z.von where z.version = $1 and not z.geloescht and z.art = 'hat_aufbau' and z.von_art = 'bauteil' and b.art = any($2) and coalesce(b.kennung, '') not like $3", [version, PLANARTEN, GW + '%']);
   // … und welche Bauteilarten eines Neubaus schon als eigene Bauteile dastehen: Die stellt das Programm nicht noch einmal daneben
   const eigene = neubauten.length ? (await lies("select id, art, zustand, geschoss from o_bauteil where version = $1 and not geloescht and coalesce(kennung, '') not like $2", [version, GW + '%'])).map((z) => ({ id: String(z.id), werte: z as Werte })) : [];
-  const kataloge = huellen.length ? await katalogdatenLesen(c, neubauten.length > 0) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
+  const kataloge = huellen.length ? await katalogdatenLesen(c, [...(neubauten.length ? NEUBAU_VORLAGEN : []), ...(mitInnen ? INNEN_VORLAGEN : [])]) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
 
   const befehle: Befehl[] = [], zuletzt: Befehl[] = [];   // zuletzt: Aufbauten gehen erst, wenn kein Bauteil mehr auf sie zeigt
   const kopf = { herkunft: GENERATOR };
@@ -129,7 +137,10 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const schichtenWeg = (aufbau: string) => istSchichten.filter((x) => x.aufbau === aufbau).map((x) => loeschen('aufbau_schicht', String(x.id)));
 
   const vonGenerator = (z: Zeile, feld = 'wort') => ((z._stand ?? {}) as Record<string, { herkunft?: string }>)[feld]?.herkunft === GENERATOR;
-  const leben = new Set(huellen.map((h) => String(h.id)));
+  const leben = new Set(huellen.map((h) => String(h.id))), paar = (z: Zeile) => ({ id: String(z.id), werte: z as Werte });
+  const innenVon = (gebaeude: string, eigen: { id: string; werte: Werte }[]) => { const geschosse = alleGeschosse.filter((x) => x.gebaeude === gebaeude), meine = zonen.filter((x) => x.gebaeude === gebaeude), an = new Set([...geschosse, ...meine].map((x) => String(x.id)));
+    return innenAus(gebaeude, { wohnung: (huellen.find((x) => x.id === gebaeude)?.gebaeude as Werte | undefined)?.nutzung === 'wohnung', raeume: raeume.filter((x) => an.has(String(x.geschoss))).map(paar), zonen: meine.map(paar), geschosse: geschosse.map(paar), aussagen: aussagenAusZeilen([...eigen.filter((z) => z.werte.zustand === 'ziel'), ...innenZiele.filter((z) => an.has(String(z.traeger))).map(paar)], belege),
+      flaechen: raumAufbauten.map((z) => ({ raum: String(z.von), rolle: String(z.rolle ?? ''), zustand: String(z.zustand), gefuehrt: vonGenerator(z, 'nach') })) }); };
   for (const h of huellen) {
     const id = String(h.id), zeilen = [...jeGebaeude.get(id) ?? []], eigen = eigeneZeilen(zeilen, belege), neubau = istNeubau(h.gebaeude as Werte);
     const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null, befundeAus(eigen), neubau), bibliotheken = katalog?.bestand ?? null, haeufigkeiten = kataloge!.daten.haeufigkeiten;
@@ -152,7 +163,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
       }
     }
     const teil = planZu(id), planJetzt = teil.bauteile.length ? planmasse(teil.bauteile, teil.geschosse, zeigtGanzes(belege)) : undefined, haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, haeufigkeiten, planJetzt, undefined,
-      neubau ? { vorlagen: kataloge!.daten.vorlagen?.neubau, arten: eigeneArten(eigene, alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), id, allein) } : {});
+      neubau ? { vorlagen: kataloge!.daten.vorlagen?.bau, arten: eigeneArten(eigene, alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), id, allein) } : mitInnen ? { vorlagen: kataloge!.daten.vorlagen?.bau, innen: innenVon(id, eigen) } : {});
     if (!haus) continue;
     // die Belegstufe an den errechneten Werten: der schwächste Beleg ihrer Eingänge (Menge aus der Wand im Plan, Aufbau aus den Aussagen zur
     // Bauart). Eine geschätzte Fläche hat keinen Beleg (Punkt 45: Schätzmaße sind keine Aussagen) – dort steht keiner. Von Hand Geändertes bleibt.
@@ -250,6 +261,12 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
       if (!da) befehle.push(anlegen('beziehung', randomUUID(), h.projekt, { von, von_art: 'bauteil', art: 'hat_aufbau', nach: x.nach, nach_art: 'aufbau', zustand: 'bestand', beleg: x.beleg }));
       else if (da.nach !== x.nach || da.beleg !== x.beleg) befehle.push(aendern('beziehung', String(da.id), x)); }
     for (const z of istAufbauVon) if (vonGenerator(z, 'nach') && !ueblich.has(String(z.von)) && ausPlan.has(String(z.von))) befehle.push(loeschen('beziehung', String(z.id)));
+    // Boden, Wand, Decke der Räume: „hat den Aufbau“ im geplanten Zustand, mit dem Beleg der Entscheidung
+    const hierRaeume = new Set(raeume.filter((x) => ort.get(String(x.geschoss)) === id).map((x) => String(x.id))), istFlaechen = raumAufbauten.filter((z) => vonGenerator(z, 'nach') && hierRaeume.has(String(z.von)));
+    for (const x of soll.raumflaechen) { const da = istFlaechen.find((z) => z.von === x.raum && z.rolle === x.rolle), nach = aufbauId.get(x.aufbau)!;
+      if (!da) befehle.push(anlegen('beziehung', randomUUID(), h.projekt, { von: x.raum, von_art: 'raum', art: 'hat_aufbau', rolle: x.rolle, nach, nach_art: 'aufbau', zustand: 'ziel', beleg: x.beleg }));
+      else if (da.nach !== nach || da.beleg !== x.beleg) befehle.push(aendern('beziehung', String(da.id), { nach, beleg: x.beleg })); }
+    for (const z of istFlaechen) if (!soll.raumflaechen.some((x) => x.raum === z.von && x.rolle === z.rolle)) befehle.push(loeschen('beziehung', String(z.id)));
     for (const x of b.loeschen) befehle.push(loeschen('bauteil', x));
     for (const x of a.loeschen) zuletzt.push(...schichtenWeg(x), loeschen('aufbau', x));
   }
@@ -259,6 +276,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     const da = new Set([...istBauteile, ...planZeilen].map((z) => String(z.id)));
     // … und der angenommene Aufbau einer Wand aus dem Plan, wenn es zum Gebäude keine Angaben mehr gibt
     if (!huellen.length) for (const z of istAufbauVon) if (vonGenerator(z, 'nach')) befehle.push(loeschen('beziehung', String(z.id)));
+    // … und was geplant an Räumen hing, wenn innen nirgends mehr etwas neu werden soll oder das Gebäude keine Angaben mehr hat
+    { const mit = new Set(raeume.filter((x) => leben.has(ort.get(String(x.geschoss)) ?? '')).map((x) => String(x.id))); for (const z of raumAufbauten) if (vonGenerator(z, 'nach') && !mit.has(String(z.von)) && (!mitInnen || raeume.some((x) => x.id === z.von))) befehle.push(loeschen('beziehung', String(z.id))); }
     for (const z of istWeg) if (vonGenerator(z) && (tot.has(String(z.traeger)) || !da.has(String(z.traeger)))) befehle.push(loeschen('angabe', String(z.id))); }
   for (const x of istLeistungen.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('leistung', String(x.id)));
   for (const x of istBauteile.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('bauteil', String(x.id)));
@@ -287,7 +306,13 @@ export function gebaeudewissenRegelnAnmelden(): void {
   regelAnmelden('geschoss', 'wissen', { amEnde: (b, vorher, werte) => ((b.art === 'loeschen' || b.art === 'wiederherstellen' || ['ebene', 'name', 'kennung', 'gebaeude'].some((k) => k in (b.werte ?? {}))) && !String(werte?.kennung ?? vorher?.kennung ?? '').startsWith(GW)
     ? nachfuehren(werte?.version ?? vorher?.version) : null) });
   // … ein Raum geht oder zieht um: Das Geschoss, das nur seinetwegen noch dastand, kann jetzt gehen
-  regelAnmelden('raum', 'wissen', { amEnde: (b, vorher, werte) => (b.art === 'loeschen' || (b.art === 'aendern' && 'geschoss' in (b.werte ?? {})) ? nachfuehren(werte?.version ?? vorher?.version) : null) });
+  // … und wo innen etwas neu wird, folgen die Mengen aus den Räumen: Größe, Name (Bad, Flur), Wohnung – und welchen Aufbau sie heute haben
+  const wennInnen = (version: unknown): Nacharbeit | null => (version ? { schluessel: `gebaeudewissen:innen:${String(version)}`, tun: async (c) =>
+    ((await c.query("select 1 from o_angabe where version = $1 and not geloescht and zustand = 'ziel' and eigenschaft like 'innen\\_%' limit 1", [version])).rows.length ? bauteileNachfuehren(c, String(version)) : []) } : null);
+  regelAnmelden('raum', 'wissen', { amEnde: (b, vorher, werte) => { const version = werte?.version ?? vorher?.version; return b.art === 'loeschen' || (b.art === 'aendern' && 'geschoss' in (b.werte ?? {})) ? nachfuehren(version)
+    : b.art !== 'aendern' || ['name', 'nummer', 'flaeche', 'umfang', 'hoehe', 'zone', 'zustand'].some((k) => k in (b.werte ?? {})) ? wennInnen(version) : null; } });
+  regelAnmelden('zone', 'wissen', { amEnde: (b, vorher, werte) => (b.art !== 'aendern' || 'name' in (b.werte ?? {}) ? wennInnen(werte?.version ?? vorher?.version) : null) });
+  regelAnmelden('beziehung', 'wissen', { amEnde: (b, vorher, werte) => { const w = { ...vorher, ...werte }; return w.art === 'hat_aufbau' && w.von_art === 'raum' && b.herkunft !== GENERATOR ? wennInnen(w.version) : null; } });
   regelAnmelden('beleg', 'wissen', { amEnde: (b) => (b.art === 'aendern' && ('umfang' in (b.werte ?? {}) || 'stufe' in (b.werte ?? {})) ? { schluessel: `gebaeudewissen:beleg:${b.objektId}`, tun: async (c) => {
     const versionen = (await c.query('select distinct version from o_angabe where beleg = $1 and not geloescht and version is not null', [b.objektId])).rows as { version: string }[];
     const aus: Befehl[] = []; for (const v of versionen) aus.push(...await bauteileNachfuehren(c, v.version)); return aus; } } : null) });

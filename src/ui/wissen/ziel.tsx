@@ -6,13 +6,15 @@ import { anlagenWahlen } from '../../module/gebaeudewissen/technik';
 import { OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
 import { Wahl } from '../fensterbau';
 import { WERT } from '../../module/gebaeudewissen/namen';
+import { Innen } from './innen';
 import type { WissenRechnung } from './rechnung';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 export function Ziel({ w }: { w: WissenRechnung }) {
   const { eigene, ziel, setze, preise, staerken, katalog, elemente, mitFenster, dachOben, dachform, daecher, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage } = w;
   return <>
-        <section class="gw-kasten"><h4>Maßnahme</h4>
+        <Innen w={w} />
+        <section class="gw-kasten"><h4>Am Haus: Hülle und Anlagen</h4>
           <Wahl titel="Neue Dämmung (EPS 032)" werte={staerken().map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={(w) => setze('daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Dämmung wählen' })} />
           <Show when={mitFenster()}>
             <Wahl titel="Fenster tauschen" werte={[['', 'nein'], ...fensterWahlen(preise()?.vorlagen?.fenstertausch).map((o): [string, string] => [o.wert, o.text])]} wert={String(eigene('fenster', 'ziel')?.werte.wort ?? '')}

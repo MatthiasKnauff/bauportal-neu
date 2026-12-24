@@ -6,6 +6,7 @@
 // Richtwerten der Größenschätzung (schaetzung.ts, Stufe D: ohne Quelle) – ein Plan und das 3D-Gebäudemodell des Landes gehen vor.
 import type { Werte } from '../../kern/modell';
 import { SEITEN } from '../../kern/massenmodell';
+import { pruefsumme } from '../../kern/pruefsumme';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { DG_ANTEIL, KELLERHOEHE, schaetzen } from '../gebaeudemodell/schaetzung';
 import type { Stoff } from '../waermeschutz/physik';
@@ -22,7 +23,8 @@ import { BAUSTOFF, waermeleitstufe } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
 import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, type Element, type Katalog, type Preis } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
-import { NEUBAU_VORLAGEN, OBERSTE_DECKE, QUELLE_NEUBAU, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
+import { innenElemente, type Innenstand } from './innen';
+import { OBERSTE_DECKE, QUELLE_NEUBAU, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
 import { huelleLesen } from './planwand';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
@@ -57,7 +59,7 @@ export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorla
 
 /** Alle Positionsnummern, die die Rechnung braucht – die festen und die, die die Vorlagen nennen. */
 export const positionsnummern = (vorlagen: Vorlagen | null): string[] => {
-  return [...new Set([GERUEST, BANK_SCHMAL, BANK_BREIT, ...Object.entries(vorlagen ?? {}).flatMap(([name, v]) => (name === 'neubau' ? Object.values(v as Record<string, Neuvorlage>).map((x) => x.daten) : istAnlage(name) ? Object.values(v as Record<string, VorlageDaten>) : [v as VorlageDaten])).flatMap((v) => alleCodes(v)),
+  return [...new Set([GERUEST, BANK_SCHMAL, BANK_BREIT, ...Object.entries(vorlagen ?? {}).flatMap(([name, v]) => (name === 'bau' ? Object.values(v as Record<string, Neuvorlage>).map((x) => x.daten) : istAnlage(name) ? Object.values(v as Record<string, VorlageDaten>) : [v as VorlageDaten])).flatMap((v) => alleCodes(v)),
     ...Object.values(OGD), ...Object.values(DACH_INNEN), ...Object.values(DACH_AUSSEN)])];
 };
 /** Ab Fassung 2 des Bauteil-Baukastens sagt jede Rückbau-Variante, welche Schichten sie abdeckt – ohne das findet der Rückbau seine Variante nicht. */
@@ -89,16 +91,16 @@ export function positionenAus(eintraege: Iterable<Werte | undefined>, faktor: (w
   }
   return je;
 }
-/** Die Nummern der Vorlagen, die gelesen werden müssen – für einen Neubau dazu alle, aus denen er entstehen kann. */
-export const vorlagenNummern = (neubau: boolean): string[] => (neubau ? [...new Set([...VORLAGEN, ...NEUBAU_VORLAGEN])] : VORLAGEN);
+/** Die Nummern der Vorlagen, die gelesen werden müssen – `mehr`: dazu die, aus denen ein Neubau entsteht oder der Ausbau im Bestand erneuert wird. */
+export const vorlagenNummern = (mehr: string[] = []): string[] => [...new Set([...VORLAGEN, ...mehr])];
 /** Die Vorlagen aus Einträgen des Katalogs „Bauteilvorlagen“ – die der Außenwand müssen da sein, ohne die der Fenster gibt es keine Fensterrechnung. `veraltet`: der Baukasten ist älter als Fassung 2. */
-export function vorlagenAus(eintraege: Werte[], neubau = false): { vorlagen: Vorlagen | null; veraltet: boolean } {
+export function vorlagenAus(eintraege: Werte[], mehr: string[] = []): { vorlagen: Vorlagen | null; veraltet: boolean } {
   const lies = (code: string): VorlageDaten | null => { const w = eintraege.find((x) => x.code === code); return w ? vorlageLesen(w.aufbau) : null; };
   const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE), dachRueckbau = lies(VORLAGE_DACHRUECKBAU), kellerdecke = lies(VORLAGE_KELLERDECKE), daemmungRueckbau = lies(VORLAGE_DAEMMUNG_AB);
   // die Anlagen: was neu kommen kann, soweit der Baukasten die Vorlage hat
   const anlagen = Object.fromEntries((Object.keys(ANLAGEN) as Anlage[]).flatMap((a) => { const v = Object.entries(ANLAGEN[a].vorlagen).flatMap(([wert, code]) => { const x = lies(code); return x ? [[wert, x]] : []; }); return v.length ? [[a, Object.fromEntries(v)]] : []; })) as Partial<Record<Anlage, Record<string, VorlageDaten>>>;
   return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}), ...(dachRueckbau ? { dachRueckbau } : {}), ...(kellerdecke && daemmungRueckbau ? { kellerdecke, daemmungRueckbau } : {}), ...anlagen,
-    ...(neubau ? { neubau: { [OBERSTE_DECKE]: obersteDecke(OGD), ...Object.fromEntries(eintraege.filter((w) => NEUBAU_VORLAGEN.includes(String(w.code))).map((w): [string, Neuvorlage] => [String(w.code), { name: String(w.name ?? w.code).replace(/ je (m²|m|St)( .*)?$/, ''), einheit: String(w.einheit ?? ''), daten: vorlageLesen(w.aufbau) }])) } } : {}) } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
+    ...(mehr.length ? { bau: { [OBERSTE_DECKE]: obersteDecke(OGD), ...Object.fromEntries(eintraege.filter((w) => mehr.includes(String(w.code))).map((w): [string, Neuvorlage] => [String(w.code), { name: String(w.name ?? w.code).replace(/ je (m²|m|St)( .*)?$/, ''), einheit: String(w.einheit ?? ''), daten: vorlageLesen(w.aufbau) }])) } } : {}) } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
 }
 /** Die Bestandsaufbauten aus Einträgen des Katalogs „Bestandsaufbauten nach Baualter“ – das Feld „Bauart“ nennt bei der Außenwand die Bauart, beim Fenster die Verglasung. */
 export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
@@ -110,7 +112,7 @@ export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
  *  Fensterbank, Bestandsaufbauten dieser Bauzeit, die Häufigkeiten oder die Baustoffe). `befunde`: was zu Schadstoffen festgestellt ist.
  *  `neubau`: Es gibt keinen Bestand und keine Bauzeit – dafür die Vorlagen, aus denen gebaut wird. */
 export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befunde = {}, neubau = false): Katalog | null {
-  const q = d.positionen, vorlagen = d.vorlagen, geruest = q.get(GERUEST), schmal = q.get(BANK_SCHMAL), breit = q.get(BANK_BREIT), bestand = neubau ? (d.vorlagen?.neubau ? { wand: {} } : null) : bestandFuer(d.bestand, zeit);
+  const q = d.positionen, vorlagen = d.vorlagen, geruest = q.get(GERUEST), schmal = q.get(BANK_SCHMAL), breit = q.get(BANK_BREIT), bestand = neubau ? (d.vorlagen?.bau ? { wand: {} } : null) : bestandFuer(d.bestand, zeit);
   if (!vorlagen || baukastenVeraltet(vorlagen) || !geruest || !schmal || !bestand || baustoffeVeraltet(d.baustoffe) || !d.haeufigkeiten.length) return null;
   const jeTag = (stunden: number, anteil = 1) => (stunden > 0 ? (KOLONNE * STUNDEN_JE_TAG) / (stunden * anteil) : 0);
   const preis = (code: string): Preis | null => { const x = q.get(code); return x ? { ...x, jeTag: jeTag(x.stunden) || undefined } : null; };
@@ -234,12 +236,6 @@ export const annahmeSchluessel = (x: Pick<Aussage, 'eigenschaft' | 'wert' | 'zus
 /** Eine Annahme als gespeicherte Zeile (Objekt „angabe“): am Gebäude, ohne Träger, mit dem Beleg ihrer Bibliothek. */
 export const annahmeWerte = (gebaeude: string, x: Aussage, beleg: string): Werte => ({ gebaeude, eigenschaft: x.eigenschaft, ...(typeof x.wert === 'number' ? { zahl: x.wert } : { wort: String(x.wert) }),
   zustand: x.zustand, ...(x.gewicht != null ? { gewicht: x.gewicht } : {}), wenn: wennText(x.wenn), sonst: sonstText(x.sonst), beleg });
-/** Prüfsumme eines Textes (zweimal FNV-1a mit verschiedenem Anfang, 64 Bit als 16 Zeichen) – dieselbe auf dem Gerät und am Server. */
-function pruefsumme(text: string): string {
-  let a = 0x811c9dc5, b = 0x01000193 ^ 0x5bd1e995;
-  for (let i = 0; i < text.length; i++) { const z = text.charCodeAt(i); a = Math.imul(a ^ z, 0x01000193); b = Math.imul(b ^ z, 0x85ebca6b); }
-  return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
-}
 const gruppe = (x: Pick<Aussage, 'stufe' | 'quelle'>) => `${x.stufe}\u0000${x.quelle}`;
 function gruppiert(annahmen: Aussage[], h: Haeufigkeiten): Annahmen[] {
   const je = new Map<string, Aussage[]>();
@@ -331,8 +327,9 @@ function neuHaus(l: Grundlagen, g: Werte, huelle: string, zeilen: { id: string; 
     aussagen: [...da.zeilen(neubauAnnahmen(huelle, teile)), ...Object.entries(l.angenommen).map(([e, w]): Aussage => ({ id: `${huelle}.${e}.${QUELLE_NEUBAU}`, element: huelle, eigenschaft: e, wert: w, stufe: 'D', quelle: QUELLE_NEUBAU, zustand: 'ziel' })), ...formel, ...gilt],
     planTeile: new Map(), flaechenBeleg: new Map([...(beleg ? [['flaechen', beleg] as const] : []), ...(beleg && wandBeleg ? [['innenwand', schwaechster([beleg, wandBeleg], (b) => belege.get(b)?.stufe)!] as const] : [])]), fehlend: [...da.fehlend], wandImPlan: [], ausgelassen: alle.filter((t) => !teile.some((x) => x.teil === t.teil) || JSON.stringify(dort(t)) !== JSON.stringify(t)).map((t) => t.name) };
 }
-/** Was die Rechnung für einen Neubau dazu braucht: die Vorlagen des Baukastens (wie die Wege heißen) und welche Bauteilarten schon als eigene Bauteile dastehen. */
-export interface Neubaustand { vorlagen?: Record<string, Neuvorlage>; arten?: Set<string> }
+/** Was die Rechnung dazu braucht, wenn nach den Vorlagen des Baukastens gebaut wird: die Vorlagen (wie die Wege heißen); im Neubau, welche Bauteilarten schon als
+ *  eigene Bauteile dastehen; im Bestand die Räume und was in ihnen neu werden soll. */
+export interface Neubaustand { vorlagen?: Record<string, Neuvorlage>; arten?: Set<string>; innen?: Innenstand }
 
 /** Die gespeicherten Zeilen zu Annahmen, mit ihrem Beleg – was noch nicht gespeichert ist, fehlt (Kennung der Gruppe in `fehlend`). */
 function gespeicherte(gruppen: Annahmen[], zeilen: { id: string; werte: Werte }[], eigen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>) {
@@ -457,11 +454,13 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
       ...(eigene(`${x}_leistung`, 'ziel') ? [] : [a(huelle, `${x}_leistung`, '', 'D', 'noch nicht gewählt – gerechnet mit der ersten üblichen Variante der Vorlage', 'ziel')])]),
     ...(fenster.length ? [...gespeichert(teil.fenster), ...(eigene('fenster', 'ziel') ? [] : [a(huelle, 'fenster', 'keine', 'D', 'noch keine Maßnahme gewählt', 'ziel')])] : []),
   ];
+  // was innen neu wird: je Bereich und Teil ein Element, mit der Entscheidung dazu
+  const innen = neubau.innen ? innenElemente(huelle, neubau.innen, neubau.vorlagen) : { elemente: [], aussagen: [] };
   return {
     elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, ebene: w.ebene, name: `Außenwand ${w.name}${w.dach ? dazu('dach_oben') : ''}` })),
       ...fenster.map(({ w, id }): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, ebene: w.ebene, name: `Fenster ${w.name}` })),
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, ebene: l.oberstes, name: `Oberste Geschossdecke${dazu('dach_oben')}` }] : []),
-      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && flach ? { flachdach: true } : {}) }))],
-    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen, planTeile, flaechenBeleg, fehlend: [...fehlend], wandImPlan: imPlan.texte,
+      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && flach ? { flachdach: true } : {}) })), ...innen.elemente],
+    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen: [...aussagen, ...innen.aussagen], planTeile, flaechenBeleg, fehlend: [...fehlend], wandImPlan: imPlan.texte,
   };
 }

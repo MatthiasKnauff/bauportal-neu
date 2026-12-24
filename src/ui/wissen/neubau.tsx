@@ -82,20 +82,23 @@ export function NeubauHaus({ w, e }: { w: WissenRechnung; e: () => Durchstich })
   </section>;
 }
 
-/** Je Schicht eine andere Option der Vorlage wählen (Baustein „SchichtWahl“) – gespeichert als Entscheidung je Vorlage; sie gilt überall, wo die Vorlage am Haus vorkommt. */
-function Schichten({ w, b, onZu }: { w: WissenRechnung; b: Bauteilbild; onZu: () => void }) {
-  const vorlagen = w.preise()?.vorlagen?.neubau ?? {}, stuecke = b.neu!.stuecke;
+/** Je Schicht eine andere Option der Vorlage wählen (Baustein „SchichtWahl“) – gespeichert als Entscheidung je Vorlage; sie gilt überall, wo die Vorlage am Haus vorkommt.
+ *  `sagen`: Im Bestand gilt sie für den Bereich, an dem gearbeitet wird (Wohnung, Geschoss, ganzes Haus). */
+export function Schichten({ w, b, onZu, sagen }: { w: WissenRechnung; b: Bauteilbild; onZu: () => void; sagen?: { eigenschaft: (vorlage: string) => string; gesagt: (vorlage: string) => boolean; an?: { art: 'zone' | 'geschoss'; id: string }; text: string } }) {
+  // eine Vorlage, die zweimal mit verschiedenen Teilen vorkommt (WC und Waschbecken), hat ihre Teile schon – sie steht nicht zur Wahl
+  const vorlagen = w.preise()?.vorlagen?.bau ?? {}, stuecke = b.neu!.stuecke.filter((s, _i, l) => l.filter((x) => x.vorlage === s.vorlage).length === 1);
+  const eigenschaft = sagen?.eigenschaft ?? schichtenEigenschaft, wie = { ...ENTSCHEIDUNG, ...(sagen?.an ? { an: sagen.an } : {}) }, gesagt = (v: string) => (sagen ? sagen.gesagt(v) : !!w.eigene(schichtenEigenschaft(v)));
   // was gerade gilt: der Text je Schicht, wie ihn die Rechnung genommen hat (die Größe eines Geräts hängt am Haus)
   const jetzt = (s: Neubaustueck): number[] => { const d = vorlagen[s.vorlage]!.daten, ueblich = standardWahl(d); return d.schichten.map((x, i) => { const da = s.schichten.find((l) => l.name === x.name), j = da ? x.optionen.findIndex((o) => optionText(o) === da.text) : x.optionen.findIndex((o) => !o.teile.length); return j >= 0 ? j : ueblich[i]!; }); };
   const anfang = stuecke.map(jetzt), [wahl, setWahl] = createSignal(anfang);
   const anders = (i: number) => wahl()[i]!.some((x, j) => x !== anfang[i]![j]);
-  const ok = () => { stuecke.forEach((s, i) => { if (anders(i)) w.setze(schichtenEigenschaft(s.vorlage), wahl()[i]!.map((j, n) => vorlagen[s.vorlage]!.daten.schichten[n]!.optionen[j]!.k).join('|'), { ...ENTSCHEIDUNG, titel: `Schichten wählen: ${s.name}` }); }); onZu(); };
-  const zurueck = (s: Neubaustueck) => { w.setze(schichtenEigenschaft(s.vorlage), '', { ...ENTSCHEIDUNG, titel: `Übliche Schichten: ${s.name}` }); onZu(); };
+  const ok = () => { stuecke.forEach((s, i) => { if (anders(i)) w.setze(eigenschaft(s.vorlage), wahl()[i]!.map((j, n) => vorlagen[s.vorlage]!.daten.schichten[n]!.optionen[j]!.k).join('|'), { ...wie, titel: `Schichten wählen: ${s.name}` }); }); onZu(); };
+  const zurueck = (s: Neubaustueck) => { w.setze(eigenschaft(s.vorlage), '', { ...wie, titel: `Übliche Schichten: ${s.name}` }); onZu(); };
   return <Dialog titel={`${b.name}: Schichten`} breit onAbbrechen={onZu} geaendert={() => stuecke.some((_, i) => anders(i))}
     knoepfe={<><button type="button" class="knopf" onClick={onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>OK</button></>}>
-    <For each={stuecke.filter((s) => vorlagen[s.vorlage]?.daten.schichten.length)}>{(s) => { const i = stuecke.indexOf(s); return <section class="gw-zeile"><h4>{s.name} <Show when={w.eigene(schichtenEigenschaft(s.vorlage))}><button type="button" class="verweis-knopf klein-text" onClick={() => zurueck(s)}>zurück zu den üblichen</button></Show></h4>
+    <For each={stuecke.filter((s) => vorlagen[s.vorlage]?.daten.schichten.length)}>{(s) => { const i = stuecke.indexOf(s); return <section class="gw-zeile"><h4>{s.name} <Show when={gesagt(s.vorlage)}><button type="button" class="verweis-knopf klein-text" onClick={() => zurueck(s)}>zurück zu den üblichen</button></Show></h4>
       <SchichtWahl daten={vorlagen[s.vorlage]!.daten} wahl={wahl()[i]!} einheit={s.einheit} onWahl={(x) => setWahl((l) => l.map((y, j) => (j === i ? x : y)))} /></section>; }}</For>
-    <p class="still-text klein-text">Vorgewählt ist die übliche Option des Baukastens, bei Geräten die nach der Größe des Hauses. Die Wahl gilt überall am Haus, wo diese Vorlage vorkommt.</p>
+    <p class="still-text klein-text">Vorgewählt ist die übliche Option des Baukastens, bei Geräten die nach der Größe des Hauses. {sagen?.text ?? 'Die Wahl gilt überall am Haus, wo diese Vorlage vorkommt.'}</p>
   </Dialog>;
 }
 

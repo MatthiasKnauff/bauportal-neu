@@ -28,9 +28,9 @@ export interface Baukoerper {
 
 export type Bereich = 'Baustelle' | 'Rohbau' | 'Hülle' | 'Ausbau' | 'Technik';
 /** Eine Menge an einem Körper des Hauses (`koerper`: seine Kennung; null: eine Leistung, die an keinem Bauteil hängt – Baugrube, Gerüst, Reinigung). */
-export interface Menge { koerper: string | null; name: string; ebene: number | null; menge: number; text: string; /** folgt allein aus dem Flächenschätzverfahren, bei Innenwänden dazu aus ihrem Kennwert – hat dessen Beleg */ aus?: 'flaechen' | 'innenwand' }
+export interface Menge { koerper: string | null; name: string; ebene: number | null; menge: number; text: string; /** folgt allein aus dem Flächenschätzverfahren, bei Innenwänden dazu aus ihrem Kennwert – hat dessen Beleg */ aus?: 'flaechen' | 'innenwand'; /** im Bestand: die Räume, in denen gearbeitet wird, und ihr Geschoss, wenn es eines ist */ raeume?: string[]; geschoss?: string }
 /** Eine Vorlage des Baukastens über Mengen. `waehle`: je Schicht (Muster im Namen) die passende Option, wo es nicht die erste übliche ist – null: es gibt keine passende. */
-interface Vorlagenteil { v: string; m: Menge[]; waehle?: [schicht: RegExp, wahl: (s: VorlageSchicht) => Option | null][] }
+export interface Vorlagenteil { v: string; m: Menge[]; waehle?: [schicht: RegExp, wahl: (s: VorlageSchicht) => Option | null][] }
 /** Ein Weg, einen Teil zu bauen; ohne eigenen Titel heißt er wie seine erste Vorlage. */
 export interface Neuweg { wert: string; titel?: string; teile: Vorlagenteil[] }
 export interface Neuteil { teil: string; name: string; bereich: Bereich; wege: Neuweg[] }
@@ -40,6 +40,7 @@ const KOERPER: Record<string, { art: string; lage: string; grenzt_an?: string; e
   haustuer: { art: 'tuer', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'stk' }, dach: { art: 'dach', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' }, dachrinne: { art: 'sonstiges', lage: 'aussen', einheit: 'm' },
   platte: { art: 'bodenplatte', lage: 'aussen', grenzt_an: 'erdreich', einheit: 'm2' }, decke: { art: 'decke', lage: 'innen', einheit: 'm2' }, innenwand: { art: 'innenwand', lage: 'innen', einheit: 'm2' }, tuer: { art: 'tuer', lage: 'innen', einheit: 'stk' },
   boden: { art: 'bodenbelag', lage: 'innen', einheit: 'm2' }, treppe: { art: 'treppe', lage: 'innen', einheit: 'stk' }, heizung: { art: 'heizung', lage: 'innen', einheit: 'stk' }, flaechenheizung: { art: 'heizung', lage: 'innen', einheit: 'm2' }, lueftung: { art: 'lueftung', lage: 'innen', einheit: 'stk' },
+  raum_boden: { art: 'bodenbelag', lage: 'innen', einheit: 'm2' }, raum_wand: { art: 'wandbekleidung', lage: 'innen', einheit: 'm2' }, raum_decke: { art: 'deckenbekleidung', lage: 'innen', einheit: 'm2' },
   sanitaer: { art: 'sanitaer', lage: 'innen', einheit: 'stk' }, elektro: { art: 'elektro', lage: 'innen', einheit: 'stk' }, elektroflaeche: { art: 'elektro', lage: 'innen', einheit: 'm2' },
 };
 export const koerperArt = (koerper: string) => KOERPER[koerper.split('.')[0]!]!;
@@ -52,12 +53,14 @@ export const RICHTWERTE = `Dachüberstand ${Math.round((UEBERSTAND - 1) * 100)} 
 const FEHLT = ['Außenanlagen (KG 500)', 'Baunebenkosten (KG 700)', 'Grund- und Fallleitungen', 'Sonnenschutz', 'Balkone und Terrassen', 'Beleuchtung', 'Aufzug'];
 export const fehltImNeubau = (wohnen: boolean): string[] => (wohnen ? FEHLT : [...FEHLT, 'Heizung, Lüftung, Sanitär und Elektro', 'Innentüren', 'abgehängte Decken und Trennwandsysteme']);
 
-const mit = (rx: RegExp) => (s: VorlageSchicht) => s.optionen.find((o) => rx.test(optionText(o))) ?? null;
+export const mit = (rx: RegExp) => (s: VorlageSchicht) => s.optionen.find((o) => rx.test(optionText(o))) ?? null;
 /** Die kleinste Option, deren Zahl (im Muster geklammert) reicht. */
-const ab = (rx: RegExp, wert: number) => (s: VorlageSchicht) => s.optionen.map((o) => ({ o, n: Number(rx.exec(optionText(o))?.[1]?.replace('.', '').replace(',', '.') ?? NaN) })).filter((x) => x.n >= wert).sort((x, y) => x.n - y.n)[0]?.o ?? null;
+export const ab = (rx: RegExp, wert: number) => (s: VorlageSchicht) => s.optionen.map((o) => ({ o, n: Number(rx.exec(optionText(o))?.[1]?.replace('.', '').replace(',', '.') ?? NaN) })).filter((x) => x.n >= wert).sort((x, y) => x.n - y.n)[0]?.o ?? null;
 const EINE = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 1 }), ZWEI = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 });
 const de = (x: number, stellen: 1 | 2 = 1) => (stellen === 1 ? EINE : ZWEI).format(x);
 
+/** Eine Menge an einem Körper – keine, wenn es nichts zu bauen gibt. */
+export const eins = (koerper: string | null, name: string, menge: number, text: string, ebene: number | null = null): Menge[] => (menge > 0 ? [{ koerper, name, ebene, menge, text }] : []);
 /** Die Teile eines Neubaus: wie sie heißen und wozu sie gehören. */
 export const NEUTEILE = {
   baugrube: { name: 'Baugrube', bereich: 'Baustelle' },
@@ -94,7 +97,6 @@ const teil = (t: keyof typeof NEUTEILE) => ({ teil: t as string, ...NEUTEILE[t] 
 export function neuteile(b: Baukoerper): Neuteil[] {
   const keller = b.geschosse.find((x) => x.ebene < 0), oben = b.geschosse.filter((x) => x.ebene >= 0), wohnen = b.hausart != null, wohnungen = b.programm.reduce((s, z) => s + z.anzahl, 0), jeWohnung = b.nutz / Math.max(1, wohnungen), bgf = b.geschosse.reduce((s, x) => s + x.flaeche, 0);
   const umfang = 2 * (b.laenge + b.breite), fassade = b.waende.reduce((s, w) => s + w.netto + w.fenster, 0), hoehe = oben.reduce((s, x) => s + x.hoehe, 0), nutzAnteil = b.nutz / oben.reduce((s, x) => s + x.flaeche, 0);
-  const eins = (koerper: string | null, name: string, menge: number, text: string, ebene: number | null = null): Menge[] => (menge > 0 ? [{ koerper, name, ebene, menge, text }] : []);
   /** … eine Menge, die allein aus dem Flächenschätzverfahren folgt */
   const formel = (l: Menge[], aus: Menge['aus'] = 'flaechen'): Menge[] => (b.verfahren ? l.map((x) => ({ ...x, aus })) : l);
   // was es nur gibt, wenn Dach oder Keller so entschieden werden, wie gerade gezeigt
@@ -166,10 +168,10 @@ export const QUELLE_NEUBAU = 'Übliche Wege des Bauteil-Baukastens – noch nich
 export const neubauAnnahmen = (huelle: string, teile: Neuteil[]): Aussage[] => teile.flatMap((t) => t.wege.map((w): Aussage => ({ id: `${huelle}.${neuEigenschaft(t.teil)}=${w.wert}`, element: huelle, eigenschaft: neuEigenschaft(t.teil), wert: w.wert, stufe: 'D', quelle: QUELLE_NEUBAU, zustand: 'ziel', gewicht: 1 / t.wege.length })));
 
 /** Was ein Weg baut, durchgerechnet: je Vorlage ihre Schichten mit Positionen und die Mengen, über die sie geht. */
-export interface Neubaustueck { vorlage: string; name: string; einheit: string; mengen: Menge[]; schichten: Wandlage[] }
+export interface Neubaustueck { vorlage: string; name: string; einheit: string; mengen: Menge[]; schichten: Wandlage[]; /** Schichten, die jemand anders gewählt hat als üblich */ anders?: string[] }
 /** Die Schichten einer Vorlage: gewählt, nach dem Haus bestimmt (Größe des Geräts) oder die erste übliche Option. null: Keine Option passt – das wird gemeldet. */
 export function neuSchichten(k: Katalog, t: Vorlagenteil, gewaehlt: string[] | undefined): Wandlage[] | null {
-  const v = k.vorlagen.neubau?.[t.v]; if (!v) { k.luecke?.(`Vorlage ${t.v} fehlt im Baukasten`); return null; }
+  const v = k.vorlagen.bau?.[t.v]; if (!v) { k.luecke?.(`Vorlage ${t.v} fehlt im Baukasten`); return null; }
   const standard = standardWahl(v.daten), aus: Wandlage[] = [];
   for (const [i, s] of v.daten.schichten.entries()) {
     const regel = t.waehle?.find(([rx]) => rx.test(s.name))?.[1], hand = gewaehlt?.[i] != null ? s.optionen.find((o) => o.k === gewaehlt[i]) : undefined, o = hand ?? (regel ? regel(s) : s.optionen[standard[i]!]);
@@ -179,6 +181,8 @@ export function neuSchichten(k: Katalog, t: Vorlagenteil, gewaehlt: string[] | u
   if (v.daten.fest.length) aus.push({ id: `${t.v}:Einbau`, name: 'Nebenleistungen', text: 'was die Vorlage immer enthält', teile: v.daten.fest, schicht: false });
   return aus;
 }
+/** Was jemand anders gewählt hat, als die Vorlage üblich vorsieht – in Worten, für den Namen. */
+const abweichend = (d: VorlageDaten, gewaehlt: string[] | undefined): string[] => { const ueblich = standardWahl(d); return gewaehlt ? d.schichten.flatMap((s, i) => { const o = s.optionen.find((x) => x.k === gewaehlt[i]); return o && o !== s.optionen[ueblich[i]!] ? [optionText(o)] : []; }) : []; };
 /** Ein Teil des Neubaus für den Rechenkern: seine Wege, wie sie heißen, und welche Schichten jemand anders gewählt hat. `schluessel`: woran sich das Ergebnis erkennen lässt (Merker). */
 export interface Neuelement { teil: Neuteil; schichten: Record<string, string[]>; titel: string[]; schluessel: string }
 export const wegTitel = (w: Neuweg, vorlagen: Record<string, Neuvorlage> | undefined): string => w.titel ?? vorlagen?.[w.wert]?.name ?? w.wert;
@@ -193,7 +197,7 @@ export function neuRegeln(id: string, e: Neuelement, huelle: string, k: Katalog)
   return [
     { ziel: `${id}.weg`, aus: [name], rechne: (v): Neubaustueck[] | null => {
       const w = teil.wege.find((x) => x.wert === v[name]); if (!w) return null;
-      const l = w.teile.map((t) => { const s = neuSchichten(k, t, schichten[t.v]), n = k.vorlagen.neubau?.[t.v]; return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m, schichten: s } : null; });
+      const l = w.teile.map((t) => { const s = neuSchichten(k, t, schichten[t.v]), n = k.vorlagen.bau?.[t.v]; return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m, schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; });
       return l.some((x) => !x) ? null : l as Neubaustueck[]; }, text: 'der gewählte Weg aus den Vorlagen des Bauteil-Baukastens' },
     { ziel: `${id}.teile`, aus: [`${id}.weg`], rechne: (v): Teilelement[] | null => {
       const je = (v[`${id}.weg`] as Neubaustueck[]).flatMap((x) => { const menge = x.mengen.reduce((s, m) => s + m.menge, 0); return x.schichten.flatMap((s) => s.teile).map(([code, f]) => ({ menge: menge * f, preis: k.preis(code) })); });
