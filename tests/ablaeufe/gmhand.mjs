@@ -72,5 +72,16 @@ f = await einlesen(datei('wohnflaechen-3.csv', [['Bezeichnung', 'Grundfläche [m
 ok(/1 Raum: 1 in diesem Zustand noch nicht da/.test(await f.innerText()), 'ein Raum, den es bisher nur geplant gibt');
 await f.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(1800); o = await S();
 ok(da(o.raum).find((r) => r.werte.name === 'Diele').werte.zustand === 'bestand' && da(o.raum).length === 4, 'jetzt gibt es die Diele auch im Bestand – kein zweiter Raum');
+// ein Haus mit Baujahr: Seine Geschosse führt schon der Generator (24.12.2026) – die Räume der Datei hängen sich daran, die Geschosse bleiben, wie sie sind
+{ const v2 = crypto.randomUUID(), g2 = crypto.randomUUID(), b2 = crypto.randomUUID(), z = { projekt: pid, version: v2 };
+  const r = await (await a.request.post(B + '/api/befehle', { data: { befehle: [{ objekt: 'version', objektId: v2, werte: { projekt: pid, bereich: 'gebaeudemodell', name: 'Mit Baujahr' } }, { objekt: 'gebaeude', objektId: g2, werte: { ...z, name: 'Haus 1965', nutzung: 'efh', grundflaeche: 80, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel' } },
+    { objekt: 'beleg', objektId: b2, werte: { projekt: pid, quelle: 'Bauschein', methode: 'plan', stufe: 'A' } }, { objekt: 'angabe', objektId: crypto.randomUUID(), werte: { ...z, gebaeude: g2, eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: b2 } }].map((b) => ({ id: crypto.randomUUID(), gesehen: 0, art: 'anlegen', ...b })) } })).json();
+  ok(r.ergebnis.every((x) => !x.fehler), 'Version mit einem Haus aus Grundfläche, Geschosszahl und Baujahr ' + (r.ergebnis.find((x) => x.fehler)?.fehler ?? '')); await a.waitForTimeout(1200);
+  const hier = (l) => (l ?? []).filter((x) => !x.geloescht && x.werte.version === v2), stand = (l) => l.map((x) => `${x.werte.ebene} ${x.werte.kennung} ${x.werte.zustand} ${Number(x.werte.flaeche)}`).sort().join(' · ');
+  const vorher = stand(hier((await S()).geschoss)); ok(vorher === '0 gw:geschoss:0 bestand 80 · 1 gw:geschoss:1 bestand 80', 'zwei Geschosse zu je 80 m² aus den Angaben · ' + vorher);
+  await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Mit Baujahr/ }).click(); await a.waitForTimeout(700);
+  f = await einlesen(eins); await f.getByRole('radio', { name: /^Bestand heute/ }).click(); ok(!/\(neu\)/.test(await f.innerText()), 'die Geschosse der Datei gibt es schon');
+  await f.getByRole('button', { name: 'Übernehmen' }).click(); await a.waitForTimeout(1800); o = await S(); const gs = new Set(hier(o.geschoss).map((x) => x.id));
+  ok(stand(hier(o.geschoss)) === vorher && hier(o.raum).length === 3 && hier(o.raum).every((x) => gs.has(x.werte.geschoss)), 'drei Räume hängen an den geführten Geschossen, die unverändert dastehen · ' + stand(hier(o.geschoss))); }
 ok(!fehler.length, 'keine JS-Fehler ' + fehler.join(' | '));
 await br.close();

@@ -7,12 +7,13 @@ import type { Vorlage, Zeile } from '../kern/befehl';
 import { tabelleLesen } from '../kern/tabellendatei';
 import { mengeText } from '../kern/werttext';
 import { geltung, gibtEs, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { ebeneVon, wohnflaechenLesen, wohnflaechenPlan, type RaumAngabe } from '../module/gebaeudemodell/wohnflaeche';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
 import { alleAussagen, eingabeFuerZustand } from './gebaeudeeingabe';
-import { ausfuehrenMehrere, lebendeMit, rueckgaengig } from './unterbau/abgleich';
+import { ausfuehrenMehrere, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 
@@ -63,7 +64,8 @@ function Fenster(p: { g: Gelesen }) {
       if (!geschoss) { geschoss = neueKennung(); geschosse.set(klein(name), geschoss); const ebene = ebeneVon(name, oberstes);
         befehle.push({ objekt: 'geschoss', art: 'anlegen', objektId: geschoss, werte: { ...zusammenhang, gebaeude: haus(), name, ...(ebene === null ? {} : { ebene }) } }); }
       // ein Geschoss oder Raum, den es in diesem Zustand noch nicht gibt: Die Datei sagt, dass es ihn gibt („Zustand“ leer = im gewählten Zustand)
-      else if (x.geschoss && !gesagt.has(x.geschoss) && !daIm('geschoss', lebendeMit('geschoss', 'version', g.version).find((y) => y.id === x.geschoss)!)) { gesagt.add(x.geschoss); befehle.push({ objekt: 'geschoss', art: 'aendern', objektId: x.geschoss, werte: { zustand: '' } }); }
+      // – ein Geschoss, das der Generator aus den Angaben zum Gebäude führt, steht schon da: Die Räume hängen sich daran, sein Zustand folgt den Angaben
+      else if (x.geschoss && !gesagt.has(x.geschoss) && !istGefuehrt(sicht.geschoss?.[x.geschoss]?.werte.kennung) && !daIm('geschoss', lebendeMit('geschoss', 'version', g.version).find((y) => y.id === x.geschoss)!)) { gesagt.add(x.geschoss); befehle.push({ objekt: 'geschoss', art: 'aendern', objektId: x.geschoss, werte: { zustand: '' } }); }
       if (x.tun === 'neu') befehle.push({ objekt: 'raum', art: 'anlegen', objektId: neueKennung(), werte: { ...zusammenhang, geschoss, name: x.angabe.name, flaeche: flaecheVon(x.angabe) } });
       else if (x.tun !== 'gleich') befehle.push({ objekt: 'raum', art: 'aendern', objektId: x.raum!, werte: { ...(x.tun === 'dazu' ? { zustand: '' } : {}), flaeche: flaecheVon(x.angabe) } });
     }
