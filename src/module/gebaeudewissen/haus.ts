@@ -25,7 +25,7 @@ import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, type Element, type Katalog, type Pre
 import type { PlanTeil, Planmasse } from './plan';
 import { alsNeubau, imHaus, type Anbau } from './anbau';
 import { innenElemente, type Innenstand } from './innen';
-import { NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
+import { NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, entschiedenAus, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, passende, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
 import { huelleLesen } from './planwand';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
@@ -282,7 +282,7 @@ export function annahmenAus(g: Werte, huelle: string, eigen: { id: string; werte
   if (istNeubau(g)) {
     const faelle = faelleAus(g, eigen, false, h).flatMap((f) => { const l = grundlagen(g, eigen, h, undefined, f.wahl); return l ? [l] : []; });
     // wie die Teile gebaut werden können, steht einmal da – über alle Fälle (mit und ohne Keller, geneigtes und flaches Dach)
-    const wege = new Map(faelle.flatMap((l) => neubauAnnahmen(huelle, neuteile(koerperAus(l, g, h)))).map((x) => [x.id, x]));
+    const wege = new Map(faelle.flatMap((l) => neubauAnnahmen(huelle, passende(neuteile(koerperAus(l, g, h)), entschiedenAus(eigen)))).map((x) => [x.id, x]));
     for (const x of [...faelle.flatMap((l) => gruppiert(neuFlaechen(l, huelle, h), h)), ...gruppiert([...wege.values()], h)]) je.set(x.kennung, x);
     return [...je.values()];
   }
@@ -320,7 +320,7 @@ function neuHaus(l: Grundlagen, g: Werte, huelle: string, zeilen: { id: string; 
   const k = koerperAus(l, g, h), da = gespeicherte(annahmenAus(g, huelle, eigen, null, h), zeilen, eigen, belege);
   const dort = (t: Neuteil): Neuteil => (neu.arten?.size ? { ...t, wege: t.wege.map((w) => ({ ...w, teile: w.teile.map((x) => ({ ...x, m: x.m.filter((m) => !m.koerper || !neu.arten!.has(koerperArt(m.koerper).art)) })).filter((x) => x.m.length) })) } : t);
   // was als eigenes Bauteil dasteht (aus einem Plan, von Hand), gibt es schon – das Programm stellt keins daneben
-  const alle = neuteile(k), teile = alle.map(dort).filter((t, i) => t.wege.some((w) => w.teile.length) || !alle[i]!.wege.some((w) => w.teile.length));
+  const alle = passende(neuteile(k), entschiedenAus(eigen)), teile = alle.map(dort).filter((t, i) => t.wege.some((w) => w.teile.length) || !alle[i]!.wege.some((w) => w.teile.length));
   const gesagt = aussagenAusZeilen(eigen, belege), schichten = Object.fromEntries(gesagt.flatMap((x) => { const v = schichtenVon(x.eigenschaft); return v ? [[v, String(x.wert).split('|')]] : []; }));
   // eine Entscheidung für einen Weg, den es an diesem Haus nicht (mehr) gibt, zählt nicht
   const weg = new Map(teile.map((t) => [neuEigenschaft(t.teil), t.wege.map((w) => w.wert)])), gilt = gesagt.filter((x) => !x.eigenschaft.startsWith('neu_') || weg.get(x.eigenschaft)?.includes(String(x.wert)));

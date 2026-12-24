@@ -167,6 +167,15 @@ export interface Neuvorlage { name: string; einheit: string; daten: VorlageDaten
 export const NEUBAU_VORLAGEN = ['311.02', '311.06', '392.01', '392.02', '391.07', '397.03', '322.04', '322.05', '324.01', '324.03', '331.01', '331.02', '331.03', '331.04', '331.07', '331.08', '331.09', '331.10', '334.01', '334.02', '334.03', '334.10', '341.01', '342.01', '342.09', '344.01', '344.02', '344.05', '351.02', '351.03', '351.04', '351.06', '351.07',
   '353.01', '353.02', '353.03', '353.04', '353.05', '354.01', '354.07', '354.08', '361.01', '361.02', '361.03', '361.04', '361.07', '363.01', '363.02', '363.03', '363.09', '363.10', '363.15', '363.21', '364.03', '364.04', '412.02', '412.13', '412.15', '412.20', '421.01', '421.03', '421.06', '421.07', '422.03', '423.03', '431.01', '444.01', '444.06', '446.01', '451.01', '456.01'];
 
+/** Konstruktionsregel (Konzept: „Konstruktionsregeln, Normen und Plausibilitäten“, „mehrere plausible Varianten“): Was nicht zusammenpasst, ist keine Variante. Decke und
+ *  Flachdach aus Stahlbeton liegen nicht auf einem Holzrahmenbau. Eigene Regel, ohne Quelle. */
+const PASST_NICHT: [teil: string, weg: string, teil: string, weg: string][] = [['aussenwand', '331.07', 'flachdach', '361.04'], ['aussenwand', '331.07', 'decke', '351.02'], ['aussenwand', '331.07', 'decke', '351.03']];
+/** Die Teile mit den Wegen, die zu dem passen, was schon entschieden ist (`gesagt`: der gewählte Weg eines Teils). Eine Entscheidung selbst bleibt, wie sie ist. */
+export const passende = (teile: Neuteil[], gesagt: (teil: string) => string | undefined): Neuteil[] => teile.map((t) => { if (gesagt(t.teil) != null) return t;
+  const weg = new Set(PASST_NICHT.flatMap(([a, x, b, y]) => (b === t.teil && gesagt(a) === x ? [y] : a === t.teil && gesagt(b) === y ? [x] : []))), wege = t.wege.filter((w) => !weg.has(w.wert)); return weg.size && wege.length ? { ...t, wege } : t; });
+/** Der entschiedene Weg je Teil aus den Aussagen, die jemand gemacht hat. */
+export const entschiedenAus = (eigen: { werte: Werte }[]) => (teil: string): string | undefined => { const w = eigen.find((z) => z.werte.eigenschaft === neuEigenschaft(teil))?.werte.wort; return w == null || w === '' ? undefined : String(w); };
+
 /** Wie die Aussage zu einem Teil heißt: der gewählte Weg – und die gewählten Schichten einer Vorlage (die Kürzel ihrer Optionen als Liste). */
 export const neuEigenschaft = (teil: string) => `neu_${teil}`, schichtenEigenschaft = (vorlage: string) => `neu_schichten_${vorlage}`;
 /** Zu welcher Vorlage eine Aussage über gewählte Schichten gehört – null: Es ist keine. */

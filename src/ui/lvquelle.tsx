@@ -12,6 +12,7 @@ import { oeffnungenVon, type Oeffnungen } from '../module/ava/uebermessung';
 import { postenAus } from '../module/baukosten/rechnen';
 import { modellsicht } from './gebaeudeeingabe';
 import { positionenGeholt, positionenZu } from './positionen';
+import { katalogPreis } from './umrechnung';
 import { gattungVon, insLvArt, quellenId, tuerenInsLv, type Gattung } from '../module/ava/tueren';
 import type { Gebaeudedaten } from '../module/ava/fensterzubehoer';
 import { nachherDa } from '../module/gebaeudewissen/aussagen';
@@ -62,7 +63,8 @@ export const modellQuelle = (projekt: string): LvQuelle => ({
   id: MODELL, titel: 'dem Gebäudemodell', teil: true,
   plan: (lv) => {
     const b = modellPosten(projekt), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
-    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)), undefined, gliederungLesen(lv?.werte.kosten_gliederung), modellOeffnungen(projekt, b));
+    // Schätzpreis je Position nach ihrer Nummer – derselbe wie in den Baukosten (24.12.2026: vorher nach ähnlichem Text gesucht, obwohl die Nummer feststeht)
+    return bauteileInsLv(b, a, s, sicht.kostengruppe ?? {}, positionenZu(modellCodes(b, a, s)), (w) => katalogPreis(w, 'ep_mittel', projekt), gliederungLesen(lv?.werte.kosten_gliederung), modellOeffnungen(projekt, b));
   },
   bereit: () => positionenGeholt(modellCodes(modellPosten(projekt), sicht.aufbau ?? {}, lebende('aufbau_schicht'))),
 });

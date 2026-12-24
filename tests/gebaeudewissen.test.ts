@@ -1343,6 +1343,13 @@ test('Fenster: Bestand aus Verglasung und Rahmen mit amtlichem U-Wert, Tausch un
   // mit neuer Dämmung zählt die Fensterbank einmal – beim WDVS
   const beides = rechne(fel, [...basis.filter((x) => x.id !== 'z'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel'), ziel('Kunststoff')], k, {}, 'kosten', 256);
   assert.ok(beides.wahrscheinlichste!.teile.some((x) => x.art === 'fensterbank') && !beides.wahrscheinlichste!.teile.some((x) => x.preis.code === 'FBANK'));
+  // ins LV kommt, was an der Wand neu ist – das Mauerwerk dahinter steht schon da (24.12.2026: es stand ohne Preis als Position im LV), beschrieben bleibt der ganze Aufbau
+  { const { postenAus } = await import('../src/module/baukosten/rechnen'), { bauteileInsLv } = await import('../src/module/ava/modellplan');
+    const E = (z: { kennung: string; aufbau: string | null; werte: Werte; bauteil?: string | null }): { id: string; werte: Werte } => ({ id: z.kennung, werte: { ...z.werte, kennung: z.kennung, aufbau: z.aufbau, ...('bauteil' in z ? { bauteil: z.bauteil ?? null } : {}) } });
+    const s2 = sollAus('h', beides.bauteile, stoffquelle(k), new Map(), beides.bestand), wand = s2.bauteile.filter((x) => x.werte.art === 'aussenwand'), posten = postenAus(wand.map(E), s2.leistungen.filter((l) => l.werte.art === 'herstellen' && wand.some((w) => w.kennung === l.bauteil)).map(E));
+    const lv = bauteileInsLv(posten.filter((x) => x.werte.zustand !== 'bestand'), Object.fromEntries(s2.aufbauten.map((x) => [x.kennung, { id: x.kennung, werte: x.werte }])), s2.aufbauten.flatMap((x) => x.schichten.map((y) => ({ id: y.kennung, werte: { ...y.werte, aufbau: x.kennung } }))), {});
+    const normal = lv.filter((x) => x.art === 'normal'); assert.ok(normal.length > 0 && normal.every((x) => x.katalog), normal.map((x) => x.kurztext).join(', '));
+    assert.match(lv.find((x) => x.art === 'hinweis')!.langtext, /Mauerwerk|ziegel|stein/i); }
 });
 
 test('Flächen eines Wohngebäudes nach dem Flächenschätzverfahren des IWU (24.12.2026): Stufe C mit Quelle, die Außenwand hängt an den Nachbarhäusern; andere Gebäude bleiben bei den eigenen Richtwerten, Stufe D', async () => {

@@ -117,7 +117,7 @@ await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name
   // Schätzpreise gleich beim Aufteilen (Entscheidung 20.12.2026)
   let o2; for (let i = 0; i < 40; i++) { o2 = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte; if ((o2.lv_position ?? []).some((x) => !x.geloescht && pos.some((p) => p.id === x.id) && x.werte.ep != null && x.werte.ep !== '')) break; await a.waitForTimeout(500); }
   const mitEp = (o2.lv_position ?? []).filter((x) => !x.geloescht && pos.some((p) => p.id === x.id) && x.werte.ep != null && x.werte.ep !== '');
-  ok(mitEp.length > 0, `Schätzpreise gleich mit: ${mitEp.length} von ${pos.length} Positionen haben einen EP`); }
+  ok(mitEp.length > 0 && mitEp.filter((x) => x.werte.katalog).every((x) => !x.werte.ep_herkunft), `Schätzpreise gleich mit: ${mitEp.length} von ${pos.length} Positionen haben einen EP – mit Nummer der Baudaten den Preis dieser Position, nicht den einer ähnlichen`); }
 // ↩ ins Gebäudemodell (Wunsch 05.12.2026): im LV eine andere Katalog-Position eingesetzt – der Pfeil gibt sie an die Schicht zurück
 { let o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte;
   const offen = await a.locator('.lvt-zeile[data-id]:not(.titel)').first().getAttribute('data-id');

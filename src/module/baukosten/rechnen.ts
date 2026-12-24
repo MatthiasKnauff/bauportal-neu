@@ -69,7 +69,9 @@ export function postenAus<Z extends { id: string; werte: Werte }>(bauteile: Z[],
   const artVon = new Map(bauteile.filter((b) => hergestellt.has(b.id)).map((b) => [b.id, b.werte.art]));
   const zurueckgebaut = new Set(leistungen.filter((l) => l.werte.art === 'rueckbau' && l.werte.bauteil).map((l) => String(l.werte.bauteil)));
   const entfaellt = (b: Z) => b.werte.zustand === 'abbruch' && (zurueckgebaut.has(b.id) || String(b.werte.kennung ?? '').startsWith(RAUMBUCH));
-  return [...bauteile.filter((b) => !hergestellt.has(b.id) && !entfaellt(b)), ...leistungen.filter((l) => l.werte.menge !== 0).map((l) => ({ ...l, werte: { ...l.werte, art: (l.werte.art === 'herstellen' && artVon.get(String(l.werte.bauteil))) || 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '' } }))];
+  return [...bauteile.filter((b) => !hergestellt.has(b.id) && !entfaellt(b)), ...leistungen.filter((l) => l.werte.menge !== 0).map((l) => ({ ...l, werte: { ...l.werte, art: (l.werte.art === 'herstellen' && artVon.get(String(l.werte.bauteil))) || 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '',
+    // der Generator nennt die Arbeit an einem Bauteil mit dessen ganzem Aufbau: Positionen stehen nur an dem, was neu dazukommt – der Rest steht schon da
+    ...(l.werte.art === 'herstellen' && String(l.werte.kennung ?? '').startsWith(GW) ? { nur_positionen: true } : {}) } }))];
 }
 /** Kostenzeilen: Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
 export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {

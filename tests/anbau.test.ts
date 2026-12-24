@@ -53,3 +53,12 @@ test('Anbau: Entscheidungen hängen am Gebäudeteil; Bauteile und Leistungen tra
   assert.ok(r.soll.leistungen.every((l) => l.kennung.includes('@T'))); assert.equal(r.soll.leistungen.filter((l) => !l.bauteil).length, 6, 'Baugrube, Gerüst, Einrichtung, Reinigung, Öffnung, Dachanschluss hängen an keinem Bauteil');
   assert.equal(new Set(rechne(teil, [], 'T2').soll.bauteile.map((b) => b.kennung)).has('gw:neu.wand.0@T:ziel'), false);
 });
+
+test('Anbau: Was nicht zusammenpasst, ist keine Variante – auf Holzwänden liegt kein Dach aus Stahlbeton, und unter einem solchen Dach steht kein Holzrahmenbau', () => {
+  const wege = (gesagt: [string, string][], t: string) => rechne(teil, gesagt).x.aussagen.filter((x) => x.eigenschaft === `neu_${t}@T`).map((x) => [x.wert, x.gewicht ?? 1]);
+  assert.deepEqual(wege([], 'flachdach').map(([w]) => w), ['361.04', '361.07', '361.03']);
+  const holz = wege([['neu_aussenwand', '331.07']], 'flachdach'); assert.deepEqual(holz, [['361.07', 0.5], ['361.03', 0.5]]); assert.equal(menge(rechne(teil, [['neu_aussenwand', '331.07']]), 'flachdach')[0]![0], '361.07');
+  assert.ok(!wege([['neu_flachdach', '361.04']], 'aussenwand').some(([w]) => w === '331.07'));
+  // wer beides so entschieden hat, bekommt es so
+  assert.equal(menge(rechne(teil, [['neu_aussenwand', '331.07'], ['neu_flachdach', '361.04']]), 'flachdach')[0]![0], '361.04');
+});

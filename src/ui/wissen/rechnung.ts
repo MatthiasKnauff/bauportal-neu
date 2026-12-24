@@ -1,7 +1,7 @@
 // Gebäudewissen – was die Schritte des Assistenten gemeinsam haben: die Aussagen am Gebäude, Kataloge und Preise, die Rechnung über alle plausiblen Häuser
 // und das Setzen einer Antwort (Aussage mit Beleg). Rechnung: module/gebaeudewissen (ohne KI); Größe aus Plan, Landesmodell oder Schätzung, Preise und
 // Zeitansätze aus der Positionsdatenbank, der Bestand aus dem Katalog „Bestandsaufbauten nach Baualter“. Bauteile legt nur der Generator am Server an.
-import { createMemo, createSignal } from 'solid-js';
+import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 import { aussagenAusZeilen, belegeAusZeilen, type Stufe } from '../../module/gebaeudewissen/aussagen';
@@ -15,7 +15,7 @@ import { bauzeit, haeufigkeitenAus, type Haeufigkeiten, type Region } from '../.
 import { preisstreuungAus } from '../../module/gebaeudewissen/preisstreuung';
 import { BANK_SCHMAL, GERUEST, HAUSMASS, LANDESMODELL, VARIANTEN, bestandFuer, bestandsaufbautenAus, angenommenFuer, baustoffeVeraltet, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Haus, type Neubaustand, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
 import { prueffaelle, type Prueffall } from '../../module/gebaeudewissen/pruefung';
-import { BRUTTO, FLAECHE, durchstich, merker, type Katalog } from '../../module/gebaeudewissen/wand';
+import { BRUTTO, FLAECHE, durchstich, merker, type Durchstich, type Katalog } from '../../module/gebaeudewissen/wand';
 import { stoffAus } from '../../module/waermeschutz/regeln';
 import type { Mitte } from '../baukasten/anpassung';
 
@@ -29,7 +29,7 @@ import { NEUBAU_VORLAGEN, istNeubau } from '../../module/gebaeudewissen/neubau';
 import { ANBAU_VORLAGEN, istAnbau, type Anbau } from '../../module/gebaeudewissen/anbau';
 import { INNEN_VORLAGEN, innenAus, type Innenstand } from '../../module/gebaeudewissen/innen';
 import { PLANARTEN, eigeneArten, istPlanteil, planSchichten, planVon, planmasse, zeigtGanzes } from '../../module/gebaeudewissen/plan';
-import { rufOhneUhr } from '../unterbau/api';
+import { mitWarteHinweis, rufOhneUhr } from '../unterbau/api';
 import { vomServer } from '../unterbau/vomserver';
 import type { LandesHaus } from '../../kern/landeshaus';
 
@@ -201,8 +201,14 @@ export function wissenRechnung(p: Mitte) {
   const ungenutzt = createMemo(() => planZeilen().bauteile.filter((b) => b.werte.art === 'aussenwand' && istPlanteil(b.werte)).length - ausPlan());
   // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
   const merker_ = new Map<string, ReturnType<typeof merker>>(), merkJe = (fall: string) => { let m = merker_.get(fall); if (!m) merker_.set(fall, m = merker()); return m; };
-  const rechnungen = createMemo(() => { const l = haeuser(), k = katalog(); if (!l.length || !k || l.some((x) => x.haus.fehlend.length)) return null;
-    return l.map(({ fall, haus }) => ({ ...fall, d: durchstich(haus.elemente, haus.aussagen, k, {}, 'kosten', VARIANTEN, merkJe(JSON.stringify(fall.wahl))) })); });
+  // Nach einer Antwort schreibt der Server erst die neuen Annahmen, dann ist das neue Ergebnis da. So lange steht das bisherige desselben Gebäudes – ohne es
+  // verschwände die Seite für einen Augenblick und stünde danach wieder oben (24.12.2026)
+  const annahmenKommen = () => haeuser().some((x) => x.haus.fehlend.length > 0);
+  const gerechnet = createMemo<{ gebaeude: string | undefined; l: (ReturnType<typeof haeuser>[number]['fall'] & { d: Durchstich })[] } | null>((bisher) => { const l = haeuser(), k = katalog(), id = gebaeude()?.id; if (!l.length || !k) return null;
+    if (annahmenKommen()) return bisher && bisher.gebaeude === id ? bisher : null;
+    return { gebaeude: id, l: l.map(({ fall, haus }) => ({ ...fall, d: durchstich(haus.elemente, haus.aussagen, k, {}, 'kosten', VARIANTEN, merkJe(JSON.stringify(fall.wahl))) })) }; }, null);
+  const rechnungen = () => gerechnet()?.l ?? null;
+  createEffect(() => { if (gerechnet() && annahmenKommen()) { let fertig = () => {}; void mitWarteHinweis(() => new Promise<void>((r) => { fertig = r; })); onCleanup(() => fertig()); } });
   const d = createMemo(() => { const l = rechnungen(); return l ? zusammenlegen(l, hid(), 'kosten') : null; });
   /** Dachausbau: Reicht die Höhe für Aufenthaltsräume? Ein Hinweis – die Rechnung läuft weiter. */
   const raumhoehe = () => {

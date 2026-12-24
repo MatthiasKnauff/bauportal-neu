@@ -90,8 +90,9 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
       S.forEach((s, i) => {
         const teile = teileLesen(s.werte.teile);
         if (teile.length) { ausTeilen(`${k0}|${aid}|${s.id}`, teile, `Gemäß vorangegangenem Aufbau „${an}“, ${schichtText(s)}.`); return; }
-        for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|${s.id}|${e}`, art: 'normal', kurztext: schichtText(s), einheit: EINHEIT[e] ?? e,
-          menge: menge(be), langtext: `Gemäß vorangegangenem Aufbau „${an}“, Schicht ${i + 1} von ${S.length}.`, herkunft: be.map((b) => b.id) });
+        // eine Schicht ohne Position: offen, also auszuschreiben – außer an einer Leistung, die ihre Positionen selbst nennt (die alte Wand hinter der neuen Dämmung bleibt)
+        for (const [e, alle] of jeEinheit) { const be = alle.filter((b) => !b.werte.nur_positionen); if (be.length) dazu({ schluessel: `${k0}|${aid}|${s.id}|${e}`, art: 'normal', kurztext: schichtText(s), einheit: EINHEIT[e] ?? e,
+          menge: menge(be), langtext: `Gemäß vorangegangenem Aufbau „${an}“, Schicht ${i + 1} von ${S.length}.`, herkunft: be.map((b) => b.id) }); }
       });
       ausTeilen(`${k0}|${aid}|fest`, teileLesen(a.werte.teile), `Gehört zum Aufbau „${an}“.`);
     }
