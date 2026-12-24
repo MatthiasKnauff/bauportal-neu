@@ -5,16 +5,17 @@ import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Vorlage } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { euro0 } from '../kern/werttext';
-import { alleCodes, teileLesen, vorlageLesen, type VorlageDaten } from '../module/gebaeudemodell/baukasten';
+import { alleCodes, vorlageLesen, type VorlageDaten } from '../module/gebaeudemodell/baukasten';
 import { VORLAGEN_ABBRUCH, abbruchlagen } from '../module/gebaeudewissen/abbruch';
 import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { ABBRUCH } from '../module/gebaeudewissen/gefuehrt';
 import { eigeneZeilen, gespeichertes, positionenAus } from '../module/gebaeudewissen/haus';
 import { WERT } from '../module/gebaeudewissen/namen';
-import { VORLAGEN_RUECKBAU_RAUM, raumlagen, raumleistungLesen, type Vergleichsaufbau } from '../module/gebaeudewissen/raumvergleich';
+import { VORLAGEN_RUECKBAU_RAUM, raumlagen, raumleistungLesen } from '../module/gebaeudewissen/raumvergleich';
 import { befundAmAufbau, befundeJeTraeger, schadstoffregelnAus, verdachtAnFlaechen, type Flaechenverdacht, type Hausverdacht, type Rueckbauflaeche } from '../module/gebaeudewissen/schadstoffe';
 import { SCHADSTOFFE } from '../module/gebaeudewissen/schichtarten';
 import { Wahl } from './fensterbau';
+import { vergleichsaufbau } from './gebaeudeeingabe';
 import { positionenZu } from './positionen';
 import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebendeMit, sicht } from './unterbau/abgleich';
@@ -35,6 +36,9 @@ export const BEFUND_BELEG = { stufe: 'A', methode: 'gemessen', quelle: 'Probe mi
 export const SchadstoffKasten = (p: { zeilen: JSX.Element; geprueft: string }) => <section class="gw-kasten" aria-label="Schadstoffe beim Rückbau"><h4>Schadstoffe beim Rückbau <span class="still-text klein-text">steht neben den Kosten, nicht darin – bis ein Befund da ist</span></h4>{p.zeilen}
   <p class="still-text klein-text">Aus dem Baujahr folgt nur der Verdacht; ob der Schadstoff da ist, sagt die Probe. Eine Häufigkeit dafür nennt keine der gelesenen Quellen, deshalb steht er nicht in der Spanne der Kosten. {p.geprueft}</p></section>;
 
+/** Was zu Schadstoffen an diesen Aufbauten (oder Bauteilen) festgestellt ist – die stärkere Aussage zuerst. */
+export const befundeAn = (traeger: string[]) => { const stufe = (z: { werte: Werte }) => String(sicht.beleg?.[String(z.werte.beleg ?? '')]?.werte.stufe ?? 'D');
+  return [...new Set(traeger)].flatMap((t) => lebendeMit('angabe', 'traeger', t)).filter((z) => String(z.werte.eigenschaft).startsWith('schadstoff_')).sort((a, b) => stufe(a).localeCompare(stufe(b)) || a.id.localeCompare(b.id)); };
 /** „Maßnahmen“: Schadstoffe in dem, was an Boden, Wand und Decke der Räume zurückgebaut und an Bauteilen abgebrochen wird. */
 export function RaumSchadstoffe(p: { version: string }) {
   const rueckbau = createMemo(() => lebendeMit('leistung', 'version', p.version).filter((l) => l.werte.art === 'rueckbau' && !l.werte.massnahme && (String(l.werte.kennung ?? '').startsWith(ABBRUCH) || raumleistungLesen(l.werte.kennung))));
@@ -44,7 +48,6 @@ export function RaumSchadstoffe(p: { version: string }) {
     const [vorlagen, bestand] = await Promise.all([lies(`bauteilvorlage?anzahl=${codes.length}&codes=${encodeURIComponent(JSON.stringify(codes))}`), lies('bestandsaufbau?anzahl=200')]);
     return { vorlagen: vorlagen.map((w) => vorlageLesen(w.aufbau)), regeln: schadstoffregelnAus(bestand) };
   }, { vorlagen: [] as VorlageDaten[], regeln: [] as ReturnType<typeof schadstoffregelnAus> });
-  const aufbau = (id: string): Vergleichsaufbau => ({ name: String(sicht.aufbau?.[id]?.werte.name ?? ''), fest: teileLesen(sicht.aufbau?.[id]?.werte.teile), schichten: lebendeMit('aufbau_schicht', 'aufbau', id) });
   // die Bauzeit des Gebäudes, zu dem ein Raum oder Bauteil gehört – über sein Geschoss, sonst das einzige der Version
   const haeuser = createMemo(() => { const l = lebendeMit('gebaeude', 'version', p.version); return new Map(l.map((g) => [g.id, gespeichertes(eigeneZeilen(lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !z.werte.traeger), belegeAusZeilen(lebendeMit('beleg', 'projekt', String(g.werte.projekt ?? ''))))).zeit ?? null])); });
   const zeitVon = (geschoss: unknown) => { const g = String(sicht.geschoss?.[String(geschoss ?? '')]?.werte.gebaeude ?? ''); return haeuser().get(g) ?? (haeuser().size === 1 ? [...haeuser().values()][0]! : null); };
@@ -52,12 +55,12 @@ export function RaumSchadstoffe(p: { version: string }) {
     // was geht, steht an der Leistung: die Stellen der Schichten, die sie zurückbaut
     const geht = new Set(lebendeMit('aufbau_schicht', 'aufbau', String(l.werte.aufbau ?? '')).map((s) => String(s.werte.kennung ?? ''))), menge = Number(l.werte.menge) || 0, kopf = { menge, einheit: String(l.werte.einheit ?? 'm2') };
     const r = raumleistungLesen(l.werte.kennung); if (!menge) return [];
-    if (r?.von) { const a = aufbau(r.von), raum = String(l.werte.raeume ?? '').split(',')[0]!; return [{ ...kopf, traeger: r.von, art: 'aufbau', titel: a.name, lagen: raumlagen(r.teil, a).filter((x) => geht.has(x.id)), zeit: zeitVon(sicht.raum?.[raum]?.werte.geschoss) }]; }
+    if (r?.von) { const a = vergleichsaufbau(r.von), raum = String(l.werte.raeume ?? '').split(',')[0]!; return [{ ...kopf, traeger: r.von, art: 'aufbau', titel: a.name, lagen: raumlagen(r.teil, a).filter((x) => geht.has(x.id)), zeit: zeitVon(sicht.raum?.[raum]?.werte.geschoss) }]; }
     const b = sicht.bauteil?.[String(l.werte.bauteil ?? '')]; if (!b) return [];
     const id = String(b.werte.aufbau ?? ''), lagen = abbruchlagen(b.werte, id ? lebendeMit('aufbau_schicht', 'aufbau', id) : []);
-    return typeof lagen === 'string' ? [] : [{ ...kopf, traeger: id || b.id, art: id ? 'aufbau' : 'bauteil', titel: (id && aufbau(id).name) || String(b.werte.name ?? 'Bauteil'), lagen: lagen.filter((x) => geht.has(x.id)), zeit: zeitVon(b.werte.geschoss) }];
+    return typeof lagen === 'string' ? [] : [{ ...kopf, traeger: id || b.id, art: id ? 'aufbau' : 'bauteil', titel: (id && vergleichsaufbau(id).name) || String(b.werte.name ?? 'Bauteil'), lagen: lagen.filter((x) => geht.has(x.id)), zeit: zeitVon(b.werte.geschoss) }];
   }));
-  const befundZeilen = createMemo(() => { const stufe = (z: { werte: Werte }) => String(sicht.beleg?.[String(z.werte.beleg ?? '')]?.werte.stufe ?? 'D'); return [...new Set(flaechen().map((f) => f.traeger))].flatMap((t) => lebendeMit('angabe', 'traeger', t)).filter((z) => String(z.werte.eigenschaft).startsWith('schadstoff_')).sort((a, b) => stufe(a).localeCompare(stufe(b)) || a.id.localeCompare(b.id)); });
+  const befundZeilen = createMemo(() => befundeAn(flaechen().map((f) => f.traeger)));
   const projekt = () => String(sicht.version?.[p.version]?.werte.projekt ?? '');
   const preise = createMemo(() => { const je = positionenAus(Object.values(positionenZu([...new Set((katalog()?.vorlagen ?? []).flatMap((v) => alleCodes(v)))])), (w) => faktorVon(w, projekt() || undefined)); return (code: string) => je.get(code) ?? null; });
   const verdacht = createMemo(() => verdachtAnFlaechen(katalog()?.regeln ?? [], katalog()?.vorlagen ?? [], flaechen().filter((f): f is Rueckbauflaeche => !!f.zeit), befundeJeTraeger(befundZeilen()), preise()));

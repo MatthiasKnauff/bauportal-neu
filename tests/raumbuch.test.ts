@@ -122,6 +122,18 @@ test('Bodenaufbau: Rückbau und Herstellen je Schicht (24.12.2026) – was gleic
   assert.deepEqual(je(wechsel('wand', wand('Gipsputz', 'Raufaser, Anstrich'), wand('Gipsputz', 'Anstrich'), V).rueckbau), ['RTAPETE×1']);
 });
 
+test('Arbeit am Bestand (24.12.2026): Wer nur streicht oder den alten Putz ausbessert, schlägt ihn nicht ab – was der geplante Aufbau nicht nennt, bleibt; eine Schicht ohne Positionen ist an ihrem Wortlaut zu erkennen', () => {
+  const V = Object.values(rueckbauRaum), putz = alsAufbau('Innenputz', [{ material: 'Untergrund: Grundierung' }, { material: 'Putz: Gipsputz 10 mm' }, { material: 'Oberfläche: Raufaser, Anstrich' }]), kurz = (x: ReturnType<typeof wechsel>) => [x.herstellen, x.rueckbau, x.schichten.filter((s) => s.was === 'bleibt').map((s) => s.stelle)];
+  for (const nach of [alsAufbau('Wandanstrich erneuern', [{ material: 'Untergrund: Tiefgrund, lösemittelfreie Grundierung', teile: '[["T",1]]' }, { material: 'Anstrich: Dispersionsanstrich', teile: '[["A",1]]' }]), { name: 'Dispersionsanstrich zweimal', fest: [['A', 1]] as [string, number][], schichten: [] }])
+    assert.deepEqual(kurz(wechsel('wand', putz, nach, V)), [null, [], ['untergrund', 'innenputz', 'tapete']].map((x, i) => (i === 2 && nach.schichten.length ? ['innenputz', 'tapete'] : x)), nach.name);
+  assert.deepEqual(kurz(wechsel('wand', putz, alsAufbau('Putz instandsetzen', [{ material: 'Putz: Altputz in Teilflächen ausbessern', teile: '[["P",1]]' }, { material: 'Anstrich: Dispersionsanstrich', teile: '[["A",1]]' }]), V)).slice(0, 2), [null, []]);
+  // ein neuer Putz ist keine Arbeit am alten: Der geht
+  assert.equal(wechsel('wand', putz, alsAufbau('neu', [{ material: 'Putz: Kalkputz 15 mm', teile: '[["K",1]]' }, { material: 'Oberfläche: Anstrich', teile: '[["A",1]]' }]), V).rueckbau.length, 2);
+  // heute von Hand eingetragen, ohne Positionen: gleicher Wortlaut, dieselbe Schicht
+  const w = wechsel('boden', alsAufbau('von Hand', [{ material: 'Zementestrich 50 mm' }, { material: 'Teppichfliesen' }]), alsAufbau('Parkett', bodenParkett.slice(1, 3)), V);
+  assert.deepEqual([w.schichten.map((s) => s.was), w.herstellen?.map((x) => x.stelle), w.rueckbau.map((x) => x.stelle)], [['bleibt', 'ersetzt'], ['bodenbelag'], ['bodenbelag']]);
+});
+
 test('Schichten einzeln gewählt (Entscheidung 24.12.2026): eine gleiche Schicht erneuern nimmt mit, was davor liegt; eine mitgenommene stehen lassen; Räume mit anderer Wahl sind eine eigene Leistung', () => {
   const V = Object.values(rueckbauRaum), je = (x: { teile: [string, number][] }[] | null) => x?.flatMap((y) => y.teile.map(([c]) => c)) ?? null, stand = (x: ReturnType<typeof wechsel>) => x.schichten.map((s) => `${s.stelle} ${s.was}${s.wegen ? ` (${s.wegen})` : ''}${s.waehlbar ? '' : ' !'}`);
   const teppich = alsAufbau('Teppich', bodenTeppich), parkett = alsAufbau('Parkett', bodenParkett), fliese = alsAufbau('Fliese', bodenFliese);

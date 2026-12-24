@@ -8,11 +8,12 @@ import { raumFlaeche, raumart } from '../gebaeudemodell/raumbuch';
 import { geschossEbene } from '../gebaeudemodell/wohnflaeche';
 import { geltung, type Aussage, type Stufe } from './aussagen';
 import { ab, eins, mit, neuEigenschaft, neuelement, type Menge, type Neuteil, type Neuvorlage, type Neuweg, type Vorlagenteil } from './neubau';
+import type { Raumstand } from './raumvergleich';
 import type { Element } from './wand';
 
 /** Ein Raum, an dem gearbeitet wird. `bekannt`: die Flächen (boden, wand, decke), deren heutiger Aufbau gesagt ist – ihr Rückbau folgt aus dem Vergleich.
  *  `gesagt`: die Flächen, deren geplanten Aufbau jemand selbst am Raum gewählt hat – dort gilt das, nicht das Ziel des Bereichs. */
-export interface Innenraum { id: string; name: string; flaeche: number; /** woher seine Fläche kommt */ beleg?: string; umfang: number; hoehe: number; zone: string | null; geschoss: string | null; bekannt?: ReadonlySet<string>; gesagt?: ReadonlySet<string> }
+export interface Innenraum { id: string; name: string; flaeche: number; /** woher seine Fläche kommt */ beleg?: string; umfang: number; hoehe: number; zone: string | null; geschoss: string | null; bekannt?: ReadonlySet<string>; gesagt?: ReadonlySet<string>; /** … was heute daliegt, Schicht für Schicht */ heute?: Partial<Record<string, Raumstand>> }
 /** Alle Teile, zu denen es innen ein Ziel gibt – in der Reihenfolge, in der sie zur Wahl stehen. */
 export const INNENTEILE = { boden: 'Böden', wand: 'Wände', decke: 'Decken', bad: 'Bad und WC', elektro: 'Elektro', tuer: 'Innentüren', heizkoerper: 'Heizkörper', eingang: 'Wohnungseingangstür' } as const;
 export type Innenteil = keyof typeof INNENTEILE;
@@ -22,7 +23,7 @@ export const innenLesen = (eigenschaft: string): { teil?: Innenteil; vorlage?: s
 /** „In diesem Bereich bleibt es, wie es ist“ – auch wenn für das ganze Haus etwas anderes gesagt ist. */
 export const BLEIBT = 'bleibt';
 /** Alle Vorlagen, die hier gebraucht werden können. */
-export const INNEN_VORLAGEN = ['336.07', '344.05', '344.13', '345.01', '345.02', '345.09', '353.01', '353.02', '353.03', '353.09', '353.10', '353.11', '354.02', '354.09', '394.03', '394.08', '394.10', '394.11', '394.15', '412.15', '412.17', '412.21', '423.09', '444.03'];
+export const INNEN_VORLAGEN = ['336.07', '344.05', '344.13', '345.01', '345.02', '345.09', '353.01', '353.02', '353.03', '353.09', '353.10', '353.11', '354.02', '354.09', '394.03', '394.08', '394.10', '394.11', '394.13', '394.15', '394.16', '412.15', '412.17', '412.21', '423.09', '444.03'];
 /** Zwei übliche Vorhaben auf einen Klick: was dabei je Teil gewählt wird. */
 export const VORHABEN: { wert: string; titel: string; teile: Partial<Record<Innenteil, string>> }[] = [
   { wert: 'kern', titel: 'Kernsanierung', teile: { boden: '353.02', wand: '345.01', decke: '354.09', bad: 'neu', elektro: 'neu', tuer: 'element', heizkoerper: 'neu' } },
@@ -42,7 +43,7 @@ export function innenteile({ id: bereich, name: ort, wohnung = false }: { id: st
   // eine Menge nennt die Räume, in denen gearbeitet wird – und ihr Geschoss, wenn es eines ist
   const in_ = (l: Innenraum[], m: Menge[]): Menge[] => { const orte = [...new Set(l.map((r) => r.geschoss))]; return m.map((x) => ({ ...x, raeume: l.map((r) => r.id), ...(orte.length === 1 && orte[0] ? { geschoss: orte[0] } : {}) })); };
   const v = (code: string, m: Menge[], waehle?: Vorlagenteil['waehle']): Vorlagenteil => ({ v: code, m, ...(waehle ? { waehle } : {}) }), je = (koerper: string, name: string, l: Innenraum[], menge: number, text: string): Menge[] => in_(l,  eins(`${koerper}.${bereich || 'haus'}`, `${name}${ort ? ` · ${ort}` : ''}`, menge, text));
-  const F = (rolle: 'boden' | 'wand' | 'decke', l: Innenraum[]): Menge[] => l.flatMap((r) => (r.gesagt?.has(rolle) ? [] : eins(raumKoerper(rolle, r.id), r.name, raumFlaeche({ flaeche: r.flaeche, umfang: r.umfang, hoehe: r.hoehe }, rolle) ?? 0, `${r.name}: ${rolle === 'wand' ? 'Umfang × Höhe' : 'Grundfläche'}`)));
+  const F = (rolle: 'boden' | 'wand' | 'decke', l: Innenraum[]): Menge[] => l.flatMap((r) => (r.gesagt?.has(rolle) ? [] : eins(raumKoerper(rolle, r.id), r.name, raumFlaeche({ flaeche: r.flaeche, umfang: r.umfang, hoehe: r.hoehe }, rolle) ?? 0, `${r.name}: ${rolle === 'wand' ? 'Umfang × Höhe' : 'Grundfläche'}`).map((m) => (r.heute?.[rolle] ? { ...m, heute: r.heute[rolle]! } : m))));
   // Rückbau nur dort, wo niemand gesagt hat, was heute daliegt – sonst rechnet ihn der Vergleich
   const R = (code: string, rolle: 'boden' | 'wand' | 'decke', name: string, l: Innenraum[], waehle?: Vorlagenteil['waehle']): Vorlagenteil[] => { const offen = l.filter((r) => !r.bekannt?.has(rolle)), unbekannt = F(rolle, offen), menge = unbekannt.reduce((s, x) => s + x.menge, 0); return menge > 0 ? [v(code, in_(offen, eins(null, `${name}${ort ? ` · ${ort}` : ''}`, menge, `${unbekannt.map((x) => x.name).join(', ')} – der heutige Aufbau ist angenommen`)), waehle)] : []; };
   const estrich: Vorlagenteil['waehle'] = [[/^estrich/i, mit(/^Estrich bis 6 cm/)]], raus = (l: Innenraum[], fliesen = false) => R('394.03', 'boden', 'Böden zurückbauen', l, [...estrich, ...(fliesen ? [] : [[/^belag/i, mit(/^Teppich|^Parkett/)] as [RegExp, ReturnType<typeof mit>]])]);
@@ -113,13 +114,13 @@ export const umfangAus = (flaeche: number): number => Math.round(4.5 * Math.sqrt
 /** Das Innere eines Gebäudes aus den Zeilen des Gebäudemodells – dieselbe Lesart auf dem Gerät und am Server. `aussagen`: alles, was mit „innen_…“ für den
  *  geplanten Zustand gesagt ist, am Gebäude (Element = `gebaeude`), an Wohnungen und Geschossen. `flaechen`: die Beziehungen „hat den Aufbau“ der Räume;
  *  `gefuehrt`: Das Programm hat sie geschrieben (sie folgen selbst aus den Zielen). */
-export function innenAus(gebaeude: string, q: { /** das Gebäude ist eine einzelne Wohnung */ wohnung?: boolean; raeume: { id: string; werte: Werte; /** Beleg je Feld */ beleg?: Record<string, string> }[]; zonen: { id: string; werte: Werte }[]; geschosse: { id: string; werte: Werte }[]; aussagen: Aussage[]; flaechen: { raum: string; rolle: string; zustand: string; gefuehrt: boolean }[] }): Innenstand {
+export function innenAus(gebaeude: string, q: { /** das Gebäude ist eine einzelne Wohnung */ wohnung?: boolean; raeume: { id: string; werte: Werte; /** Beleg je Feld */ beleg?: Record<string, string> }[]; zonen: { id: string; werte: Werte }[]; geschosse: { id: string; werte: Werte }[]; aussagen: Aussage[]; flaechen: { raum: string; rolle: string; zustand: string; gefuehrt: boolean }[]; /** was an den Flächen eines Raums heute ist – nur für die Anzeige der Kosten: Was im Gebäudemodell steht, führt das Raumbuch */ heute?: (raum: string) => Partial<Record<string, Raumstand>> }): Innenstand {
   const je = new Map<string, typeof q.flaechen>(); for (const f of q.flaechen) { const l = je.get(f.raum); if (l) l.push(f); else je.set(f.raum, [f]); }
   const text = (w: unknown) => String(w ?? ''), menge = (l: string[]) => (l.length ? new Set(l) : undefined);
   const raeume = q.raeume.filter((r) => r.werte.zustand !== 'abbruch' && Number(r.werte.flaeche) > 0).map((r): Innenraum => { const f = je.get(r.id) ?? [], w = r.werte;
     // ein Aufbau von früher steht nur im Feld: Er zählt als geplant (raumbuch.ts)
     const gesagt = menge([...f.filter((x) => !x.gefuehrt && !['bestand', 'ursprung'].includes(x.zustand)).map((x) => x.rolle), ...['boden', 'wand', 'decke'].filter((t) => w[t] && !f.some((x) => x.rolle === t))]), bekannt = menge(f.filter((x) => ['bestand', 'ursprung'].includes(x.zustand)).map((x) => x.rolle));
-    return { id: r.id, name: [w.nummer, w.name].map(text).filter(Boolean).join(' ') || 'Raum', flaeche: Number(w.flaeche), ...(r.beleg?.flaeche ? { beleg: r.beleg.flaeche } : {}), umfang: Number(w.umfang) || 0, hoehe: Number(w.hoehe) || 0, zone: text(w.zone) || null, geschoss: text(w.geschoss) || null, ...(bekannt ? { bekannt } : {}), ...(gesagt ? { gesagt } : {}) }; });
+    return { id: r.id, name: [w.nummer, w.name].map(text).filter(Boolean).join(' ') || 'Raum', flaeche: Number(w.flaeche), ...(r.beleg?.flaeche ? { beleg: r.beleg.flaeche } : {}), umfang: Number(w.umfang) || 0, hoehe: Number(w.hoehe) || 0, zone: text(w.zone) || null, geschoss: text(w.geschoss) || null, ...(bekannt ? { bekannt, ...(q.heute ? { heute: q.heute(r.id) } : {}) } : {}), ...(gesagt ? { gesagt } : {}) }; });
   const bereich = (id: string, element: string, name: string, wohnung = false, ebene?: number | null): Innenbereich => {
     const ziele: Innenbereich['ziele'] = {}, schichten: Innenbereich['schichten'] = {}, huelle: NonNullable<Innenbereich['huelle']> = {};
     for (const e of new Set(q.aussagen.filter((a) => a.element === element).map((a) => a.eigenschaft))) { const was = innenLesen(e), teil = id && e in HUELLTEILE ? (e as Huellteil) : null, a = (was || teil) && geltung(q.aussagen, element, e, 'ziel').gilt; if (!a) continue;

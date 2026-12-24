@@ -4,11 +4,13 @@
 // WDVS, monolithisch, zweischalig, Holzrahmen …), ist der Weg nicht unbekannt, sondern noch nicht entschieden: Gerechnet wird mit allen, gezeigt wird der
 // erste – sichtbar als „noch nicht entschieden“ (Stufe D, N6). Hier steht, welche Teile es gibt, welche Vorlagen sie bauen und woher ihre Menge
 // kommt. Reine Rechnung ohne Datenbank und ohne KI.
-import { optionText, standardWahl, type Option, type VorlageDaten, type VorlageSchicht } from '../gebaeudemodell/baukasten';
+import { optionText, standardWahl, type Option, type Teil, type VorlageDaten, type VorlageSchicht } from '../gebaeudemodell/baukasten';
 import type { Werte } from '../../kern/modell';
 import type { Aussage } from './aussagen';
 import type { Wandlage } from './bestand';
 import type { Regel } from './netz';
+import { VORLAGEN_RUECKBAU_RAUM, wechsel, type Raumstand } from './raumvergleich';
+import { befundAn } from './schadstoffe';
 import type { Katalog, Teilelement } from './wand';
 
 /** Eine Zeile des Flächenprogramms: was gebraucht wird, nicht wie es geschnitten ist. `zimmer`: bei Wohnungen, sonst 0. */
@@ -28,7 +30,8 @@ export interface Baukoerper {
 
 export type Bereich = 'Baustelle' | 'Rohbau' | 'Hülle' | 'Ausbau' | 'Technik';
 /** Eine Menge an einem Körper des Hauses (`koerper`: seine Kennung; null: eine Leistung, die an keinem Bauteil hängt – Baugrube, Gerüst, Reinigung). */
-export interface Menge { koerper: string | null; name: string; ebene: number | null; menge: number; text: string; /** folgt allein aus dem Flächenschätzverfahren, bei Innenwänden dazu aus ihrem Kennwert – hat dessen Beleg */ aus?: 'flaechen' | 'innenwand'; /** im Bestand: die Räume, in denen gearbeitet wird, und ihr Geschoss, wenn es eines ist */ raeume?: string[]; geschoss?: string }
+export interface Menge { koerper: string | null; name: string; ebene: number | null; menge: number; text: string; /** folgt allein aus dem Flächenschätzverfahren, bei Innenwänden dazu aus ihrem Kennwert – hat dessen Beleg */ aus?: 'flaechen' | 'innenwand'; /** im Bestand: die Räume, in denen gearbeitet wird, und ihr Geschoss, wenn es eines ist */ raeume?: string[]; geschoss?: string;
+  /** … was an dieser Raumfläche heute ist, wenn es jemand gesagt hat: Dann zählt nur, was sich ändert – und der Rückbau dazu */ heute?: Raumstand; /** … was daraus je m² zu leisten ist: was geht, was liegen bleibt; `ohne`: Rückbau, für den der Baukasten keine Position hat */ leisten?: { teile: Teil[]; geht: string[]; ohne: string[]; bleibt: string[] } }
 /** Eine Vorlage des Baukastens über Mengen. `waehle`: je Schicht (Muster im Namen) die passende Option, wo es nicht die erste übliche ist – null: es gibt keine passende. */
 export interface Vorlagenteil { v: string; m: Menge[]; waehle?: [schicht: RegExp, wahl: (s: VorlageSchicht) => Option | null][] }
 /** Ein Weg, einen Teil zu bauen; ohne eigenen Titel heißt er wie seine erste Vorlage. */
@@ -213,16 +216,24 @@ export const neuelement = (teil: Neuteil, schichten: Record<string, string[]>, v
 /** Wie der Rechenkern den gewählten Weg eines Teils nennt. */
 export const neuName = (huelle: string, teil: string): string => `${huelle}.ziel_${neuEigenschaft(teil)}`;
 
+/** Was an einer Raumfläche je m² zu leisten ist, deren heutiger Aufbau bekannt ist: derselbe Vergleich, mit dem das Raumbuch seine Leistungen führt – was gleich
+ *  bleibt, kostet nichts, was geht, wird zurückgebaut. */
+function ausVergleich(k: Katalog, h: Raumstand, name: string, schichten: Wandlage[]): NonNullable<Menge['leisten']> {
+  const vorlagen = VORLAGEN_RUECKBAU_RAUM.flatMap((code) => (k.vorlagen.bau?.[code] ? [{ ...k.vorlagen.bau[code]!.daten, code }] : [])), fest = schichten.filter((l) => !l.schicht).flatMap((l) => l.teile);
+  const w = wechsel(h.rolle, h.von, { name, fest, schichten: schichten.filter((l) => l.schicht).map((l, i) => ({ id: l.id, werte: { material: `${l.name}: ${l.text}`, reihe: i + 1, teile: JSON.stringify(l.teile) } })) }, vorlagen, h.wahl, h.befunde ? befundAn(k.schadstoffe ?? [], h.befunde) : undefined);
+  const weg = (mit: boolean) => w.rueckbau.filter((x) => !!x.teile.length === mit).map((x) => x.text.replace(/^Rückbau: /, ''));
+  return { teile: [...(w.herstellen ? w.herstellen.flatMap((x) => x.teile) : schichten.flatMap((l) => l.teile)), ...w.rueckbau.flatMap((x) => x.teile)], geht: weg(true), ohne: weg(false), bleibt: w.schichten.filter((s) => s.was === 'bleibt').map((s) => s.geplant) };
+}
 /** Die Regeln eines Teils: der gewählte Weg mit seinen Vorlagen, daraus die Positionen über alle Mengen. */
 export function neuRegeln(id: string, e: Neuelement, huelle: string, k: Katalog): Regel<unknown>[] {
   const { teil, schichten } = e, name = neuName(huelle, teil.teil);
   return [
     { ziel: `${id}.weg`, aus: [name], rechne: (v): Neubaustueck[] | null => {
       const w = teil.wege.find((x) => x.wert === v[name]); if (!w) return null;
-      const l = w.teile.map((t) => { const s = neuSchichten(k, t, schichten[t.v]), n = k.vorlagen.bau?.[t.v]; return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m, schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; });
+      const l = w.teile.map((t) => { const s = neuSchichten(k, t, schichten[t.v]), n = k.vorlagen.bau?.[t.v]; return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m.map((m) => (m.heute ? { ...m, leisten: ausVergleich(k, m.heute, n.name, s) } : m)), schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; });
       return l.some((x) => !x) ? null : l as Neubaustueck[]; }, text: 'der gewählte Weg aus den Vorlagen des Bauteil-Baukastens' },
     { ziel: `${id}.teile`, aus: [`${id}.weg`], rechne: (v): Teilelement[] | null => {
-      const je = (v[`${id}.weg`] as Neubaustueck[]).flatMap((x) => { const menge = x.mengen.reduce((s, m) => s + m.menge, 0); return x.schichten.flatMap((s) => s.teile).map(([code, f]) => ({ menge: menge * f, preis: k.preis(code) })); });
+      const je = (v[`${id}.weg`] as Neubaustueck[]).flatMap((x) => { const menge = x.mengen.reduce((s, m) => s + (m.leisten ? 0 : m.menge), 0); return [...(menge > 0 ? x.schichten.flatMap((s) => s.teile).map(([code, f]) => ({ menge: menge * f, preis: k.preis(code) })) : []), ...x.mengen.flatMap((m) => (m.leisten?.teile ?? []).map(([code, f]) => ({ menge: m.menge * f, preis: k.preis(code) })))]; });
       return je.some((x) => !x.preis) ? null : je.map((x): Teilelement => ({ element: id, art: 'neu', schritt: teil.name, menge: x.menge, einheit: x.preis!.einheit, preis: x.preis! })); }, text: 'Positionen der Schichten mal Menge' },
     { ziel: `${id}.anzahl`, aus: [], rechne: () => 1, text: 'ein Teil des Hauses' },
   ];

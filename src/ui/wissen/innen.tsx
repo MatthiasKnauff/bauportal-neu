@@ -36,7 +36,7 @@ export function Innen({ w }: { w: WissenRechnung }) {
     return [{ id: '', name: haus(), art: null }, ...zonen().map((z) => ({ id: z.id, name: String(z.werte.name ?? '') || 'Wohnung', art: 'zone' as const })), ...(l.length > 1 ? l.map((g) => ({ id: g.id, name: String(g.werte.name ?? '') || 'Geschoss', art: 'geschoss' as const })) : [])]; });
   const hier = createMemo(() => bereiche().find((b) => b.id === wo()) ?? bereiche()[0]!), an = () => { const b = hier(); return b.art ? { art: b.art, id: b.id } : undefined; };
   const bereich = createMemo(() => innen().bereiche.find((b) => b.id === hier().id)!), ganz = () => innen().bereiche[0]!;
-  const dort = createMemo(() => innen().raeume.filter((r) => !hier().id || r.zone === hier().id || r.geschoss === hier().id)), ohneUmfang = () => dort().filter((r) => !r.umfang), bekannt = () => dort().some((r) => r.bekannt?.size);
+  const dort = createMemo(() => innen().raeume.filter((r) => !hier().id || r.zone === hier().id || r.geschoss === hier().id)), ohneUmfang = () => dort().filter((r) => !r.umfang), bekannt = () => dort().filter((r) => r.bekannt?.size).length;
   const vorlagen = () => w.preise()?.vorlagen?.bau, teile = createMemo(() => (dort().length ? innenteile(bereich(), dort()) : []));
   const bild = (teil: string) => w.d()?.bauteile.find((b) => b.element === `neu.innen.${teil}.${hier().id || 'haus'}`), summe = () => (w.d()?.bauteile ?? []).filter((b) => istInnen(b.element) || b.ort).reduce((s, b) => s + kostenVon(b), 0);
   const titelVon = (teil: Innenteil, wert: string) => { const x = teile().find((t) => t.teil === teil)?.wege.find((y) => y.wert === wert); return x ? wegTitel(x, vorlagen()) : 'bleibt, wie es ist'; };
@@ -76,7 +76,7 @@ export function Innen({ w }: { w: WissenRechnung }) {
     </Show>
     <Show when={dort().length}>
       <Show when={ohneUmfang().length}><p class="gw-warn klein-text">{ohneUmfang().length} {ohneUmfang().length === 1 ? 'Raum hat' : 'Räume haben'} keinen Umfang – {ohneUmfang().length === 1 ? 'seine' : 'ihre'} Wände zählen noch nicht. <Show when={schreiben()}><button type="button" class="verweis-knopf" onClick={umfangSchaetzen}>Aus der Fläche schätzen (Stufe D)</button></Show></p></Show>
-      <Show when={bekannt()}><p class="still-text klein-text">Zu einzelnen Räumen ist schon gesagt, was heute an Boden, Wand oder Decke ist. Ihren Rückbau rechnet der Vergleich der Räume – er steht in „Maßnahmen“ und in den Kosten, hier noch nicht.</p></Show>
+      <Show when={bekannt()}><p class="still-text klein-text">In {bekannt() === 1 ? 'einem Raum' : `${bekannt()} Räumen`} ist gesagt, was heute an Boden, Wand oder Decke ist. Dort zählt nur, was sich ändert: Was gleich bleibt, kostet nichts, was geht, wird zurückgebaut. Welche Schicht liegen bleibt, wählst du in <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'nachraum')}>„Nach Raum“</button> unter „Schichten …“.</p></Show>
       <p class="still-text klein-text">Rückbau gehört überall dazu. Was heute daliegt, ist angenommen, bis jemand es sagt. Mengen aus den Räumen, dazu eigene Richtwerte ohne Quelle (Stufe D): {INNEN_RICHTWERTE}.</p>
     </Show>
     <Show when={auf()} keyed>{(b) => <Schichten w={w} b={b} onZu={() => setAuf(null)} sagen={{ eigenschaft: innenSchichten, an: an(), gesagt: (v) => !!bereich().schichten[v], text: `Die Wahl gilt für ${hier().id ? `„${hier().name}“` : 'das ganze Haus'}.` }} />}</Show>
@@ -129,10 +129,14 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
 /** Im Ergebnis: was innen gemacht wird, je Bereich mit seinen Kosten – und was fehlt. */
 export function InnenErgebnis({ e }: { e: () => Durchstich }) {
   const teile = createMemo(() => e().bauteile.filter((b) => istInnen(b.element) || (b.ort && b.teile.length))), einzeln = () => teile().some((b) => b.ort);
+  // wo gesagt ist, was heute daliegt: was davon geht und was liegen bleibt
+  const imVergleich = (b: Bauteilbild, was: 'geht' | 'ohne' | 'bleibt') => [...new Set((b.neu?.stuecke ?? []).flatMap((s) => s.mengen.flatMap((m) => m.leisten?.[was] ?? [])))];
+  const bekannt = (b: Bauteilbild) => ([['geht', 'zurückgebaut wird'], ['bleibt', 'es bleibt']] as const).flatMap(([k, wort]) => { const l = imVergleich(b, k); return l.length ? [`${wort}: ${l.join(', ')}`] : []; }).join(' · ');
   const was = (b: Bauteilbild) => (b.neu ? [...new Set(b.neu.stuecke.map((s) => s.name))].join(' · ') : (b.ziel ?? []).filter((l) => l.schicht && l.teile.length).map((l) => l.text).join(' · '));
   return <Show when={teile().length}><section class="gw-kasten"><h4>{einzeln() ? 'Was im Einzelnen neu wird' : 'Innen'} <span class="still-text klein-text">Mittelwerte netto, mit Rückbau</span></h4>
     <table class="tabelle nr-tabelle as-haus"><colgroup><col style={{ width: '24%' }} /><col /><col style={{ width: '16%' }} /></colgroup><thead><tr><th scope="col"><span>Teil</span></th><th scope="col"><span>Was gemacht wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
-      <tbody><For each={teile()}>{(b) => <tr><td>{b.name}{b.ort && !b.name.endsWith(b.ort.name) ? ` · ${b.ort.name}` : ''}</td><td>{was(b)}</td><td class="zahl">{euro0(gerundet(kostenVon(b)))}</td></tr>}</For></tbody>
+      <tbody><For each={teile()}>{(b) => <tr><td>{b.name}{b.ort && !b.name.endsWith(b.ort.name) ? ` · ${b.ort.name}` : ''}</td><td>{was(b)}<Show when={bekannt(b)}>{(t) => <><br /><small class="still-text">Wo gesagt ist, was heute da ist – {t()}</small></>}</Show></td><td class="zahl">{euro0(gerundet(kostenVon(b)))}</td></tr>}</For></tbody>
       <tfoot><tr><td colSpan={2}>Zusammen</td><td class="zahl"><b>{euro0(gerundet(teile().reduce((s, b) => s + kostenVon(b), 0)))}</b></td></tr></tfoot></table>
+    <Show when={[...new Set(teile().flatMap((b) => imVergleich(b, 'ohne')))]}>{(l) => <Show when={l().length}><p class="gw-warn klein-text">Zurückzubauen, aber ohne Preis – der Baukasten hat dafür keine Position: {l().join(', ')}.</p></Show>}</Show>
     <p class="still-text klein-text">Nicht enthalten: Küche und Fliesenspiegel, neue oder versetzte Innenwände, Steigleitungen für Wasser, Abwasser und Strom, Innentreppen, Schutz und Reinigung im bewohnten Haus. Einzelnes kommt über den Raum dazu (Nach Raum → Hinzufügen).</p></section></Show>;
 }

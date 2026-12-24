@@ -8,11 +8,12 @@ import { RAUMBUCH, RAUMFLAECHEN, mengeAus, raumFlaeche, wechselVon, type RaumTei
 import type { Werte } from '../../kern/modell';
 import { geltung, type Aussage } from './aussagen';
 import { rueckbauJeLage, vergleicheLagen, type Aenderung, type Befundfrage, type Lage } from './vergleich';
-import type { Schichtart } from './schichtarten';
+import type { Schadstoff, Schichtart } from './schichtarten';
 
 /** Vorlagen des Baukastens für den Rückbau an Raumflächen: Bodenaufbau, Putz, Wandbelag, Unterdecke, Dämmung. */
 export const VORLAGEN_RUECKBAU_RAUM = ['394.03', '394.10', '394.11', '394.13', '394.16'];
 
+export type Befundstand = Partial<Record<Schadstoff, boolean>>;
 type Zuordnung = [RegExp, Schichtart | null, string?];
 // Was eine Schicht ist, sagt ihr Text („Estrich: Zementestrich …“ aus dem Baukasten, „Fliesen“ von Hand). Die Reihenfolge zählt: der Belag vor
 // dem, worauf er liegt („Raufaser, Dispersionsanstrich“ ist eine Tapete). Das Material in der Schreibweise der Rückbau-Vorlagen. Was hier nicht
@@ -38,8 +39,8 @@ const VORBEREITUNG = /^(untergrund|vorarbeiten|vorbereitung|ausbesserung|zulagen
 const NUR_OBERFLAECHE = /^putz: spachtel|rollputz|marmorputz|lochung frei|^\w+: ohne /i;
 /** … außer, sie bringt selbst eine Schicht: „Kalkzementputz 15 mm als Fliesenuntergrund“. */
 const PUTZ_MIT_DICKE = /putz\D*\d+ ?mm/i;
-/** Eine Schicht, die ein Rückbau ist (Vorlagen wie „Bodenbelag erneuern Bestand“): Die Leistung führt ihn selbst mit. */
-const IST_RUECKBAU = /^rückbau\b/i;
+/** Arbeit an dem, was schon da ist (Vorlagen wie „Bodenbelag erneuern Bestand“, „Innenputz Bestand instandsetzen“): Der Rückbau steckt darin, was sie nicht nennt, bleibt. */
+const AM_BESTAND = /^rückbau\b|\balt(putz|belag|anstrich|untergrund)|hohlstellen|putz (ausbessern|entfernen)|abschlagen|abwaschen|anschleifen/i;
 
 /** Eine Zeile „Schicht“ des Aufbaus. */
 export interface Schichtzeile { id: string; werte: Werte }
@@ -60,7 +61,10 @@ export function raumlagen(teil: string, a: Vergleichsaufbau): Raumlage[] {
     return { id: n > 1 ? `${stelle}#${n}` : stelle, name, text, teile: teileLesen(s.werte.teile), schicht: true, ...(art ? { art, ...(z![2] ? { material: z![2] } : {}) } : vorbereitung || (!z && (OHNE_RUECKBAU.test(ganz) || NUR_OBERFLAECHE.test(ganz))) ? { ohne: true, frei: true } : {}), ...(d ? { d: d / 100 } : {}) };
   });
 }
-const fuehrtRueckbau = (a: Vergleichsaufbau) => a.schichten.some((s) => IST_RUECKBAU.test(String(s.werte.material ?? '').trim()));
+/** Beschreibt der geplante Aufbau eine Arbeit am vorhandenen, statt alle Schichten zu nennen? Das sagt sein Text – oder er besteht nur aus Oberfläche: Ein Anstrich
+ *  braucht den Putz, auf dem er steht. Ein Aufbau ohne Schichten (eine einzelne Position) wird an seinem Namen gelesen. */
+const amBestand = (teil: string, a: Vergleichsaufbau): boolean => { const schichten = a.schichten.length ? a.schichten : [{ id: '', werte: { material: a.name } }];
+  return schichten.some((s) => AM_BESTAND.test(String(s.werte.material ?? '').trim())) || raumlagen(teil, { ...a, schichten }).every((l) => l.ohne); };
 
 /** Je Schicht (Stelle) gesagt: erneuern, obwohl sie gleich geplant ist – oder stehen lassen, obwohl sie sonst mitginge (Entscheidung von Matthias, 24.12.2026). */
 export type Schichtwahl = Record<string, 'erneuern' | 'bleibt'>;
@@ -73,6 +77,8 @@ export function schichtwahlen(aussagen: Aussage[], raum: string): Record<string,
   for (const e of new Set(aussagen.filter((a) => a.element === raum).map((a) => a.eigenschaft))) { const x = schichtEigenschaftLesen(e), w = x && geltung(aussagen, raum, e, 'ziel').gilt?.wert; if (x && (w === 'erneuern' || w === 'bleibt')) (aus[x.teil] ??= {})[x.stelle] = w; }
   return aus;
 }
+/** Was an einer Raumfläche heute ist, mit dem, was zu ihren Schichten und Schadstoffen gesagt ist – für den Assistenten, der den Vergleich vorab rechnet. */
+export interface Raumstand { rolle: string; von: Vergleichsaufbau; wahl?: Schichtwahl; befunde?: Befundstand }
 /** Eine Schicht im Vergleich, wie sie angezeigt wird: was mit ihr geschieht, weshalb, und ob man es anders sagen kann. */
 export interface Schichtstand { stelle: string; schicht: string; heute: string; geplant: string; was: Aenderung; wegen?: string; waehlbar: boolean }
 
@@ -82,23 +88,24 @@ export interface Wechsel { /** was herzustellen ist; null: der ganze geplante Au
 /** Was aus dem Vergleich zweier Aufbauten einer Raumfläche zu tun ist. `nach` null: Die Fläche entfällt (der Raum geht), alles wird zurückgebaut.
  *  Gearbeitet wird von der Raumseite: Was vor einer geänderten Schicht liegt, muss mit weg und wieder neu. `befund`: festgestellte Schadstoffe im alten Aufbau. */
 export function wechsel(teil: string, von: Vergleichsaufbau, nach: Vergleichsaufbau | null, vorlagen: VorlageDaten[], wahl: Schichtwahl = {}, befund?: Befundfrage<Lage>): Wechsel {
-  const alt = raumlagen(teil, von), neu = nach ? raumlagen(teil, nach) : [], lage = (id: string) => neu.find((l) => l.id === id) ?? alt.find((l) => l.id === id)!;
+  // eine Schicht von heute ohne Positionen (von Hand eingetragen, aus einem Plan) ist an ihrem Wortlaut zu erkennen: Steht er an derselben Stelle wieder da, ist es dieselbe
+  const neu = nach ? raumlagen(teil, nach) : [], alt = raumlagen(teil, von).map((l) => (l.teile.length ? l : { ...l, teile: neu.find((n) => n.id === l.id && n.text === l.text)?.teile ?? [] })), lage = (id: string) => neu.find((l) => l.id === id) ?? alt.find((l) => l.id === id)!;
   const gesagt = (was: 'erneuern' | 'bleibt') => Object.keys(wahl).filter((k) => wahl[k] === was);
   const v = vergleicheLagen(alt, neu, { seite: 'innen', ohne: gesagt('bleibt'), erneuern: gesagt('erneuern') }).schichten;
+  // Arbeit am Bestand: Sie ist ganz zu leisten, ihr Rückbau steckt darin, und die übrigen Schichten bleiben
+  if (nach && amBestand(teil, nach)) return { herstellen: null, rueckbau: [], schichten: v.map((s): Schichtstand => ({ stelle: s.id, schicht: s.schicht, heute: s.bestand, geplant: s.ziel || s.bestand, was: s.aenderung === 'entfaellt' ? 'bleibt' : s.aenderung === 'bleibt' ? 'erneuert' : s.aenderung, waehlbar: false })) };
   // Grundierung, Abdichtung: Sie gehören zu der Schicht, die darauf kommt – bleibt die, bleiben sie; wird sie neu, kommen sie mit
   const darauf = (i: number) => v.slice(i + 1).find((s) => !lage(s.id).ohne);
   const bleibt = v.map((s, i) => { const d = lage(s.id).ohne ? darauf(i) : undefined; return (d ?? s).aenderung === 'bleibt'; });
   const geht = (i: number) => (bleibt[i] || v[i]!.aenderung === 'neu' ? [] : alt.filter((l) => l.id === v[i]!.id && !l.ohne));
   const r = rueckbauJeLage(vorlagen, v.flatMap((_s, i) => geht(i)), befund), deckt = new Set(r.teile.flatMap((x) => x.deckt));
   // was der Abbruch mitnimmt, bleibt nicht liegen, auch wenn es gleich geplant ist: Der Estrich geht mit seiner Dämmschicht – sie kommt neu
-  const eigener = !!nach && fuehrtRueckbau(nach);
-  if (!eigener) v.forEach((s, i) => { const art = lage(s.id).art; if (bleibt[i] && art && deckt.has(art) && wahl[s.id] !== 'bleibt') bleibt[i] = false; });
+  v.forEach((s, i) => { const art = lage(s.id).art; if (bleibt[i] && art && deckt.has(art) && wahl[s.id] !== 'bleibt') bleibt[i] = false; });
   const mitgenommen = r.teile.find((x) => x.deckt.length > 1)?.lage.name;
   const schichten = v.map((s, i): Schichtstand => { const was = bleibt[i] ? 'bleibt' : s.aenderung === 'bleibt' ? 'erneuert' : s.aenderung, wegen = was !== 'erneuert' || wahl[s.id] === 'erneuern' ? undefined : s.wegen ?? mitgenommen;
-    return { stelle: s.id, schicht: s.schicht, heute: s.bestand, geplant: s.ziel, was, ...(wegen ? { wegen } : {}), waehlbar: !eigener && !lage(s.id).ohne && (was === 'bleibt' || was === 'erneuert') }; });
+    return { stelle: s.id, schicht: s.schicht, heute: s.bestand, geplant: s.ziel, was, ...(wegen ? { wegen } : {}), waehlbar: !lage(s.id).ohne && (was === 'bleibt' || was === 'erneuert') }; });
   const kommt = v.flatMap((s, i): Leistungsschicht[] => { const teile = bleibt[i] ? [] : neu.find((l) => l.id === s.id)?.teile ?? []; return teile.length ? [{ stelle: s.id, text: `${s.schicht}: ${s.ziel}`, teile }] : []; });
   const herstellen = nach && bleibt.some(Boolean) ? kommt : null;
-  if (eigener) return { herstellen, rueckbau: [], schichten };
   // ohne Schichten weiß niemand, woraus der alte Aufbau besteht: Er geht als Ganzes, ohne Position
   if (!alt.length) return { herstellen, rueckbau: [{ stelle: 'ganz', text: `Rückbau: ${von.name}`, teile: [] }], schichten };
   return { herstellen, schichten, rueckbau: [...r.teile.map((x) => ({ stelle: x.lage.id, text: `Rückbau: ${x.lage.text}${x.variante ? ` (${x.variante})` : ''}`, teile: x.teile })),

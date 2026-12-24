@@ -8,9 +8,10 @@ import { sollAus } from '../src/module/gebaeudewissen/generator';
 import { BANK_BREIT, BANK_SCHMAL, GERUEST, OGD, katalogAus, vorlagenAus, vorlagenNummern, type KatPos } from '../src/module/gebaeudewissen/haus';
 import { haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { BLEIBT, INNEN_VORLAGEN, VORHABEN, innenAus, innenElemente, innenteile, istInnen, raeumeVorschlag, umfangAus, type Innenstand } from '../src/module/gebaeudewissen/innen';
+import { raumleistungen, type Raumstand } from '../src/module/gebaeudewissen/raumvergleich';
 import { durchstich } from '../src/module/gebaeudewissen/wand';
 import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
-import { RECHENWERTE, vorlageRueckbau, vorlageWdvs } from './wissendaten';
+import { RECHENWERTE, rueckbauRaum, vorlageRueckbau, vorlageWdvs } from './wissendaten';
 
 const HK = haeufigkeitenAus((haeufig as { eintraege: { werte: Werte }[] }).eintraege.map((x) => x.werte));
 const o = (k: string, t: string, code: string, std = false) => ({ k, t, teile: [[code, 1]] as [string, number][], ...(std ? { std } : {}) });
@@ -66,6 +67,21 @@ test('Heute bekannt oder am Raum selbst gewählt: kein angenommener Rückbau, ke
   assert.deepEqual(rechne(stand([ziel('w1', 'innen_boden', '353.02')], [{ raum: 'flur', rolle: 'boden', zustand: 'ziel', gefuehrt: true }])).soll.raumflaechen.map((f) => f.raum), ['flur', 'wohnen']);
   // ein Raum, den es geplant nicht mehr gibt, wird nicht erneuert; ohne Umfang fehlt die Wand
   const r = [raum('a', 'Zimmer 1', 10, { zustand: 'abbruch' }), raum('b', 'Zimmer 2', 10, { umfang: null })]; assert.deepEqual(mengen(rechne(stand([ziel('w1', 'innen_boden', '353.02'), ziel('w1', 'innen_wand', '345.01')], [], r)), 'neu.innen.boden.w1'), { '353.02': 10, '394.03': 10 }); assert.equal(rechne(stand([ziel('w1', 'innen_wand', '345.01')], [], r)).elemente.length, 0);
+});
+
+test('Heute Schicht für Schicht bekannt: Der Assistent rechnet Rückbau und Herstellen wie das Raumbuch – was gleich bleibt, kostet nichts', () => {
+  const V = { ...rueckbauRaum['394.03']!, code: '394.03' }, bau = { ...vorlagen.bau!, '394.03': { ...vorlagen.bau!['394.03']!, daten: V } }, k = { ...katalog, vorlagen: { ...katalog.vorlagen, bau }, preis: (code: string) => ({ code, kurz: code, einheit: 'm²', von: 1, mittel: 1, bis: 1, stunden: 0.1, genauigkeit: 'A' }) } as typeof katalog;
+  const lage = (material: string, reihe: number) => ({ id: `s${reihe}`, werte: { material, reihe } }), teppich = { name: 'Teppich', fest: [], schichten: [lage('Estrich: Zementestrich 50 mm', 1), lage('Belag: Teppichfliesen', 2)] };
+  const lauf = (heute: Raumstand) => { const s = innenAus('H', { raeume, zonen: [zeile('w1', { name: 'EG links' })], geschosse: [zeile('eg', { name: 'EG' })], aussagen: [ziel('w1', 'innen_boden', '353.02')], flaechen: [{ raum: 'flur', rolle: 'boden', zustand: 'bestand', gefuehrt: false }], heute: (r) => (r === 'flur' ? { boden: heute } : {}) }), { elemente, aussagen } = innenElemente('H', s, bau);
+    const d = durchstich([{ id: 'H', art: 'huelle', name: 'Haus' }, ...elemente], aussagen, k, {}, 'kosten', 256), a = sollAus('G', d.bauteile, { baustoffId: () => null, lambda: () => null }).aufbauten.find((x) => x.kennung.startsWith('gw:innen:boden'))!;
+    const nach = { name: String(a.werte.name), fest: [], schichten: a.schichten.map((x, i) => ({ id: `n${i}`, werte: x.werte })) }, m = d.bauteile[0]!.neu!.stuecke.flatMap((x) => x.mengen).find((x) => x.heute)!;
+    // dasselbe, wie es der Server führt: die Leistungen des Raumbuchs für diesen Raum
+    const raumbuch = raumleistungen([{ id: 'flur', werte: raeume[0]!.werte, teile: { boden: { bestand: 'alt', ziel: 'neu' } }, ...(heute.wahl ? { wahl: { boden: heute.wahl } } : {}) }], (id) => (id === 'alt' ? heute.von : nach), [V]).reduce((x, l) => x + l.menge * (l.ganz ? nach.schichten : []).concat().flatMap((y) => JSON.parse(String(y.werte.teile)) as [string, number][]).concat(l.schichten.flatMap((y) => y.teile)).reduce((y, [, f]) => y + f, 0), 0);
+    return { mitte: Math.round(d.kosten!.mitte * 100) / 100, raumbuch: Math.round((raumbuch + 22 * (2 + 2.02)) * 100) / 100, leisten: m.leisten! }; };   // das Wohnzimmer: neuer Boden, Rückbau angenommen
+  const a = lauf({ rolle: 'boden', von: teppich }); assert.equal(a.mitte, a.raumbuch); assert.equal(a.mitte, 104.6, '8 m² Belag neu und zurück, der Estrich bleibt'); assert.deepEqual([a.leisten.geht, a.leisten.bleibt, a.leisten.ohne], [['Teppichfliesen (Teppich, PVC)'], ['Zementestrich 50 mm'], []]);
+  const b = lauf({ rolle: 'boden', von: teppich, wahl: { estrich: 'erneuern' } }); assert.equal(b.mitte, b.raumbuch); assert.ok(b.mitte > a.mitte); assert.deepEqual(b.leisten.bleibt, []);
+  const c = lauf({ rolle: 'boden', von: { name: 'gleich', fest: [], schichten: [lage('Estrich: Zementestrich 50 mm', 1), lage('Parkett: Fertigparkett', 2)] } }); assert.deepEqual([c.mitte, c.raumbuch], [88.44, 88.44], 'gleich geplant: im Flur ist nichts zu tun');
+  const u = lauf({ rolle: 'boden', von: { name: 'unklar', fest: [], schichten: [lage('Lehmschlag', 1)] } }); assert.equal(u.mitte, u.raumbuch); assert.deepEqual(u.leisten.ohne, ['Lehmschlag'], 'ohne Position: gesagt, nicht geraten');
 });
 
 test('Gebäudemodell: Boden, Wand, Decke hängen am Raum, Türen und Bad sind Bauteile, der Rückbau ist Leistung – gerechnet wird überall dasselbe', () => {

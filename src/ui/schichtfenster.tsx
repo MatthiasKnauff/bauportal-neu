@@ -5,12 +5,12 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
-import { VORLAGEN_RUECKBAU_RAUM, schichtEigenschaft, schichtwahlen, wechsel, type Schichtstand, type Schichtwahl, type Vergleichsaufbau } from '../module/gebaeudewissen/raumvergleich';
+import { vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { VORLAGEN_RUECKBAU_RAUM, schichtEigenschaft, schichtwahlen, wechsel, type Schichtstand, type Schichtwahl } from '../module/gebaeudewissen/raumvergleich';
 import { TEIL_TITEL } from '../module/gebaeudewissen/raumansicht';
 import { Dialog } from './baukasten/dialog';
-import { alleAussagen } from './gebaeudeeingabe';
-import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
+import { alleAussagen, vergleichsaufbau } from './gebaeudeeingabe';
+import { ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
 import { neueKennung, rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
@@ -22,8 +22,7 @@ export function SchichtFenster(p: { raum: Zeile; teil: string; von: string; nach
   const gespeichert = () => schichtwahlen(alleAussagen('raum', p.raum.id), p.raum.id)[p.teil] ?? {};
   const [wahl, setWahl] = createSignal<Schichtwahl>(gespeichert());
   const [vorlagen] = vomServer(() => true, async () => (await rufOhneUhr<{ zeilen: { werte: Werte }[] }>(`/api/nachschlagen/bauteilvorlage?anzahl=20&codes=${encodeURIComponent(JSON.stringify(VORLAGEN_RUECKBAU_RAUM))}`)).zeilen.map((z) => vorlageLesen(z.werte.aufbau)), []);
-  const aufbau = (id: string): Vergleichsaufbau => { const a = sicht.aufbau?.[id]; return { name: String(a?.werte.name ?? ''), fest: teileLesen(a?.werte.teile), schichten: lebendeMit('aufbau_schicht', 'aufbau', id) }; };
-  const stand = (w: Schichtwahl) => wechsel(p.teil, aufbau(p.von), aufbau(p.nach), vorlagen() ?? [], w).schichten;
+  const stand = (w: Schichtwahl) => wechsel(p.teil, vergleichsaufbau(p.von), vergleichsaufbau(p.nach), vorlagen() ?? [], w).schichten;
   const schichten = createMemo(() => stand(wahl()));
   const geaendert = () => JSON.stringify(Object.entries(wahl()).sort()) !== JSON.stringify(Object.entries(gespeichert()).sort());
   /** Eine Schicht anders sagen – ist es das, was ohnehin herauskommt, braucht es keine Aussage. */

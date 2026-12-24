@@ -10,7 +10,9 @@ import { ABBRUCH, ANGENOMMEN, GW, belegstufe, ohneQuelle } from '../module/gebae
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
 import { folgtAus, wirktAuf, type Bezug, type Modellsicht } from '../module/gebaeudewissen/abhaengig';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
+import { teileLesen } from '../module/gebaeudemodell/baukasten';
 import { RAUMBUCH, type RaumTeile } from '../module/gebaeudemodell/raumbuch';
+import type { Vergleichsaufbau } from '../module/gebaeudewissen/raumvergleich';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { alsAussagen, istEingabe, werteVonFrueher } from '../module/gebaeudewissen/eingabe';
 import { METHODEN, STUFEN } from '../module/gebaeudemodell/wissenmodell';
@@ -155,6 +157,8 @@ export function modellsicht(version: string): Modellsicht {
       let t = teile.get(raum); if (!t) teile.set(raum, t = raumTeile(gesagt, raum)); return t; },
   };
 }
+/** Ein Aufbau mit seinen Schichten, wie ihn der Vergleich der Raumflächen liest (raumvergleich.ts). */
+export const vergleichsaufbau = (id: string): Vergleichsaufbau => { const a = sicht.aufbau?.[id]; return { name: String(a?.werte.name ?? ''), fest: teileLesen(a?.werte.teile), schichten: lebendeMit('aufbau_schicht', 'aufbau', id) }; };
 /** Ist der Wert noch offen, weil Angaben zum Gebäude fehlen? Der angenommene Aufbau der Wand – an ihm selbst und am Bauteil, das ihn hat. */
 const offenAn = (z: Zeile, feld: string) => moeglichLesen(feld === 'aufbau' ? sicht.aufbau?.[String(z.werte.aufbau ?? '')]?.werte.moeglich : feld === 'name' ? z.werte.moeglich : null);
 const prozent = (x: number) => `${Math.round(x * 100)} %`;

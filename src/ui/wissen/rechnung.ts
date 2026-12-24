@@ -9,7 +9,9 @@ import { zusammenlegen } from '../../module/gebaeudewissen/faelle';
 import type { Bestandsbibliothek } from '../../module/gebaeudewissen/bestand';
 import { schraegenWahlen } from '../../module/gebaeudewissen/dachbau';
 import { ANLAGEN, type Anlage } from '../../module/gebaeudewissen/technik';
-import { befundeAus, verdachtAmHaus } from '../../module/gebaeudewissen/schadstoffe';
+import { befundeAus, befundeJeTraeger, verdachtAmHaus } from '../../module/gebaeudewissen/schadstoffe';
+import { schichtEigenschaftLesen, schichtwahlen, type Raumstand } from '../../module/gebaeudewissen/raumvergleich';
+import { wechselVon } from '../../module/gebaeudemodell/raumbuch';
 import { RAUMHOEHE, anteilHoch } from '../../module/gebaeudewissen/raumhoehe';
 import { bauzeit, haeufigkeitenAus, type Haeufigkeiten, type Region } from '../../module/gebaeudewissen/haeufigkeiten';
 import { preisstreuungAus } from '../../module/gebaeudewissen/preisstreuung';
@@ -21,7 +23,8 @@ import type { Mitte } from '../baukasten/anpassung';
 
 import { positionenGeholt, positionenZu } from '../positionen';
 import { faktorVon } from '../umrechnung';
-import { belegVorgabe } from '../gebaeudeeingabe';
+import { belegVorgabe, modellsicht, vergleichsaufbau } from '../gebaeudeeingabe';
+import { befundeAn } from '../schadstoffe';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from '../unterbau/abgleich';
 import { GENERATOR, istGefuehrt } from '../../module/gebaeudewissen/gefuehrt';
 import { WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
@@ -160,7 +163,10 @@ export function wissenRechnung(p: Mitte) {
   const zonen = createMemo(() => lebendeMit('zone', 'version', version()).filter((x) => x.werte.gebaeude === hid()).sort((x, y) => String(x.werte.name ?? '').localeCompare(String(y.werte.name ?? ''), 'de', { numeric: true })));
   const raeume = createMemo(() => { const an = new Set(geschosse().map((x) => x.id)); return lebendeMit('raum', 'version', version()).filter((x) => an.has(String(x.werte.geschoss ?? ''))); });
   const zieleAn = (traeger: string) => lebendeMit('angabe', 'traeger', traeger).filter((z) => z.werte.zustand === 'ziel' && (String(z.werte.eigenschaft).startsWith('innen_') || String(z.werte.eigenschaft) in HUELLTEILE));
-  const innen = createMemo((): Innenstand => innenAus(hid(), { wohnung: gebaeude()?.werte.nutzung === 'wohnung', raeume: raeume(), zonen: zonen(), geschosse: geschosse(), aussagen: aussagenAusZeilen([...gespeichert().filter((z) => z.werte.zustand === 'ziel'), ...[...zonen(), ...geschosse()].flatMap((x) => zieleAn(x.id))], belege()),
+  // … was an Boden, Wand und Decke eines Raums heute ist, Schicht für Schicht: der Eingang desselben Vergleichs, aus dem das Raumbuch am Server seine Leistungen führt
+  const heute = (m: ReturnType<typeof modellsicht>) => (id: string) => { const wahl = schichtwahlen(aussagenAusZeilen(lebendeMit('angabe', 'traeger', id).filter((z) => schichtEigenschaftLesen(String(z.werte.eigenschaft))), belege()), id);
+    return Object.fromEntries(['boden', 'wand', 'decke'].flatMap((rolle): [string, Raumstand][] => { const von = wechselVon(sicht.raum![id]!.werte, m.raumTeile(id), rolle)?.von; if (!von) return []; const befunde = befundeJeTraeger(befundeAn([von])).get(von); return [[rolle, { rolle, von: vergleichsaufbau(von), ...(wahl[rolle] ? { wahl: wahl[rolle] } : {}), ...(befunde ? { befunde } : {}) }]]; })); };
+  const innen = createMemo((): Innenstand => innenAus(hid(), { heute: heute(modellsicht(version())), wohnung: gebaeude()?.werte.nutzung === 'wohnung', raeume: raeume(), zonen: zonen(), geschosse: geschosse(), aussagen: aussagenAusZeilen([...gespeichert().filter((z) => z.werte.zustand === 'ziel'), ...[...zonen(), ...geschosse()].flatMap((x) => zieleAn(x.id))], belege()),
     flaechen: raeume().flatMap((r) => lebendeMit('beziehung', 'von', r.id).filter((z) => z.werte.art === 'hat_aufbau').map((z) => ({ raum: r.id, rolle: String(z.werte.rolle ?? ''), zustand: String(z.werte.zustand), gefuehrt: z.herkunft?.nach === GENERATOR }))) }));
   // Anbauten an dieses Haus: Gebäudeteile mit ihrem Raumprogramm und dem, was an ihnen gesagt ist
   const anbauten = createMemo((): Anbau[] => lebendeMit('gebaeudeteil', 'version', version()).filter((t) => t.werte.gebaeude === hid() && istAnbau(t.werte)).map((t) => ({ id: t.id, name: String(t.werte.name ?? '') || 'Anbau', werte: t.werte, zeilen: lebendeMit('angabe', 'traeger', t.id) })));
