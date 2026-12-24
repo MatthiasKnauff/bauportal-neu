@@ -92,7 +92,7 @@ export interface Anpassung {
   ohneDrucken?: boolean;
   /** kein allgemeiner „Neu“-Knopf (die eigene Mitte bringt ihre eigenen, z. B. „Bieter:in“) */
   ohneNeu?: boolean;
-  /** im Fenster „… anlegen“ nur diese Felder – alles andere trägt man danach in der Karte ein (z. B. das Gebäude mit seinen vielen Angaben) */
+  /** im Fenster „… anlegen“ nur diese Felder, in dieser Reihenfolge – alles andere trägt man danach in der Karte ein (z. B. das Gebäude mit seinen vielen Angaben) */
   neuFelder?: string[];
   /** „Neu“ legt den Eintrag sofort mit der Vorgabe an und zeigt seine Karte – ohne das Fenster „… anlegen“ davor (z. B. Fenster-/Türliste: gleich in den Fenster- bzw. Türbauer) */
   neuSofort?: boolean;

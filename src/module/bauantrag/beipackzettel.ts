@@ -182,7 +182,7 @@ export const bauantragModul: Beipackzettel = {
       { name: 'regen_volumen', titel: 'Regenrückhaltung der Anlage in l', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' },
       { name: 'regen_abfluss', titel: 'Gedrosselter Abfluss in l/s', art: 'zahl', kartenBreite: 3, gruppe: 'Grundstück' }] },
     // Gebäudemodell: was die Berechnungen zum Antrag zusätzlich brauchen (Vollgeschoss nach § 2 Abs. 6 BauO NRW, Anrechnung nach WoFlV)
-    { objekt: 'gebaeude', felder: [{ name: 'grundflaeche', titel: 'Überbaute Grundfläche in m² (leer: größtes oberirdisches Geschoss)', art: 'zahl', gruppe: 'Größe' }] },
+    { objekt: 'gebaeude', felder: [{ name: 'grundflaeche', titel: 'Überbaute Grundfläche in m²', art: 'zahl', gruppe: 'Größe' }] },
     { objekt: 'geschoss', felder: [{ name: 'flaeche_230', titel: 'Fläche mit lichter Höhe ≥ 2,30 m in m² (leer: ganze Fläche)', art: 'zahl', gruppe: 'Geschoss' }] },
     { objekt: 'raum', felder: [
       { name: 'woflv', titel: 'Anrechnung nach WoFlV', art: 'auswahl', gruppe: 'Maße', spalte: true, breite: 150, optionen: ANRECHNUNG.map((a) => ({ wert: a.wert, titel: a.titel })) },

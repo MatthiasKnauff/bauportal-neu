@@ -533,7 +533,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     ...(o === 'gebaeude' ? {
       // zwei Wege zum Gebäude: ein Plan, oder anlegen mit den Angaben, aus denen „Wissen“ seine Größe und Form rechnet (24.12.2026, der alte
       // Assistent ist weg – Entscheidung 22.12.2026); alles Weitere steht danach in der Karte
-      neuFelder: ['name', 'nutzung', 'geschosszahl', 'grundflaeche', 'wohnflaeche', 'einheiten', 'dach_oben', 'dachform', 'keller'],
+      neuFelder: ['name', 'nutzung', 'grundflaeche', 'geschosszahl', 'wohnflaeche', 'einheiten', 'dach_oben', 'dachform', 'keller'],
       kartenZusatz: (z: Zeile) => <><ModellWege projekt={String(z.werte.projekt)} version={String(z.werte.version)} /><Kostenrahmen gebaeude={z} /><GebaeudeTeile gebaeude={z} /></>,
       // ohne Gebäude: wie im bisherigen Bauportal fragen, wie man beginnen will
       leer: (z: Record<string, string | number | boolean | null>, neu: () => void) => (

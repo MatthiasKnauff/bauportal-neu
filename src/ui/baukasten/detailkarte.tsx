@@ -270,7 +270,7 @@ export function Detailkarte(p: {
 
 /** Fenster zum Anlegen eines Objekts – Felder aus dem Datenmodell, auf Wunsch vorbelegt (Duplizieren). Beim Tippen zeigt es ähnliche vorhandene
  *  Einträge desselben Zusammenhangs (Wunsch 04.12.2026) mit „Öffnen“ und „Ergänzen“ – dann gibt onZu den vorhandenen mit neu = false. */
-export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: string[]; onZu: (id?: string, neu?: boolean) => void;
+export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: string[]; /** nur diese Felder, in dieser Reihenfolge (Stellschraube `neuFelder`) */ felder?: string[]; onZu: (id?: string, neu?: boolean) => void;
   /** Zeile unter dem Titel (z. B. „Erkannt aus dem Bildschirm – bitte prüfen“) und ein weiterer Knopf vor „Anlegen“ */
   unter?: string; knopf?: JSX.Element;
   /** Stellschraube: an einem ähnlichen vorhandenen „Nehmen“ statt „Öffnen“ – onZu gibt ihn mit neu = false (Auswahl eines Verweis-Felds) */
@@ -335,7 +335,7 @@ export function NeuFenster(p: { modell: ObjektModell; start: Werte; verborgen?: 
     <Dialog titel={`${artTitelVon(p.modell, werte)} anlegen`} unter={p.unter} breit onAbbrechen={() => p.onZu()} geaendert={() => p.modell.felder.some((f) => werte[f.name] !== start[f.name])}
       knoepfe={<><button class="knopf" data-abbrechen onClick={() => p.onZu()}>Abbrechen</button>{p.knopf}<button class="knopf haupt" onClick={ok}>Anlegen</button></>}>
       <form class="raster" onSubmit={(e) => { e.preventDefault(); ok(); }}>
-        <For each={kartenFolge(p.modell.felder).filter((f) => (f.art !== 'langtext' || f.name === p.modell.anzeigeFeld) && !f.verborgen && !p.verborgen?.includes(f.name) && !(f.gruppe && p.modell.neuOhne?.includes(f.gruppe)) && gilt(f, werte, p.modell))}>{(f) => (
+        <For each={(p.felder ? p.felder.flatMap((n) => p.modell.felder.find((f) => f.name === n) ?? []) : kartenFolge(p.modell.felder)).filter((f) => (f.art !== 'langtext' || f.name === p.modell.anzeigeFeld) && !f.verborgen && !p.verborgen?.includes(f.name) && !(f.gruppe && p.modell.neuOhne?.includes(f.gruppe)) && gilt(f, werte, p.modell))}>{(f) => (
           <FeldEingabe feld={f} wert={werte[f.name] ?? null} fehler={fehler[f.name]} sofort objekt={p.modell.name} zusammenhang={werte} onWert={(w) => setWerte(f.name, w)}
             blase={blaseAn() === f.name ? schonDa() : undefined} />
         )}</For>

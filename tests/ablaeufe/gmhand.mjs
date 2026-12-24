@@ -22,6 +22,8 @@ ok(!(await a.getByRole('button', { name: /Assistent/ }).count()), 'kein Assisten
 await a.getByRole('button', { name: 'Gebäude anlegen …' }).click();
 const d = a.getByRole('dialog'); await d.waitFor();
 ok(await d.getByLabel(/Wohn-\/Nutzfläche/).count() === 1 && !(await d.getByText('Wärmeerzeuger').count()) && !(await d.getByText('Bodenklasse').count()), 'das Fenster fragt nur nach Größe, Dach und Keller');
+{ const l = (await d.locator('form').innerText()).replace(/\s+/g, ' '), i = ['Bezeichnung', 'Gebäudeart', 'Überbaute Grundfläche', 'Geschosse (ohne', 'Wohn-/Nutzfläche'].map((x) => l.indexOf(x));
+  ok(i.every((x, n) => x >= 0 && (n === 0 || x > i[n - 1])), 'der Reihe nach: Bezeichnung, Gebäudeart, Grundfläche, Geschosse, Wohnfläche · ' + i.join()); }
 await d.getByLabel('Bezeichnung').fill('Haus selbst'); await d.getByLabel(/Wohn-\/Nutzfläche/).fill('244'); await d.getByLabel(/^Geschosse/).fill('2');
 await d.screenshot({ path: 'gm-anlegen.png' });
 ok(await d.evaluate((x) => [...x.querySelectorAll('*')].every((e) => getComputedStyle(e).overflowX === 'visible' || e.scrollWidth <= e.clientWidth + 1)), 'ohne waagerechten Scrollbalken');

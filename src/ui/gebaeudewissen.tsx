@@ -184,7 +184,7 @@ export function Gebaeudewissen(p: Mitte) {
   return (
     <div class="gw">
       <Show when={gebaeude()} fallback={<p class="still-text">Noch kein Gebäude in dieser Version – erst unter „Gebäude“ eines anlegen.</p>}>
-        <p class="still-text klein-text">Versuch zum neuen Gebäudemodell: Außenwände dämmen, einmal durch alle Ebenen. Was du anklickst, wird als Aussage am Gebäude gespeichert (Rückgängig wie überall).</p>
+        <p class="still-text klein-text">Versuch zum neuen Gebäudemodell: oben, was über das Haus bekannt ist und was geplant ist, darunter, was daraus folgt – Kosten, Dauer, U-Werte, offene Fragen. Was du anklickst, wird als Aussage am Gebäude gespeichert (Rückgängig wie überall).</p>
         <section class="gw-kasten"><h4>Was über das Haus bekannt ist</h4>
           <Wahl titel="Baujahr" werte={[...BAUALTER.map((k): [string, string] => [k.name, k.name]), ...(baujahr() && !BAUALTER.some((k) => k.name === baujahr()) ? [[baujahr(), `${baujahr()} (bisherige, gröbere Angabe)`] as [string, string]] : [])]} wert={baujahr()} onWert={(w) => setze('baujahr', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Baujahr setzen' })} />
           <Wahl titel="Landesteil" werte={[['nord', 'Nord (auch NRW)'], ['sued', 'Süd'], ['ost', 'Ost']]} wert={region()} onWert={(w) => setze('landesteil', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Landesteil setzen' })} />
