@@ -157,11 +157,11 @@ ok(/Dach heute – Dachraum unbeheizt/.test(t) && /Oberste Decke danach – lieg
 await wahl('Dachgeschoss ausbauen', 'nein'); await a.waitForTimeout(1200);
 // was über dem obersten Geschoss liegt, ist nicht gesagt: Dann fragt „Wissen“ danach – und sagt, dass Dach und Decke bis dahin fehlen
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: '' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {}); t = await text();
-ok(/Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis/.test(t) && /zu 42 % unbeheizt, zu 20 % teilweise und zu 38 % ganz beheizt/.test(t) && !/Oberste Decke heute|Dach heute/.test(t), 'nicht gesagt, was oben liegt: „Wissen“ fragt danach und nennt die Häufigkeit');
+ok(/Solange das offen ist, werden beide Fälle gerechnet/.test(t) && /zu 42 % unbeheizt, zu 20 % teilweise und zu 38 % ganz beheizt/.test(t) && /Über dem obersten Geschoss klärt \d+ %|Über dem obersten Geschoss ändert/.test(t), 'nicht gesagt, was oben liegt: „Wissen“ rechnet beide Fälle und fragt danach und nennt die Häufigkeit');
 await wahl('Über dem obersten Geschoss', 'kaltes Dach (unbeheizt)'); ok(/Oberste Decke heute/.test(await text()), 'beantwortet: Die oberste Geschossdecke rechnet mit');
 await wahl('Über dem obersten Geschoss', 'unbekannt'); await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.waitForTimeout(1000);
 // die untere Grenze der Hülle (24.12.2026): Am Gebäude steht ein Keller, aber nicht, ob er beheizt ist – „Wissen“ fragt danach; über dem unbeheizten Keller zählt seine Decke
-t = await text(); ok(/Solange das offen ist, fehlt die untere Grenze der Hülle im Ergebnis/.test(t) && /zu 52 % einen unbeheizten/.test(t) && !/Kellerdecke heute/.test(t), 'nicht gesagt, ob der Keller beheizt ist: „Wissen“ fragt danach');
+t = await text(); ok(/Solange das offen ist, werden die Fälle nebeneinander gerechnet/.test(t) && /zu 52 % einen unbeheizten/.test(t) , 'nicht gesagt, ob der Keller beheizt ist: „Wissen“ rechnet die Fälle und fragt danach');
 await wahl('Unter dem Erdgeschoss', 'unbeheizter Keller'); t = await text();
 ok(/Kellerdecke heute [\d,]+ bis [\d,]+ W/.test(t), 'unbeheizter Keller: U-Wert der Kellerdecke als Spanne (Bauart und Dämmung offen)');
 { const vorher = kosten(t); await wahl('Kellerdecke schon gedämmt?', 'nein'); await a.locator('.gw .fb-zeile').filter({ hasText: 'Kellerdecke dämmen' }).getByRole('radio', { name: /100 mm/ }).first().click(); await a.waitForTimeout(900); t = await text();

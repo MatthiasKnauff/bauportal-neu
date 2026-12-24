@@ -7,13 +7,14 @@ import type { Vorlage } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { euro0 } from '../kern/werttext';
 import { STUFE, belegeAusZeilen, type Stufe } from '../module/gebaeudewissen/aussagen';
+import { zusammenlegen } from '../module/gebaeudewissen/faelle';
 import type { Bestandsbibliothek } from '../module/gebaeudewissen/bestand';
 import { schraegenWahlen, vonInnen } from '../module/gebaeudewissen/dachbau';
 import { fensterWahlen } from '../module/gebaeudewissen/fenster';
 import { kellerWahlen } from '../module/gebaeudewissen/unten';
 import { ANLAGEN, anlagenWahlen, type Anlage } from '../module/gebaeudewissen/technik';
 import { BAUALTER, DACHGESCHOSS, KELLER, bauzeit, type Region } from '../module/gebaeudewissen/haeufigkeiten';
-import { BANK_SCHMAL, GERUEST, HAUSMASS, KOLONNE, LANDESMODELL, VARIANTEN, VORLAGEN, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, angenommenFuer, eigeneZeilen, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
+import { BANK_SCHMAL, GERUEST, HAUSMASS, KOLONNE, LANDESMODELL, VARIANTEN, VORLAGEN, VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS, bestandFuer, bestandsaufbautenAus, angenommenFuer, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Haus } from '../module/gebaeudewissen/haus';
 import { getroffen, prueffaelle, type Prueffall } from '../module/gebaeudewissen/pruefung';
 import { GUENSTIGSTES, PREIS_QUELLE } from '../module/gebaeudewissen/preisstreuung';
 import { BRUTTO, FLAECHE, OGD_STAERKEN, durchstich, merker, type Katalog } from '../module/gebaeudewissen/wand';
@@ -138,7 +139,11 @@ export function Gebaeudewissen(p: Mitte) {
     if (!v || lebendeMit('gebaeude', 'version', v).length !== 1) return undefined;
     const teile = lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art)));
     return teile.length ? planmasse(teile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg })), lebendeMit('geschoss', 'version', v), zeigtGanzes(belege())) : undefined; });
-  const aussagen = createMemo((): Haus | null => { const g = gebaeude(); return g ? hausAus(g.werte, hid(), amGebaeude(), belege(), bestand(), plan()) : null; });
+  // Weiß niemand, ob das Dachgeschoss ausgebaut oder der Keller beheizt ist, sind mehrere Häuser möglich (faelle.ts): jedes für sich, das häufigste zuerst – es wird gezeigt
+  const haeuser = createMemo(() => { const g = gebaeude(); return g ? faelleAus(g.werte, gespeichert(), !!bestand()?.unten).flatMap((fall) => { const haus = hausAus(g.werte, hid(), amGebaeude(), belege(), bestand(), plan(), fall.wahl); return haus ? [{ fall, haus }] : []; }) : []; });
+  const aussagen = createMemo((): Haus | null => haeuser()[0]?.haus ?? null);
+  /** Die Teile der Hülle über alle Fälle – gefragt und gewählt werden kann, was es in einem davon gibt. */
+  const elemente = createMemo(() => [...new Map(haeuser().flatMap((h) => h.haus.elemente).map((e) => [e.id, e])).values()]);
   const dachAusPlan = createMemo(() => aussagen()?.planTeile.get('dach')?.length ?? 0);
   const ausPlan = createMemo(() => [...(aussagen()?.planTeile ?? [])].reduce((n, [el, teile]) => n + (el.startsWith('wand.') ? teile.length : 0), 0));
   const teilplan = createMemo(() => [...(aussagen()?.planTeile.keys() ?? [])].some((el) => el.endsWith('.plan')));
@@ -150,11 +155,11 @@ export function Gebaeudewissen(p: Mitte) {
     return [...new Set([...(gewaehlt ? [gewaehlt] : Object.values(f)).flatMap((v) => v.flatMap((x) => x.optionen.map((o) => o.w))), ...(wort('rahmen') ? [wort('rahmen')] : [])])]; });
   // Dach: Was über dem obersten Geschoss liegt und welche Form es hat, steht am Gebäude – fehlt es dort, wird hier danach gefragt
   const dachOben = () => wort('dach_oben') || String(gebaeude()?.werte.dach_oben ?? ''), dachform = () => wort('dachform') || String(gebaeude()?.werte.dachform ?? '');
-  const daecher = () => (aussagen()?.elemente ?? []).filter((e) => e.art === 'dach'), ausbau = createMemo(() => daecher().some((e) => e.kalt));
+  const daecher = () => elemente().filter((e) => e.art === 'dach'), ausbau = createMemo(() => daecher().some((e) => e.kalt));
   const schraegen = createMemo(() => schraegenWahlen(preise()?.vorlagen?.dachschraege));
   const dachWahl = () => String(eigene('dach_verfahren', 'ziel')?.werte.wort ?? '');
   // die untere Grenze der Hülle: Was unter dem Erdgeschoss liegt, folgt aus den Angaben zum Keller am Gebäude – sagen sie es nicht, wird hier danach gefragt
-  const keller = () => (aussagen()?.elemente ?? []).some((e) => e.art === 'kellerdecke'), kellerFrage = createMemo(() => { const w = gebaeude()?.werte; return !!bestand()?.unten && w?.nutzung !== 'wohnung' && !(w?.keller === 'ohne' || (w?.keller && w.kellernutzung)); });
+  const keller = () => elemente().some((e) => e.art === 'kellerdecke'), kellerFrage = createMemo(() => { const w = gebaeude()?.werte; return !!bestand()?.unten && w?.nutzung !== 'wohnung' && !(w?.keller === 'ohne' || (w?.keller && w.kellernutzung)); });
   const decken = createMemo(() => { const d = bestand()?.unten?.kellerdecke[0]?.optionen ?? [], ueblich = d.filter((o) => o.ueblich); return [...new Set([...(ueblich.length ? ueblich : d).map((o) => o.w), ...(wort('kellerdecke') ? [wort('kellerdecke')] : [])])]; });
   // die Anlagen (Heizung, Lüftung, Solar): was heute da ist und was neu kommt, soweit der Baukasten dafür Vorlagen hat – eine einzelne Wohnung hat keine eigene
   const anlagen = createMemo(() => { const v = preise()?.vorlagen; return v && gebaeude()?.werte.nutzung !== 'wohnung' ? (Object.keys(ANLAGEN) as Anlage[]).flatMap((art) => (v[art] ? [{ art, a: ANLAGEN[art], vorlagen: v[art]! }] : [])) : []; });
@@ -166,12 +171,14 @@ export function Gebaeudewissen(p: Mitte) {
   // Außenwände, die dastehen, mit denen aber nicht gerechnet wird – das steht am Ergebnis, sonst sähe es aus, als wirkte der Plan
   const ungenutzt = createMemo(() => lebendeMit('bauteil', 'version', String(p.fest().version ?? '')).filter((b) => b.werte.art === 'aussenwand' && istPlanteil(b.werte)).length - ausPlan());
   // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
-  const merk = merker();
-  const d = createMemo(() => { const x = aussagen(), k = katalog(); return x && k && !x.fehlend.length ? durchstich(x.elemente, x.aussagen, k, {}, zweck(), VARIANTEN, merk) : null; });
+  const merker_ = new Map<string, ReturnType<typeof merker>>(), merkJe = (fall: string) => { let m = merker_.get(fall); if (!m) merker_.set(fall, m = merker()); return m; };
+  const rechnungen = createMemo(() => { const l = haeuser(), k = katalog(); if (!l.length || !k || l.some((x) => x.haus.fehlend.length)) return null;
+    return l.map(({ fall, haus }) => ({ ...fall, d: durchstich(haus.elemente, haus.aussagen, k, {}, zweck(), VARIANTEN, merkJe(JSON.stringify(fall.wahl))) })); });
+  const d = createMemo(() => { const l = rechnungen(); return l ? zusammenlegen(l, hid(), zweck()) : null; });
   // Entscheidung mit Alternativen: die beiden Wege fürs Dach nebeneinander – alles andere bleibt, wie es gerade gewählt ist.
   // Der Rechenkern stellt die Wege selbst nebeneinander und rechnet dafür nur das Dach.
   const dachwege = createMemo(() => {
-    const x = aussagen(), r = d();
+    const x = aussagen(), r = rechnungen()?.[0]?.d;   // am gezeigten Haus: Über alle Fälle gemittelt sähe ein Weg billiger aus, als er ist
     if (!x || !r || !katalog()?.dach || !x.elemente.some((e) => e.art === 'dach' && !e.kalt)) return null;
     const [ohne, innen, aussen] = r.wege(`${hid()}.ziel_dach_verfahren`, ['keine', 'innen', 'aussen']);
     if (!ohne || !innen || !aussen) return null;
@@ -223,7 +230,7 @@ export function Gebaeudewissen(p: Mitte) {
             <Wahl titel="Fenster heute: Verglasung" werte={[['', 'unbekannt'], ...Object.keys(bestand()?.fenster ?? {}).map((v): [string, string] => [v, WERT[v] ?? v])]} wert={wort('verglasung')} onWert={vorOrt('verglasung', 'Verglasung der Fenster setzen')} />
             <Wahl titel="Fenster heute: Rahmen" werte={[['', 'unbekannt'], ...rahmen().map((r): [string, string] => [r, r])]} wert={wort('rahmen')} onWert={vorOrt('rahmen', 'Rahmen der Fenster setzen')} />
           </Show>
-          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'decke_oben')}>
+          <Show when={elemente().some((e) => e.art === 'decke_oben')}>
             <Wahl titel="Oberste Geschossdecke schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('ogd_gedaemmt')} onWert={vorOrt('ogd_gedaemmt', 'Dämmung der obersten Decke setzen')} />
           </Show>
           <Show when={wohnhaus() && !gebaeude()!.werte.nachbarn}>
@@ -232,15 +239,15 @@ export function Gebaeudewissen(p: Mitte) {
           <Show when={!gebaeude()!.werte.dach_oben}>
             <Wahl titel="Über dem obersten Geschoss" werte={[['', 'unbekannt'], ...['ausgebaut', 'kalt', 'nichts', 'staffel'].map((w): [string, string] => [w, WERT[w]!])]} wert={wort('dach_oben')} onWert={vorOrt('dach_oben', 'Dachgeschoss setzen')} />
             <Show when={!wort('dach_oben')}>{(() => { const h = () => ((zeit()?.jahr ?? 2000) <= 1978 ? DACHGESCHOSS.altbau : DACHGESCHOSS.alle);
-              return <p class="still-text klein-text gw-zeile">Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis. Zum Vergleich: Bei {(zeit()?.jahr ?? 2000) <= 1978 ? 'Wohngebäuden bis 1978' : 'Wohngebäuden'} ist das Dachgeschoss zu {zahl(h().unbeheizt)} % unbeheizt, zu {zahl(h().teilbeheizt)} % teilweise und zu {zahl(h().vollbeheizt)} % ganz beheizt – Flachdächer zählen dort zu „ganz beheizt“ (IWU, Erhebung 2016, Tabelle 26).</p>; })()}</Show>
+              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden beide Fälle gerechnet – kaltes Dach und ausgebautes Dachgeschoss, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis. Zum Vergleich'}: Bei {(zeit()?.jahr ?? 2000) <= 1978 ? 'Wohngebäuden bis 1978' : 'Wohngebäuden'} ist das Dachgeschoss zu {zahl(h().unbeheizt)} % unbeheizt, zu {zahl(h().teilbeheizt)} % teilweise und zu {zahl(h().vollbeheizt)} % ganz beheizt – Flachdächer zählen dort zu „ganz beheizt“ (IWU, Erhebung 2016, Tabelle 26).</p>; })()}</Show>
           </Show>
           <Show when={kellerFrage()}>
             <Wahl titel="Unter dem Erdgeschoss" werte={[['', 'unbekannt'], ...['keller_kalt', 'keller_warm', 'kein_keller'].map((w): [string, string] => [w, WERT[w]!])]} wert={wort('unter_eg')} onWert={vorOrt('unter_eg', 'Keller setzen')} />
             <Show when={!wort('unter_eg')}>{(() => { const h = () => ((zeit()?.jahr ?? 2000) <= 1978 ? KELLER.altbau : KELLER.alle);
-              return <p class="still-text klein-text gw-zeile">Solange das offen ist, fehlt die untere Grenze der Hülle im Ergebnis. Zum Vergleich: {(zeit()?.jahr ?? 2000) <= 1978 ? 'Wohngebäude bis 1978' : 'Wohngebäude'} haben zu {zahl(h().ohne)} % keinen Keller, zu {zahl(h().unbeheizt)} % einen unbeheizten, zu {zahl(h().teilbeheizt)} % einen teilweise und zu {zahl(h().vollbeheizt)} % einen ganz beheizten (IWU, Erhebung 2016, Tabelle 30).</p>; })()}</Show>
+              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden die Fälle nebeneinander gerechnet, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlt die untere Grenze der Hülle im Ergebnis. Zum Vergleich'}: {(zeit()?.jahr ?? 2000) <= 1978 ? 'Wohngebäude bis 1978' : 'Wohngebäude'} haben zu {zahl(h().ohne)} % keinen Keller, zu {zahl(h().unbeheizt)} % einen unbeheizten, zu {zahl(h().teilbeheizt)} % einen teilweise und zu {zahl(h().vollbeheizt)} % einen ganz beheizten (IWU, Erhebung 2016, Tabelle 30).</p>; })()}</Show>
           </Show>
           <Show when={wort('unter_eg') === 'keller_warm'}><p class="still-text klein-text gw-zeile">Ein beheizter Keller hat seine eigene Hülle (Kellerwände und Boden) – sie ist noch nicht gerechnet.</p></Show>
-          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'boden')}><p class="still-text klein-text gw-zeile">Ohne Keller grenzt der Boden an das Erdreich – gerechnet als Stahlbetonboden. Andere Böden (Ziegel, Holz über einem Hohlraum) stehen noch nicht im Katalog; bei Häusern bis etwa 1918 kann der U-Wert deshalb abweichen.</p></Show>
+          <Show when={elemente().some((e) => e.art === 'boden')}><p class="still-text klein-text gw-zeile">Ohne Keller grenzt der Boden an das Erdreich – gerechnet als Stahlbetonboden. Andere Böden (Ziegel, Holz über einem Hohlraum) stehen noch nicht im Katalog; bei Häusern bis etwa 1918 kann der U-Wert deshalb abweichen.</p></Show>
           <Show when={keller()}>
             <Wahl titel="Bauart der Kellerdecke" werte={[['', 'unbekannt'], ...decken().map((w): [string, string] => [w, w])]} wert={wort('kellerdecke')} onWert={vorOrt('kellerdecke', 'Bauart der Kellerdecke setzen')} />
             <Wahl titel="Kellerdecke schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('kd_gedaemmt')} onWert={vorOrt('kd_gedaemmt', 'Dämmung der Kellerdecke setzen')} />
@@ -277,7 +284,7 @@ export function Gebaeudewissen(p: Mitte) {
               ...(!ausbau() || dachWahl() === 'aussen' ? [['aussen', 'von außen, auf den Sparren (14 cm), neue Deckung'] as [string, string]] : [])]} wert={dachWahl() === 'innen' ? schraegen()[0]?.wert ?? '' : dachWahl()}
               onWert={(w) => setze('dach_verfahren', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })} />
           </Show>
-          <Show when={(aussagen()?.elemente ?? []).some((e) => e.art === 'decke_oben') && (!ausbau() || Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0) > 0)}>
+          <Show when={elemente().some((e) => e.art === 'decke_oben') && (!ausbau() || Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0) > 0)}>
             <Wahl titel="Oberste Geschossdecke dämmen (Dämmstärke insgesamt)" werte={[['0', 'keine'], ...OGD_STAERKEN.map((cm): [string, string] => [String(cm), `${cm} cm`])]} wert={String(Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0))}
               onWert={(w) => setze('ogd_daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dämmung der obersten Decke wählen' })} />
           </Show>
@@ -293,7 +300,7 @@ export function Gebaeudewissen(p: Mitte) {
                 onWert={(w) => setze(`${art}_leistung`, w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: `${a.frage} wählen` })} />}</Show>
           </>}</For>
         </section>
-        <Show when={d()} fallback={<p class="still-text">{!baujahr() ? 'Bitte zuerst das Baujahr wählen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : aussagen()?.fehlend.length && katalog() ? 'Die Annahmen aus den Bibliotheken (Häufigkeiten der Bauzeit, Bestandsaufbauten) werden am Gebäude nachgeführt …' : aussagen() ? (preiseKommen() || datenbankGefragt.loading ? 'Preise aus den Baudaten werden geholt …' : datenbankFehlt() ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : preise()?.veraltet ? 'Der Bauteil-Baukasten auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Bauteil-Baukasten → Einspielen). Erst ab Fassung 2 sagt jede Rückbau-Variante, welche Schichten sie abdeckt.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Versuch die Außenwand nicht (Verwaltung → Updates).` : !Object.keys(preise()?.bestand ?? {}).length ? 'Auf diesem Server ist der Katalog „Bestandsaufbauten nach Baualter“ nicht eingespielt (Verwaltung → Updates → Bestandsaufbauten nach Baualter → Einspielen) – aus ihm kommt, wie die Außenwand gebaut ist.' : !zeit() ? 'Das gespeicherte Baujahr ist keine Baualtersklasse – bitte oben eine wählen.' : !Object.keys(baustoffe()).length ? 'Auf diesem Server ist der Katalog „Baustoffe (Wärmeschutz)“ nicht eingespielt (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen) – aus ihm kommen die Rechenwerte der Schichten des Bestands.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
+        <Show when={d()} fallback={<p class="still-text">{!baujahr() ? 'Bitte zuerst das Baujahr wählen – daraus kommen die Häufigkeiten für Bauart und Dämmung.' : haeuser().some((h) => h.haus.fehlend.length) && katalog() ? 'Die Annahmen aus den Bibliotheken (Häufigkeiten der Bauzeit, Bestandsaufbauten) werden am Gebäude nachgeführt …' : aussagen() ? (preiseKommen() || datenbankGefragt.loading ? 'Preise aus den Baudaten werden geholt …' : datenbankFehlt() ? 'Auf diesem Server ist die Positionsdatenbank nicht eingespielt (Verwaltung → Updates → Positionsdatenbank → Einspielen) – ohne sie rechnet der Versuch nicht.' : preise()?.veraltet ? 'Der Bauteil-Baukasten auf diesem Server ist älter als Fassung 2 – bitte neu einspielen (Verwaltung → Updates → Bauteil-Baukasten → Einspielen). Erst ab Fassung 2 sagt jede Rückbau-Variante, welche Schichten sie abdeckt.' : !preise()?.vorlagen ? `Auf diesem Server fehlen die Bauteilvorlagen ${VORLAGE_WDVS} (WDVS EPS) und ${VORLAGE_RUECKBAU} (Rückbau WDVS/Fassade) – ohne sie rechnet der Versuch die Außenwand nicht (Verwaltung → Updates).` : !Object.keys(preise()?.bestand ?? {}).length ? 'Auf diesem Server ist der Katalog „Bestandsaufbauten nach Baualter“ nicht eingespielt (Verwaltung → Updates → Bestandsaufbauten nach Baualter → Einspielen) – aus ihm kommt, wie die Außenwand gebaut ist.' : !zeit() ? 'Das gespeicherte Baujahr ist keine Baualtersklasse – bitte oben eine wählen.' : !Object.keys(baustoffe()).length ? 'Auf diesem Server ist der Katalog „Baustoffe (Wärmeschutz)“ nicht eingespielt (Verwaltung → Updates → Baustoffe (Wärmeschutz) → Einspielen) – aus ihm kommen die Rechenwerte der Schichten des Bestands.' : `In der Positionsdatenbank fehlen die Nummern ${preise()!.fehlen.join(', ')} – ohne Gerüst und Fensterbank rechnet der Versuch nicht.`) : 'Dem Gebäude fehlen Angaben zur Größe (Wohnfläche und Geschosse).'}</p>}>{(e) => (<>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{e().varianten} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             {/* Entscheidung von Matthias, 23.12.2026: Für geschätzte Maße gibt es noch keine belegte Zahl – das steht am Ergebnis, sonst wirkte die Spanne genauer, als sie ist */}
             <p class="still-text klein-text gw-masshinweis"><Show when={ausPlan() || dachAusPlan()} fallback={landZeilen().length ? '' : `${wohnhaus() ? `Die Flächen von Wand, Fenstern, Dach, Decke und Boden folgen aus ${groesseAus()}, Geschossen und Nachbarhäusern – nach ${QUELLE_FLAECHEN}, Stufe C. Wie viele Nachbarhäuser angrenzen, ist in den Spannen enthalten, der übrige` : `Die Flächen von Wand und Dach sind aus ${groesseAus()} und Geschossen nach eigenen Richtwerten geschätzt (Stufe D). Ihr`} Spielraum noch nicht – die wahre Spanne ist weiter.`}>

@@ -289,8 +289,11 @@ function massnahme(teile: Teilelement[], k: Katalog): Schritt[] {
 }
 
 /** Ein Weg einer Entscheidung: das ganze Haus mit dieser Möglichkeit. `luecken`/`ohnePreis`: was sich auf diesem Weg nicht rechnen ließ. */
-export interface Weg { wert: Wert; kosten: Band | null; kostenMarkt: Band | null; tage: Band | null; uZiel: Band | null; uDeckeZiel: Band | null; uDachZiel: Band | null; luecken: string[]; ohnePreis: string[] }
+/** Die Verteilungen hinter den Spannen – zum Zusammenlegen mehrerer Fälle (faelle.ts). Leer, wo es den Bereich nicht gibt oder sich nichts rechnen lässt. */
+export interface Rohwerte { mittel: () => Verteilung; markt: () => Verteilung; von: () => Verteilung; bis: () => Verteilung; tage: () => Verteilung; u: (art: 'wand' | 'decke' | 'dach' | 'fenster' | 'unten', danach: boolean) => Verteilung }
+export interface Weg { wert: Wert; roh: Rohwerte; kosten: Band | null; kostenMarkt: Band | null; tage: Band | null; uZiel: Band | null; uDeckeZiel: Band | null; uDachZiel: Band | null; luecken: string[]; ohnePreis: string[] }
 export interface Durchstich {
+  roh: Rohwerte;
   offen: OffeneEigenschaft[];                // unbekannte Tatsachen des Bestands (mit Häufigkeiten)
   entscheidungen: OffeneEigenschaft[];       // unentschiedene Werte des Ziels – keine Streuung, sondern Wahl
   fehlt: string[];                           // Eingänge ohne jede Aussage
@@ -537,15 +540,18 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const anzahl = rechenbar ? gs.reduce((n, g) => n * g.zustaende.length, 1) : 0, abgedeckt = rechenbar ? gs.reduce((a, g) => a * g.abgedeckt, 1) : 0;
     const summe = (f: (t: Teil) => number): Verteilung => gs.reduce<Verteilung>((s, g) => falte(s, verdichte(verteilung(g, f), 64)), [{ x: 0, g: 1 }]);
     const b = (f: (t: Teil) => number) => (rechenbar ? bandAus(summe(f), anzahl, abgedeckt) : null);
-    const uBand = (art: Bereichsart, f: (t: Teil) => number | null) => { const g = gs.find((x) => x.bereich.art === art); return g?.zustaende.length ? bandAus(verteilung(g, (t) => f(t) ?? NaN).filter((p) => Number.isFinite(p.x)), g.zustaende.length, g.abgedeckt) : null; };
+    const uWerte = (g: Gruppe | undefined, f: (t: Teil) => number | null): Verteilung => (g ? verteilung(g, (t) => f(t) ?? NaN).filter((p) => Number.isFinite(p.x)) : []);
+    const uBand = (art: Bereichsart, f: (t: Teil) => number | null) => { const g = gs.find((x) => x.bereich.art === art); return g?.zustaende.length ? bandAus(uWerte(g, f), g.zustaende.length, g.abgedeckt) : null; };
     // Kosten mit der gemessenen Streuung der Angebote: die Summe mal jede Stützstelle der Preisverteilung
     const kostenMittel = spaet(() => (rechenbar ? summe((t) => t.kosten.mittel) : []));
-    return { rechenbar, anzahl, abgedeckt,
+    const markt = () => kostenMittel().flatMap((p) => GEWERK.map(([faktor, anteil]) => ({ x: p.x * faktor, g: p.g * anteil }))), summen = (f: (t: Teil) => number) => spaet(() => (rechenbar ? summe(f) : []));
+    const roh: Rohwerte = { mittel: kostenMittel, markt, von: summen((t) => t.kosten.von), bis: summen((t) => t.kosten.bis), tage: summen((t) => t.tage), u: (art, danach) => uWerte(gs.find((x) => x.bereich.art === art), (t) => (danach ? t.uZiel : t.uBestand)) };
+    return { rechenbar, anzahl, abgedeckt, roh,
       uBestand: spaet(() => uBand('wand', (t) => t.uBestand)), uZiel: spaet(() => uBand('wand', (t) => t.uZiel)), uDeckeBestand: spaet(() => uBand('decke', (t) => t.uBestand)), uDeckeZiel: spaet(() => uBand('decke', (t) => t.uZiel)),
       uDachBestand: spaet(() => uBand('dach', (t) => t.uBestand)), uDachZiel: spaet(() => uBand('dach', (t) => t.uZiel)),
       uFensterBestand: spaet(() => uBand('fenster', (t) => t.uBestand)), uFensterZiel: spaet(() => uBand('fenster', (t) => t.uZiel)), uUntenBestand: spaet(() => uBand('unten', (t) => t.uBestand)), uUntenZiel: spaet(() => uBand('unten', (t) => t.uZiel)),
       kosten: spaet(() => (rechenbar ? bandAus(kostenMittel(), anzahl, abgedeckt) : null)),
-      kostenMarkt: spaet(() => (rechenbar ? bandAus(kostenMittel().flatMap((p) => GEWERK.map(([faktor, anteil]) => ({ x: p.x * faktor, g: p.g * anteil }))), anzahl, abgedeckt) : null)),
+      kostenMarkt: spaet(() => (rechenbar ? bandAus(markt(), anzahl, abgedeckt) : null)),
       kostenVon: spaet(() => b((t) => t.kosten.von)), kostenBis: spaet(() => b((t) => t.kosten.bis)), tage: spaet(() => b((t) => t.tage)) };
   };
   const spannen = spannenVon(gruppen), { rechenbar, anzahl, abgedeckt } = spannen;
@@ -557,7 +563,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const aus = werte.map((wert): Weg => {
       gesetzt.set(name, wert); netz.setze(name, wert);
       const gs = gruppen.map((g) => (g.blaetter.has(name) ? rechneGruppe(g.bereich) : g)), s = spannenVon(gs), eigene = gs.filter((g, i) => g !== gruppen[i]);
-      return { wert, get kosten() { return s.kosten(); }, get kostenMarkt() { return s.kostenMarkt(); }, get tage() { return s.tage(); }, get uZiel() { return s.uZiel(); }, get uDeckeZiel() { return s.uDeckeZiel(); }, get uDachZiel() { return s.uDachZiel(); },
+      return { wert, roh: s.roh, get kosten() { return s.kosten(); }, get kostenMarkt() { return s.kostenMarkt(); }, get tage() { return s.tage(); }, get uZiel() { return s.uZiel(); }, get uDeckeZiel() { return s.uDeckeZiel(); }, get uDachZiel() { return s.uDachZiel(); },
         luecken: [...new Set(eigene.flatMap((g) => g.luecken))], ohnePreis: [...new Set(eigene.flatMap((g) => g.ohnePreis))] };
     });
     gesetzt.set(name, vorher); netz.setze(name, vorher);
@@ -654,7 +660,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     ...entscheidungen.map((e) => `${e.name} ist nicht entschieden`), ...fehlt.map((f) => `${f} fehlt`),
   ];
   return {
-    offen: gefragt, entscheidungen, fehlt, varianten: anzahl, abgedeckt,
+    roh: spannen.roh, offen: gefragt, entscheidungen, fehlt, varianten: anzahl, abgedeckt,
     get uBestand() { return spannen.uBestand(); }, get uZiel() { return spannen.uZiel(); }, get uDeckeBestand() { return spannen.uDeckeBestand(); }, get uDeckeZiel() { return spannen.uDeckeZiel(); },
     get uDachBestand() { return spannen.uDachBestand(); }, get uDachZiel() { return spannen.uDachZiel(); }, get uFensterBestand() { return spannen.uFensterBestand(); }, get uFensterZiel() { return spannen.uFensterZiel(); }, get uUntenBestand() { return spannen.uUntenBestand(); }, get uUntenZiel() { return spannen.uUntenZiel(); },
     get kosten() { return spannen.kosten(); }, get kostenMarkt() { return spannen.kostenMarkt(); }, get kostenVon() { return spannen.kostenVon(); }, get kostenBis() { return spannen.kostenBis(); }, get tage() { return spannen.tage(); },
