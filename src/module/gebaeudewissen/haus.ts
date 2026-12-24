@@ -9,7 +9,7 @@ import { SEITEN } from '../../kern/massenmodell';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { DG_ANTEIL, KELLERHOEHE, schaetzen } from '../gebaeudemodell/schaetzung';
 import type { Stoff } from '../waermeschutz/physik';
-import { BIBLIOTHEK, aussagenAusZeilen, geltung, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe } from './aussagen';
+import { BIBLIOTHEK, aussagenAusZeilen, geltung, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe, type Zustand } from './aussagen';
 import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
 import { DACHGESCHOSS, KELLER, QUELLE, QUELLE_FENSTER_1979, QUELLE_HEIZUNG, QUELLE_LUEFTUNG, QUELLE_SOLAR, bauzeit, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, type Bauzeit, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
@@ -138,6 +138,16 @@ export function eigeneZeilen<Z extends { id: string; werte: Werte }>(zeilen: Z[]
   for (const z of eigen) { const k = `${String(z.werte.eigenschaft)}|${String(z.werte.zustand)}`, l = je.get(k); if (l) l.push(z); else je.set(k, [z]); }
   const vorn = new Set([...je.values()].flatMap((l) => { if (l.length < 2) return []; const a = aussagenAusZeilen(l, belege), g = a[0] ? geltung(a, a[0].element, a[0].eigenschaft, a[0].zustand).gilt : null; return g ? [g.id] : []; }));
   return vorn.size ? [...eigen.filter((z) => vorn.has(z.id)), ...eigen.filter((z) => !vorn.has(z.id))] : eigen;
+}
+
+/** Das Gebäude, wie es im Zustand `zustand` beschrieben ist: Was „Wissen“ zu Dachgeschoss, Dachform, Keller und Nachbarhäusern als Aussage kennt, geht vor
+ *  der Angabe am Gebäude. Für Rechnungen, die diese Angaben lesen (Kostenrahmen). `zeilen`: die Aussagen am Gebäude ohne Träger. */
+export function gebaeudeMitAussagen(g: Werte, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, zustand: Zustand): Werte {
+  const a = aussagenAusZeilen(eigeneZeilen(zeilen, belege), belege), gilt = (eig: string) => { const x = a.find((y) => y.eigenschaft === eig); return x ? geltung(a, x.element, eig, zustand).gilt?.wert : undefined; };
+  const unten = gilt('unter_eg'), aus: Werte = { ...g };
+  for (const eig of ['dach_oben', 'dachform', 'nachbarn'] as const) { const w = gilt(eig); if (w != null) aus[eig] = String(w); }
+  if (unten === 'kein_keller') aus.keller = 'ohne'; else if (unten != null && (!g.keller || g.keller === 'ohne')) aus.keller = 'vorhanden';
+  return aus;
 }
 
 /** Die Maße des ganzen Hauses, die jemand gesagt hat – aus dem 3D-Gebäudemodell des Landes (kern/landeshaus.ts): der Umriss, die freie Außenwand bis zur

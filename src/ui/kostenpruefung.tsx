@@ -6,7 +6,7 @@ import type { Ergebnis, Kostenzeile } from '../module/baukosten/rechnen';
 import type { Wert } from '../kern/modell';
 import { modell } from './unterbau/api';
 import { KiBefunde, kiAn, kiFragenJson, type KiBefund } from './baukasten/ki';
-import { kennwerteVon } from './baukosten';
+import { groessenHolen, kennwerteVon } from './baukosten';
 
 const z = (v: number | null | undefined) => (v == null ? '–' : v.toLocaleString('de-DE', { maximumFractionDigits: 2 }));
 const z0 = (v: number) => Math.round(v).toLocaleString('de-DE');
@@ -32,7 +32,7 @@ export function pruefText(projekt: string, ergebnis: Ergebnis, stufe: string): s
 export function KostenPruefung(p: { projekt: string; ergebnis: Ergebnis; stufe: string; schreiben: boolean; preis: (zeile: Kostenzeile, w: Wert) => void; menge: (zeile: Kostenzeile, w: Wert) => void; mengeAenderbar: (zeile: Kostenzeile) => boolean }): JSX.Element {
   const [ki, setKi] = createSignal<{ befunde: Befund[]; gesamt: string } | 'laeuft' | null>(null);
   const pruefen = async () => {
-    setKi('laeuft');
+    setKi('laeuft'); await groessenHolen();
     const j = await kiFragenJson<{ befunde?: Partial<Befund>[]; gesamt?: string }>('kosten_pruefen', pruefText(p.projekt, p.ergebnis, p.stufe), { projekt: p.projekt });
     setKi(j ? { befunde: (j.befunde ?? []).slice(0, 12).map((b) => ({ schluessel: String(b.schluessel ?? ''), art: String(b.art ?? ''), text: String(b.text ?? ''), p: Number(b.p) || 0,
       ep: typeof b.ep === 'number' && Number.isFinite(b.ep) ? b.ep : null, menge: typeof b.menge === 'number' && Number.isFinite(b.menge) ? b.menge : null })), gesamt: String(j.gesamt ?? '').trim() } : null);

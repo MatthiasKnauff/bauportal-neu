@@ -36,7 +36,7 @@ import { SYSTEM, alsBenutzer, kennung, type Db } from './db';
 import { Ablehnung, befehlAusfuehren, befehleSeit, befehleAnnehmen, jeProjektObjekte, schnappschuss, stand, type Geraetebestand } from './protokoll';
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
-import { gebaeudemodellRegelnAnmelden } from './gebaeudemodell';
+import { gebaeudemodellRegelnAnmelden, gebaeudemodellRouten } from './gebaeudemodell';
 import { gebaeudewissenRegelnAnmelden } from './gebaeudewissen';
 import { darstellungRegelnAnmelden } from './darstellung';
 import { waermeschutzRegelnAnmelden } from './waermeschutz';
@@ -450,6 +450,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   pdfeditorRouten(app, { db, register, umgebung: e.umgebung, nachBefehlen: () => void verteilen(), nurAngemeldet, office });
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
+  gebaeudemodellRouten(app, { db, nurAngemeldet });
   baudatenImportRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   allplanRouten(app, { db, nurAngemeldet });
   netzRouten(app, { db, nurAngemeldet });

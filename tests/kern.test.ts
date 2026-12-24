@@ -1514,7 +1514,15 @@ test('Kostenrahmen: passende NHK-Zeile, Hochrechnung mit dem Baupreisindex, Gren
   assert.equal(nhkNummer({ nutzung: 'efh', keller: 'wu', geschosszahl: 2, dach_oben: 'ausgebaut' }), '1.11');
   assert.equal(nhkNummer({ nutzung: 'efh', keller: 'ohne', geschosszahl: 1, dach_oben: 'nichts' }), '1.23');
   assert.equal(nhkNummer({ nutzung: 'efh', keller: 'ohne', geschosszahl: 2, dach_oben: 'staffel' }), '1.33', 'Staffelgeschoss: Flachdach');
+  assert.equal(nhkNummer({ nutzung: 'efh', keller: 'ohne', geschosszahl: 2, dach_oben: 'kalt', nachbarn: 'eins' }), '2.32', 'ein Nachbarhaus: Doppel- und Reihenendhaus');
+  assert.equal(nhkNummer({ nutzung: 'efh', keller: 'wu', geschosszahl: 1, dach_oben: 'ausgebaut', nachbarn: 'zwei' }), '3.01', 'zwei Nachbarhäuser: Reihenmittelhaus');
   assert.equal(nhkNummer({ nutzung: 'mfh', einheiten: 12 }), '4.2');
+  // was „Wissen“ als Aussage kennt, geht vor der Angabe am Gebäude; geplant gilt, was für „Geplant“ gesagt ist, sonst der Bestand
+  { const { gebaeudeMitAussagen } = await import('../src/module/gebaeudewissen/haus'), { belegeAusZeilen } = await import('../src/module/gebaeudewissen/aussagen');
+    const belege = belegeAusZeilen([{ id: 'b', werte: { stufe: 'A', quelle: 'Ortstermin' } }]);
+    const an = (id: string, eigenschaft: string, wort: string, zustand = 'bestand') => ({ id, werte: { gebaeude: 'g', eigenschaft, wort, zustand, beleg: 'b' } });
+    const g = gebaeudeMitAussagen({ nutzung: 'efh', geschosszahl: 1, keller: 'wu', dach_oben: 'nichts' }, [an('1', 'unter_eg', 'kein_keller'), an('2', 'dach_oben', 'kalt'), an('3', 'dach_oben', 'ausgebaut', 'ziel'), an('4', 'nachbarn', 'zwei')], belege, 'ziel');
+    assert.deepEqual([g.keller, g.dach_oben, g.nachbarn, nhkNummer(g)], ['ohne', 'ausgebaut', 'zwei', '3.21']); }
   const r = kostenrahmen({ nutzung: 'efh', massnahme: 'neubau', keller: 'wu', geschosszahl: 2, dach_oben: 'ausgebaut' }, 200, kw, ix);
   assert.ok('von' in r);
   assert.equal(r.von, Math.round(835 * 141.7 / 70.8));   // Beispiel aus der Hilfe: ≈ 1.671 €/m²
@@ -3475,6 +3483,25 @@ test('Neustart mit vorhandenen Daten: das Schema anlegen schreibt nie in die Tab
     await grundausstattung(db, register);
     const lfd = async (id: string) => String((await db.query('select lfd from o_rechnung where id = $1', [id])).rows[0].lfd);
     assert.deepEqual([await lfd(r1), await lfd(r2)], ['1', '2'], 'Reihenfolge des Anlegens, nicht das Datum');
+  } finally { await weg(); }
+});
+
+test('Größe eigener Projekte (24.12.2026): kommt vom Server, je Projekt die gültige Version, nur was die Person sehen darf', async () => {
+  const { projektgroessen } = await import('../src/server/gebaeudemodell');
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin, bau } = await leute(db);
+    const p = randomUUID(), q = randomUUID();
+    for (const [id, name] of [[p, 'Haus'], [q, 'Halle']] as const) await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: id, werte: { name } });
+    const version = async (projekt: string, name: string, bgf: number) => { const v = randomUUID();
+      await tun(db, admin, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt, bereich: 'gebaeudemodell', name } });
+      await tun(db, admin, { objekt: 'gebaeude', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version: v, name, nutzung: 'efh', bgf } }); return v; };
+    await version(p, 'alt', 999); const neu = await version(p, 'neu', 200); await version(q, 'Halle', 200);
+    await tun(db, admin, { objekt: 'version', art: 'aendern', objektId: neu, werte: { gueltig: true } });
+    const alle = await projektgroessen(db, admin);
+    assert.deepEqual(alle, { [p]: { art: 'efh', m2: 200, geschaetzt: false }, [q]: { art: 'efh', m2: 200, geschaetzt: false } });
+    const mitglied = randomUUID(); await tun(db, admin, { objekt: 'projekt_mitglied', art: 'anlegen', objektId: mitglied, werte: { projekt: p, benutzer: bau.id } });
+    assert.deepEqual(Object.keys(await projektgroessen(db, bau)), [p], 'nur die Projekte, in denen man mitarbeitet');
   } finally { await weg(); }
 });
 

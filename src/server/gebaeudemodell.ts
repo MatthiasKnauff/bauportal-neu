@@ -1,15 +1,17 @@
 // Fachregeln des Gebäudemodells auf dem Server: Kostengruppe nach DIN 276 aus Art, Lage und Tragfähigkeit, und
 // Aufbauten aus den Schichten eines Plans – gleiche Schichtfolge = ein gemeinsamer Aufbau.
 import { createHash } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { PoolClient } from 'pg';
 import { gebaeudemodell, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { Eingabefehler, type Werte } from '../kern/modell';
 import { BAUSTEINE } from '../module/gebaeudemodell/wissenmodell';
-import { tabelle } from './db';
+import { alsBenutzer, tabelle, type Absender, type Db } from './db';
+import { bgfAus, type Projektgroesse } from '../module/gebaeudemodell/kosten';
 import { ERRECHNETE, belegBefehle, belegeJeFeld } from './darstellung';
 import { feldwert } from '../module/gebaeudewissen/darstellung';
 import { randomUUID } from 'node:crypto';
-import { Ablehnung, einmal, regelAnmelden, type Nacharbeit } from './protokoll';
+import { Ablehnung, einmal, kennzeichen, regelAnmelden, type Nacharbeit } from './protokoll';
 import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, wechselVon } from '../module/gebaeudemodell/raumbuch';
 import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
@@ -22,6 +24,28 @@ import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
 import type { Eintrag } from './uebernahme';
+
+/** Größe und Gebäudeart je Projekt, aus der gültigen Version seines Gebäudemodells (eine ist immer gültig) – was die Person sehen darf. Das Gerät kennt nur die
+ *  Modelle der geöffneten Projekte (Punkt 41); wer Projekte vergleicht (Baukosten → Kennwerte), fragt hier. */
+export async function projektgroessen(db: Db, wer: Absender): Promise<Record<string, Projektgroesse>> {
+  return alsBenutzer(db, wer, async (c) => {
+    const versionen = `(select id from o_version where bereich = 'gebaeudemodell' and gueltig and not geloescht)`;
+    const gebaeude = (await c.query(`select id, projekt, nutzung, bgf from o_gebaeude where version in ${versionen} and not geloescht order by projekt, id`)).rows;
+    const geschosse = (await c.query(`select gebaeude, flaeche, zustand, _stand from o_geschoss where version in ${versionen} and not geloescht`)).rows;
+    const stufen = new Map((await c.query('select id, stufe from o_beleg where not geloescht')).rows.map((b) => [String(b.id), b.stufe]));
+    const je = new Map<string, { werte: Werte }[]>();
+    for (const g of geschosse) { const l = je.get(String(g.gebaeude)) ?? []; l.push({ werte: { flaeche: g.flaeche, zustand: g.zustand }, ...kennzeichen(g) }); je.set(String(g.gebaeude), l); }
+    const aus: Record<string, Projektgroesse> = {};
+    for (const g of gebaeude) {
+      const b = bgfAus({ bgf: g.bgf }, je.get(String(g.id)) ?? [], (id) => stufen.get(id)), x = aus[String(g.projekt)] ??= { art: String(g.nutzung ?? ''), m2: 0, geschaetzt: false };
+      x.m2 += b.m2; x.geschaetzt ||= b.geschaetzt;
+    }
+    return aus;
+  });
+}
+export function gebaeudemodellRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+  app.get('/api/gebaeudemodell/groessen', { preHandler: e.nurAngemeldet }, (req) => projektgroessen(e.db, req.benutzer!));
+}
 
 /** Kostengruppen aus dem Katalog: Nummer -> Kennung. Leer, solange der Katalog nicht eingespielt ist. */
 export async function kostengruppen(c: Pick<PoolClient, 'query'>): Promise<Map<string, string>> {

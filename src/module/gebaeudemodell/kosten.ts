@@ -1,7 +1,9 @@
 // Kostenrahmen aus Gebäudekennwerten: Brutto-Grundfläche × Kennwert der passenden Gebäudeart, mit dem Baupreisindex vom
 // Kostenstand auf heute hochgerechnet. Erster Stand sind die NHK 2010 (Katalog „Gebäudekennwerte“); Spanne Standardstufe 3 bis 4.
 // Reine Rechnung ohne Datenbank: läuft in der Oberfläche und in den Tests. Das Verfahren steht in der Hilfe der Ansicht Gebäudekennwerte.
+import type { Zeile } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
+import { nurGeschaetzt } from '../gebaeudewissen/gefuehrt';
 
 export interface Kennwert { nummer: string; gebaeudeart: string; ausfuehrung: string; stufen: (number | null)[]; kostenstand: number; index: string }
 export interface Indexwert { jahr: number; quartal: string; wohn: number; buero: number; gewerbe: number }
@@ -15,9 +17,21 @@ export interface Kostenrahmen {
   annahmen: string[];
 }
 
+const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
+/** Brutto-Grundfläche eines Gebäudes: eingetragen, sonst die Summe seiner Geschosse – geschätzt, sobald eines davon nur geschätzt ist (der
+ *  Generator hat es aus den Angaben geführt). Was abgebrochen wird, zählt nicht. `stufe`: die Belegstufe zu einer Belegkennung. */
+export function bgfAus(g: Werte, geschosse: Pick<Zeile, 'werte' | 'herkunft' | 'beleg'>[], stufe: (beleg: string) => unknown): { m2: number; geschaetzt: boolean } {
+  const eigen = zahl(g.bgf); if (eigen != null) return { m2: eigen, geschaetzt: false };
+  const gs = geschosse.filter((x) => x.werte.zustand !== 'abbruch');
+  return { m2: gs.reduce((s, x) => s + (zahl(x.werte.flaeche) ?? 0), 0), geschaetzt: gs.some((x) => nurGeschaetzt(x, 'flaeche', stufe)) };
+}
+/** Größe und Gebäudeart eines Projekts (gültige Version seines Gebäudemodells) – für den Vergleich mit eigenen Projekten. */
+export interface Projektgroesse { art: string; m2: number; geschaetzt: boolean }
+
 const QUARTAL: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4 };
 
-/** Welche Zeile der NHK 2010 zum Gebäude passt – aus Gebäudeart, Keller, Geschossen, Dach und Einheiten. */
+/** Welche Zeile der NHK 2010 zum Gebäude passt – aus Gebäudeart, Nachbarhäusern (freistehend, Doppel- und Reihenendhaus, Reihenmittelhaus), Keller,
+ *  Geschossen, Dach und Einheiten. */
 export function nhkNummer(g: Werte, annahmen: string[] = []): string | null {
   const art = String(g.nutzung ?? ''), geschosse = Number(g.geschosszahl ?? 0), einheiten = Number(g.einheiten ?? 0);
   switch (art) {
@@ -25,8 +39,8 @@ export function nhkNummer(g: Werte, annahmen: string[] = []): string | null {
       const keller = g.keller ? g.keller !== 'ohne' : (annahmen.push('mit Keller angenommen'), true);
       const og = geschosse >= 2 || (!geschosse && (annahmen.push('Erd- und Obergeschoss angenommen'), true));
       const dach = g.dach_oben === 'nichts' || g.dach_oben === 'staffel' ? 3 : g.dach_oben === 'kalt' ? 2 : (g.dach_oben ? 1 : (annahmen.push('ausgebautes Dach angenommen'), 1));
-      annahmen.push('freistehendes Haus angenommen (Doppel- und Reihenhäuser sind etwas günstiger)');
-      return `1.${keller ? (og ? 1 : 0) : (og ? 3 : 2)}${dach}`;
+      const bauweise = { frei: 1, eins: 2, zwei: 3 }[String(g.nachbarn ?? '')] ?? (annahmen.push('freistehendes Haus angenommen (Doppel- und Reihenhäuser sind etwas günstiger)'), 1);
+      return `${bauweise}.${keller ? (og ? 1 : 0) : (og ? 3 : 2)}${dach}`;
     }
     case 'mfh': case 'wohnung':
       if (!einheiten) annahmen.push('bis 6 Wohnungen angenommen');
