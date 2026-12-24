@@ -18,7 +18,8 @@ import { Dialog } from '../baukasten/dialog';
 import { SchichtWahl } from '../baukastenwahl';
 import { appOeffnen } from '../sprung';
 import { darf } from '../unterbau/api';
-import { gerundet } from './fragen';
+import { MASS, gerundet } from './fragen';
+import { Huelltafel, OHNE_QUERSCHNITT, mitQuerschnitt, wegeUWert } from './huelle';
 import { anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { eigeneZeilen } from '../../module/gebaeudewissen/haus';
 import type { Ort, WissenRechnung } from './rechnung';
@@ -117,8 +118,9 @@ const FRAGE: Record<string, string> = { dach_oben: 'Was kommt über das oberste 
 const GESTALT = ['dach_oben', 'unter_eg'], IN_WORTEN: Record<string, string> = { ausgebaut: 'geneigtes Dach mit ausgebautem Dachgeschoss', kalt: 'geneigtes Dach, unbeheizter Dachraum', nichts: 'Flachdach', kein_keller: 'ohne Keller, auf Bodenplatte', keller_kalt: 'mit Keller, unbeheizt' };
 
 export function Entscheidungen({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
-  // was der Neubau noch nicht kennt, ist der Wärmeverlust: Gereiht wird nach Kosten und Dauer
-  const masse = createMemo(() => { const m = massVon(w.zwecke()).filter((x) => x !== 'waerme'); return m.length ? m : ['kosten' as const]; });
+  // ohne Querschnitte im Baukasten gibt es keinen Wärmeverlust: Dann wird nach Kosten und Dauer gereiht
+  const rechnetWaerme = createMemo(() => mitQuerschnitt(e().neuhuelle(w.neubau() ? null : w.anbauten()[0]?.id ?? null)));
+  const masse = createMemo(() => { const m = massVon(w.zwecke()).filter((x) => x !== 'waerme' || (w.neubau() && rechnetWaerme())); return m.length ? m : ['kosten' as const]; });
   const rang = createMemo(() => rangliste(e(), masse()).map((f) => ({ ...f, eigenschaft: f.eigenschaft.replace(/^ziel_/, '') })).filter((f) => w.neubau() || f.eigenschaft.startsWith('neu_'))), viel = () => rang().filter((f) => f.anteil >= GRENZE), wenig = () => rang().filter((f) => f.anteil < GRENZE);
   /** Wie ein Weg heißt: aus seiner Vorlage – über alle Fälle gesucht, mit und ohne Keller. */
   const wegName = createMemo(() => new Map(w.elemente().flatMap((x) => (x.neu ? x.neu.teil.wege.map((y, i): [string, string] => [`${neuEigenschaft(x.neu!.teil.teil)}\u0000${y.wert}`, x.neu!.titel[i]!]) : []))));
@@ -128,20 +130,22 @@ export function Entscheidungen({ w, e }: { w: WissenRechnung; e: () => Durchstic
   const waehle = (eig: string, wert: Wert) => setze(eig, String(wert), `${name(eig)}: ${text(eig, wert)}`), darfs = () => darf('bauteil', 'schreiben');
   const gesagt = (zeilen: { werte: Record<string, unknown> }[], an = '') => zeilen.filter((z) => z.werte.zustand === 'ziel' && ((w.neubau() && GESTALT.includes(String(z.werte.eigenschaft))) || (String(z.werte.eigenschaft) in NAME && String(z.werte.eigenschaft).startsWith('neu_')))).map((z) => ({ eig: `${String(z.werte.eigenschaft)}${an}`, wert: String(z.werte.wort) }));
   const entschieden = createMemo(() => [...gesagt(w.gespeichert()), ...w.anbauten().flatMap((t) => gesagt(eigeneZeilen(t.zeilen, w.belege()), `@${t.id}`))]);
-  const karte = (f: Rangfrage) => { const k = f.je.find((x) => x.mass === 'kosten') ?? f.je[0]!, tief = Math.min(...k.folgen.map((x) => x.mittel));
+  const karte = (f: Rangfrage) => { const k = f.je.find((x) => x.mass === 'kosten') ?? f.je[0]!, tief = Math.min(...k.folgen.map((x) => x.mittel)), dazu = f.je.filter((x) => x !== k && (x.mass !== 'waerme' || Math.max(...x.folgen.map((y) => y.mittel)) - Math.min(...x.folgen.map((y) => y.mittel)) > 0.5));   // was an der Hülle nichts ändert, sagt zum Wärmeverlust nichts
+    const uWerte = createMemo(() => (GESTALT.includes(f.eigenschaft) ? new Map<Wert, string>() : wegeUWert(e(), anbauLesen(f.eigenschaft).teil, f.name, f.moeglich.map((m) => m.wert))));
     // in der Reihenfolge des Baukastens – so steht der gezeigte Weg vorn; ein Weg ohne Folge ließ sich nicht rechnen
     return <section class="gw-kasten as-frage" aria-label={`Entscheidung: ${name(f.eigenschaft)}`}>
       <p class="still-text klein-text as-frage-kopf">{f === viel()[0] ? 'Ändert gerade am meisten' : f.anteil < 0.005 ? 'Ändert kaum etwas' : ''}{f.anteil >= 0.005 ? `${f === viel()[0] ? ' · ' : ''}${zahl(f.anteil * 100)} % der offenen Spanne` : ''}{GESTALT.includes(f.eigenschaft) ? ' · daran hängen weitere Entscheidungen' : ''}</p>
       <h4>{FRAGE[anbauLesen(f.eigenschaft).name] ?? name(f.eigenschaft)}{anbauLesen(f.eigenschaft).teil ? <span class="still-text klein-text"> {name(f.eigenschaft).split(' · ').at(-1)}</span> : ''}</h4>
       <div class="as-antworten"><For each={f.moeglich}>{(m) => { const folge = k.folgen.find((x) => x.wert === m.wert); return <button type="button" class="as-antwort" disabled={!darfs() || !folge} onClick={() => waehle(f.eigenschaft, m.wert)}>
-        <b>{text(f.eigenschaft, m.wert)}</b><span>{folge && k.mass === 'kosten' ? (folge.mittel - tief < 0.5 ? 'am günstigsten' : `+ ${euro0(gerundet(folge.mittel - tief))}`) : ''}</span><small>{folge ? `→ das ganze Haus ${k.mass === 'kosten' ? `rund ${euro0(gerundet(folge.mittel))}` : `rund ${zahl(Math.ceil(folge.mittel))} Arbeitstage`}` : 'lässt sich an diesem Haus nicht rechnen – der Baukasten hat keine passende Größe'}</small></button>; }}</For></div>
+        <b>{text(f.eigenschaft, m.wert)}</b><span>{folge && k.mass === 'kosten' ? (folge.mittel - tief < 0.5 ? 'am günstigsten' : `+ ${euro0(gerundet(folge.mittel - tief))}`) : ''}</span><small>{folge ? `→ das ganze Haus ${[k, ...dazu].flatMap((x) => { const y = x.folgen.find((z) => z.wert === m.wert); return y ? [`${x.mass === 'waerme' ? 'verliert ' : ''}${MASS[x.mass].folge(y.mittel)}`] : []; }).join(' · ')}` : 'lässt sich an diesem Haus nicht rechnen – der Baukasten hat keine passende Größe'}</small>
+        <Show when={folge && uWerte().get(m.wert)}>{(x) => <small>{x()}</small>}</Show></button>; }}</For></div>
     </section>; };
   return <>
     <Show when={rang().length} fallback={<section class="gw-kasten"><h4>Alles entschieden</h4><p class="still-text">Jeder Teil {w.neubau() ? 'des Hauses' : 'des Anbaus'} hat seinen Weg. Einzelne Schichten lassen sich in Schritt 2 noch ändern.</p></section>}>
       <For each={viel()}>{karte}</For>
       <Show when={wenig().length}><details class="as-weitere" open={!viel().length}><summary>{wenig().length} weitere {wenig().length === 1 ? 'Entscheidung' : 'Entscheidungen'}, die je unter {zahl(GRENZE * 100)} % ändern: {wenig().map((f) => name(f.eigenschaft)).join(', ')}</summary><For each={wenig()}>{karte}</For></details></Show></Show>
     <Show when={entschieden().length}><section class="gw-kasten"><h4>Schon entschieden</h4><For each={entschieden()}>{(x) => <p class="gw-zeile">{name(x.eig)}: <b>{text(x.eig, x.wert)}</b> <span class="still-text klein-text">festgelegt</span> <Show when={darfs()}><button type="button" class="verweis-knopf klein-text" onClick={() => setze(x.eig, '', `${name(x.eig)} wieder offen`)}>wieder öffnen</button></Show></p>}</For></section></Show>
-    <p class="still-text klein-text">Die Beträge sind Mittelwerte über alles, was noch offen ist. Alle Wege zählen gleich – wie oft sie gebaut werden, sagt keine Quelle. Den Wärmeschutz rechnet der Neubau hier noch nicht.</p>
+    <p class="still-text klein-text">Die Beträge sind Mittelwerte über alles, was noch offen ist. Alle Wege zählen gleich – wie oft sie gebaut werden, sagt keine Quelle. {rechnetWaerme() ? 'Der Wärmeverlust ist U-Wert mal Fläche aller Bauteile der Hülle, ohne Wärmebrücken und ohne Lüftung.' : OHNE_QUERSCHNITT}</p>
   </>;
 }
 
@@ -168,6 +172,7 @@ export function NeubauErgebnis({ w, e }: { w: WissenRechnung; e: () => Durchstic
         <tbody><For each={je()}>{([kg, x]) => <tr><td>{kg} {GRUPPE[kg] ?? ''}</td><td class="zahl">{euro0(gerundet(x))}</td><td class="zahl">{zahl((x / (summe() || 1)) * 100)} %</td></tr>}</For></tbody>
         <tfoot><tr><td>Zusammen</td><td class="zahl"><b>{euro0(gerundet(summe()))}</b></td><td /></tr></tfoot></table>
       <p class="still-text klein-text">Die Kostenschätzung, die du abgibst, entsteht in der App Kosten – sie liest dieselben Leistungen aus dem Gebäudemodell. <button type="button" class="verweis-knopf" onClick={() => appOeffnen('baukosten')}>Kosten öffnen</button></p></section>
+    <section class="gw-kasten"><Huelltafel e={e} /></section>
     <section class="gw-kasten"><h4>Was nicht enthalten ist</h4><p class="gw-zeile">{fehltImNeubau(wohnen()).join(' · ')}. Räume und Grundriss entstehen aus dem Flächenprogramm noch nicht.</p>
       <p class="still-text klein-text">{wohnen() ? `Die Flächen folgen aus dem Flächenprogramm nach ${QUELLE_FLAECHEN} – aus bestehenden Häusern abgeleitet, Stufe C.` : 'Die Flächen folgen aus dem Flächenprogramm nach eigenen Richtwerten (Stufe D).'} Die Innenwände folgen aus einem Kennwert: {zahl(Number(innenwandKennwert(w.haeufigkeiten())?.wert), 2)} m² je m² Brutto-Grundfläche ({innenwandKennwert(w.haeufigkeiten())?.werk}) – die Streuung ist groß, im Einzelfall ist es halb oder anderthalbmal so viel. Eigene Richtwerte ohne Quelle: {RICHTWERTE}. Wie weit das Haus davon abweicht, ist in der Spanne nicht enthalten – ein Entwurf (Plan einlesen) ersetzt die Schätzung. Baugrund, Statik, Brandschutz und Genehmigung prüft die Rechnung nicht.</p></section>
   </>;

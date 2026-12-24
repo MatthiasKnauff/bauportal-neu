@@ -3,7 +3,7 @@
 // Bauzeit und amtlichem Pauschalwert). Hier wird er für ein Haus gelesen: Was in seiner Bauzeit üblich war, steht als Möglichkeit da –
 // alle gleich wahrscheinlich, bis jemand nachgesehen hat (Entscheidung 22.12.2026). Das Baujahr macht eine Bauweise wahrscheinlich,
 // es beweist sie nicht. Reine Rechnung ohne Datenbank und ohne KI.
-import { optionText, type VorlageDaten } from '../gebaeudemodell/baukasten';
+import { optionText, type Holz, type Querlage, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { UEBERGANG } from '../waermeschutz/physik';
 import type { Aussage, Wert, Zustand } from './aussagen';
 import type { Bauzeit } from './haeufigkeiten';
@@ -16,7 +16,7 @@ export const komma = (x: number) => String(Math.round(x * 10) / 10).replace('.',
 /** Eine Schicht der Außenwand: Lage für den Zustandsvergleich, dazu für den U-Wert entweder Stoff und Dicke oder – wo der Katalog die
  *  Schichten nicht einzeln führt (Fachwerk, Holzbau, Fertigteil) – der Wärmedurchlasswiderstand `r` aus dem amtlichen Pauschalwert.
  *  `uAmtlich`: der amtliche Pauschalwert der ganzen Wand, zum Vergleich mit dem gerechneten U-Wert. */
-export interface Wandlage extends Lage { /** Baustoff des Katalogs (Kennung) */ stoff?: string; /** Rechenwert aus dem Wortlaut der Position, W/(m·K) */ lambda?: number; d?: number; r?: number; uAmtlich?: number; /** Holz in der Dämmebene (Sparren): Baustoff des Katalogs, Breite und Achsmaß in cm */ gefach?: { stoff: string; breite: number; abstand: number }; /** eine Anlage, die es nicht gibt */ keine?: boolean }
+export interface Wandlage extends Lage { /** Baustoff des Katalogs (Kennung) */ stoff?: string; /** Rechenwert aus dem Wortlaut der Position, W/(m·K) */ lambda?: number; d?: number; r?: number; uAmtlich?: number; /** Holz in der Dämmebene (Sparren): Baustoff des Katalogs, Breite und Achsmaß in cm */ gefach?: { stoff: string; breite: number; abstand: number; /** liegt für sich, nicht in Flucht mit dem Holz davor (Lattung über Ständern) */ kreuz?: boolean }; /** Neubau: ihre Stelle im Bauteil und woraus sie im Querschnitt besteht (null: Der Baukasten nennt es nicht) – daraus wird der Aufbau (neuhuelle.ts) */ quer?: { stelle: number; lagen: Querlage[] | null; holz?: Holz }; /** U-Wert eines Fensters oder einer Außentür laut Position */ uw?: number; /** eine Anlage, die es nicht gibt */ keine?: boolean }
 
 /** Eine Option einer Schicht, für die Bauzeit des Hauses gelesen. */
 export interface Bestandsoption { w: string; text: string; art: Schichtart; stoff?: string; d: number /* cm */; r?: number; ueblich: boolean; uAmtlich?: number; quelle: string }

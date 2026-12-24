@@ -28,17 +28,17 @@ function rechenschichten(k: Katalog, lagen: Wandlage[]): Schicht[] | null {
   const aus: Schicht[] = [], nur = (l: Wandlage, lambda: number) => ({ name: l.text, lambda, rho: 0, mu: 1, c: 1000 });
   for (const l of [...lagen].reverse()) {
     if (!l.d) continue;
-    const stoff = l.stoff ? baustoffVon(k, l.stoff, l.text) : l.lambda != null ? nur(l, l.lambda) : l.r != null ? nur(l, l.d / l.r) : null;
+    const bs = l.stoff ? baustoffVon(k, l.stoff, l.text) : null, stoff = l.stoff ? bs && l.lambda != null ? { ...bs, lambda: l.lambda } : bs : l.lambda != null ? nur(l, l.lambda) : l.r != null ? nur(l, l.d / l.r) : null;
     if (stoff === undefined) return null;
     if (!stoff) continue;
     const holz = l.gefach ? baustoffVon(k, l.gefach.stoff, `${l.text}, Sparren`) : null;
     if (holz === undefined) return null;
-    aus.push({ stoff, d: l.d, ...(l.gefach && holz ? { gefach: { stoff: holz, anteil: l.gefach.breite / l.gefach.abstand, flucht: true } } : {}) });
+    aus.push({ stoff, d: l.d, ...(l.gefach && holz ? { gefach: { stoff: holz, anteil: l.gefach.breite / l.gefach.abstand, flucht: !l.gefach.kreuz } } : {}) });
   }
   return aus;
 }
 /** U-Wert aus den Schichten (DIN EN ISO 6946). null: keine Schicht, die zählt, oder ein Baustoff fehlt. */
-export function schichtenU(k: Katalog, typ: 'wand' | 'steildach' | 'ogd', lagen: Wandlage[]): number | null {
+export function schichtenU(k: Katalog, typ: string, lagen: Wandlage[]): number | null {
   const schichten = rechenschichten(k, lagen);
   return schichten?.length ? uWert({ typ, schichten }).u : null;
 }

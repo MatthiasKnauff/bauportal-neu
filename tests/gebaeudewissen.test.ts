@@ -751,7 +751,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   const soll = sollAus('h', d.bauteile, stoffquelle(k));
   assert.deepEqual(soll.aufbauten.map((a) => a.kennung), ['gw:wand:bestand', 'gw:wand:ziel', 'gw:geruest', 'gw:fensterbank', 'gw:o:ziel', 'gw:d:ziel', 'gw:d:rueckbau', 'gw:d:fang']);
   // das geplante Dach Schicht für Schicht, von außen: Positionen an den neuen, was bleibt ohne; Dicke und Rechenwert für den U-Wert
-  assert.deepEqual(soll.aufbauten.find((a) => a.kennung === 'gw:d:ziel')!.schichten.map((x) => [x.kennung, x.werte.dicke, x.werte.teile]), [['deckung', null, '[["ZIEGEL",1]]'], ['lattung', null, '[["DL",1]]'], ['konterlattung', null, '[["KL",1]]'], ['auf', 14, '[["PIR",1]]'], ['zwischen', 5, null], ['bekleidung', 1.3, null]]);
+  assert.deepEqual(soll.aufbauten.find((a) => a.kennung === 'gw:d:ziel')!.schichten.map((x) => [x.kennung, x.werte.dicke, x.werte.teile]), [['deckung', null, '[["ZIEGEL",1]]'], ['lattung', null, '[["DL",1]]'], ['konterlattung', null, '[["KL",1]]'], ['auf', 14, '[["PIR",1]]'], ['zwischen', 5, null], ['bekleidung', 1.25, null]]);
   // heute: die drei Schichten aus dem Katalog der Bestandsaufbauten, mit Dicke und Baustoff, ohne Positionen
   const heute = soll.aufbauten[0]!;
   assert.equal(heute.werte.name, 'Außenwand im Bestand: Hohlblock 30 cm');

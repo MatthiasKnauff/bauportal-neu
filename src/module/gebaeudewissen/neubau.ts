@@ -11,6 +11,7 @@ import type { Wandlage } from './bestand';
 import type { Regel } from './netz';
 import { VORLAGEN_RUECKBAU_RAUM, wechsel, type Raumstand } from './raumvergleich';
 import { befundAn } from './schadstoffe';
+import { BAUSTOFF } from './stoffe';
 import type { Katalog, Teilelement } from './wand';
 
 /** Eine Zeile des Flächenprogramms: was gebraucht wird, nicht wie es geschnitten ist. `zimmer`: bei Wohnungen, sonst 0. */
@@ -160,9 +161,9 @@ export function neuteile(b: Baukoerper): Neuteil[] {
   ];
   return teile.map((t) => ({ ...t, wege: t.wege.map((x) => ({ ...x, teile: x.teile.filter((y) => y.m.length > 0) })) }));
 }
-/** Die Dämmung der obersten Decke hat im Baukasten keine Vorlage – sie besteht aus den Positionen, mit denen auch der Bestand rechnet. */
+/** Die Dämmung der obersten Decke hat im Baukasten keine Vorlage – sie besteht aus den Positionen, mit denen auch der Bestand rechnet, und wie dort aus Mineralwolle (die Position nennt keine Wärmeleitstufe). */
 export const OBERSTE_DECKE = '353.OGD';
-export const obersteDecke = (positionen: Record<number, string>): Neuvorlage => ({ name: 'Dämmung oberste Geschossdecke, begehbar', einheit: 'm2', daten: { fest: [], schichten: [{ name: 'Dämmung', optionen: Object.entries(positionen).sort(([a], [b]) => Number(b) - Number(a)).map(([cm, code], i) => ({ k: `${cm} cm`, t: `Mineralwolle bzw. Holzfaser, ${cm} cm, Laufbereiche mit OSB`, teile: [[code, 1]] as [string, number][], ...(i ? {} : { std: true }) })) }] } });
+export const obersteDecke = (positionen: Record<number, string>): Neuvorlage => ({ name: 'Dämmung oberste Geschossdecke, begehbar', einheit: 'm2', daten: { fest: [], schichten: [{ name: 'Dämmung', o: 70, optionen: Object.entries(positionen).sort(([a], [b]) => Number(b) - Number(a)).map(([cm, code], i) => ({ k: `${cm} cm`, t: `Mineralwolle bzw. Holzfaser, ${cm} cm, Laufbereiche mit OSB`, teile: [[code, 1]] as [string, number][], lagen: [{ s: BAUSTOFF.mineralwolle, d: Number(cm) }], ...(i ? {} : { std: true }) })) }] } });
 
 /** Eine Vorlage des Baukastens mit ihrem Namen – für die Wege des Neubaus. */
 export interface Neuvorlage { name: string; einheit: string; daten: VorlageDaten }
@@ -201,7 +202,7 @@ export function neuSchichten(k: Katalog, t: Vorlagenteil, gewaehlt: string[] | u
   for (const [i, s] of v.daten.schichten.entries()) {
     const regel = t.waehle?.find(([rx]) => rx.test(s.name))?.[1], hand = gewaehlt?.[i] != null ? s.optionen.find((o) => o.k === gewaehlt[i]) : undefined, o = hand ?? (regel ? regel(s) : s.optionen[standard[i]!]);
     if (!o) { k.luecke?.(`„${v.name}“, ${s.name}: Der Baukasten hat keine passende Größe`); return null; }
-    if (o.teile.length) aus.push({ id: `${t.v}:${s.name}`, name: s.name, text: optionText(o), teile: o.teile, schicht: true });
+    if (o.teile.length) aus.push({ id: `${t.v}:${s.name}`, name: s.name, text: optionText(o), teile: o.teile, schicht: true, ...(s.o != null ? { quer: { stelle: s.o, lagen: o.lagen ?? (o.holz ? [] : null), ...(o.holz ? { holz: o.holz } : {}) } } : {}), ...(o.uw != null ? { uw: o.uw } : {}) });
   }
   if (v.daten.fest.length) aus.push({ id: `${t.v}:Einbau`, name: 'Nebenleistungen', text: 'was die Vorlage immer enthält', teile: v.daten.fest, schicht: false });
   return aus;

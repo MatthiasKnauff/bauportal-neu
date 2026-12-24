@@ -16,6 +16,7 @@ import { darf, neueKennung } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { gerundet } from './fragen';
 import { Teiltafel } from './neubau';
+import { Huelltafel } from './huelle';
 import type { WissenRechnung } from './rechnung';
 
 const zahl = (n: number, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
@@ -69,5 +70,5 @@ export function AnbauTafel({ w, e, fehlt }: { w: WissenRechnung; e: () => Durchs
     return <Show when={t() && teile().length}><section class="gw-kasten"><h4>{t()!.name} <span class="still-text klein-text">rund {euro0(gerundet(kosten(e(), id)))} netto</span></h4>
       <p class="still-text klein-text">Grau ist noch nicht entschieden: Gezeigt wird der erste übliche Weg, gerechnet mit allen. Die Größe folgt aus den Räumen nach eigenen Richtwerten (Stufe D), als Rechteck mit der Längsseite am Haus.</p>
       <Teiltafel w={w} teile={teile} sagen={{ eigenschaft: schichtenEigenschaft, an: { art: 'gebaeudeteil', id }, gesagt: (v) => t()!.zeilen.some((z) => z.werte.eigenschaft === schichtenEigenschaft(v)), text: `Die Wahl gilt für „${t()!.name}“.` }} />
-      <Show when={fehlt}><p class="still-text klein-text">Nicht enthalten: {FEHLT_AM_ANBAU.join(', ')}.</p></Show></section></Show>; }}</For>;
+      <Show when={fehlt}><Huelltafel e={e} an={id} /><p class="still-text klein-text">Nicht enthalten: {FEHLT_AM_ANBAU.join(', ')}.</p></Show></section></Show>; }}</For>;
 }

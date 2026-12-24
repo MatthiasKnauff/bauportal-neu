@@ -26,6 +26,7 @@ import type { Bauteilbild, Bestandswissen, Durchstich, Eingang, Teilelement, Wan
 // Die Kennung der Zeilen, die aus den Angaben zum Gebäude geführt werden (gefuehrt.ts) – daran (und am Gebäude) erkennt der Abgleich seine Zeilen wieder.
 import { MIT_UEBERSTAND } from './dachbau';
 import { koerperArt, type Menge, type Neubaustueck } from './neubau';
+import { querschnitt } from './neuhuelle';
 import { GW } from './gefuehrt';
 import { ANLAGEN, istAnlage } from './technik';
 import { istAnbauElement } from './anbau';
@@ -57,8 +58,8 @@ const schicht = (kennung: string, material: string, reihe: number, mehr: Werte =
 /** Eine Schicht des Querschnitts als Zeile: Material, Dicke in cm, Baustoff aus dem Katalog – oder λ, wenn die Rechnung den Stoff selbst
  *  vergibt (alte Dämmung) oder der Katalog die Schicht nur mit ihrem Wärmedurchlasswiderstand führt (Fachwerk, Fertigteil). */
 function schichtZeile(l: Wandlage, reihe: number, q: Stoffquelle, mitPositionen: boolean): SollSchicht {
-  const bs = l.stoff ? q.baustoffId(l.stoff) : null, lambda = bs ? null : l.lambda != null ? l.lambda : l.stoff ? q.lambda(l.stoff) : l.r && l.d ? l.d / l.r : null;
-  return schicht(l.id, `${l.name}: ${l.text}`, reihe, { dicke: l.d != null ? rund(l.d * 100, 1) : null, baustoff: bs, lambda: lambda != null ? rund(lambda, 3) : null, ...(l.gefach && q.baustoffId(l.gefach.stoff) ? { gefach_baustoff: q.baustoffId(l.gefach.stoff), gefach_breite: l.gefach.breite, gefach_abstand: l.gefach.abstand, gefach_flucht: true } : {}), teile: mitPositionen && l.teile.length ? json(l.teile) : null });
+  const bs = l.stoff ? q.baustoffId(l.stoff) : null, lambda = l.lambda != null ? l.lambda : bs ? null : l.stoff ? q.lambda(l.stoff) : l.r && l.d ? l.d / l.r : null;
+  return schicht(l.id, `${l.name}: ${l.text}`, reihe, { dicke: l.d != null ? rund(l.d * 100, 2) : null, baustoff: bs, lambda: lambda != null ? rund(lambda, 3) : null, ...(l.gefach && q.baustoffId(l.gefach.stoff) ? { gefach_baustoff: q.baustoffId(l.gefach.stoff), gefach_breite: l.gefach.breite, gefach_abstand: l.gefach.abstand, gefach_flucht: !l.gefach.kreuz } : {}), teile: mitPositionen && l.teile.length ? json(l.teile) : null });
 }
 /** Positionen eines Bauteils (Decke) als Schichten eines Aufbaus: je Position eine Zeile, die Menge je Einheit des Bauteils. Dieselbe
  *  Position zweimal zählt zusammen – die Kennung der Zeile ist die Nummer der Position, und die gibt es je Aufbau einmal. */
@@ -248,9 +249,12 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     const { art, lage, grenzt_an, einheit: e } = koerperArt(id), vorlagen = stuecke.map((x) => nr(x.b, x.s)).join('+'), kAufbau = k('neu.bau', art, vorlagen), offen = [...new Map(stuecke.filter((x) => x.n.offen.length > 1).map((x) => [x.b.element, x])).values()], dach = stuecke.some((x) => /^neu\.oberste_decke/.test(x.b.element));
     // der Aufbau eines Bauteils folgt aus den Entscheidungen zu allen Teilen, die an ihm gebaut werden (Decke: Rohdecke und Bekleidung)
     const woher = schwaechster(stuecke.map((x) => x.n.beleg), (b) => stuecke.find((x) => x.n.beleg === b)?.n.stufe);
-    if (!aufbauten.some((x) => x.kennung === kAufbau)) aufbau(kAufbau, { name: [...new Set(stuecke.map((x) => heisst(x.s)))].join(' · '), art, einheit: e,
+    // woraus das Bauteil im Querschnitt besteht: in der Reihenfolge von außen nach innen, Decken und Böden von oben nach unten – oder, wenn der Baukasten es nicht nennt, nur die Schichten beim Namen
+    const quer = querschnitt(stuecke.map((x) => x.s)), uw = art === 'fenster' || art === 'tuer' ? stuecke.flatMap((x) => x.s.schichten).find((l) => l.uw != null)?.uw : undefined;
+    const zeilen = quer ? (['decke', 'bodenbelag', 'bodenplatte'].includes(art) ? [...quer.lagen].reverse() : quer.lagen).map((l, i) => schichtZeile(l, i + 1, q, false)) : stuecke.flatMap((x) => x.s.schichten.filter((l) => l.schicht)).map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1));
+    if (!aufbauten.some((x) => x.kennung === kAufbau)) aufbau(kAufbau, { name: [...new Set(stuecke.map((x) => heisst(x.s)))].join(' · '), art, einheit: e, ...(uw != null ? { u_wert: uw } : {}),
       moeglich: offen.length ? JSON.stringify({ entscheidung: true, wahl: offen.flatMap((x) => x.n.offen.map((t): [string, number] => [offen.length > 1 ? `${x.b.name}: ${t}` : t, rund(1 / x.n.offen.length, 3)])) } satisfies Moeglichkeiten) : '' },
-    stuecke.flatMap((x) => x.s.schichten.filter((l) => l.schicht)).map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1)), { name: woher });
+    zeilen, { name: woher, u_wert: woher });
     // gebaut wird mitunter mehr, als das Bauteil groß ist (die Deckung mit Überstand) – seine Größe ist die kleinste Menge
     const eigen = stuecke.map((x) => x.m).reduce((x, y) => (y.menge < x.menge ? y : x), m);
     bauteile.push({ kennung: k(`neu.${id}`, 'ziel'), aufbau: kAufbau, kg: null, ebene: m.ebene, belege: { ...beleg(eigen), aufbau: woher }, werte: { ...(m.geschoss ? { geschoss: m.geschoss } : {}), art, lage, einheit: e, ...(dach ? { grenzt_an: 'dachraum' } : id === 'decke.-1' ? { grenzt_an: 'keller' } : grenzt_an ? { grenzt_an } : {}), menge: rund(eigen.menge), name: m.name, zustand: '', gebaeude } });

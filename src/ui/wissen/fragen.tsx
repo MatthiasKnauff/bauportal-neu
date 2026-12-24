@@ -24,7 +24,7 @@ const FRAGE: Record<string, string> = { bauart: 'Wie ist die Außenwand gebaut?'
   ogd_gedaemmt: 'Ist die oberste Geschossdecke schon gedämmt?', ogd_daemmung_cm: 'Wie dick ist die vorhandene Dämmung der obersten Decke?', unter_eg: 'Was liegt unter dem Erdgeschoss?', kellerdecke: 'Woraus ist die Kellerdecke?', kd_gedaemmt: 'Ist die Kellerdecke schon gedämmt?',
   kd_daemmung_cm: 'Wie dick ist die vorhandene Dämmung der Kellerdecke?', nachbarn: 'Wie viele Nachbarhäuser sind direkt angebaut?', drempel_m: 'Wie hoch ist die Wand unter der Dachschräge (Drempel)?', dachneigung: 'Wie steil ist das Dach?', heizung: 'Womit wird heute geheizt?',
   lueftung: 'Gibt es eine Lüftungsanlage?', solarthermie: 'Gibt es eine Solarthermie?', photovoltaik: 'Gibt es eine Photovoltaikanlage?' };
-const MASS: Record<Zweck, { bei: string; folge: (n: number) => string }> = { kosten: { bei: 'bei den Kosten', folge: (n) => `rund ${euro0(gerundet(n))}` }, waerme: { bei: 'beim Wärmeverlust der Hülle', folge: (n) => `rund ${zahl(n)} W/K` }, tage: { bei: 'bei der Dauer', folge: (n) => `rund ${zahl(Math.ceil(n))} Arbeitstage` } };
+export const MASS: Record<Zweck, { bei: string; folge: (n: number) => string }> = { kosten: { bei: 'bei den Kosten', folge: (n) => `rund ${euro0(gerundet(n))}` }, waerme: { bei: 'beim Wärmeverlust der Hülle', folge: (n) => `rund ${zahl(n)} W/K` }, tage: { bei: 'bei der Dauer', folge: (n) => `rund ${zahl(Math.ceil(n))} Arbeitstage` } };
 
 export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   const { gebaeude, zwecke, vorOrt, antwortBeleg: beleg, gespeichert, belege } = w, projekt = () => String(gebaeude()?.werte.projekt ?? '');
