@@ -235,6 +235,8 @@ export function gebaeudewissenRegelnAnmelden(): void {
   // … auf welcher Ebene sie stehen (und ob es das Geschoss schon gibt), und ob ihre Quelle das ganze Gebäude zeigt: Davon hängt ab, was sie ablösen
   regelAnmelden('geschoss', 'wissen', { amEnde: (b, vorher, werte) => ((b.art === 'loeschen' || b.art === 'wiederherstellen' || ['ebene', 'name', 'kennung', 'gebaeude'].some((k) => k in (b.werte ?? {}))) && !String(werte?.kennung ?? vorher?.kennung ?? '').startsWith(GW)
     ? nachfuehren(werte?.version ?? vorher?.version) : null) });
+  // … ein Raum geht oder zieht um: Das Geschoss, das nur seinetwegen noch dastand, kann jetzt gehen
+  regelAnmelden('raum', 'wissen', { amEnde: (b, vorher, werte) => (b.art === 'loeschen' || (b.art === 'aendern' && 'geschoss' in (b.werte ?? {})) ? nachfuehren(werte?.version ?? vorher?.version) : null) });
   regelAnmelden('beleg', 'wissen', { amEnde: (b) => (b.art === 'aendern' && ('umfang' in (b.werte ?? {}) || 'stufe' in (b.werte ?? {})) ? { schluessel: `gebaeudewissen:beleg:${b.objektId}`, tun: async (c) => {
     const versionen = (await c.query('select distinct version from o_angabe where beleg = $1 and not geloescht and version is not null', [b.objektId])).rows as { version: string }[];
     const aus: Befehl[] = []; for (const v of versionen) aus.push(...await bauteileNachfuehren(c, v.version)); return aus; } } : null) });

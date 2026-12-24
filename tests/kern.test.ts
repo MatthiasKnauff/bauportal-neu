@@ -5583,6 +5583,10 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     const kopie = await gefuehrt(v2);
     assert.deepEqual([kopie.bauteile.map((b) => b.kennung), kopie.aufbauten.map((a) => a.kennung), kopie.schichten.length], [m.bauteile.map((b) => b.kennung), m.aufbauten.map((a) => a.kennung), m.schichten.length]);
     assert.ok(g2 !== g && kopie.bauteile.every((b) => b.gebaeude === g2) && kopie.aufbauten.every((a) => a.gebaeude === g2));
+    // auch die Geschosse – jedes einmal, und die Bauteile der Kopie stehen in denen der Kopie
+    { const gs = async (ver: string) => (await db.query('select id, kennung, gebaeude from o_geschoss where version = $1 and not geloescht order by ebene', [ver])).rows as Z[], a = await gs(v), b = await gs(v2);
+      assert.deepEqual(b.map((x) => [x.kennung, x.gebaeude]), a.map((x) => [x.kennung, g2])); assert.equal(b.length, 4);
+      const ort = (l: Z[], teile: Z[]) => teile.map((t) => l.find((x) => x.id === t.geschoss)?.kennung ?? null); assert.deepEqual(ort(b, kopie.bauteile), ort(a, m.bauteile)); }
     const hand2 = kopie.bauteile.find((b) => b.kennung === vonHand.kennung)!;
     assert.deepEqual([Number(hand2.menge), woher(hand2, 'menge'), woher(hand2, 'name')], [77, undefined, 'gebaeudewissen']);
     // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung, dazu eine je Beleg (am Aufbau und an den Wänden,
@@ -5636,6 +5640,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       assert.deepEqual(await dachJetzt(), [['gw:dach:bestand', 'Flachdach', 'bestand', null, true]]);
       await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { dachform: 'sattel' } });
       await tun(db, leitung, { objekt: 'raum', art: 'loeschen', objektId: raum });
+      assert.deepEqual((await gsJetzt()).map((x) => x.name), ['Keller', 'EG'], 'ohne den Raum geht auch das Geschoss');
       await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { geschosszahl: 2, dach_oben: 'ausgebaut' } });
       await tun(db, leitung, { objekt: 'geschoss', art: 'loeschen', objektId: eg });
       gs = await gsJetzt(); m = await gefuehrt();
@@ -5708,5 +5713,13 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     m = await gefuehrt();
     assert.deepEqual([m.bauteile.length, m.leistungen.length, m.aufbauten.length, m.schichten.length], [0, 0, 0, 0]);
     assert.equal((await gefuehrt(v2)).bauteile.length, kopie.bauteile.length);
+    // 8) sagt niemand mehr etwas zum Gebäude, gehen auch seine Geschosse – das, an dem ein Raum hängt, bleibt und ist mit der nächsten Angabe wieder dasselbe
+    { const gs = async () => (await db.query('select id, kennung from o_geschoss where version = $1 and not geloescht order by ebene', [v2])).rows as Z[], og = (await gs()).find((x) => x.kennung === 'gw:geschoss:1')!.id;
+      await tun(db, leitung, { objekt: 'raum', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, version: v2, geschoss: og, name: 'Bad' } });
+      const gesagt = (await db.query("select a.id from o_angabe a join o_beleg b on b.id = a.beleg where a.version = $1 and not a.geloescht and coalesce(b.kennung, '') not like 'bibliothek:%'", [v2])).rows as { id: string }[];
+      await vorgangAusfuehren(db, register, leitung, gesagt.map((x) => bef({ objekt: 'angabe', art: 'loeschen', objektId: x.id })));
+      assert.deepEqual([(await gs()).map((x) => x.id), (await gefuehrt(v2)).bauteile.length], [[og], 0]);
+      await tun(db, leitung, { objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, version: v2, gebaeude: g2, eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg } });
+      const wieder = await gs(); assert.deepEqual([wieder.map((x) => x.kennung), wieder[2]!.id], [['gw:geschoss:-1', 'gw:geschoss:0', 'gw:geschoss:1', 'gw:geschoss:2'], og]); }
   } finally { await weg(); }
 });
