@@ -22,6 +22,14 @@ export interface Planmasse { ebenen: Map<number, PlanEbene>; /** Ebenen, von den
 export const PLANARTEN = ['aussenwand', 'fenster', 'dach', 'decke'];
 export interface PlanZeile { id: string; werte: Werte; /** Beleg je Feld (Zeile.beleg) */ beleg?: Record<string, string> }
 
+/** Die Bauteile und Geschosse eines Gebäudes: Zu welchem ein Bauteil gehört, sagt sein Geschoss (beim Einlesen eines Plans wird danach gefragt). Steht nur ein
+ *  Gebäude in der Version, gehört ihm alles, auch was in keinem Geschoss steht. */
+export function planVon<B extends PlanZeile, G extends { id: string; werte: Werte }>(bauteile: B[], geschosse: G[], gebaeude: string, allein: boolean): { bauteile: B[]; geschosse: G[] } {
+  if (allein) return { bauteile, geschosse };
+  const eigene = geschosse.filter((g) => g.werte.gebaeude === gebaeude), ids = new Set(eigene.map((g) => g.id));
+  return { bauteile: bauteile.filter((b) => ids.has(String(b.werte.geschoss ?? ''))), geschosse: eigene };
+}
+
 const zahl = (w: unknown): number | null => (typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : null);
 /** Die Belege, die das ganze Gebäude zeigen – mit den älteren Ständen derselben Datei: Was der neue Stand unverändert lässt, steht am alten
  *  Beleg (Punkt 48); was die Datei zeigt, sagt ihr neuester Stand. */

@@ -789,6 +789,9 @@ test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Au�
   const plan = planmasse(teile, geschosse, new Set(['ifc']));
   // zeigt die Quelle nur einen Teil (die Wände einer Wohnung) oder ist es eine einzelne Wand von Hand, lösen sie die Schätzung nicht ab: nicht alle Wände des Geschosses
   { const nurTeil = planmasse(teile, geschosse, new Set()); assert.deepEqual([nurTeil.ebenen.size, [...nurTeil.teile.entries()].map(([e, x]) => [e, x.waende.map((w) => w.id)])], [0, [[0, ['w1', 'w2']], [1, ['w3']]]]); }
+  // zwei Gebäude in einer Version: Zu welchem eine Wand gehört, sagt ihr Geschoss – was in keinem steht, gehört nur zu dem einzigen
+  { const { planVon } = await import('../src/module/gebaeudewissen/plan'), w = (id: string, geschoss: string | null) => b(id, { art: 'aussenwand', geschoss }), g2 = [{ id: 'e1', werte: { ebene: 0, gebaeude: 'A' } }, { id: 'e2', werte: { ebene: 0, gebaeude: 'B' } }], alle = [w('1', 'e1'), w('2', 'e2'), w('3', null)];
+    assert.deepEqual([planVon(alle, g2, 'B', false).bauteile.map((x) => x.id), planVon(alle, g2, 'B', false).geschosse.map((x) => x.id), planVon(alle, g2, 'A', true).bauteile.length], [['2'], ['e2'], 3]); }
   assert.equal(planmasse([b('h1', { art: 'aussenwand', geschoss: 'eg', flaeche: 12, zustand: 'bestand' }, { flaeche: 'hand' })], geschosse, new Set(['ifc'])).ebenen.size, 0);
   // „das ganze Gebäude“ sagt der neueste Stand einer Datei – auch für das, was unverändert am älteren steht
   { const bel = belegeAusZeilen([{ id: 'alt', werte: { stufe: 'B', quelle: 'a.ifc', umfang: 'teil' } }, { id: 'neu', werte: { stufe: 'B', quelle: 'a2.ifc', umfang: 'ganz', loest_ab: 'alt' } }, { id: 'hand', werte: { stufe: 'A', quelle: 'Aufmaß' } },

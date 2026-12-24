@@ -11,7 +11,7 @@ import { GW, geometrie, sollAus, type Belege } from '../module/gebaeudewissen/ge
 import { GENERATOR } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { VARIANTEN, VORLAGEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
-import { PLANARTEN, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { PLANARTEN, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
 import { geschossEbene } from '../module/gebaeudemodell/wohnflaeche';
 import { istAnlage } from '../module/gebaeudewissen/technik';
@@ -103,8 +103,10 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
   // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
   const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art = any($3) and coalesce(kennung, '') not like $2", [version, GW + '%', PLANARTEN]) : [];
-  const plan = planZeilen.length ? planmasse(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z) })),
-    alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), zeigtGanzes(belege)) : undefined;
+  const allein = huellen.length > 0 && Number((await lies('select count(*) as n from o_gebaeude where version = $1 and not geloescht', [version]))[0]!.n) === 1;
+  const planZu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
+  // … und welchen Aufbau sie haben: Zeigt der Plan keine Schichten, nimmt der Generator den für das Baujahr üblichen an (Entscheidung von Matthias, 24.12.2026)
+  const istAufbauVon = await lies("select z.* from o_beziehung z join o_bauteil b on b.id = z.von where z.version = $1 and not z.geloescht and z.art = 'hat_aufbau' and z.von_art = 'bauteil' and b.art = any($2) and coalesce(b.kennung, '') not like $3", [version, PLANARTEN, GW + '%']);
   const kataloge = huellen.length ? await katalogdatenLesen(c) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
 
   const befehle: Befehl[] = [], zuletzt: Befehl[] = [];   // zuletzt: Aufbauten gehen erst, wenn kein Bauteil mehr auf sie zeigt
@@ -115,7 +117,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const loeschen = (objekt: string, id: string): Befehl => ({ ...kopf, id: randomUUID(), objekt, art: 'loeschen', objektId: id });
   const schichtenWeg = (aufbau: string) => istSchichten.filter((x) => x.aufbau === aufbau).map((x) => loeschen('aufbau_schicht', String(x.id)));
 
-  const vonGenerator = (z: Zeile) => ((z._stand ?? {}) as Record<string, { herkunft?: string }>).wort?.herkunft === GENERATOR;
+  const vonGenerator = (z: Zeile, feld = 'wort') => ((z._stand ?? {}) as Record<string, { herkunft?: string }>)[feld]?.herkunft === GENERATOR;
   const leben = new Set(huellen.map((h) => String(h.id)));
   for (const h of huellen) {
     const id = String(h.id), zeilen = [...jeGebaeude.get(id)!], eigen = eigeneZeilen(zeilen, belege);
@@ -138,7 +140,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
         zeilen.push({ id: neu, werte });
       }
     }
-    const planJetzt = huellen.length === 1 ? plan : undefined, haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, planJetzt);   // bei mehreren Gebäuden in einer Version ist offen, zu welchem eine Wand gehört
+    const teil = planZu(id), planJetzt = teil.bauteile.length ? planmasse(teil.bauteile, teil.geschosse, zeigtGanzes(belege)) : undefined, haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, planJetzt);
     if (!haus) continue;
     // die Belegstufe an den errechneten Werten: der schwächste Beleg ihrer Eingänge (Menge aus der Wand im Plan, Aufbau aus den Aussagen zur
     // Bauart). Eine geschätzte Fläche hat keinen Beleg (Punkt 45: Schätzmaße sind keine Aussagen) – dort steht keiner. Von Hand Geändertes bleibt.
@@ -217,12 +219,25 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     // Was ersetzt wird, gibt es geplant nicht mehr: eine Aussage am alten Teil mit demselben Beleg. Hat jemand (oder ein Plan) dazu selbst etwas gesagt, gilt das.
     const geht = new Map(sollErsetzt.filter((e) => e.statt).map((e) => [e.von, e.beleg]));
     for (const [von, beleg] of geht) {
-      const dort = istWeg.filter((z) => z.traeger === von), da = dort.find(vonGenerator);
+      const dort = istWeg.filter((z) => z.traeger === von), da = dort.find((z) => vonGenerator(z));
       if (!dort.length) befehle.push(anlegen('angabe', randomUUID(), h.projekt, { traeger: von, traeger_art: 'bauteil', eigenschaft: GIBT_ES, wort: 'nein', zustand: 'ziel', beleg }));
       else if (da && da.beleg !== beleg) befehle.push(aendern('angabe', String(da.id), { beleg }));
     }
-    const hier = new Set([...meine, ...planZeilen.map((z) => String(z.id))]);
+    const ausPlan = new Set(teil.bauteile.map((x) => x.id)), hier = new Set([...meine, ...ausPlan]);
     for (const z of istWeg) if (vonGenerator(z) && hier.has(String(z.traeger)) && !geht.has(String(z.traeger))) befehle.push(loeschen('angabe', String(z.id)));
+    // Eine Wand, ein Fenster aus dem Plan ohne Aufbau hat den üblichen: „hat den Aufbau“ im Bestand, mit dem schwächsten Beleg der Annahmen, aus denen er folgt.
+    // Sagt der Plan oder jemand selbst etwas zum Aufbau, gilt das – die Annahme geht.
+    const ueblich = new Map<string, { nach: string; beleg: string }>();
+    for (const [el, teile] of haus.planTeile) {
+      const w = el.startsWith('wand.') ? d.bestand.wand : el.startsWith('fenster.') ? d.bestand.fenster : null, nach = aufbauId.get(el.startsWith('wand.') ? 'gw:wand:bestand' : 'gw:fenster:bestand'); if (!w?.beleg || !nach) continue;
+      for (const t of teile) { const dort = istAufbauVon.filter((z) => z.von === t.id), zeile = planZeilen.find((z) => z.id === t.id);
+        if (dort.some((z) => !vonGenerator(z, 'nach')) || (!dort.length && zeile?.aufbau)) continue;   // im Feld steht einer von früher
+        ueblich.set(t.id, { nach, beleg: w.beleg }); }
+    }
+    for (const [von, x] of ueblich) { const da = istAufbauVon.find((z) => z.von === von);
+      if (!da) befehle.push(anlegen('beziehung', randomUUID(), h.projekt, { von, von_art: 'bauteil', art: 'hat_aufbau', nach: x.nach, nach_art: 'aufbau', zustand: 'bestand', beleg: x.beleg }));
+      else if (da.nach !== x.nach || da.beleg !== x.beleg) befehle.push(aendern('beziehung', String(da.id), x)); }
+    for (const z of istAufbauVon) if (vonGenerator(z, 'nach') && !ueblich.has(String(z.von)) && ausPlan.has(String(z.von))) befehle.push(loeschen('beziehung', String(z.id)));
     for (const x of b.loeschen) befehle.push(loeschen('bauteil', x));
     for (const x of a.loeschen) zuletzt.push(...schichtenWeg(x), loeschen('aufbau', x));
   }
@@ -230,6 +245,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   { const tot = new Set(istBauteile.filter((z) => !leben.has(String(z.gebaeude))).map((z) => String(z.id))); for (const z of istErsetzt) if (tot.has(String(z.nach))) befehle.push(loeschen('beziehung', String(z.id)));
     // … und „gibt es geplant nicht“ an einem Bauteil, das selbst nicht mehr dasteht
     const da = new Set([...istBauteile, ...planZeilen].map((z) => String(z.id)));
+    // … und der angenommene Aufbau einer Wand aus dem Plan, wenn es zum Gebäude keine Angaben mehr gibt
+    if (!huellen.length) for (const z of istAufbauVon) if (vonGenerator(z, 'nach')) befehle.push(loeschen('beziehung', String(z.id)));
     for (const z of istWeg) if (vonGenerator(z) && (tot.has(String(z.traeger)) || !da.has(String(z.traeger)))) befehle.push(loeschen('angabe', String(z.id))); }
   for (const x of istLeistungen.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('leistung', String(x.id)));
   for (const x of istBauteile.filter((z) => !leben.has(String(z.gebaeude)))) befehle.push(loeschen('bauteil', String(x.id)));

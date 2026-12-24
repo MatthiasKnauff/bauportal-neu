@@ -28,7 +28,7 @@ import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
 import { EINHEIT, NAME, WERT, nameDer, wertText } from '../module/gebaeudewissen/namen';
 import { NACHBARSCHAFT, QUELLE_FLAECHEN } from '../module/gebaeudewissen/flaechen';
-import { PLANARTEN, istPlanteil, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { PLANARTEN, istPlanteil, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { rufOhneUhr } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 import type { LandesHaus } from '../kern/landeshaus';
@@ -140,11 +140,11 @@ export function Gebaeudewissen(p: Mitte) {
   const befunde = createMemo(() => befundeAus(gespeichert()), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   const katalog = createMemo((): Katalog | null => { const k = katalogOhne(); return k && { ...k, befunde: befunde() }; });
   const verdacht = createMemo(() => { const e = d(), k = katalog(), z = zeit(); return e && k && z ? verdachtAmHaus(k.schadstoffe ?? [], { wand: k.vorlagen.rueckbauFassade, dach: k.vorlagen.dachRueckbau, unten: k.vorlagen.daemmungRueckbau }, e.bauteile, z, befunde(), k.preis) : []; });
-  // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server (bei genau einem Gebäude)
-  const plan = createMemo(() => { const v = String(p.fest().version ?? '');
-    if (!v || lebendeMit('gebaeude', 'version', v).length !== 1) return undefined;
-    const teile = lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art)));
-    return teile.length ? planmasse(teile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg })), lebendeMit('geschoss', 'version', v), zeigtGanzes(belege())) : undefined; });
+  // Außenwände, Fenster und Dachflächen dieses Gebäudes, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server
+  const planZeilen = createMemo(() => { const v = String(p.fest().version ?? '');
+    return v && hid() ? planVon(lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art))), lebendeMit('geschoss', 'version', v), hid(), lebendeMit('gebaeude', 'version', v).length === 1) : { bauteile: [], geschosse: [] }; });
+  const plan = createMemo(() => { const teil = planZeilen();
+    return teil.bauteile.length ? planmasse(teil.bauteile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg })), teil.geschosse, zeigtGanzes(belege())) : undefined; });
   // Weiß niemand, ob das Dachgeschoss ausgebaut oder der Keller beheizt ist, sind mehrere Häuser möglich (faelle.ts): jedes für sich, das häufigste zuerst – es wird gezeigt
   const haeuser = createMemo(() => { const g = gebaeude(); return g ? faelleAus(g.werte, gespeichert(), !!bestand()?.unten).flatMap((fall) => { const haus = hausAus(g.werte, hid(), amGebaeude(), belege(), bestand(), plan(), fall.wahl); return haus ? [{ fall, haus }] : []; }) : []; });
   const aussagen = createMemo((): Haus | null => haeuser()[0]?.haus ?? null);
@@ -175,7 +175,7 @@ export function Gebaeudewissen(p: Mitte) {
   // Teile der Hülle, deren Fläche noch aus den Hausmaßen folgt: Nur für sie zählen Drempel und Neigung
   const geschaetzt = (art: string) => (aussagen()?.elemente ?? []).some((e) => e.art === art && !aussagen()!.planTeile.has(e.id) && !aussagen()!.aussagen.some((x) => x.element === e.id && (x.eigenschaft === FLAECHE || x.eigenschaft === BRUTTO) && x.stufe <= 'B'));
   // Außenwände, die dastehen, mit denen aber nicht gerechnet wird – das steht am Ergebnis, sonst sähe es aus, als wirkte der Plan
-  const ungenutzt = createMemo(() => lebendeMit('bauteil', 'version', String(p.fest().version ?? '')).filter((b) => b.werte.art === 'aussenwand' && istPlanteil(b.werte)).length - ausPlan());
+  const ungenutzt = createMemo(() => planZeilen().bauteile.filter((b) => b.werte.art === 'aussenwand' && istPlanteil(b.werte)).length - ausPlan());
   // Was zwischen zwei Klicks gleich bleibt, wird nicht neu gerechnet: Eine Antwort zum Dach lässt Wände und Decke stehen (Grenze: 50 ms je Klick)
   const merker_ = new Map<string, ReturnType<typeof merker>>(), merkJe = (fall: string) => { let m = merker_.get(fall); if (!m) merker_.set(fall, m = merker()); return m; };
   const rechnungen = createMemo(() => { const l = haeuser(), k = katalog(); if (!l.length || !k || l.some((x) => x.haus.fehlend.length)) return null;

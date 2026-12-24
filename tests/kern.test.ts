@@ -37,7 +37,7 @@ import { uWert } from '../src/module/waermeschutz/physik';
 import { fehlt, rechenmodell, typVonArt } from '../src/module/waermeschutz/regeln';
 import { geheimnisLesen, geheimnisSetzen } from '../src/server/ablage';
 import { einrichtungAusUmgebung } from '../src/server/einrichtungumgebung';
-import { planen } from '../src/server/ifc';
+import { planen, staendeZu } from '../src/server/ifc';
 import { seiteBauen } from '../src/server/druck';
 import { kiText } from '../src/server/ki';
 import { katalogPlanen, katalogePlanen } from '../src/server/updates';
@@ -534,6 +534,34 @@ test('Beleg je Wert im Protokoll: gespeichert je Feld, im Schnappschuss und beim
     await tun(db, leitung, { objekt: 'bauteil', objektId: w, werte: { menge: 40 } });
     o = await lies();
     assert.equal(o.bauteil!.find((x) => x.id === w)!.beleg!.menge, undefined);
+  } finally { await weg(); }
+});
+
+test('IFC, mehrere Gebäude in einer Version: gefragt wird, zu welchem die Datei gehört – sie kommt dorthin, und Abbruch ist nur, was an diesem Gebäude fehlt', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db), wer = { ...leitung, anmeldename: 'leitung', rolle: rolleId('bueroleitung'), admin: false }, [p, v, vorn, hinten] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()] as [string, string, string, string];
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Hof' } }); await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
+    const wand = (kennung: string, menge: number) => ({ kennung, art: 'aussenwand', name: `Wand ${kennung}`, geschoss: kennung.slice(0, 2), lage: 'aussen', menge, einheit: 'm2', abmessung: '', schichten: [], tragend: null });
+    const plan = (k: string, ...waende: string[]) => ({ schema: 'IFC4', uebersprungen: {}, flaechen_aus_geometrie: 0, gebaeude: [{ kennung: `haus-${k}`, name: 'Default Building' }], geschosse: [{ kennung: `${k}0`, name: 'EG', ebene: 0, hoehe: 2.8, gebaeude: `haus-${k}` }], raeume: [], bauteile: waende.map((w) => wand(w, 20)) });
+    const wie = (pruefsumme: string, mehr: Partial<Parameters<typeof planen>[6]> = {}) => ({ zustand: 'bestand' as const, umfang: 'ganz' as const, loestAb: null, name: `${pruefsumme}.ifc`, pruefsumme, ...mehr });
+    const frage = async (d: ReturnType<typeof plan>) => { const r = await staendeZu(db, wer, p, v, d, 'x'); return [r.gehoertZu, r.gebaeude.map((x) => x.name)]; };
+    assert.deepEqual(await frage(plan('v', 'v0a')), ['', []], 'noch kein Gebäude: nichts zu fragen');
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'anlegen', objektId: vorn, werte: { projekt: p, version: v, name: 'Vorderhaus' } });
+    assert.deepEqual(await frage(plan('v', 'v0a')), [vorn, []], 'ein Gebäude von Hand: Es ist dieses');
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'anlegen', objektId: hinten, werte: { projekt: p, version: v, name: 'Hinterhaus' } });
+    assert.deepEqual(await frage(plan('v', 'v0a')), ['', ['Hinterhaus', 'Vorderhaus']], 'zwei Gebäude: ohne Vorschlag gefragt');
+    const einlesen = async (d: ReturnType<typeof plan>, w: ReturnType<typeof wie>) => { const r = await planen(db, register, wer, p, v, d, w); await vorgangAusfuehren(db, register, wer, r.liste); return r; };
+    await einlesen(plan('v', 'v0a', 'v0b'), wie('vorn', { gebaeude: vorn })); await einlesen(plan('h', 'h0a'), wie('hinten', { gebaeude: hinten }));
+    const o = async () => (await schnappschuss(db, register, leitung)).objekte;
+    const stand = async () => { const x = await o(); return { gebaeude: x.gebaeude!.filter((g) => !g.geloescht).map((g) => g.werte.name).sort(), geschosse: x.geschoss!.filter((g) => !g.geloescht).map((g) => [g.werte.kennung, g.werte.gebaeude]).sort(), waende: Object.fromEntries(x.bauteil!.filter((b) => !b.geloescht).map((b) => [b.werte.kennung, b.werte.zustand])) }; };
+    assert.deepEqual(await stand(), { gebaeude: ['Hinterhaus', 'Vorderhaus'], geschosse: [['h0', hinten], ['v0', vorn]], waende: { v0a: 'bestand', v0b: 'bestand', h0a: 'bestand' } }, 'kein drittes Gebäude, die Namen bleiben');
+    assert.deepEqual(await frage(plan('v', 'v0a')), [vorn, ['Hinterhaus', 'Vorderhaus']], 'beim nächsten Stand: Vorschlag nach den Geschossen in der Datei');
+    // die Planung des Vorderhauses zeigt eine Wand weniger: Das Hinterhaus bleibt, wie es ist
+    await einlesen(plan('v', 'v0a'), wie('vorn-neu', { zustand: 'ziel', gebaeude: vorn }));
+    assert.deepEqual((await stand()).waende, { v0a: 'bestand', v0b: 'abbruch', h0a: 'bestand' });
+    await einlesen(plan('g', 'g0a'), wie('garage', { gebaeude: 'neu' })); assert.equal((await stand()).gebaeude.length, 3, '„ein weiteres Gebäude“ kommt dazu');
+    await assert.rejects(planen(db, register, wer, p, v, plan('z', 'z0a'), wie('z', { gebaeude: randomUUID() })), /gibt es nicht/);
   } finally { await weg(); }
 });
 
@@ -5684,6 +5712,15 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const belegAn = (z: Z | undefined) => (z?._stand as Record<string, { beleg?: string }>)?.menge?.beleg ?? null;
       assert.deepEqual([belegAn(geplant[0]), belegAn(m.leistungen.find((l) => l.bauteil === geplant[0]!.id)), (await db.query('select stufe, quelle from o_beleg where id = $1', [belegAn(m.bauteile.find((b) => /^gw:wand\..+:ziel$/.test(String(b.kennung))))])).rows[0]], [beleg, beleg, { stufe: 'C', quelle: QUELLE_FLAECHEN }]);
       assert.deepEqual((await ersetzt()).filter((e) => e.nach === geplant[0]!.id).map((e) => [e.von, e.zustand, e.beleg]), [[pw, 'ziel', beleg]]);
+      // der Plan zeigt keine Schichten: Die Wand hat den für das Baujahr üblichen Aufbau, als Annahme mit deren Beleg – bis der Plan oder jemand selbst einen nennt
+      { const wand = async () => (await db.query('select aufbau, _stand from o_bauteil where id = $1', [pw])).rows[0] as Z, verbunden = async () => (await db.query("select nach, beleg, zustand from o_beziehung where von = $1 and art = 'hat_aufbau' and not geloescht", [pw])).rows as Z[];
+        const ueblich = m.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!, da = await wand(), z = await verbunden();
+        assert.deepEqual([da.aufbau, z.length, z[0]!.nach, z[0]!.zustand, (da._stand as Record<string, { beleg?: string }>).aufbau?.beleg === z[0]!.beleg], [ueblich.id, 1, ueblich.id, 'bestand', true]);
+        const eigen = randomUUID(), bez = randomUUID();
+        await vorgangAusfuehren(db, register, leitung, ([{ objekt: 'aufbau', art: 'anlegen', objektId: eigen, werte: { projekt: p, version: v, name: 'Bruchstein 60 cm', art: 'aussenwand', einheit: 'm2' } },
+          { objekt: 'beziehung', art: 'anlegen', objektId: bez, werte: { projekt: p, version: v, von: pw, von_art: 'bauteil', art: 'hat_aufbau', nach: eigen, nach_art: 'aufbau', zustand: 'bestand', beleg } }] as Partial<Befehl>[]).map(bef));
+        assert.deepEqual([(await verbunden()).map((x) => x.nach), (await wand()).aufbau], [[ueblich.id, eigen].filter((x) => x === eigen), eigen]);
+        await tun(db, leitung, { objekt: 'beziehung', art: 'loeschen', objektId: bez }); assert.equal((await wand()).aufbau, ueblich.id); }
       // offener Aufbau: die Möglichkeiten stehen am Aufbau der Wand im Bestand, der schwächste Beleg seiner Eingänge an ihm und an den Bauteilen, die ihn haben
       { const { moeglichLesen } = await import('../src/module/gebaeudewissen/generator');
         const auf = m.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!, feldBeleg = (z: Z | undefined, f: string) => (z?._stand as Record<string, { beleg?: string }>)?.[f]?.beleg ?? null;
