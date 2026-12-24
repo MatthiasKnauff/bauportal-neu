@@ -54,11 +54,14 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
 }
 
 /** Bauteile und Leistungen zusammen (Plan-Dokument: „Kosten, Ausschreibung und Termine lesen die Leistungen“) – eine Leistung in der Gestalt,
- *  in der Kosten und Ausschreibung rechnen: Menge, Einheit, Aufbau mit seinen Positionen, Kostengruppe, wie ein Bauteil. Nichts zählt doppelt: Ein Bauteil, dessen Herstellung als Leistung dasteht, kostet über diese
- *  Leistung (dort steht auch die Kostengruppe, Plan-Dokument Punkt 21) – das Bauteil selbst ist dann nur der körperliche Teil. */
+ *  in der Kosten und Ausschreibung rechnen: Menge, Einheit, Aufbau mit seinen Positionen, Kostengruppe, wie ein Bauteil. Nichts zählt doppelt: Ein Bauteil,
+ *  dessen Herstellung als Leistung dasteht, kostet über diese Leistung (dort steht auch die Kostengruppe, Plan-Dokument Punkt 21) – das Bauteil selbst ist
+ *  dann nur der körperliche Teil. „Herstellen“ hat die Art seines Bauteils: Ein neues Fenster zählt in den Kosten bei den Öffnungen und geht wie jedes
+ *  Fenster über die Fensterliste ins LV (Entscheidung 07.12.2026), nicht noch einmal aus dem Modell. */
 export function postenAus<Z extends { id: string; werte: Werte }>(bauteile: Z[], leistungen: Z[]): Z[] {
   const hergestellt = new Set(leistungen.filter((l) => l.werte.art === 'herstellen' && l.werte.bauteil).map((l) => String(l.werte.bauteil)));
-  return [...bauteile.filter((b) => !hergestellt.has(b.id)), ...leistungen.map((l) => ({ ...l, werte: { ...l.werte, art: 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '' } }))];
+  const artVon = new Map(bauteile.filter((b) => hergestellt.has(b.id)).map((b) => [b.id, b.werte.art]));
+  return [...bauteile.filter((b) => !hergestellt.has(b.id)), ...leistungen.map((l) => ({ ...l, werte: { ...l.werte, art: (l.werte.art === 'herstellen' && artVon.get(String(l.werte.bauteil))) || 'sonstiges', zustand: l.werte.art === 'rueckbau' ? 'abbruch' : '' } }))];
 }
 /** Kostenzeilen: Menge und Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
 export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {

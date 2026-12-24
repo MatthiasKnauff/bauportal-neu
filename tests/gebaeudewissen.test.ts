@@ -15,7 +15,7 @@ import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebae
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 import { sollAus, type Soll } from '../src/module/gebaeudewissen/generator';
 import { BANK_SCHMAL, GERUEST, VORLAGE_WDVS, annahmeWerte, annahmenAus, eigeneZeilen, hausAus, katalogAus, positionsnummern, type KatPos } from '../src/module/gebaeudewissen/haus';
-import { reich, stoff, vorlageRueckbau, vorlageWdvs } from './wissendaten';
+import { fensterReich, reich, stoff, vorlageFenster, vorlageFensterausbau, vorlageRueckbau, vorlageWdvs } from './wissendaten';
 
 /** Der Rechenkern rechnet nur mit den Aussagen, die er bekommt. Was in der Bauzeit üblich war (Katalog „Bestandsaufbauten“), steht im
  *  Programm als gespeicherte Annahme am Gebäude; in diesen Tests des Rechenkerns kommt es als Aussage an der Hülle dazu. */
@@ -124,7 +124,11 @@ test('Häufigkeiten: 1975 in NRW eher zweischalig, mit rund 27 % schon gedämmt;
   assert.ok(Math.abs(gew('nord', 'gedaemmt', 'ja') - 0.267) < 0.001);
   assert.ok(Math.abs(vorwissenAussenwand('h', 1930, 'nord').find((x) => x.eigenschaft === 'gedaemmt' && x.wert === 'ja')!.gewicht! - 0.407) < 0.001);
   for (const eig of ['bauart', 'gedaemmt', 'daemmung_cm']) assert.ok(Math.abs(vorwissenAussenwand('h', 1975, 'ost').filter((x) => x.eigenschaft === eig).reduce((s, x) => s + x.gewicht!, 0) - 1) < 1e-9);
-  assert.ok(Math.abs(vorwissenFenster('f').reduce((s, x) => s + x.gewicht!, 0) - 1) < 1e-9);
+  assert.ok(Math.abs(vorwissenFenster('f', 1965).reduce((s, x) => s + x.gewicht!, 0) - 1) < 1e-9);
+  // je nach Baujahr: Altbau nach der Erhebung, 1979 bis 1994 gerechnet (mit eigener Quellenangabe), danach nur Wärmeschutzglas
+  const glas = (jahr: number) => Object.fromEntries(vorwissenFenster('f', jahr).map((x) => [x.wert, Math.round(x.gewicht! * 100)]));
+  assert.deepEqual([glas(1965), glas(1985), glas(2003)], [{ waermeschutz: 56, mehrscheiben_alt: 39, einscheiben: 6 }, { waermeschutz: 28, mehrscheiben_alt: 72 }, { waermeschutz: 100 }]);
+  assert.match(vorwissenFenster('f', 1985)[0]!.quelle, /eigene Rechnung/);
 });
 
 test('Prüffall: wird eine Annahme durch einen Beleg abgelöst, steht fest, welches Gewicht der wahre Wert hatte', () => {
@@ -624,18 +628,18 @@ test('Merker: Was sich nicht geändert hat, wird nicht neu gerechnet – eine An
   const k = katalogGanz('1958–1968'), { el, grund } = ganzesHaus(2, 1963), m = merker(), ziel = belegt('z', 'h', 'daemmung_cm', 16, 'ziel');
   const lauf = (mehr: Aussage[], wahl: Record<string, string> = {}, mit = true) => rechne(el, [...grund, ...mehr], k, wahl, 'kosten', 256, mit ? m : undefined);
   const gleich = (mehr: Aussage[], wahl: Record<string, string> = {}) => assert.equal(alles(lauf(mehr, wahl)), alles(lauf(mehr, wahl, false)));
-  gleich([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1 });
+  gleich([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1, fenster: 0 });
   // derselbe Stand noch einmal: nichts wird gerechnet – auch die Lücken des Katalogs (Holzbau, Platte, Sonstiges fehlen hier) stehen wieder da
-  const wieder = lauf([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1 }); assert.ok(wieder.luecken.length > 0 && wieder.luecken.every((l) => /Bestandsaufbauten/.test(l)));
+  const wieder = lauf([ziel]); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 1, fenster: 0 }); assert.ok(wieder.luecken.length > 0 && wieder.luecken.every((l) => /Bestandsaufbauten/.test(l)));
   // eine Antwort zum Dach: Wände und Decke bleiben stehen
   const dachAntwort = [ziel, belegt('dg', 'h', 'dach_gedaemmt', 'ja'), belegt('dd', 'h', 'dach_daemmung_cm', 10)];
-  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 2 });
+  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 2, fenster: 0 });
   // die Wege fürs Dach nebeneinander (über „wahl“): Jeder rechnet nur das Dach
   for (const wie of ['innen', 'aussen']) gleich(dachAntwort, { 'h.ziel_dach_verfahren': wie });
-  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4 });
+  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4, fenster: 0 });
   // dieselben Wege in einem Aufruf: Der Rechenkern stellt sie selbst nebeneinander – hier kommt alles aus dem Merker
   const wege = lauf(dachAntwort).wege('h.ziel_dach_verfahren', ['keine', 'innen', 'aussen']);
-  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4 });
+  assert.deepEqual(m.gerechnet, { wand: 1, decke: 1, dach: 4, fenster: 0 });
   for (const w of wege) { const voll = lauf(dachAntwort, { 'h.ziel_dach_verfahren': String(w.wert) }, false); assert.deepEqual([w.kosten, w.kostenMarkt, w.tage, w.uDachZiel, w.uZiel, w.uDeckeZiel], [voll.kosten, voll.kostenMarkt, voll.tage, voll.uDachZiel, voll.uZiel, voll.uDeckeZiel]); }
   assert.ok(wege[2]!.kosten!.mitte > wege[1]!.kosten!.mitte && wege[1]!.kosten!.mitte > wege[0]!.kosten!.mitte);
   // ohne Merker rechnet derselbe Aufruf die Wege selbst – mit demselben Ergebnis
@@ -643,15 +647,15 @@ test('Merker: Was sich nicht geändert hat, wird nicht neu gerechnet – eine An
   // für eine unbekannte Tatsache des Bestands gibt es keine Wege – dafür stehen die Rückfragen mit dem, was jede Antwort bedeutet
   assert.deepEqual(lauf(dachAntwort).wege('h.bauart', ['einschalig']), []);
   // eine Antwort zur Wand: nur die Wände
-  gleich([...dachAntwort, belegt('ba', 'h', 'bauart', 'einschalig')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4 });
+  gleich([...dachAntwort, belegt('ba', 'h', 'bauart', 'einschalig')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4, fenster: 0 });
   // zurück auf den Stand davor: Der ist noch gemerkt
-  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4 });
+  gleich(dachAntwort); assert.deepEqual(m.gerechnet, { wand: 2, decke: 1, dach: 4, fenster: 0 });
   // eine Antwort zur Decke: nur die Decke
-  gleich([...dachAntwort, belegt('og', 'h', 'ogd_gedaemmt', 'nein')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 2, dach: 4 });
+  gleich([...dachAntwort, belegt('og', 'h', 'ogd_gedaemmt', 'nein')]); assert.deepEqual(m.gerechnet, { wand: 2, decke: 2, dach: 4, fenster: 0 });
   // ein anderer Katalog: alles neu – und was dort fehlt (die Position für den Altputz), wird auch aus dem Merker heraus wieder gemeldet
   const ohneAlt: Katalog = { ...k, preis: (code) => (code === 'ALT' ? null : k.preis(code)) };
   const erster = rechne(el, [...grund, ziel], ohneAlt, {}, 'kosten', 256, m), zweiter = rechne(el, [...grund, ziel], ohneAlt, {}, 'kosten', 256, m);
-  assert.deepEqual(m.gerechnet, { wand: 3, decke: 3, dach: 5 }); assert.deepEqual(erster.ohnePreis, ['ALT']); assert.equal(alles(zweiter), alles(erster));
+  assert.deepEqual(m.gerechnet, { wand: 3, decke: 3, dach: 5, fenster: 0 }); assert.deepEqual(erster.ohnePreis, ['ALT']); assert.equal(alles(zweiter), alles(erster));
 });
 
 test('Tempo, ganzes Haus wie in der Ansicht: 16 Wände, Dachgeschoss, Dach und Decke, alles offen – ein Klick mit den drei Wegen fürs Dach bleibt deutlich unter 50 ms', () => {
@@ -778,7 +782,7 @@ test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Au�
   const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel', nutzung: 'efh' };
   const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } }];
   const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }, { id: 'ifc', werte: { stufe: 'B', quelle: 'Bestand.ifc', methode: 'plan' } }]);
-  const wand = katalogFuer('1958–1968').bestand.wand;
+  const wand = katalogFuer('1958–1968').bestand;
   const ohne = hausAus(g, 'H', zeilen, belege, wand)!, mit = hausAus(g, 'H', zeilen, belege, wand, plan)!;
   const eid = mit.elemente.find((e) => e.art === 'aussenwand')!.id;
   const gl = geltung(mit.aussagen, eid, 'flaeche_m2', 'bestand'), go = geltung(mit.aussagen, eid, 'oeffnungen_m2', 'bestand');
@@ -794,7 +798,7 @@ test('Generator mit Wänden aus dem Plan: kein eigenes Bestands-Bauteil – das 
     belegt('dg', 'h', 'dach_gedaemmt', 'nein'), belegt('og', 'h', 'ogd_gedaemmt', 'nein')];
   const d = rechne(el, [...grund, ...fest, belegt('z', 'h', 'daemmung_cm', 16, 'ziel')], k, {}, 'kosten', 256);
   const ohne = sollAus('h', d.bauteile, stoffquelle(k));
-  const soll = sollAus('h', d.bauteile, stoffquelle(k), new Map([['w0', [{ id: 'p1', name: 'Außenwand Süd', flaeche: 14 }, { id: 'p2', name: 'Außenwand Nord', flaeche: 9 }]]]));
+  const soll = sollAus('h', d.bauteile, stoffquelle(k), new Map([['w0', [{ id: 'p1', name: 'Außenwand Süd', flaeche: 14, beleg: null, ort: { geschoss: 'eg' } }, { id: 'p2', name: 'Außenwand Nord', flaeche: 9, beleg: null, ort: { geschoss: null } }]]]));
   const von = (rx: RegExp, s = soll) => s.bauteile.filter((b) => rx.test(b.kennung));
   assert.deepEqual(von(/^gw:w0:/).map((b) => [b.kennung, b.werte.menge, b.ersetzt, b.kg, b.aufbau, b.werte.name]),
     [['gw:w0:ziel:p1', 14, 'p1', null, 'gw:wand:ziel', von(/^gw:w0:ziel:p1/)[0]!.werte.name], ['gw:w0:ziel:p2', 9, 'p2', null, 'gw:wand:ziel', von(/^gw:w0:ziel:p2/)[0]!.werte.name]]);
@@ -817,7 +821,7 @@ test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Gie
   const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } },
     { id: 'a2', werte: { gebaeude: 'H', eigenschaft: 'dach_verfahren', wort: 'aussen', zustand: 'ziel', beleg: 'angabe' } }];
   const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }, { id: 'ifc', werte: { stufe: 'B', quelle: 'Bestand.ifc', methode: 'plan' } }]);
-  const k = katalogGanz('1958–1968'), wand = k.bestand.wand;
+  const k = katalogGanz('1958–1968'), wand = k.bestand;
   annahmenSpeichern(g, 'H', zeilen, belege, wand);
   const haus = (p?: typeof plan) => hausAus(g, 'H', zeilen, belege, wand, p)!, rech = (h: ReturnType<typeof haus>) => durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256);
   const ohne = rech(haus()), mit = rech(haus(plan)), dachbild = (d: typeof mit) => d.bauteile.find((x) => x.art === 'dach')!;
@@ -837,10 +841,10 @@ test('Offene Werte (Entscheidung 23.12.2026): Der Aufbau der Wand im Bestand tr�
   const g = { wohnflaeche: 180, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel', keller: 'gemauert', nutzung: 'efh' };
   const zeilen: { id: string; werte: Werte }[] = [{ id: 'a1', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'angabe' } }, { id: 'a2', werte: { gebaeude: 'H', eigenschaft: 'daemmung_cm', zahl: 16, zustand: 'ziel', beleg: 'wahl' } }];
   const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }, { id: 'wahl', werte: { stufe: 'B', quelle: 'Entscheidung', methode: 'entscheidung' } }, { id: 'ort', werte: { stufe: 'A', quelle: 'Ortstermin', methode: 'gemessen' } }]);
-  const k = katalogGanz('1958–1968'), wand = k.bestand.wand;
+  const k = katalogGanz('1958–1968'), wand = k.bestand;
   annahmenSpeichern(g, 'H', zeilen, belege, wand);
   const rech = () => { const h = hausAus(g, 'H', zeilen, belege, wand)!; return durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256); };
-  const d = rech(), b = d.bestand!, soll = sollAus('H', d.bauteile, stoffquelle(k), new Map(), b);
+  const d = rech(), b = d.bestand.wand!, soll = sollAus('H', d.bauteile, stoffquelle(k), new Map(), d.bestand);
   assert.ok(b.moeglich.length > 2 && Math.abs(b.moeglich.reduce((s, m) => s + m.gewicht, 0) - d.abgedeckt) < 0.02, `${b.moeglich.length} Möglichkeiten, zusammen ${b.moeglich.reduce((s, m) => s + m.gewicht, 0)}`);
   assert.ok(new Set(b.moeglich.map((m) => m.text)).size === b.moeglich.length && b.dicke!.von < b.dicke!.bis);
   const heute = soll.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!, m = moeglichLesen(heute.werte.moeglich)!;
@@ -850,7 +854,7 @@ test('Offene Werte (Entscheidung 23.12.2026): Der Aufbau der Wand im Bestand tr�
   // jemand hat nachgesehen: eine Möglichkeit, nichts mehr offen – der Beleg ist der des Ortstermins, am geplanten Aufbau der schwächere der Entscheidung
   for (const [eig, w] of Object.entries({ bauart: 'einschalig', wandbaustoff: 'Hohlblock', dicke_cm: 30, gedaemmt: 'nein' })) zeilen.push({ id: `o-${eig}`, werte: { gebaeude: 'H', eigenschaft: eig, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand: 'bestand', beleg: 'ort' } });
   const fest = rech(), sollFest = sollAus('H', fest.bauteile, stoffquelle(k), new Map(), fest.bestand);
-  assert.deepEqual([fest.bestand!.moeglich.length, fest.bestand!.beleg, fest.bestand!.belegZiel], [1, 'ort', 'wahl']);
+  assert.deepEqual([fest.bestand.wand!.moeglich.length, fest.bestand.wand!.beleg, fest.bestand.wand!.belegZiel], [1, 'ort', 'wahl']);
   assert.equal(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.werte.moeglich, '');
 });
 
@@ -885,7 +889,7 @@ test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog au
     { id: 'a2', werte: { gebaeude: 'H', eigenschaft: 'daemmung_cm', zahl: 16, zustand: 'ziel', beleg: 'entscheidung' } }];
   const belege = belegeAusZeilen([{ id: 'angabe', werte: { stufe: 'B', quelle: 'Auskunft der Bauherrin', methode: 'angabe' } }, { id: 'entscheidung', werte: { stufe: 'B', quelle: 'Entscheidung', methode: 'entscheidung' } }]);
   // gerechnet wird nur mit dem, was gespeichert ist: Solange die Annahmen aus den Bibliotheken nicht am Gebäude stehen, fehlen sie – und das Haus sagt, welche
-  const wand = katalogFuer('1958–1968').bestand.wand, ohne = hausAus(g, 'H', zeilen, belege, wand)!;
+  const wand = katalogFuer('1958–1968').bestand, ohne = hausAus(g, 'H', zeilen, belege, wand)!;
   assert.ok(ohne.fehlend.length >= 3 && ohne.fehlend.every((k) => k.startsWith(BIBLIOTHEK)) && !ohne.aussagen.some((x) => x.eigenschaft === 'bauart'));
   const soll = annahmenAus(g, 'H', zeilen, wand);
   assert.deepEqual([...new Set(soll.map((x) => `${x.stufe} ${x.methode}`))].sort(), ['C statistik', 'D annahme']);   // Häufigkeiten des IWU · Übersicht, Regel, Katalog
@@ -907,7 +911,7 @@ test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog au
   // eine andere Bauzeit: Ihre Annahmen kommen daneben – die der alten stehen weiter da, zählen aber nicht mehr
   const vorher = zeilen.length;
   zeilen[0]!.werte.wort = '1979–1983';
-  const wand79 = katalogFuer('1979–1983').bestand.wand, zwischen = hausAus(g, 'H', zeilen, belege, wand79)!;
+  const wand79 = katalogFuer('1979–1983').bestand, zwischen = hausAus(g, 'H', zeilen, belege, wand79)!;
   assert.ok(zwischen.fehlend.length > 0);
   assert.ok(annahmenSpeichern(g, 'H', zeilen, belege, wand79) > 0 && zeilen.length > vorher);
   const neu79 = hausAus(g, 'H', zeilen, belege, wand79)!, anteil = (h: typeof haus) => h.aussagen.find((x) => x.eigenschaft === 'gedaemmt' && x.wert === 'ja')!.gewicht!;
@@ -927,7 +931,7 @@ test('Haus für die Rechnung: Elemente und Aussagen aus dem Gebäude, Katalog au
   // der Katalog: ohne Gerüst-Position nichts; mit allem, was die Außenwand braucht, rechnet er – das Dach nur, wenn seine Positionen da sind
   const pos = (code: string): KatPos => ({ code, kurz: code, einheit: 'm2', von: 8, mittel: 10, bis: 12, stunden: 0.2, genauigkeit: 'A' });
   const vorlagen = { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }, zeit = bauzeit('1958–1968');
-  const daten = (codes: string[]) => ({ positionen: new Map(codes.map((c) => [c, pos(c)])), vorlagen, bestand: reich, baustoffe: { vz: stoff('Vollziegel', 0.81) } });
+  const daten = (codes: string[]) => ({ positionen: new Map(codes.map((c) => [c, pos(c)])), vorlagen, bestand: { wand: reich }, baustoffe: { vz: stoff('Vollziegel', 0.81) } });
   assert.equal(katalogAus(daten([BANK_SCHMAL]), zeit), null);
   const kat = katalogAus(daten([GERUEST, BANK_SCHMAL]), zeit)!;
   assert.ok(kat.bestand.wand.einschalig && !kat.dach && kat.preis(GERUEST)!.jeTag === 24 / 0.2);
@@ -1056,4 +1060,67 @@ test('Werte von früher (Altbestand): nur Werte von Hand ohne Aussage; mit feste
   const v = { objekt: 'bauteil', art: 'aendern' as const, objektId: 'w1', werte: { menge: 12.5 } };
   assert.equal(alsAussagen(m, v, bestand, { beleg: 'alt', zustand: 'ziel' }).befehle[0]!.werte!.zustand, 'bestand');
   assert.equal(alsAussagen(m, v, bestand, { beleg: 'alt', zustand: 'ziel', fest: true }).befehle[0]!.werte!.zustand, 'ziel');
+});
+
+test('Fenster: Bestand aus Verglasung und Rahmen mit amtlichem U-Wert, Tausch und Ausbau je m², Fensterbank nur einmal; der Generator führt Bestand, Geplantes und Leistungen', async () => {
+  const { fensterWahlen, fenstertausch } = await import('../src/module/gebaeudewissen/fenster');
+  const { moeglichLesen } = await import('../src/module/gebaeudewissen/generator');
+  const mitFenster = (jahr: string): Katalog => { const k = katalogGanz(jahr); return { ...k, vorlagen: { ...k.vorlagen, fenstertausch: vorlageFenster, fensterausbau: vorlageFensterausbau },
+    preis: (code) => (code.startsWith('F') ? { ...PD(code, 10), kurz: code === 'FALT' ? 'Altfenster ausbauen, entsorgen' : code } : k.preis(code)),
+    bestand: { ...k.bestand, fenster: Object.fromEntries(Object.entries(fensterReich).map(([art, v]) => [art, bestandLesen(v, bauzeit(jahr))])) } }; };
+  const k = mitFenster('1958–1968');
+  // Das neue Fenster ohne U-Wert im Text (Kastenfenster) lässt sich nicht rechnen und steht nicht zur Wahl
+  assert.deepEqual(fensterWahlen(vorlageFenster).map((x) => [x.wert, x.u]), [['Kunststoff', 0.95], ['Holz', 0.8]]);
+  // je m²: die Mengen der Vorlage ÷ 1,75 m²; „Altfenster ausbauen“ der Vorlage zählt nicht – das macht der Ausbau nach dem Rahmen
+  const alt = { id: 'fenster', name: 'Fenster', text: 'Holzfenster', material: 'holz', teile: [], schicht: true };
+  const t = fenstertausch(k, alt, 'Kunststoff', false)!, je = (x: typeof t) => Object.fromEntries([...x.neu.flatMap((l) => l.teile), ...x.ausbau.teile].map(([c, m]) => [c, Math.round(m * 100) / 100]));
+  assert.deepEqual(je(t), { FKU: 1, FLEI: 2, FBANK: 0.8, FANSCHLUSS: 3, FAB3: 0.57, FENTH: 0.03 });
+  assert.deepEqual(Object.keys(je(fenstertausch(k, alt, 'Kunststoff', true)!)), ['FKU', 'FLEI', 'FANSCHLUSS', 'FAB3', 'FENTH'], 'mit neuer Dämmung bringt das WDVS die Fensterbank mit');
+  assert.deepEqual(Object.keys(je(fenstertausch(k, { ...alt, material: 'metall' }, 'Holz', false)!)).filter((c) => /^FENT|^FHO/.test(c)), ['FHO', 'FENTM']);
+
+  // Ein Haus von 1965: ohne Maßnahme bleibt der Bestand offen (Verglasung nach der Erhebung, Rahmen nach dem Katalog) und kostet nichts
+  const { el, grund } = ganzesHaus(2, 1963), fel: Element[] = [...el, ...['w0', 'w1', 'dw'].map((an): Element => ({ id: `f.${an}`, art: 'fenster', teilVon: 'h', an, name: `Fenster ${an}` }))];
+  const basis = [...grund, belegt('z', 'h', 'daemmung_cm', 0, 'ziel'), ...vorwissenFenster('h', 1963), ...vorwissenBestand('h', k.bestand.fenster!, 'verglasung', 'bestand')];
+  const ziel = (w: string) => belegt('fz', 'h', 'fenster', w, 'ziel');
+  const ohne = rechne(fel, [...basis, ziel('keine')], k, {}, 'kosten', 256), b = ohne.bestand.fenster!;
+  assert.deepEqual([ohne.fehlt, ohne.luecken.filter((l) => /Fenster/.test(l)), ohne.wahrscheinlichste!.flaecheFenster], [[], [], 16]);
+  assert.deepEqual(b.moeglich.map((m) => [m.text, Math.round(m.gewicht * 1000)]).sort(), [['Holzfenster', 528], ['Kunststofffenster', 472]].sort(), 'Holz: 5,6 % + je die Hälfte von 38,5 % und 55,8 %');
+  assert.ok(ohne.uFensterBestand!.von >= 1.6 && ohne.uFensterBestand!.bis <= 5 && ohne.uFensterBestand!.von < ohne.uFensterBestand!.bis);
+  assert.deepEqual([ohne.uFensterZiel!.von, ohne.uFensterZiel!.bis], [ohne.uFensterBestand!.von, ohne.uFensterBestand!.bis]);
+  assert.ok(!ohne.wahrscheinlichste!.teile.some((x) => x.art === 'fenster') && !ohne.wahrscheinlichste!.schritte.some((x) => x.name === 'Fenster tauschen'));
+  // ohne Fenster im Katalog (ältere Fassung) fragt und rechnet niemand danach
+  const alteFassung = rechne(fel, [...grund, belegt('z', 'h', 'daemmung_cm', 0, 'ziel')], katalogGanz('1958–1968'));
+  assert.deepEqual([alteFassung.uFensterBestand, alteFassung.bestand.fenster, alteFassung.fehlt.filter((x) => /fenster|verglasung|rahmen/.test(x) && !/fensterbank/.test(x))], [null, null, []]);
+
+  // Tausch: U-Wert des neuen, Kosten = Fläche × Positionen je m²; der Rahmen zählt jetzt fürs verbindliche LV
+  const neu = rechne(fel, [...basis, ziel('Kunststoff')], k, {}, 'kosten', 256);
+  assert.deepEqual([neu.uFensterZiel!.von, neu.uFensterZiel!.bis], [0.95, 0.95]);
+  assert.ok(neu.wahrscheinlichste!.schritte.some((s) => s.name === 'Fenster tauschen' && s.tage > 0));
+  assert.ok(neu.lv.schranke.some((s) => s.startsWith('h.rahmen')) && !ohne.lv.schranke.some((s) => s.startsWith('h.rahmen')));
+  const v = neu.aenderungen.find((x) => x.bauteil === 'Fenster')!.vergleich;
+  assert.deepEqual([v.schichten.find((s) => s.id === 'fenster')!.aenderung, ohne.aenderungen.find((x) => x.bauteil === 'Fenster')!.vergleich.bauteil], ['ersetzt', 'bleibt']);
+  const soll = sollAus('h', neu.bauteile, stoffquelle(k), new Map(), neu.bestand), f = soll.bauteile.filter((x) => x.werte.art === 'fenster');
+  assert.deepEqual(f.map((x) => [x.kennung, x.werte.menge, x.werte.zustand]).slice(0, 2), [['gw:f.w0:bestand', 6, 'bestand'], ['gw:f.w0:ziel', 6, '']]);
+  assert.deepEqual(soll.leistungen.filter((l) => l.kennung.startsWith('gw:f.w0')).map((l) => [l.kennung, l.kg, l.werte.art, l.werte.menge, l.bauteil]), [['gw:f.w0:herstellen', '334', 'herstellen', 6, 'gw:f.w0:ziel'], ['gw:f.w0:rueckbau', '394', 'rueckbau', 6, 'gw:f.w0:bestand']]);
+  assert.ok(Math.abs(kostenDerZeilen(soll, k, neu) - neu.wahrscheinlichste!.kosten.mittel) < 0.5, 'die Zeilen kosten, was die Rechnung sagt');
+  const heute = soll.aufbauten.find((x) => x.kennung === 'gw:fenster:bestand')!, m = moeglichLesen(heute.werte.moeglich)!;
+  assert.ok(m.wahl.length === 2 && m.u && !m.dicke);
+  assert.match(String(soll.aufbauten.find((x) => x.kennung === 'gw:fenster:ziel')!.werte.name), /Fenster geplant: Kunststofffenster Uw 0,95/);
+  // der U-Wert steht am Aufbau (amtlich bzw. wie die Vorlage ihn nennt) – der Wärmeschutz liest ihn dort
+  assert.deepEqual([heute.werte.u_wert, soll.aufbauten.find((x) => x.kennung === 'gw:fenster:ziel')!.werte.u_wert], [neu.wahrscheinlichste!.uFensterBestand, 0.95]);
+  // Kosten zählen den Tausch bei den Öffnungen; ins LV geht aus dem Modell nur der Ausbau – das neue Fenster kommt wie jedes über die Fensterliste
+  { const { postenAus, bereichVon } = await import('../src/module/baukosten/rechnen'), { bauteileInsLv } = await import('../src/module/ava/modellplan');
+    const E = (z: { kennung: string; aufbau: string | null; werte: Werte; bauteil?: string | null }): { id: string; werte: Werte } => ({ id: z.kennung, werte: { ...z.werte, aufbau: z.aufbau, ...('bauteil' in z ? { bauteil: z.bauteil ?? null } : {}) } });
+    const posten = postenAus(f.map(E), soll.leistungen.filter((l) => l.kennung.startsWith('gw:f.')).map(E)).filter((x) => x.werte.zustand !== 'bestand');
+    assert.deepEqual([...new Set(posten.map((x) => `${x.id.split(':').at(-1)} ${x.werte.art}`))].sort(), ['herstellen fenster', 'rueckbau sonstiges']);
+    assert.equal(bereichVon({ art: 'fenster' } as never), 'Öffnungen – Fenster und Türen');
+    const lv = bauteileInsLv(posten, Object.fromEntries(soll.aufbauten.map((x) => [x.kennung, { id: x.kennung, werte: x.werte }])), soll.aufbauten.flatMap((x) => x.schichten.map((y) => ({ id: y.kennung, werte: { ...y.werte, aufbau: x.kennung } }))), {});
+    assert.deepEqual(lv.filter((x) => x.art === 'normal').map((x) => x.katalog).sort(), ['FAB3', 'FENTH']); }
+  // Fenster aus dem Plan: kein eigenes im Bestand – das neue tritt neben jedes einzelne und übernimmt Geschoss und Maße
+  const plan = sollAus('h', neu.bauteile, stoffquelle(k), new Map([['f.w0', [{ id: 'F1', name: 'Fenster Küche', flaeche: 2, beleg: 'ifc', ort: { geschoss: 'eg', laenge: 1.6, hoehe: 1.25 } }, { id: 'F2', name: 'Fenster Bad', flaeche: 4, beleg: 'ifc', ort: { geschoss: 'eg', laenge: null, hoehe: null } }]]]), neu.bestand);
+  const p = plan.bauteile.filter((x) => x.kennung.startsWith('gw:f.w0'));
+  assert.deepEqual(p.map((x) => [x.kennung, x.ersetzt, x.werte.geschoss, x.werte.laenge ?? null, x.werte.menge, x.belege!.menge]), [['gw:f.w0:ziel:F1', 'F1', 'eg', 1.6, 2, 'ifc'], ['gw:f.w0:ziel:F2', 'F2', 'eg', null, 4, 'ifc']]);
+  // mit neuer Dämmung zählt die Fensterbank einmal – beim WDVS
+  const beides = rechne(fel, [...basis.filter((x) => x.id !== 'z'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel'), ziel('Kunststoff')], k, {}, 'kosten', 256);
+  assert.ok(beides.wahrscheinlichste!.teile.some((x) => x.art === 'fensterbank') && !beides.wahrscheinlichste!.teile.some((x) => x.preis.code === 'FBANK'));
 });

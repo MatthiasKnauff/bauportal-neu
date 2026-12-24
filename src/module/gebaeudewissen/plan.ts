@@ -10,10 +10,11 @@ import type { BelegDaten } from './aussagen';
 
 /** Kennung der Zeilen, die der bisherige Assistent geschätzt hat – sie sind selbst Schätzung und zählen nicht als Plan. */
 const ASSISTENT = 'assistent:';
-/** Ein Bauteil aus dem Plan, mit dem gerechnet wird: Außenwand oder Dachfläche. */
-export interface PlanTeil { id: string; name: string; /** Fläche netto in m² (ohne Öffnungen) */ flaeche: number; beleg: string | null }
+/** Ein Bauteil aus dem Plan, mit dem gerechnet wird: Außenwand, Fenster oder Dachfläche. `ort`: was das geplante Bauteil daneben von ihm übernimmt –
+ *  Geschoss, beim Fenster auch Raum, Wand, Breite, Höhe und Brüstung: Getauscht wird das Fenster, die Öffnung bleibt. */
+export interface PlanTeil { id: string; name: string; /** Fläche netto in m² (ohne Öffnungen) */ flaeche: number; beleg: string | null; ort: Werte }
 /** Was der Plan zu einer Ebene (0 = Erdgeschoss) sagt. `fenster`: Fläche der Fenster in m² – null, wenn sie sich aus dem Plan nicht ergibt. */
-export interface PlanEbene { ebene: number; waende: PlanTeil[]; fenster: number | null; fensterBeleg: string | null }
+export interface PlanEbene { ebene: number; waende: PlanTeil[]; fenster: number | null; fensterBeleg: string | null; fensterTeile: PlanTeil[] }
 /** `dach`: die Dachflächen des Gebäudes (geneigte Fläche, wie der Plan sie zeigt – mit Überstand); leer, wenn der Plan keine vollständige zeigt. */
 export interface Planmasse { ebenen: Map<number, PlanEbene>; dach: PlanTeil[] }
 /** Arten von Bauteilen, die als Maße gelesen werden (Ansicht und Server fragen nur diese ab). */
@@ -37,10 +38,11 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
   const ebeneVon = new Map(geschosse.map((g) => [g.id, Number(g.werte.ebene)])), aus = new Map<number, PlanEbene>(), unvollstaendig = new Set<number>(), vollstaendig = new Set<number>();
   const eigen = bauteile.filter((b) => istPlanteil(b.werte));
   const ebene = (b: PlanZeile) => { const e = ebeneVon.get(String(b.werte.geschoss ?? '')); return e != null && Number.isFinite(e) && e >= 0 ? e : null; };
-  const eintrag = (e: number) => aus.get(e) ?? aus.set(e, { ebene: e, waende: [], fenster: null, fensterBeleg: null }).get(e)!;
+  const eintrag = (e: number) => aus.get(e) ?? aus.set(e, { ebene: e, waende: [], fenster: null, fensterBeleg: null, fensterTeile: [] }).get(e)!;
+  const ort = (b: PlanZeile, felder: string[]): Werte => Object.fromEntries(felder.map((f) => [f, b.werte[f] ?? null]));
   const teil = (b: PlanZeile): PlanTeil | null => {
     const einheit = String(b.werte.einheit ?? ''), f = zahl(b.werte.flaeche) ?? (einheit === 'm2' || einheit === '' ? zahl(b.werte.menge) : null);
-    return f == null ? null : { id: b.id, name: String(b.werte.name ?? ''), flaeche: f, beleg: b.beleg?.flaeche ?? b.beleg?.menge ?? null };
+    return f == null ? null : { id: b.id, name: String(b.werte.name ?? ''), flaeche: f, beleg: b.beleg?.flaeche ?? b.beleg?.menge ?? null, ort: ort(b, ['geschoss']) };
   };
   const zeigt = (t: PlanTeil) => !!t.beleg && ganze.has(t.beleg);
   for (const b of eigen.filter((x) => x.werte.art === 'aussenwand')) {
@@ -58,9 +60,11 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
     const breite = zahl(b.werte.laenge), hoehe = zahl(b.werte.hoehe), einheit = String(b.werte.einheit ?? '');
     const f = zahl(b.werte.flaeche) ?? (breite && hoehe ? breite * hoehe * (einheit === 'stk' ? zahl(b.werte.menge) ?? 1 : 1) : einheit === 'm2' ? zahl(b.werte.menge) : null);
     if (f == null) { offen.add(e); continue; }
-    x.fenster = (x.fenster ?? 0) + f; x.fensterBeleg = b.beleg?.laenge ?? b.beleg?.flaeche ?? b.beleg?.menge ?? x.fensterBeleg;
+    const beleg = b.beleg?.laenge ?? b.beleg?.flaeche ?? b.beleg?.menge ?? null;
+    x.fenster = (x.fenster ?? 0) + f; x.fensterBeleg = beleg ?? x.fensterBeleg;
+    x.fensterTeile.push({ id: b.id, name: String(b.werte.name ?? ''), flaeche: f, beleg, ort: ort(b, ['geschoss', 'raum', 'wand', 'laenge', 'hoehe', 'bruestung', 'abmessung']) });
   }
-  for (const e of offen) { const x = aus.get(e); if (x) { x.fenster = null; x.fensterBeleg = null; } }
+  for (const e of offen) { const x = aus.get(e); if (x) { x.fenster = null; x.fensterBeleg = null; x.fensterTeile = []; } }
   // Dach: alle Dachflächen des Gebäudes, gleich an welchem Geschoss sie hängen – nur, wenn jede ihre Fläche hat
   const flaechen = eigen.filter((x) => x.werte.art === 'dach').map(teil), dach = flaechen.filter((t) => t != null);
   return { ebenen: aus, dach: dach.length === flaechen.length && dach.some(zeigt) ? dach : [] };

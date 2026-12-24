@@ -32,8 +32,8 @@ test('Wärmeschutz: Aufbau außen → innen wird innen → außen gerechnet, Bau
   assert.deepEqual(b.schichten.map((s) => s.stoff.name), ['Kalkgipsputz', 'Kalksandstein', 'Mineralwolle 035'], 'innen zuerst');
   assert.equal(b.schichten[0]!.stoff.lambda, 0.51, 'λ von Hand geht vor');
   assert.equal(rechenmodell('kellerdecke', schichten, (id) => bs[String(id)]).schichten[0]!.stoff.name, 'Mineralwolle 035', 'Kellerdecke: oben ist innen');
-  const d: Daten = { bauteile: [{ id: 'b1', werte: { kurz: 'AW 1', name: 'Außenwand', typ: 'wand', massnahme: '1b', aufbau: 'a1' } }, { id: 'b2', werte: { kurz: 'F 1', typ: 'fenster', massnahme: '2a', uw: 1.4 } }],
-    schichten: () => schichten, baustoff: (id) => bs[String(id)], modellFlaeche: () => 120, aufbauName: () => 'WDVS' };
+  const d: Daten = { bauteile: [{ id: 'b1', werte: { kurz: 'AW 1', name: 'Außenwand', typ: 'wand', massnahme: '1b', aufbau: 'a1' } }, { id: 'b2', werte: { kurz: 'F 1', typ: 'fenster', massnahme: '2a', uw: 1.4 } }, { id: 'b3', werte: { kurz: 'F 2', typ: 'fenster', massnahme: '2a', aufbau: 'a2' } }],
+    schichten: () => schichten, baustoff: (id) => bs[String(id)], modellFlaeche: () => 120, aufbauName: () => 'WDVS', aufbauU: (a) => (a === 'a2' ? 0.95 : null) };
   const z = zeilen({ zone: '19' }, d);
   const aw = z.find((x) => x.id === 'b1')!;
   assert.equal(Math.round(aw.u! * 1000) / 1000, 0.202);   // 1 / (0,13 + 0,029 + 0,177 + 4,571 + 0,04)
@@ -41,6 +41,7 @@ test('Wärmeschutz: Aufbau außen → innen wird innen → außen gerechnet, Bau
   assert.equal(aw.r!.glaser.tauwasser, false); assert.ok(aw.r!.frsi > 0.9);
   const f = z.find((x) => x.id === 'b2')!;
   assert.equal(f.u, 1.4); assert.equal(f.umax, 1.3); assert.equal(f.ok, false); assert.equal(f.stufe!.zeichen, '⚠');
+  assert.deepEqual([z.find((x) => x.id === 'b3')!.u, z.find((x) => x.id === 'b3')!.ok], [0.95, true], 'ohne Datenblatt gilt der U-Wert, den der Aufbau im Gebäudemodell trägt');
   assert.deepEqual(zehnProzent(z, { flaeche_aw: 1000 }), { geaendert: 120, gesamt: 1000, anteil: 0.12, gilt: true });
   const ohne = zeilen({}, { ...d, baustoff: () => undefined });
   assert.deepEqual(ohne[0]!.fehlt.length, 2, 'ohne Baustoff fehlt λ'); assert.equal(ohne[0]!.u, null);

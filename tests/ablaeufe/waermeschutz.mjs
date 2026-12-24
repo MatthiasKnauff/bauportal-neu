@@ -161,5 +161,15 @@ ok(await a.locator('.platz-mitte tbody tr:not([aria-hidden]) input[type=checkbox
 await a.locator('.platz-links [role="treeitem"]').first().click({ button: 'right' }); await a.waitForTimeout(300);
 ok(/Zuklappen/.test(await a.locator('.kontextmenue').innerText()), 'Knoten mit Kindern: Zuklappen im Menü');
 await a.keyboard.press('Escape');
+// Fenster (24.12.2026): kein Schichtaufbau – der U-Wert steht am Aufbau im Gebäudemodell und kommt von dort in den Nachweis
+{ const fa = crypto.randomUUID();
+  await bef([{ objekt: 'aufbau', objektId: fa, werte: { projekt: pr.id, version: gm, name: 'Kunststofffenster Uw 0,95', art: 'fenster', u_wert: 0.95 } },
+    { objekt: 'bauteil', werte: { projekt: pr.id, version: gm, name: 'Fenster Küche', art: 'fenster', lage: 'aussen', menge: 2, einheit: 'm2', aufbau: fa } }]);
+  await a.goto(B + '/?app=waermeschutz&ansicht=bauteile'); await a.waitForTimeout(1500);
+  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus dem Gebäudemodell' }).click(); await a.waitForTimeout(1000);
+  const f = (await snap()).ws_bauteil.find((b) => !b.geloescht && b.werte.aufbau === fa), zeile = a.locator('.platz-mitte tbody tr').filter({ hasText: 'Kunststofffenster Uw 0,95' });
+  ok(f?.werte.typ === 'fenster' && f.werte.uw == null && /0,95/.test((await zeile.locator('td').allInnerTexts()).slice(2).join(' ')), 'Fenster kommt mit dem U-Wert seines Aufbaus in den Nachweis · ' + (await zeile.innerText().catch(() => 'keine Zeile')).replace(/\s+/g, ' '));
+  await zeile.click(); await a.waitForTimeout(500);
+  ok(/U-Wert 0,95 W\/\(m²K\) aus dem Gebäudemodell/.test(await a.locator('.platz-rechts').innerText()), 'die Karte sagt, woher der U-Wert kommt'); }
 ok(!fehler.length, `keine Fehler im Browser ${fehler.join(' | ')}`);
 await br.close();

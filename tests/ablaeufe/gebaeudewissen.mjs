@@ -61,6 +61,10 @@ ok(/entfällt Wärmedämmung außen WDVS, Dämmung [\d,]+ cm wird zurückgebaut/
 ok(kosten(t) > ohneRueckbau, `mit Rückbau teurer (${ohneRueckbau} → ${kosten(t)})`);
 await wahl('Außenwand schon gedämmt?', 'nein'); t = await text();
 ok(nachher < vorher && nachher > 1, `nach den Antworten zu Bauart und Dämmung bleiben wenige Gebäude – Stein und Dicke sind noch offen (${vorher} → ${nachher})`);
+// die Fenster (24.12.2026): Verglasung nach der Erhebung offen, Rahmen nach dem Katalog – der U-Wert heute ist eine Spanne aus den amtlichen Pauschalwerten
+ok(/Fenster heute 1,6 bis [345],\d W\/m²K · amtlich pauschal/.test(t) && /Verglasung der Fenster ändert an diesem Ergebnis nichts/.test(t), 'Fenster: U-Wert heute als Spanne, ohne Tausch ohne Wirkung auf die Kosten');
+await wahl('Fenster heute: Verglasung', 'Wärmeschutzglas (ab 1995)'); await wahl('Fenster heute: Rahmen', 'Kunststoff'); t = await text();
+ok(/Fenster heute 1,9 W/.test(t), 'Verglasung und Rahmen festgestellt: ein U-Wert');
 // nachgesehen: Kalksand-Lochstein, 24 cm – ein Gebäude, ein U-Wert
 await wahl('Wandbaustoff', 'Kalksand-Lochstein'); await wahl('Dicke des Mauerwerks', '24 cm'); t = await text();
 ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 1 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: ein Gebäude');
@@ -77,7 +81,7 @@ const meine = amHaus.filter((x) => !bibliothek.has(x.werte.beleg)), belege = all
 const stufe = (x) => alleBelege.find((b) => b.id === x.werte.beleg)?.werte.stufe;
 ok(annahmen.length > 20 && annahmen.every((x) => x.werte.gebaeude === hausId && !x.werte.traeger && ['C', 'D'].includes(stufe(x))) && annahmen.some((x) => x.werte.eigenschaft === 'bauart' && Number(x.werte.gewicht) > 0),
   `die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude, jede mit dem Beleg ihrer Bibliothek (${annahmen.length} Annahmen, ${bibliothek.size} Belege)`);
-ok(meine.length === 8 && meine.every((x) => x.werte.gebaeude === hausId && stufe(x)), `acht Angaben am Gebäude gespeichert, jede mit ihrem Beleg (${meine.length})`);
+ok(meine.length === 10 && meine.every((x) => x.werte.gebaeude === hausId && stufe(x)), `zehn Angaben am Gebäude gespeichert, jede mit ihrem Beleg (${meine.length})`);
 ok(belege.length < meine.length && new Set(belege.map((b) => [b.werte.quelle, b.werte.methode, b.werte.stufe].join('|'))).size === belege.length, `ein Beleg je Quelle – mehrere Angaben zeigen auf denselben (${belege.length} Belege)`);
 ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einschalig' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'daemmung_cm' && Number(x.werte.zahl) === 16 && x.werte.zustand === 'ziel'), 'Bauart (A) und Ziel-Dämmung stehen als Angaben da');
 ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 'Kalksand-Lochstein' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'dicke_cm' && Number(x.werte.zahl) === 24), 'Stein und Dicke stehen als Angaben da');
@@ -85,7 +89,7 @@ ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 
 const gw = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), mit = (rx) => gw.filter((x) => rx.test(x.werte.kennung));
 ok(mit(/^gw:wand\..+:bestand$/).length === 3 && mit(/^gw:wand\..+:bestand$/).every((x) => x.werte.zustand === 'bestand') && mit(/^gw:wand\..+:ziel$/).length === 3 && mit(/^gw:wand\..+:ziel$/).every((x) => !x.werte.zustand && Number(x.werte.menge) > 0),
   'im Gebäudemodell: je Wand eine Zeile im Bestand und eine für die Dämmung');
-ok(mit(/^gw:dach:bestand$/).length === 1 && gw.length === 7, `dazu das Dach im Bestand – sieben Bauteile (${gw.length})`);
+ok(mit(/^gw:dach:bestand$/).length === 1 && mit(/^gw:fenster\..+:bestand$/).length === 3 && gw.length === 10, `dazu die Fenster je Wand und das Dach im Bestand – zehn Bauteile (${gw.length})`);
 // Gerüst und Fensterbänke sind Leistungen, keine Bauteile (Plan-Dokument, Punkt 9): mit Kostengruppe-Feld, Rechenweg und ihrer Position als Aufbau
 { const alleGl = (o.leistung ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), gl = alleGl.filter((x) => x.werte.art !== 'herstellen');
   // die Dämmung je Wand ist eine Leistung „herstellen“ am geplanten Bauteil (Plan-Dokument, Punkt 21)
@@ -117,7 +121,17 @@ await a.waitForTimeout(1500);
 const gefuehrt = async () => { const s = await S(); return [...s.bauteil, ...(s.leistung ?? []).filter((x) => x.werte.art !== 'herstellen')].filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')).map((x) => x.werte.kennung); };   // Bauteile und Leistungen
 ok(['gw:dach:ziel', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 2, 'Dach von außen: zwei Zeilen mehr im Gebäudemodell (Dach als Bauteil, Dachfanggerüst als Leistung)');
 await wahl('Dach dämmen', 'nein'); await a.waitForTimeout(1500);
-ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 9, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
+ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 12, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
+// Fenster tauschen: je m² aus der Vorlage „Fenstertausch Bestand“, Ausbau nach dem Rahmen; die Fensterbank bringt hier das WDVS mit
+{ const ohneTausch = kosten(await text()); await wahl('Fenster tauschen', 'Kunststofffenster Uw 0,95'); t = await text();
+  ok(/Fenster danach 0,95 W/.test(t) && kosten(t) > ohneTausch * 1.2, `Fenster tauschen: U-Wert danach 0,95, die Kosten steigen (${ohneTausch} → ${kosten(t)} €)`);
+  ok(/Was sich ändert – Fenster/.test(t) && /ersetzt Fenster Kunststofffenster, Wärmeschutzglas → Kunststofffenster Uw 0,95/.test(t) && /Ausbau nach der Vorlage „Fenster ausbauen“: \S/.test(t) && !/Alu-Fensterbank außen erneuern/.test(t), 'was sich ändert: das Fenster wird ersetzt, ausgebaut nach der Vorlage; die Fensterbank zählt nicht doppelt');
+  await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Fenster' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-fenster.png' });
+  await a.waitForTimeout(1500); const s1 = await S(), gf = [...s1.bauteil, ...s1.leistung].filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:fenster\./.test(String(x.werte.kennung ?? '')));
+  const auf = s1.aufbau.find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === 'gw:fenster:ziel');
+  ok(['bestand', 'ziel', 'herstellen', 'rueckbau'].every((k) => gf.filter((x) => String(x.werte.kennung).endsWith(':' + k)).length === 3) && auf?.werte.u_wert === 0.95, `im Gebäudemodell: je Wand das Fenster im Bestand und geplant, Einbau und Ausbau als Leistung; der U-Wert steht am Aufbau (${auf?.werte.u_wert})`);
+  await wahl('Fenster tauschen', 'nein'); await a.waitForTimeout(1500);
+  ok((await gefuehrt()).length === 12, 'zurückgenommen: die neuen Fenster gehen'); }
 // kaltes Dach: die oberste Geschossdecke wird zum Bauteil – eigene U-Werte, eigene Rückfrage, eigene Position ohne Gerüst
 const haus = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.gebaeude.find((x) => x.werte.version === v.id && !x.geloescht);
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});

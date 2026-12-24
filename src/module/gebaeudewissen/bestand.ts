@@ -5,7 +5,7 @@
 // es beweist sie nicht. Reine Rechnung ohne Datenbank und ohne KI.
 import { optionText, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { UEBERGANG } from '../waermeschutz/physik';
-import type { Aussage, Wert } from './aussagen';
+import type { Aussage, Wert, Zustand } from './aussagen';
 import type { Bauzeit } from './haeufigkeiten';
 import { SCHICHTARTEN, type Schichtart } from './schichtarten';
 import type { Lage } from './vergleich';
@@ -42,20 +42,23 @@ export function bestandLesen(v: VorlageDaten, z?: Bauzeit | null): Bestandsbauar
 /** Was in der Bauzeit üblich war – gibt es dort nichts, dann alles, was der Katalog für die Schicht kennt. */
 const ueblich = (s: Bestandsschicht) => { const u = s.optionen.filter((o) => o.ueblich); return u.length ? u : s.optionen; };
 
-/** Vorwissen aus dem Katalog, als Aussagen „wie gebaut“: je Bauart die Möglichkeiten jeder Schicht, die Varianten hat – gleich wahrscheinlich
- *  (Stufe D: geschätzt, keine Statistik). Die Möglichkeiten hängen an der Bauart, die Dicke zusätzlich am Baustoff. */
-export function vorwissenBestand(element: string, bauarten: Record<string, Bestandsbauart>): Aussage[] {
+/** Die Bestandsaufbauten, für die Bauzeit eines Hauses gelesen: die Außenwand je Bauart, die Fenster je Verglasung (fehlen, solange der Katalog sie nicht führt). */
+export interface Bestandsbibliothek { wand: Record<string, Bestandsbauart>; fenster?: Record<string, Bestandsbauart> }
+/** Vorwissen aus dem Katalog: je Bauart die Möglichkeiten jeder Schicht, die Varianten hat – gleich wahrscheinlich (Stufe D: geschätzt, keine
+ *  Statistik). Die Möglichkeiten hängen an der Bauart (`nach`: beim Fenster an der Verglasung), die Dicke zusätzlich am Baustoff. Was zur Wand gesagt
+ *  ist, gilt „wie gebaut“; ein Fenster ist oft schon getauscht – es gilt für den Bestand heute. */
+export function vorwissenBestand(element: string, bauarten: Record<string, Bestandsbauart>, nach = 'bauart', zustand: Zustand = 'ursprung'): Aussage[] {
   const aus: Aussage[] = [];
   const a = (eigenschaft: string, wert: Wert, gewicht: number, wenn: { eigenschaft: string; wert: Wert }[], sonst: Wert) =>
-    aus.push({ id: `${element}.${eigenschaft}=${wert}@${wenn.map((b) => b.wert).join('/')}`, element, eigenschaft, wert, stufe: 'D', quelle: QUELLE_BESTAND, zustand: 'ursprung', gewicht, wenn, sonst });
+    aus.push({ id: `${element}.${eigenschaft}=${wert}@${wenn.map((b) => b.wert).join('/')}`, element, eigenschaft, wert, stufe: 'D', quelle: QUELLE_BESTAND, zustand, gewicht, wenn, sonst });
   for (const [bauart, schichten] of Object.entries(bauarten)) for (const s of schichten) {
     if (!s.eig) continue;
     const da = ueblich(s), werte = [...new Set(da.map((o) => o.w))];
     for (const w of werte) {
-      a(s.eig, w, 1 / werte.length, [{ eigenschaft: 'bauart', wert: bauart }], '');
+      a(s.eig, w, 1 / werte.length, [{ eigenschaft: nach, wert: bauart }], '');
       if (!s.eigDicke) continue;
       const dicken = [...new Set(da.filter((o) => o.w === w).map((o) => o.d))];
-      for (const d of dicken) a(s.eigDicke, d, 1 / dicken.length, [{ eigenschaft: 'bauart', wert: bauart }, { eigenschaft: s.eig, wert: w }], 0);
+      for (const d of dicken) a(s.eigDicke, d, 1 / dicken.length, [{ eigenschaft: nach, wert: bauart }, { eigenschaft: s.eig, wert: w }], 0);
     }
   }
   return aus;

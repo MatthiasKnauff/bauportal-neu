@@ -9,7 +9,7 @@ import type { Werte } from '../kern/modell';
 import { BIBLIOTHEK, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { GW, sollAus, type Belege } from '../module/gebaeudewissen/generator';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
-import { VARIANTEN, VORLAGE_RUECKBAU, VORLAGE_WDVS, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
+import { VARIANTEN, VORLAGEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, type Katalogdaten } from '../module/gebaeudewissen/haus';
 import { PLANARTEN, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
@@ -53,7 +53,7 @@ const vorhanden = (z: Zeile): Vorhanden => ({ id: String(z.id), werte: z as Wert
 export async function katalogdatenLesen(c: Pick<Verbindung, 'query'>): Promise<{ daten: Katalogdaten; baustoffId: Map<string, string> }> {
   const eintraege = async (name: string, codes?: string[]) => (await c.query(`select werte from kern_nachschlag where name = $1${codes ? " and werte->>'code' = any($2::text[])" : ''} order by reihe`,
     codes ? [name, codes] : [name])).rows.map((r: { werte: Werte }) => r.werte);
-  const { vorlagen } = vorlagenAus(await eintraege('bauteilvorlage', [VORLAGE_WDVS, VORLAGE_RUECKBAU]));
+  const { vorlagen } = vorlagenAus(await eintraege('bauteilvorlage', VORLAGEN));
   const bestand = bestandsaufbautenAus(await eintraege('bestandsaufbau'));
   const positionen = positionenAus(await eintraege('position', positionsnummern(vorlagen)));
   const stoffe = (await c.query("select * from o_baustoff where not geloescht and kennung <> '' order by id")).rows as Zeile[];
@@ -106,10 +106,10 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const leben = new Set(huellen.map((h) => String(h.id)));
   for (const h of huellen) {
     const id = String(h.id), zeilen = [...jeGebaeude.get(id)!], eigen = eigeneZeilen(zeilen, belege);
-    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null), bestandWand = katalog?.bestand.wand ?? null;
+    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null), bibliotheken = katalog?.bestand ?? null;
     // Die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude (Entscheidung 38): Was für das Gebäude gerade folgt und noch nicht
     // dasteht, kommt dazu – mit dem Beleg der Bibliothek. Nichts davon geht: Was nicht mehr folgt, bleibt daneben stehen und zählt nicht.
-    for (const gr of annahmenAus(h.gebaeude as Werte, id, eigen, bestandWand)) {
+    for (const gr of annahmenAus(h.gebaeude as Werte, id, eigen, bibliotheken)) {
       const schluessel = `${String(h.projekt)}|${gr.kennung}`;
       let beleg = bibliothek.get(schluessel);
       if (!beleg) {
@@ -125,7 +125,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
         zeilen.push({ id: neu, werte });
       }
     }
-    const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bestandWand, huellen.length === 1 ? plan : undefined);   // bei mehreren Gebäuden in einer Version ist offen, zu welchem eine Wand gehört
+    const haus = hausAus(h.gebaeude as Werte, id, zeilen, belege, bibliotheken, huellen.length === 1 ? plan : undefined);   // bei mehreren Gebäuden in einer Version ist offen, zu welchem eine Wand gehört
     const d = haus && katalog ? durchstich(haus.elemente, haus.aussagen, katalog, {}, 'kosten', VARIANTEN) : null;
     if (!d?.wahrscheinlichste || !katalog) continue;   // lässt sich gerade nicht rechnen: Was da ist, bleibt stehen
     const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus!.planTeile, d.bestand);
@@ -160,13 +160,13 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
         // ein eben geänderter Wert steht ohne Beleg da
         befehle.push(...belegBefehle({ objekt, objektId: id, herkunft: GEFUEHRT }, x.werte, Object.fromEntries(meine.map((f) => [f, x.belege?.[f] ?? null])), (f) => (neu && f in neu.werte ? null : jetzt[f] ?? null))); } };
     const mitAufbau = <T extends { aufbau: string | null; werte: Werte }>(teile: T[]) => teile.map((x) => ({ ...x, werte: { ...x.werte, aufbau: x.aufbau ? aufbauId.get(x.aufbau)! : null } }));
-    mitBeleg('aufbau', ['name'], soll.aufbauten, aufbauId, istAufbauten, a.aendern);
+    mitBeleg('aufbau', ['name', 'u_wert'], soll.aufbauten, aufbauId, istAufbauten, a.aendern);
     mitBeleg('bauteil', ['menge', 'aufbau'], mitAufbau(soll.bauteile), bauteilId, istBauteile, b.aendern); mitBeleg('leistung', ['menge'], soll.leistungen, leistungId, istLeistungen, l.aendern);
     for (const x of l.loeschen) befehle.push(loeschen('leistung', x));
     // „wird ersetzt durch“ (Plan-Dokument, Zustände: „Ändert es sich, steht das geplante neben dem Bestand und ist mit ihm über ‚wird ersetzt durch‘
     // verbunden“): je Bauteil, das im Bestand und geplant dasteht, eine Beziehung für den geplanten Zustand – mit dem Beleg der Aussage, aus
     // der die Änderung folgt (Entscheidung von Matthias, 23.12.2026): die jüngste Aussage zum geplanten Zustand, die diesen Teil betrifft
-    const teilVon = (eigenschaft: string) => (eigenschaft.startsWith('dach') ? 'dach' : eigenschaft.startsWith('ogd') ? 'decke' : 'aussenwand');
+    const teilVon = (eigenschaft: string) => (eigenschaft.startsWith('dach') ? 'dach' : eigenschaft.startsWith('ogd') ? 'decke' : eigenschaft === 'fenster' ? 'fenster' : 'aussenwand');
     const ausloeser = (art: string) => eigen.filter((z) => z.werte.zustand === 'ziel' && teilVon(String(z.werte.eigenschaft)) === art).at(-1)?.werte.beleg as string | undefined;
     // … von einem geführten Bauteil im Bestand (`…:bestand`) – oder von dem aus dem Plan, neben das das Geplante tritt
     const vonId = (x: (typeof soll.bauteile)[number]) => x.ersetzt ?? (x.kennung.endsWith(':ziel') ? bauteilId.get(x.kennung.replace(/:ziel$/, ':bestand')) : undefined);

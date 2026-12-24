@@ -186,7 +186,7 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
         {/* offen: der gezeigte ist der wahrscheinlichste – mit Trefferchance, Spanne und dem, was es noch sein kann */}
         <Show when={offenAn(p.zeile, f.name)} keyed>{(m) => <>
           <dl class="ek-liste"><dt>Trefferchance</dt><dd>{prozent(m.wahl[0]![1])}</dd>
-            <Show when={m.dicke}>{(d) => <><dt>Spanne</dt><dd>Wandstärke {d()[0] === d()[1] ? '' : `${d()[0].toLocaleString('de-DE')} bis `}{d()[1].toLocaleString('de-DE')} cm</dd></>}</Show></dl>
+            <Show when={m.dicke ?? m.u}>{(d) => <><dt>Spanne</dt><dd>{m.dicke ? 'Wandstärke' : 'U-Wert'} {d()[0] === d()[1] ? '' : `${d()[0].toLocaleString('de-DE')} bis `}{d()[1].toLocaleString('de-DE')} {m.dicke ? 'cm' : 'W/(m²K)'}</dd></>}</Show></dl>
           <div class="ek-sonst"><b>Möglichkeiten</b><For each={m.wahl}>{([t, c]) => <div class="ek-zeile"><span>{t}</span><small>{prozent(c)}</small></div>}</For></div>
         </>}</Show>
         <p class="still-text klein-text">Errechnet aus {woher} – geändert wird der Wert dort.</p></Show>

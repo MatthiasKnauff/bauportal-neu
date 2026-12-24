@@ -1,7 +1,7 @@
 // App Wärmeschutz in der Oberfläche (wie bisher der Bauteilnachweis): Abfolge Grundlagen → Bauteile → Prüfung → Nachweis. Die Bauteile
 // zeigen auf Aufbauten des Gebäudemodells – deren Schichten (Baustoff aus dem Katalog) stehen in der Karte des Bauteils, gerechnet wird
 // beim Tippen (module/waermeschutz: physik.ts, regeln.ts, nachweis.ts). Der Nachweis (Grundlagen) entsteht beim ersten Eintragen.
-import { projektTitel as projektTitelVon, jsonAus } from '../kern/werttext';
+import { projektTitel as projektTitelVon, jsonAus, zahlOderNull } from '../kern/werttext';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Wert, Werte } from '../kern/modell';
@@ -39,6 +39,7 @@ export function wsDaten(projekt: () => string, version: () => string) {
     modellFlaeche: (a0) => { const a = String(sicht.aufbau?.[a0]?.werte.ursprung || a0);   // Arbeitsstand: die Fläche der Bauteile des Modell-Aufbaus
       const b = lebende('bauteil').filter((x) => x.werte.aufbau === a && String(x.werte.einheit ?? 'm2') === 'm2'); return b.length ? b.reduce((s, x) => s + (Number(x.werte.menge) || 0), 0) : null; },
     aufbauName: (a) => String(sicht.aufbau?.[a]?.werte.name ?? ''),
+    aufbauU: (a) => zahlOderNull(sicht.aufbau?.[a]?.werte.u_wert),
   });
   const liste = createMemo(() => zeilen(nachweis()?.werte, daten()));
   const g = () => grundlagen(nachweis()?.werte);
@@ -262,6 +263,8 @@ function BauteilBauphysik(p: { b: Zeile }) {
   const fest = () => ({ projekt: aufbau()?.werte.projekt ?? null, version: aufbau()?.werte.version ?? null, aufbau: aufbau()?.id ?? null });
   return (
     <Show when={z()}>{(x) => <>
+      <Show when={ohneSchichten(x().typ) && aufbau() && !aufbau()!.geloescht && zahlOderNull(p.b.werte.uw) == null && x().u != null}>
+        <p class="still-text">U-Wert {de(x().u)} W/(m²K) aus dem Gebäudemodell: „{String(aufbau()!.werte.name ?? '')}“. Ein Wert laut Datenblatt oben geht vor.</p></Show>
       <Show when={!ohneSchichten(x().typ)}>
         <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button> oder <span class="ws-muster"><VorlageWahl b={p.b} /></span></Show></p>}>
           {(a) => <>
@@ -298,10 +301,11 @@ function BauteilBauphysik(p: { b: Zeile }) {
 }
 
 // ---------- Aus dem Gebäudemodell ----------
-/** Für jeden Aufbau der Hüllbauteile (Außenwand, Dach, Bodenplatte oder Lage außen) ein Bauteil im Nachweis – was schon drin ist, bleibt. */
+/** Für jeden Aufbau der Hüllbauteile (Außenwand, Dach, Bodenplatte oder Lage außen) ein Bauteil im Nachweis – was schon drin ist, bleibt. Fenster und
+ *  Türen haben keine Schichten: Sie kommen mit, wenn ihr Aufbau einen U-Wert trägt. */
 export function ausDemModell(projekt: string, version: string, vorhanden: Zeile[], neubau: boolean) {
   const da = new Set(vorhanden.map((b) => String(b.werte.aufbau ?? '')));
-  const huelle = bauteileNachher(modellVersion(projekt)?.id).filter((b) => b.werte.aufbau && !['fenster', 'tuer'].includes(String(b.werte.art)) && (['aussenwand', 'dach', 'bodenplatte'].includes(String(b.werte.art)) || b.werte.lage === 'aussen'));
+  const huelle = bauteileNachher(modellVersion(projekt)?.id).filter((b) => b.werte.aufbau && (!['fenster', 'tuer'].includes(String(b.werte.art)) || zahlOderNull(sicht.aufbau?.[String(b.werte.aufbau)]?.werte.u_wert) != null) && (['aussenwand', 'dach', 'bodenplatte'].includes(String(b.werte.art)) || b.werte.lage === 'aussen'));
   const dachform = lebende('gebaeude').find((g) => g.werte.projekt === projekt && g.werte.version === modellVersion(projekt)?.id)?.werte.dachform;
   const neu: Werte[] = [], liste = [...vorhanden] as { werte: Werte }[];
   for (const a of [...new Set(huelle.map((b) => String(b.werte.aufbau)))].filter((a) => !da.has(a))) {

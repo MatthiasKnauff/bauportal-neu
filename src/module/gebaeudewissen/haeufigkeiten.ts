@@ -32,6 +32,11 @@ const DICKE_WAND: { bis: number; anteile: [number, number][] }[] = [
 /** Fenster im Altbau bis 1978 (Tabelle 39): Zwei- und Drei-Scheiben-Verglasung mit Einbau ab 1995 (weitgehend Wärmeschutzglas,
  *  49,7 + 6,1), ältere Mehrscheibenverglasung (37,6 + 0,9), Einscheibenverglasung (4,2 + 1,4). */
 const FENSTER: Record<string, number> = { waermeschutz: 55.8, mehrscheiben_alt: 38.5, einscheiben: 5.6 };
+/** Für Häuser von 1979 bis 1994 nennt der Bericht keine eigene Spalte. Gerechnet aus Tabelle 39 (alle Gebäude, Altbau bis 1978) und den Anteilen der
+ *  Baualtersklassen (Abbildung 4, auf ganze Prozent abgelesen): Wer ab 1995 gebaut hat, hat Fenster ab 1995; was an alten Fenstern übrig bleibt, gehört
+ *  zu 1979 bis 1994 – rund 72 % mit Zwei-Scheiben-Verglasung aus der Bauzeit. Auf einige Prozentpunkte unsicher. */
+const FENSTER_1979: Record<string, number> = { waermeschutz: 28, mehrscheiben_alt: 72 };
+export const QUELLE_FENSTER_1979 = 'IWU, Datenerhebung Wohngebäudebestand 2016 (Tabelle 39 und Abbildung 4), eigene Rechnung für 1979 bis 1994';
 
 /** Baualtersklassen der amtlichen Datenaufnahme im Wohngebäudebestand (Bekanntmachung vom 8.10.2020). Sie sind feiner als die der Erhebung
  *  (unten `KLASSEN`); jede liegt ganz in einer von dort. */
@@ -66,7 +71,11 @@ export function vorwissenAussenwand(element: string, baujahr: number, region: Re
     ...verteilt(element, 'daemmung_cm', DICKE_WAND.find((x) => baujahr <= x.bis)!.anteile),
   ];
 }
-export function vorwissenFenster(element: string): Aussage[] { return verteilt(element, 'verglasung', Object.entries(FENSTER)); }
+/** Vorwissen zur Verglasung nach Baujahr des Hauses: Altbau nach der Erhebung, 1979 bis 1994 gerechnet, ab 1995 Wärmeschutzglas. */
+export function vorwissenFenster(element: string, baujahr: number): Aussage[] {
+  if (baujahr <= 1978) return verteilt(element, 'verglasung', Object.entries(FENSTER));
+  return verteilt(element, 'verglasung', baujahr <= 1994 ? Object.entries(FENSTER_1979) : [['waermeschutz', 100]]).map((x) => ({ ...x, quelle: baujahr <= 1994 ? QUELLE_FENSTER_1979 : QUELLE }));
+}
 /** Anteil nachträglich gedämmter Dächer bzw. Kellerdecken nach Baujahr, für die Regeln der übrigen Hülle. */
 export const gedaemmtAnteil = (baujahr: number) => { const k = KLASSEN.find((x) => baujahr <= x.bis)!; return { wand: k.wand / 100, dach: k.dach / 100, boden: k.boden / 100 }; };
 

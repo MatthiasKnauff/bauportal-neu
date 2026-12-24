@@ -42,14 +42,20 @@ const lies = async (umfang, datei = 'haus.ifc', neuerStand = true) => {
   const d = a.getByRole('dialog').last(), t = await d.getByRole('button', { name: 'Übernehmen' }).waitFor({ timeout: 30000 }).then(() => d.innerText());
   await d.getByRole('button', { name: 'Übernehmen' }).click(); await a.getByText(/ist ins Gebäudemodell übernommen/).first().waitFor({ timeout: 30000 }); await a.waitForTimeout(1200); await wissen(); return t.replace(/\s+/g, ' '); };
 await lies(/Nur einen Teil/);
-{ const t = await teile(), f = t.b.find((x) => x.werte.art === 'fenster');
+{ const t = await teile(), f = t.b.find((x) => x.werte.art === 'fenster' && !String(x.werte.kennung).startsWith('gw:'));
   ok(bestand(t).length === 3 && /2 Außenwände im Gebäudemodell zählen hier nicht/.test(await hinweis()), 'Datei zeigt einen Teil: Die Schätzung bleibt, das Ergebnis sagt, dass zwei Wände nicht zählen');
   ok(f && f.werte.laenge === 1.26 && f.werte.hoehe === 1.38, 'das Fenster kennt Breite und Höhe als Zahlen – ' + JSON.stringify([f?.werte.laenge, f?.werte.hoehe])); }
 const vorschau = await lies(/Das ganze Gebäude/);
 { const t = await teile(), plan = t.b.filter((x) => x.werte.art === 'aussenwand' && !String(x.werte.kennung).startsWith('gw:')), neu = t.b.filter((x) => /:ziel:/.test(String(x.werte.kennung)));
   ok(/neu ist nur die Angabe, was sie zeigt/.test(vorschau), 'dieselbe Datei als ganzes Gebäude: Die Vorschau sagt, dass nur diese Angabe neu ist');
-  ok(/Gerechnet wird mit 2 Außenwänden aus dem Gebäudemodell \(Plan\)/.test(await hinweis()) && bestand(t).join() === 'Außenwand 2. Obergeschoss', 'jetzt rechnet „Wissen“ mit den zwei Wänden aus dem Plan; geschätzt bleibt nur das 2. Obergeschoss · ' + bestand(t).join());
+  ok(/Gerechnet wird mit 2 Außenwänden und 1 Fenster aus dem Gebäudemodell \(Plan\)/.test(await hinweis()) && bestand(t).join() === 'Außenwand 2. Obergeschoss', 'jetzt rechnet „Wissen“ mit den zwei Wänden aus dem Plan; geschätzt bleibt nur das 2. Obergeschoss · ' + bestand(t).join());
   ok(plan.length === 2 && neu.length === 2 && neu.every((n) => t.z.some((z) => z.werte.nach === n.id && plan.some((w) => w.id === z.werte.von && w.werte.menge === n.werte.menge))), 'das Geplante hängt an den Wänden aus dem Plan, mit ihrer Fläche und „wird ersetzt durch“'); }
+// das Fenster aus dem Plan ist das des Hauses (24.12.2026): kein geschätztes im Erdgeschoss daneben; getauscht tritt das neue neben es – mit seinen Maßen
+{ await wahl('Fenster tauschen', 'Holzfenster Uw 0,95'); await a.waitForTimeout(1200); const t = await teile(), f = t.b.find((x) => x.werte.art === 'fenster' && !String(x.werte.kennung).startsWith('gw:'));
+  const neu = t.b.find((x) => String(x.werte.kennung).endsWith(':ziel:' + f?.id)), geschaetzt = t.b.filter((x) => /^gw:fenster\..+:bestand$/.test(String(x.werte.kennung))).map((x) => x.werte.name);
+  ok(neu && neu.werte.laenge === 1.26 && neu.werte.hoehe === 1.38 && neu.werte.geschoss === f.werte.geschoss && t.z.some((z) => z.werte.von === f.id && z.werte.nach === neu.id) && !geschaetzt.includes('Fenster Erdgeschoss'),
+    'Fenster aus dem Plan: das neue tritt daneben, mit Breite, Höhe und Geschoss · geschätzt bleiben ' + geschaetzt.join(', '));
+  await wahl('Fenster tauschen', 'nein'); }
 // Folgt aus / wirkt auf: vom geplanten Bauteil zur Wand aus dem Plan und zurück
 { await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(600);
   const z = a.locator('.platz-mitte tbody tr').filter({ hasText: /Außenwand Nord: / }).first(); await z.locator('.belegstufe.stufe-b').first().click();

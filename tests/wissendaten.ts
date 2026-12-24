@@ -33,3 +33,22 @@ export const reich: Record<string, VorlageDaten> = {
   fachwerk: { fest: [], schichten: [{ id: 'trag', name: 'Fachwerkwand', eig: 'wandbaustoff', optionen: [opt('Fachwerk mit Lehmausfachung', 'fachwerk', null, 16, [0, 1957], [[0, 1.5]]),
     opt('Fachwerk mit Ziegelausfachung', 'fachwerk', null, 16, [0, 1957], [[0, 2.0]]), opt('Fachwerk ab 1958', 'fachwerk', null, 16, [1958, 9999], [[0, 1.4], [1969, 0.6]])] }] },
 };
+
+// Fenster: „Fenstertausch Bestand“ (je Stück von 1,75 m²) und „Fenster ausbauen“ in der Art des Baukastens, dazu die Bestandsaufbauten je Verglasung
+export const vorlageFenster: VorlageDaten = { fest: [['FALT', 1], ['FANSCHLUSS', 5.25]], schichten: [
+  { name: 'Fenster neu', optionen: [{ k: 'Kunststoff', t: 'Kunststofffenster Uw 0,95', teile: [['FKU', 1.75]], std: true }, { k: 'Holz', t: 'Holzfenster Uw 0,80', teile: [['FHO', 1.75]], std: true }, { k: 'Denkmal', t: 'Kastenfenster Holz', teile: [['FKA', 1.75]] }] },
+  { name: 'Leibung', optionen: [{ k: 'beiputzen', t: 'Leibungen beiputzen', teile: [['FLEI', 3.5]], std: true }] },
+  { name: 'Fensterbänke', optionen: [{ k: 'neu', t: 'Fensterbank außen erneuern', teile: [['FBANK', 1.4]], std: true }, { k: '', t: 'Fensterbänke bleiben', teile: [] }] },
+] };
+const ausbau = (k: string, bis: number, code: string) => ({ k, t: `Fenster ${k}`, teile: [[code, 1] as [string, number]], std: bis < 4, deckt: ['fenster', 'fensterbank_innen', 'fensterbank_aussen'], bis, mass: 'm2' });
+export const vorlageFensterausbau: VorlageDaten = { fest: [], schichten: [
+  { name: 'Fenster', optionen: [ausbau('bis 1,5 m²', 1.5, 'FAB1'), ausbau('bis 3,0 m²', 3, 'FAB3')] },
+  { name: 'Entsorgung', optionen: ['holz', 'kunststoff', 'metall'].flatMap((m) => [1.5, 3].map((bis) => ({ k: `${m} ${bis}`, t: `${m} bis ${bis} m²`, teile: [[`FENT${m[0]!.toUpperCase()}`, bis / 50] as [string, number]], material: m, bis, mass: 'm2' }))) },
+] };
+const rahmen = (w: string, u: [number, number][], jahre?: [number, number]) => ({ k: w, t: `${w}fenster`, teile: [], w, art: 'fenster', u, ...(jahre ? { jahre } : {}), quelle: 'Test' });
+const verglast = (...optionen: ReturnType<typeof rahmen>[]): VorlageDaten => ({ fest: [], schichten: [{ id: 'fenster', name: 'Fenster', eig: 'rahmen', optionen }] });
+export const fensterReich: Record<string, VorlageDaten> = {
+  einscheiben: verglast(rahmen('Holz', [[0, 5]])),
+  mehrscheiben_alt: verglast(rahmen('Holz', [[0, 2.7]]), rahmen('Kunststoff', [[0, 3]]), rahmen('Metall', [[0, 4.3], [1984, 3.2]], [1979, 1994])),
+  waermeschutz: verglast(rahmen('Holz', [[0, 1.6], [2002, 1.5]]), rahmen('Kunststoff', [[0, 1.9], [2002, 1.5]])),
+};

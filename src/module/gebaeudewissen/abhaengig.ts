@@ -30,7 +30,7 @@ export function folgtAus(objekt: string, z: Teil, feld: string, m: Modellsicht):
         : { text: raumName(r), belege: [g ? gilt ?? null : r?.beleg?.[teil] ?? null], ziel: { objekt: 'raum', id, feld: teil } };
     });
   }
-  const aufbau = objekt === 'aufbau' && feld === 'name' ? z : objekt === 'bauteil' && feld === 'aufbau' ? m.alle('aufbau').find((a) => a.id === z.werte.aufbau) : undefined;
+  const aufbau = objekt === 'aufbau' && (feld === 'name' || feld === 'u_wert') ? z : objekt === 'bauteil' && feld === 'aufbau' ? m.alle('aufbau').find((a) => a.id === z.werte.aufbau) : undefined;
   if (kennung.startsWith(GW) && aufbau) return folgtLesen(aufbau.werte.folgt).map((x) => ({ text: `${NAME[x.eigenschaft] ?? x.eigenschaft}: ${wertText(x.eigenschaft, x.wert)}`, belege: [x.beleg] }));
   if (objekt === 'bauteil' && kennung.startsWith(GW) && feld === 'menge') {
     // das Geplante an einem Bauteil aus dem Plan hat dessen Fläche

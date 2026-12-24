@@ -40,24 +40,32 @@ function masse(t: unknown): { b?: number; h?: number; bruestung?: number } {
   return { ...(m ? { b: Number(m[1]), h: Number(m[2]) } : {}), ...(br ? { bruestung: Number(br[1]) } : {}) };
 }
 
+/** Breite, Höhe und Brüstung eines Bauteils: aus seinen Maßfeldern (Plan, Aussagen), sonst aus dem Text „Abmessung“. */
+const masseVon = (b: Zeile): { b?: number; h?: number; bruestung?: number } => { const w = b.werte, z = (x: unknown) => (Number(x) > 0 ? Number(x) : null);
+  return { ...masse(w.abmessung), ...(z(w.laenge) && z(w.hoehe) ? { b: z(w.laenge)!, h: z(w.hoehe)! } : {}), ...(z(w.bruestung) ? { bruestung: z(w.bruestung)! } : {}) }; };
+/** Wie viele es sind, wenn die Menge in m² steht: Fläche ÷ Fläche eines Stücks – null ohne Maße. */
+const stueckAusFlaeche = (b: Zeile): number | null => { const m = masseVon(b); return m.b && m.h ? Math.max(1, Math.round(Number(b.werte.menge ?? 0) / (m.b * m.h))) : null; };
+
 /** Vorschlag aus dem Gebäudemodell (Entscheidung 08.12.2026): Türen bzw. Fenster der gewählten Version, die noch nicht in der Liste
  *  stehen – zum Abhaken in einem Fenster, übernommen wird erst mit „Übernehmen“. */
 interface ModellZeile { bauteil: string; name: string; werte: Zeile['werte']; hinweis: string }
 const [vorschlag, setVorschlag] = createSignal<{ projekt: string; liste?: string; g: Gattung; zeilen: ModellZeile[] } | null>(null);
 export function ausDemModell(projekt: string, listeGewaehlt: string | undefined, g: Gattung): void {
-  const bauteile = bauteileNachher(modellVersion(projekt)?.id).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
-  if (!bauteile.length) { hinweis(`Im Gebäudemodell gibt es keine ${NAME[g].eintraege} (IFC einlesen oder Bauteile anlegen).`, { art: 'fehler' }); return; }
+  const alle = bauteileNachher(modellVersion(projekt)?.id).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
+  // die Liste führt einzelne Fenster: Eine Fläche in m² ohne Maße (aus den Angaben zum Gebäude geschätzt) ist keines
+  const bauteile = alle.filter((b) => b.werte.einheit !== 'm2' || stueckAusFlaeche(b) != null);
+  if (!bauteile.length) { hinweis(alle.length ? `Im Gebäudemodell stehen nur geschätzte Flächen, keine einzelnen ${NAME[g].eintraege} (Plan einlesen oder Bauteile anlegen).` : `Im Gebäudemodell gibt es keine ${NAME[g].eintraege} (IFC einlesen oder Bauteile anlegen).`, { art: 'fehler' }); return; }
   const liste = listeGewaehlt ?? listenVon(projekt)[0]?.id;
   const schon = new Set(liste ? lebendeMit('tuer', 'liste', liste).map((t) => t.werte.bauteil) : []);
   const geschoss = (id: unknown) => verweisname('geschoss', String(id ?? ''));
   const neu = bauteile.filter((b) => !schon.has(b.id)).sort((a, b) => geschoss(a.werte.geschoss).localeCompare(geschoss(b.werte.geschoss), 'de', { numeric: true }) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
   if (!neu.length) { hinweis(`Alle ${NAME[g].eintraege} des Gebäudemodells stehen schon in der Liste.`); return; }
   setVorschlag({ projekt, liste, g, zeilen: neu.map((b) => {
-    const fenster = b.werte.art === 'fenster', aussen = b.werte.lage === 'aussen', m = masse(b.werte.abmessung);
+    const fenster = b.werte.art === 'fenster', aussen = b.werte.lage === 'aussen', m = masseVon(b);
     // Türen: Normmaß nach DIN 18101 aus dem Rohbaumaß des Modells als Hinweis (Innentüren)
     const n = !fenster && !aussen && m.b && m.h ? normmass(m.b, m.h) : null;
     return { bauteil: b.id, name: String(b.werte.name ?? ''), hinweis: n ? (n.passt ? `Normmaß ${n.brm.b} × ${n.brm.h}` : `Sondermaß (nächstes Normmaß ${n.brm.b} × ${n.brm.h})`) : '',
-      werte: { projekt, bauteil: b.id, geschoss: geschoss(b.werte.geschoss), anzahl: Number(b.werte.menge ?? 1) || 1, art: fenster ? 'Fenster' : aussen ? 'Außentür' : 'Innentür', ...m } };
+      werte: { projekt, bauteil: b.id, geschoss: geschoss(b.werte.geschoss), anzahl: (b.werte.einheit === 'm2' ? stueckAusFlaeche(b) : Number(b.werte.menge ?? 1)) || 1, art: fenster ? 'Fenster' : aussen ? 'Außentür' : 'Innentür', ...m } };
   }) });
 }
 /** Das Fenster dazu: alle vorgeschlagen (angehakt), abwählen, was nicht in die Liste soll. */

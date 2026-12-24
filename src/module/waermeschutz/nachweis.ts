@@ -16,6 +16,7 @@ export interface Daten {
   baustoff: (id: unknown) => Werte | undefined;
   modellFlaeche: (aufbau: string) => number | null; // Summe der Bauteile des Modells mit diesem Aufbau (m²)
   aufbauName: (aufbau: string) => string;
+  aufbauU: (aufbau: string) => number | null;       // Fenster, Tür: der U-Wert, den der Aufbau im Modell trägt
 }
 export interface Zeile {
   id: string; kurz: string; name: string; typ: string; typTitel: string; massnahme?: Massnahme; flaeche: number | null; flaecheAusModell: boolean;
@@ -35,7 +36,7 @@ export function zeilen(n: Werte | undefined, d: Daten): Zeile[] {
     const modell = !ohne && aufbau ? rechenmodell(typ, d.schichten(aufbau), d.baustoff) : null;
     const offen = modell ? fehlt(modell) : [], rechnet = !!modell && modell.schichten.length > 0 && !offen.length;
     const r = rechnet ? berechne(modell!) : null;
-    const u = ohne ? zahlOderNull(w.uw) : r ? r.u.u : null;
+    const u = ohne ? zahlOderNull(w.uw) ?? (aufbau ? d.aufbauU(aufbau) : null) : r ? r.u.u : null;
     const umax = hoechstwert({ typ, massnahme: String(w.massnahme ?? ''), zone: String(w.zone ?? '') }, g.soll, g.zone);
     const eigen = zahlOderNull(w.flaeche), ausModell = eigen == null && !!aufbau ? d.modellFlaeche(aufbau) : null;
     return { id: b.id, kurz: String(w.kurz ?? ''), name: String(w.name || typTitel(typ)), typ, typTitel: typTitel(typ), massnahme: massnahmen(typ).find((m) => m.nr === w.massnahme),
@@ -65,6 +66,7 @@ function datenAus(hole: Hole, e: Eintrag): Daten {
     // Arbeitsstand (Kopie im Wärmeschutz): die Fläche der Bauteile des Modell-Aufbaus, von dem kopiert wurde – wie in der Karte (19.12.2026, vorher „–“ im Ausdruck)
     modellFlaeche: (a0) => { const a = String(hole('aufbau', 'id', a0)[0]?.werte.ursprung || a0); const m = hole('bauteil', 'aufbau', a).filter((b) => String(b.werte.einheit ?? 'm2') === 'm2'); return m.length ? m.reduce((s, b) => s + (Number(b.werte.menge) || 0), 0) : null; },
     aufbauName: (a) => String(hole('aufbau', 'id', a)[0]?.werte.name ?? ''),
+    aufbauU: (a) => zahlOderNull(hole('aufbau', 'id', a)[0]?.werte.u_wert),
   };
 }
 const braucht: Druckquelle['braucht'] = [

@@ -15,9 +15,9 @@ import { aenderungen, type Posten } from './vergleich';
 
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch', h: 'h' };
 const liste = (w: unknown): string[] => (Array.isArray(w) ? w.map(String) : typeof w === 'string' && w ? w.split(',') : []);
-/** Gehört ein Posten zum Bereich der Maßnahme? Über seinen Raum, dessen Wohnung oder sein Geschoss. */
-/** In welchem Teil der Hülle ein Bauteil liegt: Außenwände – oder Dach und oberste Geschossdecke. */
-const teilVon = (art: string, lage: unknown): string => (art === 'aussenwand' ? 'aussenwand' : art === 'dach' || (art === 'decke' && lage !== 'innen') ? 'dach' : '');
+/** In welchem Teil der Hülle ein Bauteil liegt: Außenwände (mit ihren Fenstern, wie in Kostengruppe 330) – oder Dach und oberste Geschossdecke. */
+const teilVon = (art: string, lage: unknown): string => (art === 'aussenwand' || (art === 'fenster' && lage !== 'innen') ? 'aussenwand' : art === 'dach' || (art === 'decke' && lage !== 'innen') ? 'dach' : '');
+/** Gehört ein Posten zum Bereich der Maßnahme? Über seinen Raum, dessen Wohnung oder sein Geschoss – oder den Teil der Hülle. */
 export function imBereich(m: Zeile, x: { raumId: string; geschossId: string; teil?: string }): boolean {
   const raum = x.raumId ? sicht.raum?.[x.raumId] : undefined, huelle = liste(m.werte.huelle);
   return huelle.includes('gebaeude') || (!!x.teil && huelle.includes(x.teil)) || (!!x.raumId && liste(m.werte.raeume).includes(x.raumId)) || (!!raum?.werte.zone && liste(m.werte.zonen).includes(String(raum.werte.zone)))
