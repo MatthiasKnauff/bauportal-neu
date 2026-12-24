@@ -4,6 +4,7 @@
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { createHash } from 'node:crypto';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
+import type { Geholt } from '../kern/druck';
 import { wirksam } from '../kern/erben';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
@@ -14,7 +15,7 @@ import { type Marke, layoutFuer, ANLAGEN_HOECHSTENS, ANLAGE_BILD, anlageBezug, b
 import { Eingabefehler, KENNUNG, type ObjektModell, type Werte } from '../kern/modell';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
-import { Ablehnung, befehlAusfuehren } from './protokoll';
+import { Ablehnung, befehlAusfuehren, kennzeichen } from './protokoll';
 import { briefbogenRaender, buerodatei, logoDaten } from './buerodatei';
 import { ablageHindernis, ablegen, dienst, originalGanz, geheimnisLesen, geheimnisLoeschen, geheimnisSetzen, ordnerZurRolle, platzhalterAus, type Projektdaten, vorhandenerUnterordner } from './ablage';
 import type { Benutzer } from './anmeldung';
@@ -113,14 +114,14 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
       }
     }
     // Berechnete Blöcke: was ihre Druckquellen brauchen, einmal lesen (als der Benutzer) – gerechnet wird wie im Browser
-    const geholt = new Map<string, { id: string; werte: Werte }[]>();
+    const geholt = new Map<string, Geholt[]>();
     const braucht = alleBloecke(a).flatMap((b) => (b.art === 'berechnet' ? DRUCKQUELLEN[b.quelle]?.braucht ?? [] : b.art === 'anlage' ? ANLAGEN[b.quelle]?.braucht ?? [] : []));
     for (const x of braucht) {
       if (x.aus) continue;
       const wert = x.fest ?? String(x.wert === 'id' ? objektId : werte[x.wert] ?? ''), k = `${x.objekt}|${x.feld}|${wert}`;
       if (geholt.has(k) || !wert) continue;
       const ziel = register.modell(x.objekt); if (!ziel) continue;
-      geholt.set(k, (await c.query(`select * from ${tabelle(ziel.name)} where ${x.feld === 'id' ? 'id' : spalte(x.feld)} = $1 and not geloescht`, [wert])).rows.map((z) => ({ id: z.id as string, werte: werteAus(ziel, z) })));
+      geholt.set(k, (await c.query(`select * from ${tabelle(ziel.name)} where ${x.feld === 'id' ? 'id' : spalte(x.feld)} = $1 and not geloescht`, [wert])).rows.map((z) => ({ id: z.id as string, werte: werteAus(ziel, z), ...kennzeichen(z) })));
     }
     // danach, was aus schon geholten Einträgen folgt (z. B. die Firmen der Angebote) – je Wert abgelegt wie oben
     for (const x of braucht) {
@@ -128,7 +129,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
       const ziel = register.modell(x.objekt); if (!ziel) continue;
       const werteAusGeholt = [...new Set([...geholt].filter(([k]) => k.startsWith(`${x.aus.objekt}|`)).flatMap(([, z]) => z.map((y) => String(x.aus!.feld === 'id' ? y.id : y.werte[x.aus!.feld] ?? ''))).filter(Boolean))];
       const neu = werteAusGeholt.filter((w) => !geholt.has(`${x.objekt}|${x.feld}|${w}`)); if (!neu.length) continue;
-      const zeilen = (await c.query(`select * from ${tabelle(ziel.name)} where ${x.feld === 'id' ? 'id' : spalte(x.feld)} = any($1) and not geloescht`, [neu])).rows.map((z) => ({ id: z.id as string, werte: werteAus(ziel, z) }));
+      const zeilen = (await c.query(`select * from ${tabelle(ziel.name)} where ${x.feld === 'id' ? 'id' : spalte(x.feld)} = any($1) and not geloescht`, [neu])).rows.map((z) => ({ id: z.id as string, werte: werteAus(ziel, z), ...kennzeichen(z) }));
       for (const w of neu) geholt.set(`${x.objekt}|${x.feld}|${w}`, zeilen.filter((z) => (x.feld === 'id' ? z.id : String(z.werte[x.feld] ?? '')) === w));
     }
     // ein Projekt selbst (Kostenkontrolle, Karte) ist sein Projekt – wie in der Vorschau (ui/druck.tsx)

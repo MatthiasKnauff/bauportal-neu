@@ -310,6 +310,12 @@ export async function befehleSeit(db: Db, wer: Absender, seit: number, grenze = 
 export interface Geraetebestand { objekte: string[]; projekte: Record<string, number> }
 export const jeProjektObjekte = (register: Modulregister): string[] => register.alleModelle.filter((m) => m.jeProjekt).map((m) => m.name);
 
+/** Herkunft und Beleg je Feld einer gespeicherten Zeile – nur, wo es welche gibt. */
+export function kennzeichen(z: Record<string, unknown>): { herkunft?: Record<string, string>; beleg?: Record<string, string> } {
+  const herkunft: Record<string, string> = {}, beleg: Record<string, string> = {};
+  for (const [k, st] of Object.entries(z._stand as Record<string, Stand>)) { if (st.herkunft) herkunft[k] = st.herkunft; if (st.beleg) beleg[k] = st.beleg; }
+  return { ...(Object.keys(herkunft).length ? { herkunft } : {}), ...(Object.keys(beleg).length ? { beleg } : {}) };
+}
 /** Der ganze Datenbestand auf einmal, soweit der Benutzer ihn sehen darf – für ein Gerät, das noch nichts hat.
  *  teil 'grund': ohne das, was erst mit dem Projekt aufs Gerät kommt (`jeProjekt`) · teil { projekt }: nur das, für dieses eine Projekt. */
 export async function schnappschuss(db: Db, register: Modulregister, wer: Absender, teil?: 'grund' | { projekt: string }): Promise<{ stand: number; objekte: Record<string, Zeile[]> }> {
@@ -322,9 +328,7 @@ export async function schnappschuss(db: Db, register: Modulregister, wer: Absend
       objekte[m.name] = r.rows.map((z: Record<string, unknown>) => {
         const werte: Werte = {};
         for (const f of m.felder) werte[f.name] = z[f.name] as Werte[string];
-        const herkunft: Record<string, string> = {}, beleg: Record<string, string> = {};
-        for (const [k, st] of Object.entries(z._stand as Record<string, Stand>)) { if (st.herkunft) herkunft[k] = st.herkunft; if (st.beleg) beleg[k] = st.beleg; }
-        return { id: z.id as string, geloescht: z.geloescht as boolean, werte, ...(Object.keys(herkunft).length ? { herkunft } : {}), ...(Object.keys(beleg).length ? { beleg } : {}) };
+        return { id: z.id as string, geloescht: z.geloescht as boolean, werte, ...kennzeichen(z) };
       });
     }
     return { stand: s, objekte };

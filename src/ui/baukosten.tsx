@@ -291,7 +291,7 @@ function Bauteile(p: Mitte) {
 export function kennwerteVon(projekt: () => string) {
   const version = () => modellVersion(projekt());
   const gebaeude = () => lebendeMit('gebaeude', 'version', version()?.id);
-  const bgf = () => gebaeude().reduce((x, g) => x + bgfVon(g), 0);
+  const bgf = () => gebaeude().reduce((x, g) => x + bgfVon(g).m2, 0), bgfGeschaetzt = () => gebaeude().some((g) => bgfVon(g).geschaetzt);
   const art = () => String(gebaeude()[0]?.werte.nutzung ?? '');
   const artName = (a: string) => modell('gebaeude').felder.find((f) => f.name === 'nutzung')?.optionen?.find((o) => o.wert === a)?.titel ?? (a || '–');
   const nhk = createMemo(() => gebaeude().map((g) => ({ g, r: rahmenVon(g) })));
@@ -302,17 +302,17 @@ export function kennwerteVon(projekt: () => string) {
     const gv = lebende('version').filter((v) => v.werte.projekt === pr.id && v.werte.bereich === 'gebaeudemodell'), g = gv.find((v) => v.werte.gueltig) ?? gv[0];
     if (!k || !g) return [];
     const geb = lebendeMit('gebaeude', 'version', g.id);
-    return [{ projekt: pr.id, name: projektTitel(pr.werte), art: String(geb[0]?.werte.nutzung ?? ''), bgf: geb.reduce((x, y) => x + bgfVon(y), 0),
+    return [{ projekt: pr.id, name: projektTitel(pr.werte), art: String(geb[0]?.werte.nutzung ?? ''), bgf: geb.some((y) => bgfVon(y).geschaetzt) ? 0 /* ein geschätztes Maß ist kein Vergleichswert */ : geb.reduce((x, y) => x + bgfVon(y).m2, 0),
       bauwerk: k.ergebnis.bauwerk, stufe: STUFEN.find((t) => t.wert === k.e.stufe)?.titel ?? '' }];
   }).concat(
     // Vergleichsprojekte aus Kostenlisten (Kataloge → Eigene Projekte): netto, vom Jahr auf heute indexiert
     lebende('vergleichsprojekt').map((v) => { const r = reihe(), h = indexHeute(r), b = v.werte.jahr ? indexZu(r, String(v.werte.jahr)) : null;
       return ausKostenliste({ id: v.id, ...v.werte } as never, h && b && b.wohn > 0 ? h.wohn / b.wohn : 1); }).filter((x): x is NonNullable<typeof x> => !!x)), art()));
-  return { version, gebaeude, bgf, art, artName, nhk, nhkSumme, eigene };
+  return { version, gebaeude, bgf, bgfGeschaetzt, art, artName, nhk, nhkSumme, eigene };
 }
 function Kennwerte(p: Mitte) {
   const d = daten(p);
-  const { version, bgf, art, artName, nhk, nhkSumme, eigene } = kennwerteVon(d.projekt);
+  const { version, bgf, bgfGeschaetzt, art, artName, nhk, nhkSumme, eigene } = kennwerteVon(d.projekt);
   const m2 = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €/m²`;
   const z = () => d.e();
   return (
@@ -324,7 +324,7 @@ function Kennwerte(p: Mitte) {
             <tr><td>NHK 2010 (Standardstufe 3–4, mit Baunebenkosten)</td><td class="z">{nhkSumme() ? `${euro0(nhkSumme()!.von)} – ${euro0(nhkSumme()!.bis)}` : '–'}</td></tr>
             <tr><td>Eigene Projekte (mit den Zuschlägen dieser Kostenermittlung)</td><td class="z">{eigene() && bgf() ? (eigene()!.von != null ? `${euro0(mitZuschlaegen(eigene()!.von! * bgf(), z()))} – ${euro0(mitZuschlaegen(eigene()!.bis! * bgf(), z()))}` : euro0(mitZuschlaegen(eigene()!.mittel * bgf(), z()))) : '–'}</td></tr>
           </tbody></table>
-          <p class="still-text klein-text">Alles brutto. {bgf() ? `${bgf().toLocaleString('de-DE', { maximumFractionDigits: 1 })} m² BGF, Gebäudeart ${artName(art())}.` : 'Die Brutto-Grundfläche fehlt im Gebäudemodell.'}</p>
+          <p class="still-text klein-text">Alles brutto. {bgf() ? `${bgf().toLocaleString('de-DE', { maximumFractionDigits: 1 })} m² BGF${bgfGeschaetzt() ? ' (geschätzt)' : ''}, Gebäudeart ${artName(art())}.` : 'Die Brutto-Grundfläche fehlt im Gebäudemodell.'}</p>
         </section>
         <div class="kos-zwei">
           <section class="kos-karte"><h3>NHK 2010 je Gebäude</h3>

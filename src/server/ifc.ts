@@ -13,7 +13,7 @@ import { aufbautenAusPlan, type AusBaukasten, type Schicht } from './gebaeudemod
 import type { Werte } from '../kern/modell';
 import { codeAusText, kombis } from '../module/kataloge/allplan';
 import { ohneRaumLesen } from '../module/gebaeudemodell/grundriss';
-import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { MIT_GIBT_ES, alsWert } from '../module/gebaeudewissen/eingabe';
 import { GIBT_ES } from '../module/gebaeudewissen/aussagen';
 import { alleCodes, ausVorlage, optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
@@ -129,7 +129,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
   const baukasten = await baukastenLeser(db, d.bauteile), schichten = await schichtenLeser(db, d.bauteile);
   return alsBenutzer(db, wer, async (c) => {
     await versionPruefen(c, projekt, version);
-    const { liste, je, ort, abgleichen } = abgleicher(c, register, { projekt, version }, 'ifc', ['ifc', 'geschaetzt']);
+    const { liste, je, ort, abgleichen } = abgleicher(c, register, { projekt, version }, 'ifc', ['ifc', 'geschaetzt', GENERATOR]);
     const geschaetzt = (x: Record<string, unknown>) => x.kennung === '' || String(x.kennung).startsWith(ASSISTENT);
 
     // ---------- der Beleg der Datei: dieselbe Datei noch einmal ist derselbe Beleg; ein neuer Stand löst den bisherigen ab ----------
@@ -200,7 +200,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     const erstes = ort.gebaeude!.get(gebaeude[0]!.kennung)!;
     // Ein geschätztes Geschoss derselben Ebene wird zum Geschoss aus dem Plan.
     const geschosseVorher = await bausteine('geschoss', d.geschosse.map((g) => ({ kennung: g.kennung, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, gebaeude: (g.gebaeude && ort.gebaeude!.get(g.gebaeude)) || erstes } })),
-      (e, vorhanden) => vorhanden.find((x) => String(x.kennung).startsWith(ASSISTENT) && Number(x.ebene) === Number((d.geschosse.find((g) => g.kennung === e.kennung) ?? {}).ebene)));
+      (e, vorhanden) => vorhanden.find((x) => (String(x.kennung).startsWith(ASSISTENT) || istGefuehrt(x.kennung)) && Number(x.ebene) === Number((d.geschosse.find((g) => g.kennung === e.kennung) ?? {}).ebene)));
     // Aus den Wänden ermittelte Flächen, die im Grundriss „kein Raum“ oder „Schacht“ sind, bleiben weg
     const ohneRaum = new Set(geschosseVorher.flatMap((g) => ohneRaumLesen(g.ohne_raum).map((x) => x.k)));
     const mitGeschoss = d.raeume.filter((r) => r.geschoss && ort.geschoss!.has(r.geschoss) && !ohneRaum.has(r.kennung));

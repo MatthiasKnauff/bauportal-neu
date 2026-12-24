@@ -18,6 +18,7 @@
 import type { Werte } from '../../kern/modell';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
 import type { PlanTeil } from './plan';
+import type { Haus } from './haus';
 import type { Bauteilbild, Bestandswissen, Durchstich, Eingang, Teilelement, Wandlage } from './wand';
 
 // Die Kennung der Zeilen, die aus den Angaben zum Gebäude geführt werden (gefuehrt.ts) – daran (und am Gebäude) erkennt der Abgleich seine Zeilen wieder.
@@ -205,4 +206,15 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     }
   }
   return { aufbauten, bauteile, leistungen };
+}
+
+/** Was es am Haus noch gibt, ohne dass der Rechenkern damit rechnet (Konzept: der Geometriegenerator erzeugt „Geschosse, Räume, Wände, Decken, Dächer …“): die Decke
+ *  über jedem Geschoss, das heute eines über sich hat, so groß wie dieses, und das Dach über einem kalten Dachraum oder das Flachdach. Die oberste
+ *  Geschossdecke, die Kellerdecke und das geneigte Dach der Hülle führt `sollAus`. Woraus Decken und Dach bestehen, sagt noch keine Bibliothek: Sie stehen ohne
+ *  Aufbau da. `planDecken`: Ein Plan zeigt die Decken – dann gibt es sie schon. */
+export function geometrie(gebaeude: string, haus: Pick<Haus, 'geschosse' | 'elemente' | 'dachHeute'>, planDecken = false): (SollBauteil & { ebene: number | null })[] {
+  const heute = haus.geschosse.filter((x) => !x.neu), belegt = new Set(haus.elemente.filter((e) => e.art === 'decke_oben' || e.art === 'kellerdecke').map((e) => e.ebene)), d = haus.dachHeute;
+  const teil = (kennung: string, ebene: number | null, menge: number, beleg: string | undefined, werte: Werte) => ({ kennung: `${GW}${kennung}:bestand`, ebene, aufbau: null, kg: null, belege: (beleg ? { menge: beleg } : {}) as Belege, werte: { ...werte, einheit: 'm2', menge, zustand: 'bestand', gebaeude } });
+  return [...(planDecken ? [] : heute.filter((x) => heute.some((y) => y.ebene === x.ebene + 1) && !belegt.has(x.ebene)).map((x) => teil(`decke.${x.ebene}`, x.ebene, x.flaeche, x.beleg, { art: 'decke', lage: 'innen', name: `Decke über ${x.name}` }))),
+    ...(d ? [teil('dach', null, d.flaeche, d.beleg, { art: 'dach', lage: 'aussen', name: d.name })] : [])];
 }

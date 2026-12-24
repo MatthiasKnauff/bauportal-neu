@@ -3,9 +3,10 @@
 // Nutzung (GRZ, GFZ, Vollgeschosse nach § 2 Abs. 6 BauO NRW 2018), Stellplatzbedarf und Regenrückhaltung.
 // Alles kommt aus dem Modell: Geschosse (BGF, Höhe, Ebene, Fläche mit lichter Höhe ≥ 2,30 m), Räume (Fläche, Anrechnung nach WoFlV)
 // und das Grundstück des Projekts. Was fehlt, steht als Hinweis dabei – nichts wird geschätzt.
-import type { Druckquelle, DruckTabelle } from '../../kern/druck';
+import type { Druckquelle, DruckTabelle, Geholt, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { textVon as s } from '../../kern/werttext';
+import { nurGeschaetzt } from '../gebaeudewissen/gefuehrt';
 
 const n = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 const z2 = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -186,8 +187,9 @@ const alsTabelle = (b: Berechnung): DruckTabelle[] => [{ titel: b.titel, spalten
 // Gebäudemodell in der gültigen Version des Projekts (wie die Kenndaten des Antrags) – Geschosse und Räume über ihr Gebäude bzw. Geschoss
 const BRAUCHT: Druckquelle['braucht'] = [{ objekt: 'projekt', feld: 'id', wert: 'projekt' }, { objekt: 'version', feld: 'projekt', wert: 'projekt' },
   { objekt: 'gebaeude', feld: 'version', aus: { objekt: 'version', feld: 'id' } }, { objekt: 'geschoss', feld: 'gebaeude', aus: { objekt: 'gebaeude', feld: 'id' } }, { objekt: 'raum', feld: 'geschoss', aus: { objekt: 'geschoss', feld: 'id' } }];
-const lebend = (z: { id: string; werte: Werte }[]): Werte[] => z.filter((x) => !x.werte.geloescht).map((x) => ({ ...x.werte, id: x.id }));
-export type Hole = (objekt: string, feld: string, wert: string) => { id: string; werte: Werte }[];
+// Nur belegte Maße: Was das Programm geschätzt hat (Geschosse aus den Angaben zum Gebäude, ohne Plan), steht hier leer da – die Berechnung sagt, dass es fehlt.
+const lebend = (z: Geholt[]): Werte[] => z.filter((x) => !x.werte.geloescht).map((x) => ({ ...Object.fromEntries(Object.entries(x.werte).filter(([feld]) => !nurGeschaetzt(x, feld) || !MASSE.has(feld))), id: x.id }));
+const MASSE = new Set(['flaeche', 'hoehe', 'bgf', 'bri', 'grundflaeche', 'wohnflaeche']);
 /** Die gültige Gebäudemodell-Version des Projekts (sonst die erste). */
 export const modellVersion = (hole: Hole, projekt: string): string | undefined => {
   const v = lebend(hole('version', 'projekt', projekt)).filter((x) => x.bereich === 'gebaeudemodell'); return s((v.find((x) => x.gueltig) ?? v[0])?.id) || undefined;

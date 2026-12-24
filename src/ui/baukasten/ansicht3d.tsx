@@ -179,8 +179,10 @@ export function Ansicht3d(p: {
     };
 
     // Kamera: um die Mitte kreisen
-    const kam = { gier: -0.7, nick: 0.5, abstand: groesse * 2, ziel: [0, 0, 0] };
-    const anfang = { ...kam, ziel: [0, 0, 0] };
+    // – am Anfang so weit weg, dass das Ganze ins Feld passt: die Kugel um alle Ecken, im schmaleren der beiden Blickwinkel (hohes Feld: der waagerechte)
+    const kugel = Math.hypot(...lo.map((x, k) => hi[k]! - x)) / 2 || 1;
+    const anfang = () => { const r = feld.getBoundingClientRect(); return { gier: -0.7, nick: 0.5, abstand: kugel / Math.sin(Math.atan(Math.tan(Math.PI / 8) * Math.min(1, r.width / Math.max(1, r.height) || 1))), ziel: [0, 0, 0] }; };
+    const kam = anfang();
     const mvp = () => {
       const w = leinwand.width, h = leinwand.height;
       const auge = [kam.ziel[0]! + kam.abstand * Math.cos(kam.nick) * Math.sin(kam.gier), kam.ziel[1]! + kam.abstand * Math.sin(kam.nick), kam.ziel[2]! + kam.abstand * Math.cos(kam.nick) * Math.cos(kam.gier)];
@@ -271,7 +273,7 @@ export function Ansicht3d(p: {
     const rad = (e: WheelEvent) => { e.preventDefault(); kam.abstand = Math.max(groesse * 0.05, Math.min(groesse * 20, kam.abstand * Math.exp(e.deltaY * 0.0012))); zeichnen(); };
     leinwand.addEventListener('pointerdown', runter); leinwand.addEventListener('pointermove', ziehen); leinwand.addEventListener('pointerup', hoch); leinwand.addEventListener('pointercancel', (e) => zeiger.delete(e.pointerId));
     leinwand.addEventListener('wheel', rad, { passive: false }); leinwand.addEventListener('contextmenu', (e) => e.preventDefault());
-    zuruecksetzen = () => { Object.assign(kam, { ...anfang, ziel: [0, 0, 0] }); zeichnen(); };
+    zuruecksetzen = () => { Object.assign(kam, anfang()); zeichnen(); };
 
     createEffect(faerben);   // Färbung, Auswahl, Geschosse, Dach → neu färben
     createEffect(() => { spreizen(); breit(); zeichnen(); });

@@ -26,6 +26,13 @@ const hinweis = async () => (await a.locator('.gw-masshinweis').innerText()).rep
 const teile = async () => { const o = await S(); return { b: o.bauteil.filter((x) => !x.geloescht && x.werte.version === v), z: o.beziehung.filter((x) => !x.geloescht && x.werte.version === v && x.werte.art === 'ersetzt'), g: o.geschoss.filter((x) => !x.geloescht && x.werte.version === v) }; };
 const bestand = (t) => t.b.filter((x) => /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).map((x) => x.werte.name).sort();
 ok(/sind aus Wohnfläche und Geschossen geschätzt/.test(await hinweis()) && bestand(await teile()).length === 3, 'ohne Plan: drei geschätzte Außenwände');
+// die Geschosse (24.12.2026): aus den Angaben geführt – in der Liste, im 3D, und jedes geführte Bauteil in seinem Geschoss
+const geschosse = async () => (await S()).geschoss.filter((x) => !x.geloescht && x.werte.version === v).sort((x, y) => x.werte.ebene - y.werte.ebene), geschaetzteGeschosse = await geschosse();
+ok(geschaetzteGeschosse.map((x) => `${x.werte.ebene} ${x.werte.name}`).join() === '-1 Keller,0 Erdgeschoss,1 1. Obergeschoss,2 2. Obergeschoss' && geschaetzteGeschosse.every((x) => String(x.werte.kennung).startsWith('gw:geschoss:')), 'ohne Plan: vier Geschosse aus den Angaben · ' + geschaetzteGeschosse.map((x) => x.werte.name).join());
+{ await a.getByRole('tab', { name: 'Geschosse', exact: true }).click(); await a.waitForTimeout(600); const t = (await a.locator('.platz-mitte tbody').first().innerText()).replace(/\s+/g, ' ');
+  ok(/Keller/.test(t) && /Erdgeschoss/.test(t) && /2\. Obergeschoss/.test(t), 'die Liste „Geschosse“ zeigt sie · ' + t.slice(0, 200)); await a.screenshot({ path: '/tmp/pruef/wissen-geschosse.png' });
+  await a.getByRole('tab', { name: /^3D/ }).first().click(); await a.waitForTimeout(1500); await a.screenshot({ path: '/tmp/pruef/wissen-3d.png' });
+  ok(await a.locator('.platz-mitte canvas').count() > 0 && !/noch kein|Kein Plan/i.test(await a.locator('.platz-mitte').innerText()), '3D zeigt das Haus aus den Angaben'); }
 // offene Werte (Entscheidung 23.12.2026): Solange Bauart und Stein offen sind, steht am Bauteil der wahrscheinlichste Aufbau grau, mit Trefferchance;
 // die Karte nennt Spanne und Möglichkeiten
 { await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(600);
@@ -49,6 +56,8 @@ const vorschau = await lies(/Das ganze Gebäude/);
 { const t = await teile(), plan = t.b.filter((x) => x.werte.art === 'aussenwand' && !String(x.werte.kennung).startsWith('gw:')), neu = t.b.filter((x) => /:ziel:/.test(String(x.werte.kennung)));
   ok(/neu ist nur die Angabe, was sie zeigt/.test(vorschau), 'dieselbe Datei als ganzes Gebäude: Die Vorschau sagt, dass nur diese Angabe neu ist');
   ok(/Gerechnet wird mit 2 Außenwänden und 1 Fenster aus dem Gebäudemodell \(Plan\)/.test(await hinweis()) && bestand(t).join() === 'Außenwand 2. Obergeschoss', 'jetzt rechnet „Wissen“ mit den zwei Wänden aus dem Plan; geschätzt bleibt nur das 2. Obergeschoss · ' + bestand(t).join());
+  { const g = await geschosse(), eg = g.filter((x) => x.werte.ebene === 0);
+    ok(eg.length === 1 && eg[0].id === geschaetzteGeschosse[1].id && !String(eg[0].werte.kennung).startsWith('gw:') && new Set(g.map((x) => x.werte.ebene)).size === g.length, 'das Erdgeschoss aus dem Plan führt das geschätzte weiter, jede Ebene gibt es einmal · ' + g.map((x) => `${x.werte.ebene} ${x.werte.name} ${x.werte.hoehe}`).join()); }
   ok(plan.length === 2 && neu.length === 2 && neu.every((n) => t.z.some((z) => z.werte.nach === n.id && plan.some((w) => w.id === z.werte.von && w.werte.menge === n.werte.menge))), 'das Geplante hängt an den Wänden aus dem Plan, mit ihrer Fläche und „wird ersetzt durch“'); }
 // das Fenster aus dem Plan ist das des Hauses (24.12.2026): kein geschätztes im Erdgeschoss daneben; getauscht tritt das neue neben es – mit seinen Maßen
 { await wahl('Fenster tauschen', 'Holzfenster Uw 0,95'); await a.waitForTimeout(1200); const t = await teile(), f = t.b.find((x) => x.werte.art === 'fenster' && !String(x.werte.kennung).startsWith('gw:'));

@@ -642,6 +642,9 @@ test('Größenschätzung; ein Plan ersetzt, was der frühere Assistent geschätz
   assert.equal(teil('decke:2'), undefined, 'über dem ausgebauten Dach liegt keine Decke');
   assert.ok(teil('decke:1') && teil('dach:x') && teil('bodenplatte:-1') && !teil('fundament:-1'));
   assert.ok('fehlt' in schaetzen({ nutzung: 'efh' }), 'ohne Fläche keine Schätzung');
+  // nur Grundfläche und Geschosszahl (24.12.2026; das Beispiel des Konzepts: zwei Geschosse, 120 m² Grundfläche): Jedes Geschoss ist so groß wie der Umriss
+  const grund = schaetzen({ nutzung: 'efh', grundflaeche: 120, geschosszahl: 2, keller: 'gemauert' });
+  assert.ok(!('fehlt' in grund) && grund.bgf === 360 && grund.geschosse.every((x) => x.flaeche === 120) && !grund.annahmen.some((x) => /Wohn-/.test(x)));
   // Staffelgeschoss: zurückgesetzt mit eigenem Flachdach – eigene Ebene mit 70 % Fläche, darüber keine Decke, flaches Dach
   const st = schaetzen({ ...efh, dachform: '', dach_oben: 'staffel' });
   assert.ok(!('fehlt' in st));
@@ -1463,6 +1466,7 @@ test('Kostenrahmen: passende NHK-Zeile, Hochrechnung mit dem Baupreisindex, Gren
   assert.equal(r.von, Math.round(835 * 141.7 / 70.8));   // Beispiel aus der Hilfe: ≈ 1.671 €/m²
   assert.equal(r.stand, '3. Quartal 2026');
   assert.equal(r.summeVon, Math.round(r.von * 200 / 1000) * 1000);
+  { const x = kostenrahmen({ nutzung: 'efh', massnahme: 'neubau', keller: 'wu', geschosszahl: 2, dach_oben: 'ausgebaut' }, 200, kw, ix, true); assert.ok('von' in x && /^Brutto-Grundfläche aus den Angaben zum Gebäude geschätzt/.test(x.annahmen[0]!), 'geschätzte BGF: gerechnet, mit Hinweis'); }
   assert.ok('fehlt' in kostenrahmen({ nutzung: 'efh', massnahme: 'kernsanierung' }, 200, kw, ix), 'nur für Neubau');
   assert.ok('fehlt' in kostenrahmen({ nutzung: 'efh' }, 0, kw, ix), 'ohne BGF kein Rahmen');
   assert.ok('fehlt' in kostenrahmen({ nutzung: 'efh' }, 200, kw, ix.slice(1)), 'ohne Index 2010 kein Rahmen');
@@ -5474,7 +5478,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.match(String(m.aufbauten.find((a) => a.kennung === 'gw:fenster:bestand')!.moeglich), /"u":\[1\.6,/);
     const waende = m.bauteile.filter((b) => /^gw:wand\..+:bestand$/.test(b.kennung));
     assert.equal(waende.length, 3);                                                    // zwei Geschosse und das Dachgeschoss
-    assert.deepEqual(m.bauteile.map((b) => b.kennung).filter((k) => ![...waende, ...fensterHeute].some((w) => w.kennung === k)), ['gw:dach:bestand', 'gw:heizung:bestand']);
+    assert.deepEqual(m.bauteile.map((b) => b.kennung).filter((k) => ![...waende, ...fensterHeute].some((w) => w.kennung === k)), ['gw:dach:bestand', 'gw:decke.-1:bestand', 'gw:decke.0:bestand', 'gw:decke.1:bestand', 'gw:heizung:bestand']);   // über Keller, Erd- und Obergeschoss je eine Decke
     assert.ok(m.bauteile.every((b) => b.zustand === 'bestand' && b.gebaeude === g && Number(b.menge) > 0));
     assert.deepEqual(m.aufbauten.map((a) => [a.kennung, a.name, a.gebaeude]), [['gw:fenster:bestand', 'Fenster im Bestand: Holzfenster', g], ['gw:heizung:bestand', 'Heizung im Bestand: Gaskessel (Zentralheizung)', g], ['gw:wand:bestand', 'Außenwand im Bestand: Hohlblock 30 cm', g]]);
     // die Heizung: Technik als eigene Bauteilart, angenommen – mit ihren Möglichkeiten
@@ -5486,7 +5490,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     // im Protokoll: jede Zeile einmal angelegt, nichts gelöscht – die Regel schlug achtmal an und lief einmal. Dazu je einmal der Beleg des Aufbaus: an den
     // drei Wänden, den Fenstern darin, der Heizung und an ihren Bezeichnungen (ein Befehl trägt einen Beleg)
     const befehle = async (objekt: string, ver = v) => Object.fromEntries((await db.query(`select b.art, count(*)::int n from kern_befehl b join o_${objekt} o on o.id = b.objekt_id where b.objekt = $1 and b.herkunft = 'gebaeudewissen' and o.version = $2 group by b.art`, [objekt, ver])).rows.map((r) => [r.art, r.n]));
-    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 8, aendern: 7 }, { anlegen: 3, aendern: 3 }, { anlegen: 5 }]);
+    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 11, aendern: 7 }, { anlegen: 3, aendern: 3 }, { anlegen: 5 }]);
     // geführt ist jedes Feld, das der Generator geschrieben hat – auch ein leeres (das Dach hat im Bestand noch keinen Aufbau); die Kostengruppe im Bestand führt er nicht
     const dach = m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!;
     assert.deepEqual([dach.aufbau, woher(dach, 'aufbau'), woher(dach, 'menge'), woher(dach, 'kennung'), woher(dach, 'kostengruppe')], [null, 'gebaeudewissen', 'gebaeudewissen', 'gebaeudewissen', undefined]);
@@ -5604,6 +5608,39 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.ok(Number(m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!.menge) > Number(dach.menge));   // größeres Haus, größeres Dach
     assert.equal(Number(hand().menge), 77);
 
+    // 5a) die Geschosse (24.12.2026; Konzept: „Gebäude besteht aus Geschossen, ein Geschoss enthält Räume und Bauteile“): aus den Angaben geführt, jedes
+    //     geführte Bauteil steht in seinem. Ein eigenes derselben Ebene (Plan, Hand) löst das geführte ab; was zu ihm niemand sagt, ergänzt die Schätzung.
+    { type G = Z & { ebene: unknown }; const gsJetzt = async () => (await db.query('select * from o_geschoss where version = $1 and not geloescht order by ebene, id', [v])).rows as G[];
+      let gs = await gsJetzt();
+      assert.deepEqual(gs.map((x) => [Number(x.ebene), x.name, x.kennung, x.zustand, x.gebaeude]), [[-1, 'Keller', 'gw:geschoss:-1', 'bestand', g], [0, 'Erdgeschoss', 'gw:geschoss:0', 'bestand', g], [1, '1. Obergeschoss', 'gw:geschoss:1', 'bestand', g], [2, 'Dachgeschoss', 'gw:geschoss:2', 'bestand', g]]);
+      assert.ok(gs.every((x) => Number(x.hoehe) > 2 && Number(x.flaeche) > 50) && Number(gs[3]!.flaeche) < Number(gs[2]!.flaeche));
+      const in_ = (k: string) => gs.find((x) => x.id === m.bauteile.find((b) => b.kennung === k)?.geschoss)?.name ?? null;
+      assert.deepEqual([...new Set(m.bauteile.map((b) => String(b.kennung).replace(/:(bestand|ziel)$/, '')))].map((k) => [k, in_(`${k}:bestand`)]).sort(), [['gw:dach', null], ['gw:decke.-1', 'Keller'], ['gw:decke.0', 'Erdgeschoss'], ['gw:decke.1', '1. Obergeschoss'], ['gw:fenster.geschoss:0', 'Erdgeschoss'], ['gw:fenster.geschoss:1', '1. Obergeschoss'], ['gw:fenster.geschoss:2', 'Dachgeschoss'], ['gw:heizung', null],
+        ['gw:wand.geschoss:0', 'Erdgeschoss'], ['gw:wand.geschoss:1', '1. Obergeschoss'], ['gw:wand.geschoss:2', 'Dachgeschoss']]);
+      // ein Raum hängt am geführten Obergeschoss, das Erdgeschoss kommt aus einem Plan
+      const raum = randomUUID(), eg = randomUUID(), og = gs[2]!.id, idEg = gs[1]!.id;
+      await tun(db, leitung, { objekt: 'raum', art: 'anlegen', objektId: raum, werte: { ...z, geschoss: og, name: 'Schlafen' } });
+      await tun(db, leitung, { objekt: 'geschoss', art: 'anlegen', objektId: eg, herkunft: 'ifc', beleg, werte: { ...z, name: 'EG', ebene: 0, hoehe: 3.1, gebaeude: g } });
+      gs = await gsJetzt(); m = await gefuehrt();
+      const neu = gs.find((x) => x.id === eg)!;
+      assert.deepEqual([gs.some((x) => x.id === idEg), gs.length, Number(neu.hoehe), woher(neu, 'hoehe'), Number(neu.flaeche) > 50, woher(neu, 'flaeche'), m.bauteile.find((b) => b.kennung === 'gw:wand.geschoss:0:bestand')?.geschoss], [false, 4, 3.1, 'ifc', true, 'gebaeudewissen', eg]);
+      // nur ein Geschoss: Das Obergeschoss folgt nicht mehr aus den Angaben – es bleibt, solange der Raum daran hängt
+      await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { geschosszahl: 1 } });
+      gs = await gsJetzt(); assert.deepEqual(gs.map((x) => [x.name, x.id === og]), [['Keller', false], ['EG', false], ['Dachgeschoss', true]], 'dieselbe Ebene, jetzt das Dachgeschoss');
+      await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { dach_oben: 'kalt' } });
+      gs = await gsJetzt(); assert.ok(gs.some((x) => x.id === og), 'am Geschoss hängt ein Raum: es bleibt');
+      // … das Dach gibt es auch über dem kalten Dachraum und als Flachdach – gerechnet wird damit nicht, es steht ohne Aufbau da
+      const dachJetzt = async () => { m = await gefuehrt(); return m.bauteile.filter((b) => b.art === 'dach').map((b) => [b.kennung, b.name, b.zustand, b.aufbau, Number(b.menge) > 60]); };
+      assert.deepEqual(await dachJetzt(), [['gw:dach:bestand', 'Dach', 'bestand', null, true]]); assert.ok(m.bauteile.some((b) => b.kennung === 'gw:decke_oben:bestand'));
+      await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { dach_oben: 'nichts', dachform: 'flach' } });
+      assert.deepEqual(await dachJetzt(), [['gw:dach:bestand', 'Flachdach', 'bestand', null, true]]);
+      await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { dachform: 'sattel' } });
+      await tun(db, leitung, { objekt: 'raum', art: 'loeschen', objektId: raum });
+      await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { geschosszahl: 2, dach_oben: 'ausgebaut' } });
+      await tun(db, leitung, { objekt: 'geschoss', art: 'loeschen', objektId: eg });
+      gs = await gsJetzt(); m = await gefuehrt();
+      assert.deepEqual(gs.map((x) => x.kennung), ['gw:geschoss:-1', 'gw:geschoss:0', 'gw:geschoss:1', 'gw:geschoss:2'], 'geht das eigene, steht das geführte wieder da'); }
+
     // 5b) ein Plan bringt die Außenwand des Erdgeschosses (24.12.2026; Konzept: der Grundriss ersetzt die geschätzte Geometrie – ein Bauteil gibt es
     //     einmal): Der Generator führt dort keine eigene Wand mehr; das Geplante tritt neben die Wand aus dem Plan, mit ihrer Fläche, verbunden
     //     über „wird ersetzt durch“. Geht die Wand aus dem Plan wieder, steht die geschätzte wieder da.
@@ -5661,7 +5698,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     // 6) die Dämmung der Wand wird zurückgenommen: Was dafür im Modell stand, geht – Bestand und Dach bleiben
     await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: zielWand.objektId! });
     m = await gefuehrt();
-    assert.deepEqual([nach(/:ziel$/).map((b) => b.kennung), m.leistungen.map((l) => l.kennung), nach(/:bestand$/).length], [['gw:dach:ziel'], ['gw:dach:fang', 'gw:dach:herstellen', 'gw:dach:rueckbau'], 8]);   // im Bestand: drei Wände, ihre Fenster, das Dach, die Heizung
+    assert.deepEqual([nach(/:ziel$/).map((b) => b.kennung), m.leistungen.map((l) => l.kennung), nach(/:bestand$/).length], [['gw:dach:ziel'], ['gw:dach:fang', 'gw:dach:herstellen', 'gw:dach:rueckbau'], 11]);   // im Bestand: drei Wände, ihre Fenster, drei Decken, das Dach, die Heizung
     assert.deepEqual((await ersetzt()).map((e) => kennungVon(e.von)), ['gw:dach:bestand']);   // die Verbindungen der Wände gehen mit ihrer Dämmung
     assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:rueckbau', 'gw:dach:ziel', 'gw:fenster:bestand', 'gw:heizung:bestand', 'gw:wand:bestand']);
     assert.equal((await db.query("select count(*)::int n from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where a.version = $1 and a.kennung = 'gw:wand:ziel' and not s.geloescht", [v])).rows[0].n, 0);

@@ -1,6 +1,7 @@
 // Räume aus einer Wohnflächenberechnung – ein Eingang ins Gebäudemodell (Plan-Dokument: „Räume mit Flächen, Stufe B, mit der Datei als Quelle“).
 // Gelesen wird die übliche Liste: Geschoss als Überschrift, darunter „Wohnfläche“ bzw. „Zubehörfläche“,
 // dann je Raum entweder eine Zeile mit der Fläche hinten oder der Name, Teilflächen darunter und eine Zeile „Summe“. Reine Rechnung, ohne KI.
+import type { Werte } from '../../kern/modell';
 
 /** `flaeche`: was die Datei als Ergebnis nennt, meist die Fläche nach WoFlV; `grund`: die Grundfläche, wenn sie eine eigene Spalte dafür hat – unter
  *  Dachschrägen und auf Balkonen ist sie größer, und der Boden eines Raums hat sie. */
@@ -51,6 +52,12 @@ export function ebeneVon(name: string, oberstes: number): number | null {
   const n = /(\d+)\s*\.?\s*(og|obergeschoss)/.exec(t); if (n) return Number(n[1]);
   if (/obergeschoss|^og\b/.test(t)) return 1;
   return null;
+}
+/** Die Ebene eines Geschosses im Gebäudemodell: eingetragen, sonst aus seiner Bezeichnung – null, wenn beides sie nicht sagt.
+ *  `unterDach`: die Ebene, auf der ein Dachgeschoss läge; ohne sie bleibt ein „Dachgeschoss“ ohne eingetragene Ebene offen. */
+export function geschossEbene(w: Werte, unterDach = NaN): number | null {
+  const e = w.ebene != null && w.ebene !== '' ? Number(w.ebene) : ebeneVon(String(w.name ?? ''), unterDach);
+  return e != null && Number.isFinite(e) ? e : null;
 }
 
 export interface GeschossDa { id: string; name: string; ebene: number | null }

@@ -49,12 +49,12 @@ function index(reihe: Indexwert[], jahr: number): { heute: Indexwert; basis: Ind
   return basis && heute ? { heute, basis } : null;
 }
 
-export function kostenrahmen(g: Werte, bgf: number, kennwerte: Kennwert[], reihe: Indexwert[]): Kostenrahmen | { fehlt: string } {
+export function kostenrahmen(g: Werte, bgf: number, kennwerte: Kennwert[], reihe: Indexwert[], bgfGeschaetzt = false): Kostenrahmen | { fehlt: string } {
   if (!g.nutzung) return { fehlt: 'Für den Kostenrahmen fehlt die Gebäudeart.' };
   const massnahme = String(g.massnahme ?? '').split(',').filter(Boolean);
   if (massnahme.length && !massnahme.includes('neubau')) return { fehlt: 'Gebäudekennwerte gelten für Neubauten – für Umbau und Sanierung gibt es noch keinen Kostenrahmen.' };
   if (!(bgf > 0)) return { fehlt: 'Für den Kostenrahmen fehlt die Brutto-Grundfläche.' };
-  const annahmen: string[] = [];
+  const annahmen: string[] = bgfGeschaetzt ? ['Brutto-Grundfläche aus den Angaben zum Gebäude geschätzt'] : [];
   const nr = nhkNummer(g, annahmen);
   const kennwert = nr ? kennwerte.find((k) => k.nummer === nr) : undefined;
   if (!kennwert) return { fehlt: 'Für diese Gebäudeart gibt es noch keinen Kennwert (Kataloge → Gebäudekennwerte).' };

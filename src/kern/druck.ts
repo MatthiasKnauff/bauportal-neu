@@ -108,7 +108,9 @@ export interface DruckTabelle { titel?: string; /** die letzten n Zeilen bleiben
 /** Zeilen einer berechneten Tabelle in zwei Teile: der Rest und die letzten „zusammen“, die als eigener Block nicht umbrechen. */
 const teileZusammen = (t: DruckTabelle): DruckTabelle['zeilen'][] => (t.zusammen && t.zeilen.length > t.zusammen ? [t.zeilen.slice(0, -t.zusammen), t.zeilen.slice(-t.zusammen)] : [t.zeilen]);
 /** Einträge eines Objekts, deren Feld (oder „id“) den Wert hat. */
-export type Hole = (objekt: string, feld: string, wert: string) => { id: string; werte: Werte }[];
+/** Ein Eintrag für eine berechnete Quelle – mit Herkunft und Beleg je Feld (wie auf dem Gerät), wo eine Quelle danach fragt. */
+export type Geholt = { id: string; werte: Werte; herkunft?: Record<string, string>; beleg?: Record<string, string> };
+export type Hole = (objekt: string, feld: string, wert: string) => Geholt[];
 /** Druckquelle eines Moduls: was sie braucht (Objekt, Feld, und welches Feld des gedruckten Eintrags den Wert liefert – „id“ für ihn
  *  selbst; „fest“: ein fester Wert, z. B. die Kennung des Büros; „aus“: die Werte eines Felds der schon geholten Einträge eines
  *  anderen Objekts, z. B. die Firmen der Angebote) und wie sie daraus rechnet. */

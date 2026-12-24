@@ -5,7 +5,7 @@
 // Jedes Teil trägt die Kennung seines Bauteils, so lässt es sich anklicken. Reine Rechnung; Maße in cm, z nach oben (wie das Netz aus dem IFC).
 
 export interface MassenGeschoss { kennung: string; name: string; ebene: number; hoehe: number; flaeche: number }
-export interface MassenBauteil { kennung: string; art: string; geschoss: string | null /* Kennung des Geschosses */; menge: number }
+export interface MassenBauteil { kennung: string; art: string; geschoss: string | null /* Kennung des Geschosses */; menge: number; /** Dach: Ist der Überstand in der Menge enthalten? Ohne Angabe ja (10 %), wie im Plan */ ohneUeberstand?: boolean }
 export interface MassenNetz {
   elemente: { k: string; t: string; g: string; v: number[]; i: number[] }[];
   geschosse: { k: string; name: string; ebene: number }[];
@@ -46,11 +46,11 @@ export function massenmodell(geschosse: MassenGeschoss[], bauteile: MassenBautei
     if (decke) { const dv: number[] = [], di: number[] = []; viereck(dv, di, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]); elemente.push({ k: decke, t: 's', g: g.kennung, v: dv, i: di }); }
     z = z1;
   }
-  // Dach über dem obersten Geschoss: Satteldach mit dem First über der Länge, die Neigung aus Dachfläche ÷ Grundfläche (Überstand 10 %)
+  // Dach über dem obersten Geschoss: Satteldach mit dem First über der Länge, die Neigung aus Dachfläche ÷ Grundfläche (enthaltener Überstand 10 %)
   const oben = gs[gs.length - 1]!, dach = bauteile.find((x) => x.art === 'dach'), { l, b } = mass(oben);
   if (dach) {
     const v: number[] = [], i: number[] = [], x0 = -l / 2, x1 = l / 2, y0 = -b / 2, y1 = b / 2;
-    const verhaeltnis = dach.menge / (oben.flaeche * 1.1), winkel = verhaeltnis > 1.02 ? Math.acos(Math.min(1, 1 / verhaeltnis)) : 0;
+    const verhaeltnis = dach.menge / (oben.flaeche * (dach.ohneUeberstand ? 1 : 1.1)), winkel = verhaeltnis > 1.02 ? Math.acos(Math.min(1, 1 / verhaeltnis)) : 0;
     const first = winkel ? Math.tan(winkel) * (b / 2) : 0;
     if (!first) viereck(v, i, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]);
     else {

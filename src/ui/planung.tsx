@@ -8,9 +8,10 @@
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { angabenAusGebaeude, assistent, katalogAus, type Angaben, type KLeistung } from '../module/bauzeitenplan/assistent';
 import { teileAus } from '../module/bauzeitenplan/teile';
+import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { gilt, type Feld } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, lebende } from './unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, istAdmin, modell, neueKennung, ruf } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
@@ -40,7 +41,8 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
   const geb = (): Zeile | undefined => { const v = gmVersion(); return v ? lebende('gebaeude').find((x) => x.werte.version === v.id) : undefined; };
   // die Mengen für die Dauern: was nach der Maßnahme dasteht – eine Wand, die gedämmt wird, zählt einmal
   const bauteile = createMemo(() => bauteileNachher(gmVersion()?.id));
-  const geschosse = () => { const v = gmVersion(); return v ? lebende('geschoss').filter((x) => x.werte.version === v.id && Number(x.werte.ebene) >= 0).length : 0; };
+  // Geschosse zählen, wo die Zahl am Gebäude fehlt: aus einem Plan oder von Hand – die der Generator selbst aus dieser Zahl führt, sagen nichts Neues
+  const oberirdisch = () => { const v = gmVersion(); return v ? lebendeMit('geschoss', 'version', v.id).filter((x) => Number(x.werte.ebene) >= 0) : []; }, geschosse = () => oberirdisch().filter((x) => !istGefuehrt(x.werte.kennung)).length;
   const gm = modell('gebaeude');
   const darfGeb = () => darf('gebaeude', 'schreiben');
 
@@ -199,7 +201,7 @@ export function Planung(p: { projekt: string; version?: string; gebaeudeVersion?
     <div class="pa">
       <section class="pa-sec" data-pa-sec="gebaeude">
         <h4>Gebäude</h4>
-        <p class="pa-h">{n() ? `Aus dem Gebäudemodell: ${n()} Bauteile in ${geschosse()} Geschossen.` : 'Noch kein Plan im Gebäudemodell – die Angaben hier reichen für den Überschlag.'}
+        <p class="pa-h">{n() ? `Aus dem Gebäudemodell: ${n()} Bauteile in ${oberirdisch().length} Geschossen.` : 'Noch kein Plan im Gebäudemodell – die Angaben hier reichen für den Überschlag.'}
           {' '}Alles Weitere zum Gebäude (Bauweise, Technik, Flächen je Geschoss) steht im Gebäudemodell.</p>
         <Show when={geb()?.werte.nutzung} fallback={feld('nutzung', true)}>{feld('nutzung')}</Show><div class="raster">{GEBAEUDE.filter((x) => x !== 'nutzung').map((x) => feld(x))}</div>
         <Show when={geb()}>{(g) => <GebaeudeTeile gebaeude={g()} />}</Show>

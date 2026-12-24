@@ -1,5 +1,6 @@
 // Gebäudemodell → 3D: das Modell der Version aus dem eingelesenen Plan (IFC), in der Mitte als 3D-Ansicht.
 // Ein Bauteil anklicken zeigt rechts seine Karte; Färbungen nach Bauteilart, Lage und ob ein Aufbau zugeordnet ist.
+import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { Show, createEffect, createMemo, createResource } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { BAUTEILARTEN } from '../module/gebaeudemodell/beipackzettel';
@@ -31,7 +32,7 @@ export const netzDerVersion = (version: () => string) =>
 export function massenDerVersion(version: string, bauteile: Zeile[]) {
   const gs = lebende('geschoss').filter((g) => g.werte.version === version);
   return massenmodell(gs.map((g) => ({ kennung: g.id, name: String(g.werte.name ?? ''), ebene: Number(g.werte.ebene ?? 0), hoehe: Number(g.werte.hoehe ?? 0), flaeche: Number(g.werte.flaeche ?? 0) })),
-    bauteile.map((z) => ({ kennung: String(z.werte.kennung || z.id), art: String(z.werte.art ?? ''), geschoss: z.werte.geschoss ? String(z.werte.geschoss) : null, menge: Number(z.werte.menge ?? 0) })));
+    bauteile.map((z) => ({ kennung: String(z.werte.kennung || z.id), art: String(z.werte.art ?? ''), geschoss: z.werte.geschoss ? String(z.werte.geschoss) : null, menge: Number(z.werte.menge ?? 0), ohneUeberstand: istGefuehrt(z.werte.kennung) /* der Generator rechnet die Dachfläche ohne ihn */ })));
 }
 
 export function Gebaeude3d(p: Mitte) {

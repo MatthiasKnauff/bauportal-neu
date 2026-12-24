@@ -1,7 +1,7 @@
 // Berechnungen zum Bauantrag (21.12.2026): BRI, WoFlV, Vollgeschoss nach § 2 Abs. 6 BauO NRW 2018, GRZ/GFZ, Stellplätze, Regen – erfundenes Haus
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { anrechnung, bri, nutzung, regen, stellplaetze, vollgeschoss, wohnflaeche, type Modelldaten } from '../src/module/bauantrag/berechnungen';
+import { anrechnung, bri, modelldaten, nutzung, regen, stellplaetze, vollgeschoss, wohnflaeche, type Modelldaten } from '../src/module/bauantrag/berechnungen';
 
 const d: Modelldaten = {
   projekt: { flaeche: 600, versiegelt: 60, stellplaetze: 2, regen_volumen: 3000, regen_abfluss: 0.4 },
@@ -37,4 +37,17 @@ test('Stellplätze und Regen', () => {
   const r = regen(d); assert.equal(r.zeilen.find((z) => z.zellen[0] === 'Versiegelte Fläche')!.zellen[1], '160,00');
   assert.equal(r.zeilen.find((z) => z.zellen[0]!.startsWith('Rückhaltung gefordert'))!.zellen[1], '2.400,00'); assert.match(r.zeilen.find((z) => z.art === 'hinweis')!.zellen[0]!, /eingehalten/);
   assert.match(regen({ ...d, projekt: { ...d.projekt, regen_volumen: 1000 } }).zeilen.find((z) => z.art === 'hinweis')!.zellen[0]!, /reichen nicht/);
+});
+
+test('Nur belegte Maße: Was das Programm am Geschoss geschätzt hat, zählt nicht mit – belegte Flächen schon', () => {
+  type Z = { id: string; werte: Record<string, string | number | boolean>; herkunft?: Record<string, string>; beleg?: Record<string, string> };
+  const je: Record<string, Z[]> = {
+    projekt: [{ id: 'p', werte: { flaeche: 600 } }], version: [{ id: 'v', werte: { bereich: 'gebaeudemodell', gueltig: true } }], gebaeude: [{ id: 'g', werte: { name: 'Haus' } }], raum: [],
+    geschoss: [
+      { id: 'eg', werte: { gebaeude: 'g', name: 'Erdgeschoss', ebene: 0, hoehe: 2.9, flaeche: 95 }, herkunft: { hoehe: 'gebaeudewissen', flaeche: 'gebaeudewissen', ebene: 'gebaeudewissen' } },
+      { id: 'og', werte: { gebaeude: 'g', name: '1. OG', ebene: 1, hoehe: 3, flaeche: 100 }, herkunft: { hoehe: 'aussage', flaeche: 'gebaeudewissen' }, beleg: { hoehe: 'b1', flaeche: 'b2' } }],
+  };
+  const d2 = modelldaten((objekt) => je[objekt] ?? [], 'p');
+  assert.deepEqual(d2.geschosse.map((x) => [x.name, x.ebene, x.hoehe, x.flaeche]), [['Erdgeschoss', 0, undefined, undefined], ['1. OG', 1, 3, 100]]);
+  const b = bri(d2); assert.equal(letzte(b)[3], '300,00'); assert.match(b.hinweise.join(' '), /Erdgeschoss: Brutto-Grundfläche fehlt – zählt nicht mit/);
 });

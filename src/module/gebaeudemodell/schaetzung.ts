@@ -24,12 +24,13 @@ const ART: Record<string, { nutz: number; fenster: number; innenwand: number; ho
 };
 const NEIGUNG: Record<string, number> = { sattel: 35, walm: 30, pult: 12 };
 const DECKE = 0.35;        // Deckenaufbau zwischen Raumhöhe und Geschosshöhe in m
-const DG_ANTEIL = 0.7;     // nutzbarer Anteil eines ausgebauten Dachgeschosses
+export const DG_ANTEIL = 0.7;     // nutzbarer Anteil eines ausgebauten Dachgeschosses
 const STAFFEL_ANTEIL = 0.7; // Grundfläche eines Staffelgeschosses (zurückgesetzt) im Verhältnis zum Geschoss darunter
 
 const titel = (feld: string, wert: unknown) => gebaeude.felder.find((f) => f.name === feld)?.optionen?.find((o) => o.wert === wert && o.wert !== '')?.titel ?? '';
 const rund = (x: number) => Math.round(x * 10) / 10;
 const zahl = (w: unknown) => (typeof w === 'number' && w > 0 ? w : null);
+export const KELLERHOEHE = rund(2.3 + DECKE);   // Geschosshöhe eines Kellers in m
 
 export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
   const annahmen: string[] = [];
@@ -47,12 +48,16 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
   const ebenen = n + (keller ? 1 : 0) + obenAnteil;
   let bgf = zahl(a.bgf);
   if (!bgf) {
-    const nutz = zahl(a.wohnflaeche);
-    if (!nutz) return { fehlt: 'Für die Schätzung braucht es die Wohn-/Nutzfläche oder die Brutto-Grundfläche.' };
+    const nutz = zahl(a.wohnflaeche), grund = zahl(a.grundflaeche);
+    if (!nutz && !grund) return { fehlt: 'Für die Schätzung braucht es die Grundfläche des Hauses, die Wohn-/Nutzfläche oder die Brutto-Grundfläche.' };
+    // Nur die Grundfläche ist bekannt (Konzept: „Wenn nur eine Grundfläche und die Geschosszahl bekannt sind, soll es trotzdem ein erstes Modell
+    // erzeugen können“): Jedes Geschoss ist so groß wie der Umriss des Hauses.
+    if (!nutz) bgf = rund(grund! * ebenen);
     // Die Wohn-/Nutzfläche liegt in den Geschossen und im ausgebauten Dach, der Keller kommt dazu
-    const oben = nutz / k.nutz;
-    bgf = rund(oben * ebenen / (n + obenAnteil));
-    annahmen.push(`Brutto-Grundfläche aus der Wohn-/Nutzfläche geschätzt (${Math.round(k.nutz * 100)} % davon nutzbar)`);
+    else {
+      bgf = rund(nutz / k.nutz * ebenen / (n + obenAnteil));
+      annahmen.push(`Brutto-Grundfläche aus der Wohn-/Nutzfläche geschätzt (${Math.round(k.nutz * 100)} % davon nutzbar)`);
+    }
   }
   const gr = bgf / ebenen;                          // Grundfläche eines Geschosses
   const breite = Math.sqrt(gr / SEITEN), umfang = 2 * (breite + breite * SEITEN);
@@ -64,7 +69,7 @@ export function schaetzen(a: Werte): Schaetzung | { fehlt: string } {
   const geschosse: Schaetzung['geschosse'] = [];
   const name = (e: number) => (e < 0 ? 'Keller' : e === 0 ? (wohnung ? 'Wohnung' : 'Erdgeschoss') : e === n && dg ? 'Dachgeschoss' : e === n && staffel ? 'Staffelgeschoss' : `${e}. Obergeschoss`);
   for (let e = keller ? -1 : 0; e < n + (oben1 ? 1 : 0); e++) {
-    geschosse.push({ schluessel: `geschoss:${e}`, name: name(e), ebene: e, hoehe: e < 0 ? rund(2.3 + DECKE) : hoehe, flaeche: rund(e === n && oben1 ? gr * obenAnteil : gr) });
+    geschosse.push({ schluessel: `geschoss:${e}`, name: name(e), ebene: e, hoehe: e < 0 ? KELLERHOEHE : hoehe, flaeche: rund(e === n && oben1 ? gr * obenAnteil : gr) });
   }
 
   const wand = [titel('tragwerk', a.tragwerk), titel('fassade', a.fassade === 'keine' ? '' : a.fassade)].filter(Boolean).join(', ');
