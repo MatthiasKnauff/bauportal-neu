@@ -34,9 +34,10 @@ function IfcWahlFenster(p: { g: IfcGelesen }) {
   // der neue Stand des Bestandsplans, auch bei gleichen Kennungen)
   const vorschlag = () => p.g.staende.find((s) => s.anteil >= 0.5 && s.zustand === zustand())?.beleg ?? '';
   const [gewaehlt, setStand2] = createSignal<string | null>(null), stand = () => gewaehlt() ?? vorschlag();
-  // Zu welchem Gebäude gehört die Datei? Gefragt wird nur, wenn es nicht klar ist (Entscheidung 24.12.2026) – ein neuer Stand gehört zu dem des bisherigen
+  // Zu welchem Gebäude gehört die Datei? Gefragt wird nur, wenn es nicht klar ist (Entscheidung 24.12.2026) – ein neuer Stand gehört zu dem des bisherigen, eine
+  // schon eingelesene Datei zu dem, das sie zeigt
   const [gewaehltesGebaeude, setGebaeude] = createSignal(p.g.gehoertZu);
-  const vomStand = () => (p.g.bekannt ? '' : p.g.staende.find((s) => s.beleg === stand())?.gebaeude ?? ''), gebaeude = () => vomStand() || gewaehltesGebaeude();
+  const vomStand = () => (p.g.bekannt ? p.g.gehoertZu : p.g.staende.find((s) => s.beleg === stand())?.gebaeude ?? ''), gebaeude = () => vomStand() || gewaehltesGebaeude();
   const zu = () => setIfcWahl(null);
   const weiter = () => {
     if (!zustand() || !umfang()) { hinweis('Bitte wählen, für welchen Zustand die Datei gilt und ob sie das ganze Gebäude zeigt.', { art: 'fehler' }); return; }

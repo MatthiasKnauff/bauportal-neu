@@ -18,11 +18,13 @@ await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await
 await a.getByRole('dialog').getByLabel('Name der Version').fill('Vorentwurf');
 await a.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
 await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Vorentwurf' }).waitFor();
-const einlesen = async (datei, stand) => { const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/${datei}`);
+const einlesen = async (datei, stand, gebaeude) => { const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/${datei}`);
   // Entscheidungen 23.12.2026: erst die Fragen zur Datei – Zustand, Umfang, neuer Stand von …
   const f = a.getByRole('dialog', { name: 'Plan einlesen' }); await f.waitFor();
   await f.getByRole('radio', { name: /^Geplanter Zustand/ }).click(); await f.getByRole('radio', { name: /Das ganze Gebäude/ }).click();
   if (stand) await f.getByRole('radio', { name: stand }).click();
+  // zu welchem Gebäude die Datei gehört, wird nur gefragt, wenn es nicht klar ist (24.12.2026): ein neuer Stand und eine bekannte Datei bringen es mit
+  ok(await f.getByRole('radiogroup', { name: 'Gebäude' }).count() === (gebaeude ? 1 : 0), `${datei}: ${gebaeude ? 'gefragt, zu welchem Gebäude' : 'keine Frage nach dem Gebäude'}`); if (gebaeude) await f.getByRole('radio', { name: gebaeude }).click();
   await f.getByRole('button', { name: 'Weiter zur Vorschau' }).click();
   await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor(); };
 const zeile = async (n) => (await a.getByRole('dialog').locator('tbody tr', { hasText: n }).locator('td').allInnerTexts()).join(' ');
@@ -69,7 +71,7 @@ ok(await a.locator(Z).count() === 1, 'Türliste: die Haustür');
 await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('button', { name: /Neue Version/ }).click();
 await a.getByRole('dialog').getByLabel('Name der Version').fill('Ohne Räume'); await a.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
 await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Ohne Räume' }).waitFor();
-await einlesen('raeume.ifc');
+await einlesen('raeume.ifc', undefined, /Ein weiteres Gebäude/);
 ok(await zeile('Räume') === '2 0 0 0', 'Plan ohne Räume: 2 Räume aus den Wänden; eine weitere Datei entfernt nichts (der Raum „Wohnen“ der kopierten Version bleibt) – ' + await zeile('Räume'));
 await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText('„raeume.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
@@ -102,7 +104,7 @@ await einlesen('raeume.ifc');
 ok(await zeile('Räume') === '0 0 0 2', 'und beim neuen Einlesen derselbe Raum (gleiche Kennung) – ' + await zeile('Räume'));
 await a.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click();
 // Plan mit einem Raum, die zweite Fläche ohne: gelb gestrichelt „＋ Raum“ – Klick nimmt sie mit dem Neu-Fenster als Raum an
-await einlesen('raeume-teil.ifc');
+await einlesen('raeume-teil.ifc', undefined, /Ein weiteres Gebäude/);
 await a.getByRole('dialog').getByRole('button', { name: 'Übernehmen' }).click();
 await a.getByText('„raeume-teil.ifc“ ist ins Gebäudemodell übernommen.').waitFor();
 const frei = a.locator('.grundriss-bild g.gr-flaeche:not(.weg)');
