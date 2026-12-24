@@ -67,7 +67,7 @@ await wahl('Fenster heute: Verglasung', 'Wärmeschutzglas (ab 1995)'); await wah
 ok(/Fenster heute 1,9 W/.test(t), 'Verglasung und Rahmen festgestellt: ein U-Wert');
 // nachgesehen: Kalksand-Lochstein, 24 cm – ein Gebäude, ein U-Wert
 await wahl('Wandbaustoff', 'Kalksand-Lochstein'); await wahl('Dicke des Mauerwerks', '24 cm'); t = await text();
-ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 1 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: ein Gebäude');
+ok(Number((t.match(/(\d+) plausible/) ?? [])[1]) === 10 && /bleibt Mauerwerk Kalksand-Lochstein 24 cm/.test(t), 'Stein und Dicke festgestellt: offen ist nur noch, womit geheizt wird (zehn Möglichkeiten)');
 ok(/U-Wert heute [\d,]+ W/.test(t), 'U-Wert heute jetzt ein Wert');
 await a.screenshot({ path: '/tmp/pruef/gebaeudewissen.png', fullPage: false });
 // gespeichert: als Angaben mit Beleg am Gebäude – nach dem Neuladen steht alles wieder da; Rückgängig nimmt die letzte Antwort zurück
@@ -91,7 +91,7 @@ ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 
 const gw = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), mit = (rx) => gw.filter((x) => rx.test(x.werte.kennung));
 ok(mit(/^gw:wand\..+:bestand$/).length === 3 && mit(/^gw:wand\..+:bestand$/).every((x) => x.werte.zustand === 'bestand') && mit(/^gw:wand\..+:ziel$/).length === 3 && mit(/^gw:wand\..+:ziel$/).every((x) => !x.werte.zustand && Number(x.werte.menge) > 0),
   'im Gebäudemodell: je Wand eine Zeile im Bestand und eine für die Dämmung');
-ok(mit(/^gw:dach:bestand$/).length === 1 && mit(/^gw:fenster\..+:bestand$/).length === 3 && gw.length === 10, `dazu die Fenster je Wand und das Dach im Bestand – zehn Bauteile (${gw.length})`);
+ok(mit(/^gw:dach:bestand$/).length === 1 && mit(/^gw:fenster\..+:bestand$/).length === 3 && mit(/^gw:heizung:bestand$/).length === 1 && gw.length === 11, `dazu die Fenster je Wand, das Dach und die Heizung im Bestand – elf Bauteile (${gw.length})`);
 // Gerüst und Fensterbänke sind Leistungen, keine Bauteile (Plan-Dokument, Punkt 9): mit Kostengruppe-Feld, Rechenweg und ihrer Position als Aufbau
 { const alleGl = (o.leistung ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), gl = alleGl.filter((x) => x.werte.art !== 'herstellen');
   // die Dämmung je Wand ist eine Leistung „herstellen“ am geplanten Bauteil (Plan-Dokument, Punkt 21)
@@ -123,7 +123,7 @@ await a.waitForTimeout(1500);
 const gefuehrt = async () => { const s = await S(); return [...s.bauteil, ...(s.leistung ?? []).filter((x) => x.werte.art !== 'herstellen')].filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')).map((x) => x.werte.kennung); };   // Bauteile und Leistungen
 ok(['gw:dach:ziel', 'gw:dach:rueckbau', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 3, 'Dach von außen: drei Zeilen mehr im Gebäudemodell (Dach als Bauteil, Rückbau der Deckung und Dachfanggerüst als Leistungen)');
 await wahl('Dach dämmen', 'nein'); await a.waitForTimeout(1500);
-ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 12, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
+ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 13, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
 // Fenster tauschen: je m² aus der Vorlage „Fenstertausch Bestand“, Ausbau nach dem Rahmen; die Fensterbank bringt hier das WDVS mit
 { const ohneTausch = kosten(await text()); await wahl('Fenster tauschen', 'Kunststofffenster Uw 0,95'); t = await text();
   ok(/Fenster danach 0,95 W/.test(t) && kosten(t) > ohneTausch * 1.2, `Fenster tauschen: U-Wert danach 0,95, die Kosten steigen (${ohneTausch} → ${kosten(t)} €)`);
@@ -133,7 +133,7 @@ ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).le
   const auf = s1.aufbau.find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === 'gw:fenster:ziel');
   ok(['bestand', 'ziel', 'herstellen', 'rueckbau'].every((k) => gf.filter((x) => String(x.werte.kennung).endsWith(':' + k)).length === 3) && auf?.werte.u_wert === 0.95, `im Gebäudemodell: je Wand das Fenster im Bestand und geplant, Einbau und Ausbau als Leistung; der U-Wert steht am Aufbau (${auf?.werte.u_wert})`);
   await wahl('Fenster tauschen', 'nein'); await a.waitForTimeout(1500);
-  ok((await gefuehrt()).length === 12, 'zurückgenommen: die neuen Fenster gehen'); }
+  ok((await gefuehrt()).length === 13, 'zurückgenommen: die neuen Fenster gehen'); }
 // kaltes Dach: die oberste Geschossdecke wird zum Bauteil – eigene U-Werte, eigene Rückfrage, eigene Position ohne Gerüst
 const haus = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.gebaeude.find((x) => x.werte.version === v.id && !x.geloescht);
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});
@@ -170,6 +170,17 @@ ok(/Kellerdecke heute [\d,]+ bis [\d,]+ W/.test(t), 'unbeheizter Keller: U-Wert 
   await a.waitForTimeout(1500); const s1 = await S(), da = (l) => l.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:kellerdecke/.test(String(x.werte.kennung))), auf = da(s1.aufbau).find((x) => x.werte.kennung === 'gw:kellerdecke:ziel');
   ok(da(s1.bauteil).length === 2 && da(s1.leistung).map((x) => x.werte.kennung).join() === 'gw:kellerdecke:herstellen' && auf?.werte.u_wert > 0.2 && auf.werte.u_wert < 0.3, `im Gebäudemodell: die Decke im Bestand und geplant, der Aufbau trägt den U-Wert (${auf?.werte.u_wert}), Dämmen als Leistung`); }
 await a.locator('.gw .fb-zeile').filter({ hasText: 'Kellerdecke dämmen' }).getByRole('radio', { name: 'nein', exact: true }).click(); await wahl('Unter dem Erdgeschoss', 'unbekannt'); await a.waitForTimeout(1200);
+// die Heizung (24.12.2026, technischer Generator): womit geheizt wird, ist angenommen – beim Tausch hängt der Rückbau daran
+t = await text(); ok(/Heizung heute Gaskessel \(Zentralheizung\) angenommen, trifft zu \d+ % zu/.test(t), 'Heizung heute: der wahrscheinlichste Wärmeerzeuger mit seiner Trefferchance');
+{ const vorher = kosten(t); await wahl('Neue Heizung', 'Luft-Wasser-Wärmepumpe'); t = await text(); const mitWp = kosten(t);
+  ok(mitWp > vorher + 15000 && /Was sich ändert – Heizung/.test(t) && /ersetzt Wärmeerzeuger Gaskessel \(Zentralheizung\) → Monoblock 8 kW im Bestand/.test(t) && /Heizung klärt \d+ % der Unsicherheit/.test(t) && /Rückbau „Etagenheizung“: Der Baukasten hat dafür keine Vorlage/.test(t), `neue Wärmepumpe: Kosten ${vorher} → ${mitWp} €, der Bestand ist jetzt eine Rückfrage, was der Baukasten nicht kennt, steht da`);
+  await wahl('Heizung heute', 'Ölkessel (Zentralheizung)'); await wahl('Leistung der neuen Heizung', 'Monoblock 12 kW im Bestand'); t = await text();
+  ok(kosten(t) > mitWp && /Rückbau: Ölkessel und Öltank bis 5\.000 l entsorgen/.test(t) && !/Etagenheizung“: Der Baukasten/.test(t) && /Heizung heute Ölkessel \(Zentralheizung\) festgestellt/.test(t), `Ölkessel festgestellt, 12 kW: ${mitWp} → ${kosten(t)} €, der Tank geht mit`);
+  await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Heizung' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-heizung.png' });
+  await a.waitForTimeout(1500); const s1 = await S(), da = (l) => l.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:heizung/.test(String(x.werte.kennung)));
+  ok(da(s1.bauteil).length === 2 && da(s1.bauteil).every((x) => x.werte.art === 'heizung' && x.werte.einheit === 'stk') && da(s1.leistung).map((x) => x.werte.kennung).sort().join() === 'gw:heizung:herstellen,gw:heizung:rueckbau', 'im Gebäudemodell: die Heizung im Bestand und geplant, Herstellen und Rückbau als Leistungen');
+  await wahl('Neue Heizung', 'nein'); await a.waitForTimeout(1200); const s2 = await S();
+  ok(!s2.angabe.some((x) => !x.geloescht && x.werte.version === v.id && x.werte.eigenschaft === 'heizung_leistung'), 'zurückgenommen: Die Leistung der verworfenen Heizung geht mit'); }
 // ein Plan bringt die Außenwand des Erdgeschosses (24.12.2026): „Wissen“ rechnet mit ihrer Fläche statt der Schätzung und sagt das am Ergebnis;
 // im Gebäudemodell tritt das Geplante neben die Wand aus dem Plan – die geschätzte Wand des Erdgeschosses gibt es nicht mehr
 {

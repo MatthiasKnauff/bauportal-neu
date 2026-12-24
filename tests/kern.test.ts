@@ -5425,7 +5425,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     const stoffe: Record<string, Werte> = { vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96) }, stoffId: Record<string, string> = {};
     for (const [kennung, w] of Object.entries(stoffe)) { stoffId[kennung] = randomUUID(); await tun(db, leitung, { objekt: 'baustoff', art: 'anlegen', objektId: stoffId[kennung], werte: { ...w, kennung } }); }
     const kg: Record<string, string> = {};
-    for (const n of ['330', '334', '335', '353', '361', '363', '392', '394']) { kg[n] = randomUUID(); await tun(db, leitung, { objekt: 'kostengruppe', art: 'anlegen', objektId: kg[n], werte: { nummer: n, name: 'KG ' + n } }); }
+    for (const n of ['330', '334', '335', '353', '361', '363', '392', '394', '420']) { kg[n] = randomUUID(); await tun(db, leitung, { objekt: 'kostengruppe', art: 'anlegen', objektId: kg[n], werte: { nummer: n, name: 'KG ' + n } }); }
 
     const [p, v, g, beleg] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string];
     await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus G' } });
@@ -5454,16 +5454,19 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.match(String(m.aufbauten.find((a) => a.kennung === 'gw:fenster:bestand')!.moeglich), /"u":\[1\.6,/);
     const waende = m.bauteile.filter((b) => /^gw:wand\..+:bestand$/.test(b.kennung));
     assert.equal(waende.length, 3);                                                    // zwei Geschosse und das Dachgeschoss
-    assert.deepEqual(m.bauteile.map((b) => b.kennung).filter((k) => ![...waende, ...fensterHeute].some((w) => w.kennung === k)), ['gw:dach:bestand']);
+    assert.deepEqual(m.bauteile.map((b) => b.kennung).filter((k) => ![...waende, ...fensterHeute].some((w) => w.kennung === k)), ['gw:dach:bestand', 'gw:heizung:bestand']);
     assert.ok(m.bauteile.every((b) => b.zustand === 'bestand' && b.gebaeude === g && Number(b.menge) > 0));
-    assert.deepEqual(m.aufbauten.map((a) => [a.kennung, a.name, a.gebaeude]), [['gw:fenster:bestand', 'Fenster im Bestand: Holzfenster', g], ['gw:wand:bestand', 'Außenwand im Bestand: Hohlblock 30 cm', g]]);
+    assert.deepEqual(m.aufbauten.map((a) => [a.kennung, a.name, a.gebaeude]), [['gw:fenster:bestand', 'Fenster im Bestand: Holzfenster', g], ['gw:heizung:bestand', 'Heizung im Bestand: Gaskessel (Zentralheizung)', g], ['gw:wand:bestand', 'Außenwand im Bestand: Hohlblock 30 cm', g]]);
+    // die Heizung: Technik als eigene Bauteilart, angenommen – mit ihren Möglichkeiten
+    const heizung = m.bauteile.find((b) => b.kennung === 'gw:heizung:bestand')!; assert.deepEqual([heizung.art, heizung.einheit, Number(heizung.menge), heizung.kostengruppe], ['heizung', 'stk', 1, kg['420']]);
+    assert.match(String(m.aufbauten.find((a) => a.kennung === 'gw:heizung:bestand')!.moeglich), /Ölkessel \(Zentralheizung\)/);
     const wandHeute = m.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!;
     assert.ok(waende.every((b) => b.aufbau === wandHeute.id && b.kostengruppe === kg['330']));   // die Kostengruppe im Bestand folgt Art und Lage (Regel des Gebäudemodells)
     assert.deepEqual(m.schichten.filter((x) => x.aufbau === wandHeute.id).map((x) => [x.kennung, Number(x.dicke), x.baustoff, x.teile || null]), [['aussenputz', 2, null, null], ['trag', 30, stoffId.hb, null], ['innenputz', 1.5, null, null]]);
     // im Protokoll: jede Zeile einmal angelegt, nichts gelöscht – die Regel schlug achtmal an und lief einmal. Dazu je einmal der Beleg des Aufbaus: an den
-    // drei Wänden, den Fenstern darin und an ihren Bezeichnungen (ein Befehl trägt einen Beleg)
+    // drei Wänden, den Fenstern darin, der Heizung und an ihren Bezeichnungen (ein Befehl trägt einen Beleg)
     const befehle = async (objekt: string, ver = v) => Object.fromEntries((await db.query(`select b.art, count(*)::int n from kern_befehl b join o_${objekt} o on o.id = b.objekt_id where b.objekt = $1 and b.herkunft = 'gebaeudewissen' and o.version = $2 group by b.art`, [objekt, ver])).rows.map((r) => [r.art, r.n]));
-    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 7, aendern: 6 }, { anlegen: 2, aendern: 2 }, { anlegen: 4 }]);
+    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 8, aendern: 7 }, { anlegen: 3, aendern: 3 }, { anlegen: 5 }]);
     // geführt ist jedes Feld, das der Generator geschrieben hat – auch ein leeres (das Dach hat im Bestand noch keinen Aufbau); die Kostengruppe im Bestand führt er nicht
     const dach = m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!;
     assert.deepEqual([dach.aufbau, woher(dach, 'aufbau'), woher(dach, 'menge'), woher(dach, 'kennung'), woher(dach, 'kostengruppe')], [null, 'gebaeudewissen', 'gebaeudewissen', 'gebaeudewissen', undefined]);
@@ -5501,7 +5504,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     const ersetzt = async () => (await db.query("select von, nach, zustand, beleg from o_beziehung where version = $1 and art = 'ersetzt' and not geloescht", [v])).rows as Z[];
     const kennungVon = (id: unknown) => m.bauteile.find((b) => b.id === id)?.kennung;
     assert.deepEqual((await ersetzt()).map((e) => [kennungVon(e.von), kennungVon(e.nach), e.zustand, e.beleg]).sort(), [...nach(/^gw:wand\..+:ziel$/).map((b) => [String(b.kennung).replace(/:ziel$/, ':bestand'), b.kennung, 'ziel', beleg]), ['gw:dach:bestand', 'gw:dach:ziel', 'ziel', beleg]].sort());
-    assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:rueckbau', 'gw:dach:ziel', 'gw:fenster:bestand', 'gw:fensterbank', 'gw:geruest', 'gw:wand:bestand', 'gw:wand:ziel']);
+    assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:rueckbau', 'gw:dach:ziel', 'gw:fenster:bestand', 'gw:fensterbank', 'gw:geruest', 'gw:heizung:bestand', 'gw:wand:bestand', 'gw:wand:ziel']);
     const zielAufbau = () => m.aufbauten.find((a) => a.kennung === 'gw:wand:ziel')!, daemmung = () => m.schichten.find((x) => x.aufbau === zielAufbau().id && x.kennung === 'wdvs:Dämmung')!;
     assert.deepEqual([Number(daemmung().dicke), daemmung().teile], [16, '[["WDVS16",1]]']);
     // die Kostenberechnung rechnet auf diesen Bauteilen dasselbe wie das Gebäudewissen (Menge × Preis des Aufbaus aus der Positionsdatenbank)
@@ -5562,7 +5565,7 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     // die ihn haben) – der Generator selbst hatte danach nichts zu tun
     const aenderungen = (zeilen: Z[]) => zeilen.reduce((n, z) => n + 1 + new Set(Object.values(z._stand as Record<string, { beleg?: string }>).flatMap((x) => x.beleg ?? [])).size, 0);
     assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: aenderungen(kopie.bauteile) }, { aendern: aenderungen(kopie.aufbauten) }, { aendern: kopie.schichten.length }]);
-    assert.deepEqual([aenderungen(kopie.bauteile), aenderungen(kopie.aufbauten)], [kopie.bauteile.length + 10, kopie.aufbauten.length + 4]);
+    assert.deepEqual([aenderungen(kopie.bauteile), aenderungen(kopie.aufbauten)], [kopie.bauteile.length + 11, kopie.aufbauten.length + 5]);
     // auch die Annahmen sind mitgewandert – mit denselben Belegen (die gehören zum Projekt, nicht zur Version); in der Kopie entsteht keine neu
     const kopiert = await annahmen(v2);
     assert.deepEqual([kopiert.length, [...new Set(kopiert.map((x) => x.beleg))].sort()], [an2.length, [...new Set(an2.map((x) => x.beleg))].sort()]);
@@ -5638,9 +5641,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     // 6) die Dämmung der Wand wird zurückgenommen: Was dafür im Modell stand, geht – Bestand und Dach bleiben
     await tun(db, leitung, { objekt: 'angabe', art: 'loeschen', objektId: zielWand.objektId! });
     m = await gefuehrt();
-    assert.deepEqual([nach(/:ziel$/).map((b) => b.kennung), m.leistungen.map((l) => l.kennung), nach(/:bestand$/).length], [['gw:dach:ziel'], ['gw:dach:fang', 'gw:dach:herstellen', 'gw:dach:rueckbau'], 7]);   // im Bestand: drei Wände, ihre Fenster, das Dach
+    assert.deepEqual([nach(/:ziel$/).map((b) => b.kennung), m.leistungen.map((l) => l.kennung), nach(/:bestand$/).length], [['gw:dach:ziel'], ['gw:dach:fang', 'gw:dach:herstellen', 'gw:dach:rueckbau'], 8]);   // im Bestand: drei Wände, ihre Fenster, das Dach, die Heizung
     assert.deepEqual((await ersetzt()).map((e) => kennungVon(e.von)), ['gw:dach:bestand']);   // die Verbindungen der Wände gehen mit ihrer Dämmung
-    assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:rueckbau', 'gw:dach:ziel', 'gw:fenster:bestand', 'gw:wand:bestand']);
+    assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:fang', 'gw:dach:rueckbau', 'gw:dach:ziel', 'gw:fenster:bestand', 'gw:heizung:bestand', 'gw:wand:bestand']);
     assert.equal((await db.query("select count(*)::int n from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where a.version = $1 and a.kennung = 'gw:wand:ziel' and not s.geloescht", [v])).rows[0].n, 0);
 
     // 7) gibt es das Gebäude nicht mehr, geht alles, was aus seinen Angaben geführt wurde – die Kopie der Version bleibt, wie sie ist

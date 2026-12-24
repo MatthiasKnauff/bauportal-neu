@@ -90,3 +90,13 @@ export const vorlageKeller: VorlageDaten = { fest: [], schichten: [
   { name: 'Dämmung', optionen: [{ k: 'EPS 100', t: 'EPS WLS 035, 100 mm', teile: [['KD100', 1]], std: true }, { k: 'HWL', t: 'Holzwolle-Mehrschichtplatte', teile: [['KDHWL', 1]], std: true }] },
   { name: 'Untergrund', optionen: [{ k: '', t: '', teile: [], std: true }] }] };
 export const vorlageDaemmungAb: VorlageDaten = { fest: [], schichten: [{ name: 'Dämmung', optionen: [weg('EPS bis 16 cm', 'ADAE', ['daemmung'], 'eps', { bis: 16, std: true }), weg('alte Mineralwolle', 'AKMF', ['daemmung'], 'kmf_alt', { std: true })] }] };
+// Heizungen: Wärmepumpe mit Rückbau und Abgleich, Fernwärme ohne eigenen Rückbau, Gas mit dem alten Kessel
+export const vorlagenHeizung: Record<string, VorlageDaten> = {
+  wp_luft: { fest: [['HZFUELL', 300]], schichten: [
+    { name: 'Rückbau', optionen: [{ k: 'Gaskessel', t: 'Gaskessel demontieren und entsorgen, Gasleitung stilllegen', teile: [['HZKESSEL', 1], ['HZGAS', 1]], std: true }, { k: 'Ölkessel + Tank', t: 'Ölkessel und Öltank bis 5.000 l entsorgen', teile: [['HZKESSEL', 1], ['HZTANK', 1]], std: true }] },
+    { name: 'Wärmepumpe', optionen: [{ k: 'LWWP 8 kW', t: 'Monoblock 8 kW im Bestand', teile: [['HZWP8', 1]], std: true }, { k: 'LWWP 12 kW', t: 'Monoblock 12 kW im Bestand', teile: [['HZWP12', 1]], std: true }] },
+    { name: 'Abgleich', optionen: [{ k: 'EFH 10 HK', t: '10 Heizflächen', teile: [['HZHK', 10]], std: true }, { k: 'ZFH 18 HK', t: '18 Heizflächen', teile: [['HZHK', 18]], std: true }] }] },
+  fernwaerme: { fest: [], schichten: [{ name: 'Station', optionen: [{ k: 'FW 15 kW', t: 'Übergabestation 15 kW', teile: [['HZFW', 1]], std: true }] }] },
+  gas: { fest: [], schichten: [{ name: 'Therme', optionen: [{ k: 'GBW 15 kW', t: 'Gas-Brennwerttherme 15 kW', teile: [['HZGBW', 1]], std: true }] },
+    { name: 'Rückbau', optionen: [{ k: '', t: 'Neubau, ohne Rückbau', teile: [], std: true }, { k: 'Altkessel', t: 'Alten Heizkessel demontieren und entsorgen', teile: [['HZKESSEL', 1]], std: true }, { k: 'Altkessel + Tank', t: 'Altkessel und Öltank bis 5.000 l entsorgen', teile: [['HZKESSEL', 1], ['HZTANK', 1]] }] }] },
+};

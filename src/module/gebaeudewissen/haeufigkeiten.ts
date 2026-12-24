@@ -116,6 +116,24 @@ export function vorwissenKellerdecke(element: string, baujahr: number): Aussage[
 /** Wie oft es einen Keller gibt und wie er beheizt ist (Tabelle 30, S. 58; Anteile der Wohngebäude in %) – wie beim Dachgeschoss nur als Auskunft neben der Frage. */
 export const KELLER = { altbau: { ohne: 11.4, unbeheizt: 52.1, teilbeheizt: 30.4, vollbeheizt: 6.1 }, alle: { ohne: 18.6, unbeheizt: 38.9, teilbeheizt: 33.3, vollbeheizt: 9.3 } } as const;
 
+/** Haupt-Wärmeerzeuger in % der Wohngebäude (Tabellen 50 bis 53, S. 81–84), zusammengefasst: Block- und Zentralheizung nach Brennstoff, dazu Fernwärme,
+ *  Etagenheizung, Öfen, Strom direkt (Nachtspeicher, Raumheizgeräte); „andere“ sind Kohlekessel, Blockheizkraftwerk und Brennstoff-Wärmepumpe. */
+const HEIZUNG: Record<string, { alle: number; efh: number; mfh: number; alter: [bis1978: number, bis2009: number, ab2010: number]; nord: number; sued: number; ost: number }> = {
+  gaskessel: { alle: 46.7, efh: 47.6, mfh: 42.3, alter: [42.7, 53.7, 41.3], nord: 57.6, sued: 36.1, ost: 49.0 }, oelkessel: { alle: 26.7, efh: 28.8, mfh: 16.4, alter: [30.2, 23.4, 0.8], nord: 19.5, sued: 37.1, ost: 16.6 },
+  fernwaerme: { alle: 6.4, efh: 3.9, mfh: 18.6, alter: [6.7, 5.9, 7.1], nord: 8.2, sued: 4.3, ost: 7.8 }, etagenheizung: { alle: 5.7, efh: 4.0, mfh: 14.1, alter: [6.9, 4.2, 1.7], nord: 6.2, sued: 2.8, ost: 12.0 },
+  holzkessel: { alle: 4.2, efh: 4.6, mfh: 2.0, alter: [4.2, 3.9, 6.6], nord: 1.9, sued: 6.5, ost: 3.4 }, stromheizung: { alle: 3.2, efh: 3.2, mfh: 3.0, alter: [4.1, 1.9, 1.0], nord: 2.6, sued: 3.0, ost: 4.7 },
+  waermepumpe: { alle: 3.2, efh: 3.7, mfh: 0.7, alter: [0.6, 3.9, 39.0], nord: 2.1, sued: 4.4, ost: 2.4 }, oefen: { alle: 2.2, efh: 2.3, mfh: 1.3, alter: [3.4, 0.4, 0.4], nord: 0.8, sued: 3.4, ost: 2.1 },
+  fluessiggas: { alle: 1.4, efh: 1.5, mfh: 0.8, alter: [0.8, 2.3, 1.1], nord: 0.9, sued: 1.8, ost: 1.5 }, andere_heizung: { alle: 0.4, efh: 0.4, mfh: 0.8, alter: [0.5, 0.3, 0.9], nord: 0.2, sued: 0.6, ost: 0.4 },
+};
+export const QUELLE_HEIZUNG = 'IWU, Datenerhebung Wohngebäudebestand 2016 (Tabellen 50 bis 53), eigene Rechnung: Baualter, Landesteil und Hausart zusammen, als wirkten sie unabhängig';
+/** Vorwissen zum Wärmeerzeuger eines Wohngebäudes. Der Bericht nennt die Anteile nach Baualter, nach Landesteil und nach Hausart, aber nicht für alle
+ *  drei zugleich. Zusammengerechnet ist, wie jedes Merkmal den Anteil an allen Gebäuden verschiebt – das setzt voraus, dass die drei unabhängig
+ *  voneinander wirken; geprüft hat das niemand. Stand 2016: Seither sind Wärmepumpen dazugekommen und Ölkessel weniger geworden. */
+export function vorwissenHeizung(element: string, baujahr: number, region: Region, hausart: 'efh' | 'mfh'): Aussage[] {
+  const k = baujahr <= 1978 ? 0 : baujahr <= 2009 ? 1 : 2;
+  return verteilt(element, 'heizung', Object.entries(HEIZUNG).map(([art, x]): [string, number] => [art, (x.alter[k] * x[region] * x[hausart]) / (x.alle * x.alle)])).map((x) => ({ ...x, quelle: QUELLE_HEIZUNG }));
+}
+
 /** Drempelhöhe (Rohbau, in m) nach Bauepoche – Spannen aus der Übersicht, die Matthias am 22.12.2026 beigesteuert hat. Eine Statistik
  *  ist das nicht: innerhalb der Spanne gelten unteres Ende, Mitte und oberes Ende als gleich wahrscheinlich. Im fertigen Zustand
  *  gehen durch den Fußbodenaufbau noch etwa 15 bis 20 cm ab; für die Wandfläche zählt das Rohbaumaß. */
