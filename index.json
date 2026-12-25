@@ -196,12 +196,12 @@
     {
       "id": "bauteilvorlagen",
       "titel": "Bauteil-Baukasten",
-      "beschreibung": "501 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis. Rückbau je Schicht: Jede Rückbau-Variante sagt, welche Schichten sie mit abdeckt. Fassung 3 braucht die Positionsdatenbank ab Fassung 9.",
-      "version": 3,
+      "beschreibung": "501 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis. Rückbau je Schicht: Jede Rückbau-Variante sagt, welche Schichten sie mit abdeckt. Fassung 4: je Option der 39 Hüll-Vorlagen ihr Querschnitt (Baustoff, Dicke, Stelle von außen nach innen), an Fenstern und Haustüren der U-Wert – daraus rechnet der Neubau den Wärmeschutz. Preise und Positionen wie Fassung 3. Braucht die Positionsdatenbank ab Fassung 9.",
+      "version": 4,
       "stand": "2026-12",
       "quelle": "Bauteil-Baukasten des bisherigen Bauportals (eigene Aufbauten aus der Positionsdatenbank, GK3)",
-      "datei": "bauteilvorlagen/bauteilvorlagen-3.json",
-      "sha256": "c79916deade7bb49f84314312baa750490fdab5b0ca8fd7232c8efd3243a940a"
+      "datei": "bauteilvorlagen/bauteilvorlagen-4.json",
+      "sha256": "2c7ea886382576afb4014409c598446a2e1bac35a455f47f67031e9c1f823132"
     },
     {
       "id": "baustoffe",
