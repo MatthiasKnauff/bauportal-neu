@@ -507,6 +507,8 @@ test('Abhängige Möglichkeiten: der Stein hängt an der Bauart, die Dicke an Ba
     [['fachwerk', 'Lehm', 0, 60], ['einschalig', 'Hohlblock', 30, 20], ['einschalig', 'Vollziegel', 24, 10], ['einschalig', 'Vollziegel', 36.5, 10]]);
   assert.ok(Math.abs(vs.reduce((s, v) => s + v.gewicht, 0) - 1) < 1e-12);
   assert.equal(varianz([{ x: 37651.93, g: 0.25 }, { x: 37651.93, g: 0.25 }, { x: 37651.93, g: 0.5 }]), 0);
+  // dieselben Kosten, in anderer Reihenfolge zusammengezählt: Der Rest der Rundung ist keine Unsicherheit
+  assert.equal(varianz([{ x: 51497.3, g: 0.4 }, { x: 51497.3 + 7e-12, g: 0.6 }]), 0); assert.ok(varianz([{ x: 51497.3, g: 0.5 }, { x: 51497.4, g: 0.5 }]) > 0);
   // steht die Bauart fest, sind Stein und Dicke gewöhnliche Eigenschaften – oder stehen selbst fest
   assert.deepEqual(loese(offen.slice(1), { bauart: 'fachwerk' }).map((o) => [o.name, o.moeglich.map((x) => x.wert), !!o.nach]), [['stein', ['Lehm'], false], ['dicke', [0], false]]);
   assert.deepEqual(loese(offen.slice(1), { bauart: 'einschalig' }).map((o) => [o.name, o.moeglich.length, !!o.nach]), [['stein', 2, false], ['dicke', 1, true]]);

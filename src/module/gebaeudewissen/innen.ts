@@ -30,7 +30,7 @@ export const VORHABEN: { wert: string; titel: string; teile: Partial<Record<Inne
   { wert: 'renovieren', titel: 'Renovierung', teile: { boden: 'belag', wand: '345.09', decke: 'streichen' } },
 ];
 /** Eigene Richtwerte ohne Quelle – sie stehen am Ergebnis. */
-export const INNEN_RICHTWERTE = 'eine Innentür und ein Heizkörper je Raum außer dem Flur, Estrich im Bestand bis 6 cm, Fliesen im Bad raumhoch';
+export const INNEN_RICHTWERTE = 'eine Innentür und ein Heizkörper je Raum außer dem Flur, Räume 2,50 m hoch, Estrich im Bestand bis 6 cm, Fliesen im Bad raumhoch';
 
 const nass = (r: Innenraum) => raumart(r.name) === 'Bad/WC', bad = (r: Innenraum) => nass(r) && /\b(bad|dusch)/i.test(r.name), flur = (r: Innenraum) => raumart(r.name) === 'Flur' || raumart(r.name) === 'Treppe';
 /** Was eine Raumfläche als Körper heißt: `raum.boden.<Raum>` – daraus wird „hat den Aufbau“ am Raum, kein eigenes Bauteil. */

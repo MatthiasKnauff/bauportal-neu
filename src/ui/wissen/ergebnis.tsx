@@ -22,7 +22,7 @@ import { AnbauTafel } from './anbau';
 import { anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { istInnen } from '../../module/gebaeudewissen/innen';
 import { InnenErgebnis } from './innen';
-import type { WissenRechnung } from './rechnung';
+import { spanne, type WissenRechnung } from './rechnung';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 const AENDERUNG: Record<string, string> = { bleibt: 'bleibt', neu: 'neu', ersetzt: 'ersetzt', entfaellt: 'entfällt', erneuert: 'erneuern' };
@@ -34,12 +34,19 @@ const APPS = [{ id: 'baukosten', titel: 'Kosten' }, { id: 'waermeschutz', titel:
 /** Was an den Außenwänden kostet – nur daran hängt die Wandfläche. */
 const wandkosten = (e: Durchstich) => e.bauteile.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand').reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0);
 export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
-  const { ziel, setze, landZeilen, anlageVon, groesseAus, preise, aussagen, dachAusPlan, ausPlan, teilplan, fensterAusPlan, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage, wohnhaus, geschaetzt, ungenutzt, raumhoehe, verdacht, dachwege, spanne, pruefung, teilName, feste, belegZeilen } = w;
+  const { ziel, setze, landZeilen, anlageVon, groesseAus, preise, aussagen, dachAusPlan, ausPlan, teilplan, fensterAusPlan, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage, wohnhaus, geschaetzt, ungenutzt, raumhoehe, verdacht, dachwege, pruefung, teilName, feste, belegZeilen } = w;
   /** Was für das LV noch fehlt: ein Beleg – oder, wo etwas geplant ist (Anbau), eine Entscheidung. Gibt es nur einen Weg, ist nichts zu entscheiden. */
   const zuBelegen = (s: string): string[] => { const [n, ...rest] = s.split(' '), eig = n!.split('.').at(-1)!, geplant = /^ziel_(neu_.+)$/.exec(eig)?.[1]; if (!geplant) return [`${NAME[eig] ?? eig} ${rest.join(' ')}`];
     const x = anbauLesen(geplant), an = w.anbauten().find((t) => t.id === x.teil); return e().offen.some((o) => o.name === n) ? [`${NAME[x.name] ?? x.name}${an ? ` (${an.name})` : ''} ist noch nicht entschieden`] : []; };
   // geplant ist entschieden – oder noch nicht gewählt: Dann steht die Vorgabe des Programms da (ohne Beleg), und die ist keine Entscheidung
   const bekannt = () => feste().filter((x) => x.zustand !== 'ziel'), entschieden = () => feste().filter((x) => x.zustand === 'ziel' && !!x.beleg && x.stufe <= 'B'), festgelegt = (beleg?: string) => belegZeilen().find((b) => b.id === beleg)?.werte.methode === 'entscheidung';
+  /** Ändert sich der U-Wert gar nicht, steht er einmal da – was bleibt, sagt der Kasten darunter. */
+  const anders = (heute: Durchstich['uZiel'], danach: Durchstich['uZiel']) => { const t = (b: Durchstich['uZiel']) => spanne(b, (n) => zahl(n, 2)); return t(heute) !== t(danach); };
+  // was sich ändert, je Bauteil ein Kasten; was bleibt, zusammen in einer Zeile – eine Anlage steht nur da, wenn sich an ihr etwas ändert
+  const geaendert = () => e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt'), bleibend = () => e().aenderungen.filter((x) => x.vergleich.bauteil === 'bleibt' && !anlageVon(x.bauteil));
+  const wo = (x: Durchstich['aenderungen'][number]) => (x.ort ? `${x.bauteil} (${x.ort})` : e().aenderungen.some((y) => y.bauteil === x.bauteil && y.ort) ? `${x.bauteil} am übrigen Haus` : x.bauteil);
+  /** Nur in den Räumen wird etwas neu: Der Vergleich der Wege fürs Dach gehört nicht hierher. */
+  const nurInnen = () => !geaendert().length && e().bauteile.some((b) => istInnen(b.element));
   return <>
           <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">{zahl(e().varianten)} plausible Gebäude durchgerechnet{e().abgedeckt < 0.995 ? ` (decken ${zahl(e().abgedeckt * 100)} % ab)` : ''} · Spanne = 10 bis 90 %</span></h4>
             {/* Entscheidung von Matthias, 23.12.2026: Für geschätzte Maße gibt es noch keine belegte Zahl – das steht am Ergebnis, sonst wirkte die Spanne genauer, als sie ist */}
@@ -51,26 +58,28 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
               <Show when={ungenutzt() > 0}>{' '}{ungenutzt()} {ungenutzt() === 1 ? 'Außenwand' : 'Außenwände'} im Gebäudemodell {ungenutzt() === 1 ? 'zählt' : 'zählen'} hier nicht: Es fehlt {ungenutzt() === 1 ? 'ihre' : 'eine'} Fläche oder deren Beleg, oder das Haus hat {ungenutzt() === 1 ? 'ihr' : 'ein'} Geschoss nicht.</Show></p>
             <div class="gw-zahlen">
               <div><span class="still-text klein-text">U-Wert heute</span><b>{spanne(e().uBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K{e().uAmtlich != null ? ` · amtlich pauschal ${zahl(e().uAmtlich!, 2)}` : ''}</span></div>
-              <div><span class="still-text klein-text">U-Wert danach</span><b>{spanne(e().uZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
+              <Show when={anders(e().uBestand, e().uZiel)}><div><span class="still-text klein-text">U-Wert danach</span><b>{spanne(e().uZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div></Show>
               <Show when={e().uFensterBestand}>
                 <div><span class="still-text klein-text">Fenster heute</span><b>{spanne(e().uFensterBestand, (n) => zahl(n, 1))}</b><span class="klein-text">W/m²K · amtlich pauschal</span></div>
-                <div><span class="still-text klein-text">Fenster danach</span><b>{spanne(e().uFensterZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
+                <Show when={anders(e().uFensterBestand, e().uFensterZiel)}><div><span class="still-text klein-text">Fenster danach</span><b>{spanne(e().uFensterZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div></Show>
               </Show>
               <Show when={e().uDachZiel}>
                 <div><span class="still-text klein-text">Dach heute</span><b>{e().uDachBestand ? spanne(e().uDachBestand, (n) => zahl(n, 2)) : '–'}</b><span class="klein-text">{e().uDachBestand ? 'W/m²K' : 'Dachraum unbeheizt'}</span></div>
-                <div><span class="still-text klein-text">Dach danach</span><b>{spanne(e().uDachZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
+                <Show when={anders(e().uDachBestand, e().uDachZiel)}><div><span class="still-text klein-text">Dach danach</span><b>{spanne(e().uDachZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div></Show>
               </Show>
               <Show when={e().uDeckeBestand}>
                 <div><span class="still-text klein-text">Oberste Decke heute</span><b>{spanne(e().uDeckeBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
-                <div><span class="still-text klein-text">Oberste Decke danach</span><b>{ausbau() ? '–' : spanne(e().uDeckeZiel, (n) => zahl(n, 2))}</b><span class="klein-text">{ausbau() ? 'liegt im beheizten Haus' : 'W/m²K'}</span></div>
+                <Show when={ausbau() || anders(e().uDeckeBestand, e().uDeckeZiel)}><div><span class="still-text klein-text">Oberste Decke danach</span><b>{ausbau() ? '–' : spanne(e().uDeckeZiel, (n) => zahl(n, 2))}</b><span class="klein-text">{ausbau() ? 'liegt im beheizten Haus' : 'W/m²K'}</span></div></Show>
               </Show>
               <Show when={e().uUntenBestand}>
                 <div><span class="still-text klein-text">{keller() ? 'Kellerdecke' : 'Boden'} heute</span><b>{spanne(e().uUntenBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K · amtlich pauschal</span></div>
-                <Show when={keller()}><div><span class="still-text klein-text">Kellerdecke danach</span><b>{spanne(e().uUntenZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div></Show>
+                <Show when={keller() && anders(e().uUntenBestand, e().uUntenZiel)}><div><span class="still-text klein-text">Kellerdecke danach</span><b>{spanne(e().uUntenZiel, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div></Show>
               </Show>
               <For each={anlagen()}>{({ art, a }) => <Show when={e().bestand[art]}>{(h) => <div><span class="still-text klein-text">{a.name} heute</span><b>{h().moeglich[0]!.text}</b><span class="klein-text">{h().moeglich.length > 1 ? `angenommen, trifft zu ${zahl(h().moeglich[0]!.gewicht * 100)} % zu` : 'festgestellt'}</span></div>}</Show>}</For>
-              <div><span class="still-text klein-text">Kosten netto</span><b>{e().kostenMarkt ? `${euro0(e().kostenMarkt!.von)} bis ${euro0(e().kostenMarkt!.bis)}` : '–'}</b><span class="klein-text">mittel {euro0(e().kosten?.mitte)}</span></div>
-              <div><span class="still-text klein-text">Dauer ({LEUTE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage</span></div>
+              <Show when={e().kosten?.mitte} fallback={<div><span class="still-text klein-text">Kosten und Dauer</span><b>–</b><span class="klein-text">es ist noch nichts geplant (Schritt 3)</span></div>}>
+                <div><span class="still-text klein-text">Kosten netto</span><b>{spanne(e().kostenMarkt, euro0)}</b><span class="klein-text">mittel {euro0(e().kosten?.mitte)}</span></div>
+                <div><span class="still-text klein-text">Dauer ({LEUTE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage</span></div>
+              </Show>
             </div>
             <Show when={!preise()?.markt}><p class="gw-warn klein-text">Der Katalog „Streuung der Angebotspreise“ ist auf diesem Server nicht eingespielt (Verwaltung → Updates → Einspielen) – ohne ihn gibt es keine Spanne der Kosten.</p></Show>
             <Show when={e().kosten && e().kostenMarkt && e().kosten!.mitte > 0 && preise()?.markt}>{(m) => <>
@@ -86,9 +95,8 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
           <AnbauTafel w={w} e={e} fehlt />
           <Show when={e().luecken.length}><p class="gw-warn klein-text">Nicht alle möglichen Gebäude ließen sich rechnen ({zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): {e().luecken.join('; ')}.</p></Show>
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – damit lässt sich das Ergebnis nicht rechnen.</p></Show>
-          <For each={e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt' || !anlageVon(x.bauteil)) /* eine Anlage steht hier erst, wenn sich an ihr etwas ändert */}>{(x) => (
+          <For each={geaendert()}>{(x) => (
             <section class="gw-kasten"><h4>Was sich ändert – {x.bauteil}{x.ort ? ` · ${x.ort}` : ''} <span class="still-text klein-text">{x.bauteil === 'Fenster' ? 'je m² Fenster' : x.bauteil === 'Kellerdecke' || x.bauteil === 'Bodenplatte' ? 'von oben nach unten' : anlageVon(x.bauteil) ? 'eine Anlage für das Haus' : 'von außen nach innen'} · wahrscheinlichstes Gebäude</span></h4>
-              <Show when={x.vergleich.bauteil !== 'bleibt'} fallback={<p class="still-text klein-text">{e().aenderungen.some((y) => y.bauteil === x.bauteil && y.ort && y !== x) ? `Am ${x.ort ? 'gewählten Ort' : 'übrigen Haus'} bleibt es, wie es ist.` : x.bauteil === 'Fenster' ? 'Ohne Maßnahme bleiben sie, wie sie sind.' : x.bauteil === 'Dach' ? 'Ohne Maßnahme bleibt es, wie es ist.' : 'Ohne Maßnahme bleibt sie, wie sie ist.'}</p>}>
                 <For each={x.vergleich.schichten}>{(s) => (
                   <p class="gw-zeile"><span class={`gw-aend gw-${s.aenderung}`}>{AENDERUNG[s.aenderung]}</span> <b>{s.schicht}</b> {s.aenderung === 'ersetzt' ? `${s.bestand} → ${s.ziel}` : s.ziel || s.bestand}
                     <Show when={s.wegen}> <span class="still-text klein-text">wegen {s.wegen}</span></Show>
@@ -132,11 +140,11 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                 </Match>
                 </Switch>
                 </Show>
-              </Show>
             </section>)}</For>
+          <Show when={bleibend().length}><section class="gw-kasten"><h4>Was bleibt <span class="still-text klein-text">hier ist keine Maßnahme gewählt</span></h4><p class="gw-zeile">{aufzaehlen(bleibend().map(wo))}</p></section></Show>
           <Show when={verdacht().length}><SchadstoffKasten geprueft="Geprüft wird nur, was an Außenwand, Dach und Kellerdecke zurückgebaut wird – was in den Räumen zurückgebaut wird, steht in „Maßnahmen“; die Technik und was sonst im Haus sein kann, prüft niemand."
             zeilen={<For each={verdacht()}>{(x) => <Verdachtzeile titel={BEFUNDTEILE[x.teil]} x={x} onBefund={(w) => setze(befundEigenschaft(x.teil, x.schadstoff), w, { ...BEFUND_BELEG, titel: `Befund ${SCHADSTOFFE[x.schadstoff]} setzen` })} />}</For>} /></Show>
-          <Show when={dachwege()}>{(wege) => (
+          <Show when={!nurInnen() && dachwege()}>{(wege) => (
             <section class="gw-kasten"><h4>Dach dämmen – die beiden Wege im Vergleich <span class="still-text klein-text">Mehrkosten gegenüber „Dach bleibt"</span></h4>
               <For each={wege()}>{(w) => <p class="gw-zeile"><b>{w.titel}</b>: rund {euro0(w.mehr)} <span class="klein-text">({euro0(w.von)} bis {euro0(w.bis)}) · U-Wert danach {spanne(w.u, (n) => zahl(n, 2))} W/m²K · {zahl(Math.ceil(w.tage))} Arbeitstage</span> {dachWahl() && (w.wie === 'aussen') === (dachWahl() === 'aussen') ? <b class="gw-gut klein-text">gewählt</b>
                 : <button type="button" class="knopf klein" onClick={() => setze('dach_verfahren', w.wie === 'innen' ? schraegen()[0]?.wert ?? 'innen' : w.wie, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })}>Diesen Weg nehmen</button>}</p>}</For>

@@ -36,11 +36,13 @@ export function vorschlag(name: unknown): { boden: string; wand: string; decke: 
 
 /** Woraus die Fläche eines Teils gerechnet ist (raumFlaeche): die Felder des Raums. Wand = Umfang × lichte Höhe, davon der geflieste Anteil. */
 export const mengeAus = (r: Werte, teil: string): string[] => (teil !== 'wand' && teil !== 'wand_rest' ? ['flaeche'] : ['umfang', 'hoehe', ...(r.fliesen === '120' || r.fliesen === 'spritz' ? ['fliesen'] : [])]);
+/** Lichte Höhe eines Raums, solange sie niemand gesagt hat (m) – eigener Richtwert, ohne Quelle. */
+export const RAUMHOEHE = 2.5;
 /** Fläche, die ein Raum für einen Teil beisteuert (m²) – null, wenn Angaben fehlen. */
 export function raumFlaeche(r: Werte, teil: string): number | null {
   const fl = Number(r.flaeche) || 0;
   if (teil !== 'wand' && teil !== 'wand_rest') return fl || null;
-  const h = Number(r.hoehe) || 2.5, u = Number(r.umfang) || 0;
+  const h = Number(r.hoehe) || RAUMHOEHE, u = Number(r.umfang) || 0;
   if (!u) return null;
   const wand = u * h, f = String(r.fliesen ?? '');
   const gefliest = f === '120' ? wand * Math.min(1, 1.2 / h) : f === 'spritz' ? Math.min(wand, SPRITZ_M2) : wand;

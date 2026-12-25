@@ -90,11 +90,11 @@ export function band(vs: Variante[], ergebnis: (v: Variante) => number | undefin
 export type Verteilung = { x: number; g: number }[];
 /** Mittelwert und Varianz einer Verteilung (die Gewichte müssen nicht auf 1 summieren). */
 export function mittelwert(v: Verteilung): number { const g = v.reduce((s, p) => s + p.g, 0); return g > 0 ? v.reduce((s, p) => s + p.g * p.x, 0) / g : 0; }
-/** Um den ersten Wert verschoben gerechnet: Sind alle Werte gleich, ist die Varianz dann genau 0 – und nicht ein Rest der Rundung, der bei
- *  den Rückfragen als „klärt 100 %“ erschiene. */
+/** Um den ersten Wert verschoben gerechnet. Unterscheiden sich die Werte nur im Rest der Rundung (dieselben Kosten, in anderer Reihenfolge
+ *  zusammengezählt), ist die Varianz genau 0 – sonst erschiene der Rest bei den Rückfragen als „klärt 100 %“. */
 export function varianz(v: Verteilung): number {
   const g = v.reduce((s, p) => s + p.g, 0), x0 = v[0]?.x ?? 0;
-  if (!(g > 0)) return 0;
+  if (!(g > 0) || v.every((p) => Math.abs(p.x - x0) <= 1e-9 * Math.abs(x0))) return 0;
   const m = v.reduce((s, p) => s + p.g * (p.x - x0), 0) / g;
   return v.reduce((s, p) => s + p.g * (p.x - x0 - m) ** 2, 0) / g;
 }

@@ -5,6 +5,7 @@
 import { For, Index, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import { euro0 } from '../../kern/werttext';
+import { RAUMHOEHE } from '../../module/gebaeudemodell/raumbuch';
 import { BLEIBT, HUELLTEILE, INNENTEILE, INNEN_RICHTWERTE, VORHABEN, innenEigenschaft, innenSchichten, innenteile, istInnen, raeumeVorschlag, umfangAus, type Huellteil, type Innenteil } from '../../module/gebaeudewissen/innen';
 import { fensterWahlen } from '../../module/gebaeudewissen/fenster';
 import { wegTitel } from '../../module/gebaeudewissen/neubau';
@@ -53,7 +54,7 @@ export function Innen({ w }: { w: WissenRechnung }) {
       ...(b.art === 'geschoss' && e != null && wandEbenen().has(e) ? [zeile('daemmung_cm', w.staerken().filter((cm) => cm > 0).map((cm) => [String(cm), `neue Dämmung (EPS 032), ${cm} cm`]), w.ziel() === '0' ? '' : w.ziel())] : [])]; });
   const huellkosten = (teil: Huellteil) => (w.d()?.bauteile ?? []).filter((b) => b.ort?.id === hier().id && (teil === 'fenster') === (b.art === 'fenster')).reduce((s, b) => s + kostenVon(b), 0);
   const huelleSetzen = (teil: Huellteil, x: string) => setzeAlle([[teil, x === '' || teil === 'fenster' ? x : Number(x)]], { ...ENTSCHEIDUNG, titel: `${hier().name}: ${HUELLTEILE[teil]} wählen`, an: an()! });
-  const umfangSchaetzen = () => { const l = ohneUmfang(), b = w.belegFuer(SCHAETZUNG); ausfuehrenMehrere([...b.befehle, ...l.map((r) => aussage(w, r.id, 'umfang', umfangAus(r.flaeche), 'm', b.id))], 'Umfang der Räume schätzen'); };
+  const umfangSchaetzen = () => { const l = ohneUmfang(), b = w.belegFuer(SCHAETZUNG); ausfuehrenMehrere([...b.befehle, ...l.flatMap((r) => [aussage(w, r.id, 'umfang', umfangAus(r.flaeche), 'm', b.id), ...(r.hoehe ? [] : [aussage(w, r.id, 'hoehe', RAUMHOEHE, 'm', b.id)])])], 'Umfang der Räume schätzen'); };
   return <section class="gw-kasten as-innen" aria-label="Innen"><h4>Was wird neu? <span class="still-text klein-text">in einer Wohnung, einem Geschoss oder im ganzen Haus</span></h4>
     <div class="reihe as-knoepfe"><div class="wahl-chips" role="radiogroup" aria-label="Wo"><For each={bereiche()}>{(b) => <button type="button" role="radio" aria-checked={hier().id === b.id} classList={{ aktiv: hier().id === b.id }} onClick={() => setWo(b.id)}>{b.name}</button>}</For></div>
       <Show when={schreiben() && gebaeude()?.werte.nutzung !== 'wohnung'}><button type="button" class="knopf klein" onClick={() => setAnlegen('wohnung')}>＋ Wohnung …</button></Show></div>
@@ -104,7 +105,7 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
     const zus = { projekt: g().projekt ?? null, version: w.version() }, von = w.belegFuer(w.antwortBeleg()), schaetz = w.belegFuer(SCHAETZUNG), neueZone = wohnung ? neueKennung() : zone, befehle: Vorlage[] = [...von.befehle, ...schaetz.befehle];
     if (wohnung) befehle.push({ objekt: 'zone', art: 'anlegen', objektId: neueZone!, werte: { ...zus, gebaeude: gebaeude()!.id, name: name().trim() || 'Wohnung', geschoss: geschoss() } });
     for (const z of zeilen()) { const m = lies(z.wert); if (!m) continue; const id = neueKennung();
-      befehle.push({ objekt: 'raum', art: 'anlegen', objektId: id, werte: { ...zus, geschoss: z.geschoss, name: z.name.trim() || 'Raum', ...(neueZone ? { zone: neueZone } : {}) } }, aussage(w, id, 'flaeche', m, 'm²', gesagt(z) ? von.id : schaetz.id), aussage(w, id, 'umfang', umfangAus(m), 'm', schaetz.id)); }
+      befehle.push({ objekt: 'raum', art: 'anlegen', objektId: id, werte: { ...zus, geschoss: z.geschoss, name: z.name.trim() || 'Raum', ...(neueZone ? { zone: neueZone } : {}) } }, aussage(w, id, 'flaeche', m, 'm²', gesagt(z) ? von.id : schaetz.id), aussage(w, id, 'umfang', umfangAus(m), 'm', schaetz.id), aussage(w, id, 'hoehe', RAUMHOEHE, 'm', schaetz.id)); }
     eingabeFuerZustand('bestand', () => ausfuehrenMehrere(befehle, wohnung ? `Wohnung „${name()}“ anlegen` : 'Räume anlegen'), von.id);
     hinweis(`${zeilen().length} Räume angelegt.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
     onZu(neueZone ?? undefined);
