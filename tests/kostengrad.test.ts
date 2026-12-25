@@ -16,7 +16,7 @@ test('Fertigstellungsgrad: Flächen, Baukörper, Bauteile, belegte Bauteile mit 
   assert.deepEqual(gradVon('berechnung', leer, [z(20), z(30, null)], nein), { grad: 300, braucht: 300, reicht: true, fehlt: [] });
   assert.deepEqual(gradVon('anschlag', leer, [z(20), z(30, null)], nein), { grad: 300, braucht: 400, reicht: false, fehlt: ['1 Bauteil ohne Aufbau mit Positionen', '2 Mengen nur geschätzt (Belegstufe C, D oder ohne Beleg)'] });
   // der Assistent schätzt aus der Wohnfläche – das ist noch keine Geometrie
-  assert.deepEqual(gradVon('berechnung', leer, [{ ...z(20), quelle: 'wissen' }], nein), { grad: 200, braucht: 300, reicht: false, fehlt: ['1 Menge nur aus Flächen geschätzt – ein Plan fehlt'] }); assert.equal(gradVon('berechnung', leer, [{ ...z(20), quelle: 'wissen' }], ja).grad, 400);
+  assert.deepEqual(gradVon('berechnung', leer, [{ ...z(20), quelle: 'wissen' }], nein), { grad: 200, braucht: 300, reicht: false, fehlt: ['1 Menge nur aus Flächen geschätzt, nicht aus einem Plan'] }); assert.equal(gradVon('berechnung', leer, [{ ...z(20), quelle: 'wissen' }], ja).grad, 400);
   assert.deepEqual(gradVon('anschlag', leer, [z(20)], ja), { grad: 400, braucht: 400, reicht: true, fehlt: [] });
   assert.deepEqual(gradVon('feststellung', leer, [z(20)], ja), { grad: 400, braucht: null, reicht: true, fehlt: [] });
 });
@@ -33,7 +33,7 @@ test('Kostenstand: Die Belegstufe der Menge steht mit im Stand; ändert nur sie 
   const wand = { id: 'w', werte: { name: 'Außenwand', menge: 100, einheit: 'm2', aufbau: 'a', kennung: 'gw:wand:ziel' } }, zeilen = (stufe: string | null) => modellZeilen([wand], { a: { id: 'a', werte: { name: 'WDVS', teile: JSON.stringify([['P', 1]]) } } }, [], {}, { P: { ep_von: 90, ep_mittel: 100, ep_bis: 110 } }, () => 1, () => stufe);
   assert.equal(zeilen('C')[0]!.stufe, 'C'); assert.ok(!('stufe' in zeilen(null)[0]!)); assert.equal(standGeaendert(zeilen('C'), zeilen('B')), false); assert.equal(standGeaendert(zeilen(null), zeilen('C')), false, 'ein Stand von früher kennt sie nicht');
   const druck = (stufe: string | null) => DRUCKQUELLEN['baukosten.genauigkeit']!.tabellen!(() => [], { id: 'k', werte: { version: 'v', stufe: 'berechnung', stand: JSON.stringify(zeilen(stufe)) } } as never)[0]!.zeilen.map((x) => x.zellen.join(' ')).join('\n');
-  assert.match(druck('C'), /FGK 200 – Baukörper[^\n]*\nFür die Kostenberechnung reichen die Mengen noch nicht: 1 Menge nur aus Flächen geschätzt – ein Plan fehlt/); assert.match(druck('B'), /FGK 400/); assert.doesNotMatch(druck('B'), /reichen/); assert.doesNotMatch(druck(null), /FGK/);
+  assert.match(druck('C'), /FGK 200 – Baukörper[^\n]*\nFür die Kostenberechnung reichen die Mengen noch nicht: 1 Menge nur aus Flächen geschätzt, nicht aus einem Plan/); assert.match(druck('B'), /FGK 400/); assert.doesNotMatch(druck('B'), /reichen/); assert.doesNotMatch(druck(null), /FGK/);
 });
 
 test('Fertigstellungsgrad: eine Anlage zählt nach Stück – ihre Menge ist nie „nur aus Flächen geschätzt“ (25.12.2026)', () => {

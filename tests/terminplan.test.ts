@@ -16,13 +16,13 @@ const POS: Record<string, Werte> = Object.fromEntries(([['PUTZ', '023.02.010', '
   ['GER', '001.01.010', 'Fassadengerüst', 0.15], ['OHNE', '027.05.010', 'ohne Zeitansatz', 0], ['VOR', '001.01.020', 'Gerüst vorhalten', 0.5, 'm²Wo']] as [string, string, string, number, string?][]).map(([code, gruppe, kurz, stunden, einheit]) => [code, { code, gruppe, kurz, stunden, ...(einheit ? { einheit } : {}) }]));
 const ANBAU = '11111111-1111-4111-8111-111111111111';
 /** Ein kleines Haus: Räume mit Putz, Estrich, Fliesen, Anstrich; auf Wunsch gedämmt, mit Anbau. */
-function modell(o: { daemmung?: string | null; anbau?: boolean; ohneFliesen?: boolean; putz?: number; riegel?: boolean; vorhalten?: 'dazu' | 'allein' } = {}): Modellzeilen {
+function modell(o: { fassade?: number; daemmung?: string | null; anbau?: boolean; ohneFliesen?: boolean; putz?: number; riegel?: boolean; vorhalten?: 'dazu' | 'allein' } = {}): Modellzeilen {
   const aufbauten: E[] = [], bauteile: E[] = [], b = (id: string, name: string, kg: string, art: string, menge: number, codes: string[], teil?: string) => {
     aufbauten.push({ id: `a-${id}`, werte: { name, vorlage: `${kg}.01`, teile: JSON.stringify(codes.map((c) => [c, 1])) } });
     bauteile.push({ id, werte: { name, art, menge, einheit: 'm2', aufbau: `a-${id}`, zustand: 'neu', kennung: teil ? `gw:neu.${id}@${teil}:ziel` : '', geschoss: 'eg' } }); };
   b('wand', 'Innenwände putzen', '345', 'sonstiges', o.putz ?? 200, ['PUTZ']); b('anstrich', 'Anstrich', '345', 'sonstiges', 300, ['MAL']); b('estrich', 'Estrich', '353', 'sonstiges', 100, ['EST']);
   if (!o.ohneFliesen) b('fliesen', 'Fliesen', '353', 'sonstiges', 20, ['FLI']);
-  if (o.daemmung !== null) { b('daemm', 'Außenwand dämmen', '335', 'aussenwand', 100, [o.daemmung ?? 'D16', ...(o.riegel ? ['RIE'] : [])]); b('ger', 'Gerüst', '392', 'sonstiges', 200, o.vorhalten === 'allein' ? ['VOR'] : ['GER', ...(o.vorhalten ? ['VOR'] : [])]); }
+  if (o.daemmung !== null) { b('daemm', 'Außenwand dämmen', '335', 'aussenwand', o.fassade ?? 100, [o.daemmung ?? 'D16', ...(o.riegel ? ['RIE'] : [])]); b('ger', 'Gerüst', '392', 'sonstiges', 200, o.vorhalten === 'allein' ? ['VOR'] : ['GER', ...(o.vorhalten ? ['VOR'] : [])]); }
   if (o.anbau) { b('awand', 'Innenputz Anbau', '345', 'sonstiges', 50, ['PUTZ'], ANBAU); b('aestrich', 'Estrich Anbau', '353', 'sonstiges', 40, ['EST'], ANBAU); }
   b('nichts', 'Schließanlage', '344', 'sonstiges', 1, ['OHNE']);
   return { bauteile, leistungen: [], geschosse: [{ id: 'eg', werte: { name: 'EG' } }], raeume: [], aufbauten, schichten: [], teile: o.anbau ? [{ id: ANBAU, werte: { name: 'Anbau' } }] : [], kgs: [] };
@@ -120,4 +120,13 @@ test('Terminplan folgt: Eigene Leistungen bleiben, wo sie stehen; Neues kommt hi
   const vor = b.lebt().sort((x, y) => Number(x.werte.reihe) - Number(y.werte.reihe)).map((v) => v.id); b.folge(); const nach = b.lebt().sort((x, y) => Number(x.werte.reihe) - Number(y.werte.reihe)).map((v) => v.id);
   assert.deepEqual(nach.filter((x) => vor.includes(x)), vor, 'nichts springt'); assert.ok(nach.length > vor.length); assert.ok(b.balken('putz')!.id === putz.id);
   const L = [...b.L.values()].filter((l) => !l.geloescht).map((l) => [String(l.werte.von), String(l.werte.nach)]), g = (a: string, weg: string[]): void => { assert.ok(!weg.includes(a), 'Kreis'); for (const [x, y] of L) if (x === a) g(y!, [...weg, a]); }; g(b.balken('be')!.id, []);
+});
+
+test('Terminplan: Endreinigung und Abnahme kommen nach allen Arbeiten – auch nach denen, auf die sie im Katalog nicht folgen (25.12.2026: Abnahme vor dem Ende der Fassade)', () => {
+  const s = plan({ daemmung: 'D20', putz: 20, fassade: 900 }), an = anfaenge(s), ende = (k: string) => an.get(k)! + s.vorgaenge.find((x) => x.kennung === k)!.dauer;
+  const schluss = s.vorgaenge.filter((x) => x.phase === 'Abschluss'), arbeiten = s.vorgaenge.filter((x) => x.stunden != null), abnahme = s.vorgaenge.find((x) => /^Abnahme/.test(x.name))!;
+  assert.ok(schluss.length >= 1 && abnahme && arbeiten.length >= 5, schluss.map((x) => x.name).join(', '));
+  const letztes = Math.max(...arbeiten.map((x) => ende(x.kennung)));
+  for (const x of [...schluss, abnahme]) assert.ok(an.get(x.kennung)! >= letztes, `${x.name} beginnt am Tag ${an.get(x.kennung)}, die Arbeiten enden am Tag ${letztes}`);
+  assert.equal(s.tage, Math.max(...s.vorgaenge.map((x) => ende(x.kennung))));
 });

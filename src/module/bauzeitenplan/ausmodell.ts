@@ -105,6 +105,8 @@ function stundenJeArbeit(q: Planquelle): { je: Map<string, Map<string, Menge>>; 
   return { je, ohneZeit };
 }
 
+/** Der Abschnitt des Leistungskatalogs, dessen Leistungen nach allen Arbeiten kommen. */
+const ABSCHLUSS = 'Abschluss';
 /** Ein Balken, solange gerechnet wird. `k`: Arbeit oder Leistung des Katalogs · `teile`: wo. */
 interface Knoten { k: string; teile: string[]; dauer: number; trupp: string; reihe: number }
 interface Kante { von: number; nach: number; grund: string }
@@ -127,6 +129,10 @@ function kantenAus(N: Knoten[], kat: Map<string, KatalogLeistung>): Kante[] {
   for (const r of EIGENE_FOLGE) for (const k of r.nach) for (const i of je.get(k) ?? []) for (const x of wo(je.get(r.auf) ?? [], N[i]!)) verbinde(x, i, r.grund);
   const glieder = N.map((n) => (ARBEITEN[n.k] ? [...ARBEITEN[n.k]!.kat.slice(0, 1), ...(ARBEITEN[n.k]!.auch ?? [])] : [n.k]).map((id) => kat.get(id)).filter((x): x is KatalogLeistung => !!x));
   for (const stufe of [0, 1]) glieder.forEach((G, i) => { for (const g of stufe ? G.slice(1) : G.slice(0, 1)) { const gesehen = new Set<string>([g.id]); for (const v of g.vor) folge(i, v, g, gesehen); } });
+  // Der Abschluss (Endreinigung, Abnahme, Übergabe) kommt nach allem: Sein Vorgänger im Katalog kann hier fehlen oder früh fertig sein, während draußen
+  // noch die Fassade gedämmt wird. Eigene Regel – jede Arbeit, die nicht selbst zum Abschluss gehört, muss vorher fertig sein.
+  const schluss = (i: number) => erste(N[i]!.k, kat)?.phase === ABSCHLUSS, zuerst = N.map((_, i) => i).filter((i) => schluss(i) && !aus.some((k) => k.nach === i && schluss(k.von)));
+  for (const j of zuerst) N.forEach((_, i) => { if (!schluss(i)) verbinde(i, j, 'Abgeschlossen wird, wenn alle Arbeiten fertig sind.'); });
   return aus;
 }
 /** Wann was anfängt (Arbeitstage ab Baubeginn): Jedes Gewerk hat einen Trupp – seine Arbeiten laufen nacheinander, die zuerst mögliche zuerst. Was daraus folgt, kommt als Kante dazu. */
