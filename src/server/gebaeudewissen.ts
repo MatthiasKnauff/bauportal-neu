@@ -15,7 +15,7 @@ import { VARIANTEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbau
 import { NEUBAU_VORLAGEN, istNeubau } from '../module/gebaeudewissen/neubau';
 import { HUELLTEILE, INNEN_VORLAGEN, innenAus } from '../module/gebaeudewissen/innen';
 import { ANBAU_VORLAGEN, alsNeubau, istAnbau, type Anbau } from '../module/gebaeudewissen/anbau';
-import { PLANARTEN, eigeneArten, planSchichten, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { MIT_SCHICHTEN, PLANARTEN, eigeneArten, planSchichten, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
 import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
 import { geschossEbene } from '../module/gebaeudemodell/wohnflaeche';
 import { istAnlage } from '../module/gebaeudewissen/technik';
@@ -123,7 +123,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art = any($3) and coalesce(kennung, '') not like $2", [version, GW + '%', PLANARTEN]) : [];
   const allein = huellen.length > 0 && Number((await lies('select count(*) as n from o_gebaeude where version = $1 and not geloescht', [version]))[0]!.n) === 1;
   // … mit den Schichten ihrer Aufbauten: Daraus folgt, soweit eindeutig, wie die Wand gebaut ist
-  const planAufbauten = [...new Set(planZeilen.flatMap((z) => (z.art === 'aussenwand' && z.aufbau ? [String(z.aufbau)] : [])))], schichtenJe = new Map<string, Zeile[]>();
+  const planAufbauten = [...new Set(planZeilen.flatMap((z) => (MIT_SCHICHTEN.includes(String(z.art)) && z.aufbau ? [String(z.aufbau)] : [])))], schichtenJe = new Map<string, Zeile[]>();
   if (planAufbauten.length) for (const x of await lies("select s.* from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where s.aufbau = any($1) and not s.geloescht and coalesce(a.kennung, '') not like $2", [planAufbauten, GW + '%'])) { const l = schichtenJe.get(String(x.aufbau)); if (l) l.push(x); else schichtenJe.set(String(x.aufbau), [x]); }
   const planZu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z), schichten: planSchichten((schichtenJe.get(String(z.aufbau ?? '')) ?? []).map((x) => ({ werte: x as Werte, beleg: belegeJeFeld(x) }))) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
   // … und welchen Aufbau sie haben: Zeigt der Plan keine Schichten, nimmt der Generator den für das Baujahr üblichen an (Entscheidung von Matthias, 24.12.2026)

@@ -8,7 +8,7 @@ import { euro0 } from '../../kern/werttext';
 import type { Wert } from '../../module/gebaeudewissen/aussagen';
 import { GRENZE, massVon, rangliste, uebergangen, zuFragen, type Rangfrage } from '../../module/gebaeudewissen/fragen';
 import { EINHEIT, NAME, wertText } from '../../module/gebaeudewissen/namen';
-import { WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
+import { DACH_IM_PLAN, WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import type { Durchstich, Zweck } from '../../module/gebaeudewissen/wand';
 import { kiAn, kiFragenJson } from '../baukasten/ki';
 import { belegWaehlen } from '../gebaeudeeingabe';
@@ -34,7 +34,7 @@ export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }
   const weg = createMemo(() => uebergangen(e().offen, uebersprungen())), spaeter = createMemo(() => rang().filter((f) => weg().has(f.name) && f.anteil >= GRENZE)), wenig = createMemo(() => rang().filter((f) => f.anteil < GRENZE && !offen().includes(f)));
   const klaert = (f: Rangfrage) => f.je.filter((x) => x.anteil >= 0.005).map((x) => `${zahl(x.anteil * 100)} % der Unsicherheit ${MASS[x.mass].bei}`).join(' und ');
   // was im Plan dazu steht – und was die KI daraus liest (nur ein Vorschlag: Er hebt eine Antwort hervor)
-  const imPlan = (f: Rangfrage) => (WAND_IM_PLAN.includes(f.eigenschaft) ? w.aussagen()?.wandImPlan ?? [] : []);
+  const imPlan = (f: Rangfrage) => (WAND_IM_PLAN.includes(f.eigenschaft) ? w.aussagen()?.wandImPlan : DACH_IM_PLAN.includes(f.eigenschaft) ? w.aussagen()?.dachImPlan : null) ?? [];
   const [vorschlag, setVorschlag] = createSignal<{ frage: string; wert: Wert | null; text: string } | null>(null), [fragt, setFragt] = createSignal(false);
   const deuten = async (f: Rangfrage) => {
     setFragt(true);

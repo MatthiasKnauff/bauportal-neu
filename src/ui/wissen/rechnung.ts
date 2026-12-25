@@ -27,11 +27,11 @@ import { belegVorgabe, modellsicht, vergleichsaufbau } from '../gebaeudeeingabe'
 import { befundeAn } from '../schadstoffe';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from '../unterbau/abgleich';
 import { GENERATOR, istGefuehrt } from '../../module/gebaeudewissen/gefuehrt';
-import { WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
+import { DACH_IM_PLAN, WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import { NEUBAU_VORLAGEN, istNeubau } from '../../module/gebaeudewissen/neubau';
 import { ANBAU_VORLAGEN, istAnbau, type Anbau } from '../../module/gebaeudewissen/anbau';
 import { HUELLTEILE, INNEN_VORLAGEN, innenAus, type Innenstand } from '../../module/gebaeudewissen/innen';
-import { PLANARTEN, eigeneArten, istPlanteil, planSchichten, planVon, planmasse, zeigtGanzes } from '../../module/gebaeudewissen/plan';
+import { MIT_SCHICHTEN, PLANARTEN, eigeneArten, istPlanteil, planSchichten, planVon, planmasse, zeigtGanzes } from '../../module/gebaeudewissen/plan';
 import { mitWarteHinweis, rufOhneUhr } from '../unterbau/api';
 import { vomServer } from '../unterbau/vomserver';
 import type { LandesHaus } from '../../kern/landeshaus';
@@ -159,7 +159,7 @@ export function wissenRechnung(p: Mitte) {
   const planZeilen = createMemo(() => { const v = String(p.fest().version ?? '');
     return v && hid() ? planVon(lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art))), lebendeMit('geschoss', 'version', v), hid(), lebendeMit('gebaeude', 'version', v).length === 1) : { bauteile: [], geschosse: [] }; });
   const plan = createMemo(() => { const teil = planZeilen();
-    return teil.bauteile.length ? planmasse(teil.bauteile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg, ...(b.werte.art === 'aussenwand' && b.werte.aufbau && !istGefuehrt(String(sicht.aufbau?.[String(b.werte.aufbau)]?.werte.kennung ?? '')) ? { schichten: planSchichten(lebendeMit('aufbau_schicht', 'aufbau', String(b.werte.aufbau))) } : {}) })), teil.geschosse, zeigtGanzes(belege())) : undefined; });
+    return teil.bauteile.length ? planmasse(teil.bauteile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg, ...(MIT_SCHICHTEN.includes(String(b.werte.art)) && b.werte.aufbau && !istGefuehrt(String(sicht.aufbau?.[String(b.werte.aufbau)]?.werte.kennung ?? '')) ? { schichten: planSchichten(lebendeMit('aufbau_schicht', 'aufbau', String(b.werte.aufbau))) } : {}) })), teil.geschosse, zeigtGanzes(belege())) : undefined; });
   // Wohnungen, Geschosse und Räume dieses Gebäudes – und was in ihnen neu werden soll (Aussagen für den geplanten Zustand)
   const geschosse = createMemo(() => lebendeMit('geschoss', 'version', version()).filter((x) => x.werte.gebaeude === hid()).sort((x, y) => Number(x.werte.ebene ?? 0) - Number(y.werte.ebene ?? 0)));
   const zonen = createMemo(() => lebendeMit('zone', 'version', version()).filter((x) => x.werte.gebaeude === hid()).sort((x, y) => String(x.werte.name ?? '').localeCompare(String(y.werte.name ?? ''), 'de', { numeric: true })));
@@ -179,8 +179,8 @@ export function wissenRechnung(p: Mitte) {
   const aussagen = createMemo((): Haus | null => haeuser()[0]?.haus ?? null);
   /** Die Teile der Hülle über alle Fälle – gefragt und gewählt werden kann, was es in einem davon gibt. */
   const elemente = createMemo(() => [...new Map(haeuser().flatMap((h) => h.haus.elemente).map((e) => [e.id, e])).values()]);
-  /** Was der Plan eindeutig zur Außenwand sagt (planwand.ts) – ohne das, wozu jemand selbst etwas gesagt hat. */
-  const planSagt = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.element === hid() && x.id.endsWith('.plan') && WAND_IM_PLAN.includes(x.eigenschaft) && !eigene(x.eigenschaft)));
+  /** Was der Plan eindeutig zur Außenwand und zum Dach sagt (planwand.ts) – ohne das, wozu jemand selbst etwas gesagt hat. */
+  const planSagt = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.element === hid() && x.id.endsWith('.plan') && [...WAND_IM_PLAN, ...DACH_IM_PLAN].includes(x.eigenschaft) && !eigene(x.eigenschaft)));
   const dachAusPlan = createMemo(() => aussagen()?.planTeile.get('dach')?.length ?? 0);
   const ausPlan = createMemo(() => [...(aussagen()?.planTeile ?? [])].reduce((n, [el, teile]) => n + (el.startsWith('wand.') ? teile.length : 0), 0));
   const teilplan = createMemo(() => [...(aussagen()?.planTeile.keys() ?? [])].some((el) => el.endsWith('.plan')));

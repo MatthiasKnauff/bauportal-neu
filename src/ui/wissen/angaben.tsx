@@ -6,6 +6,7 @@ import { HAUSMASS } from '../../module/gebaeudewissen/haus';
 import { Wahl } from '../fensterbau';
 import { NAME, WERT, wertText } from '../../module/gebaeudewissen/namen';
 import { NACHBARSCHAFT } from '../../module/gebaeudewissen/flaechen';
+import { DACH_IM_PLAN, WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import type { WissenRechnung } from './rechnung';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
@@ -28,7 +29,8 @@ export function Angaben({ w }: { w: WissenRechnung }) {
                 <button type="button" class="knopf klein" onClick={() => setLandFenster(true)}>Neu holen …</button><button type="button" class="knopf klein" onClick={landEntfernen}>Entfernen</button>
               </Show></div></div>
           </Show>
-          <Show when={w.planSagt().length}><p class="still-text klein-text">Zur Außenwand sagt der Plan: {w.planSagt().map((x) => `${(NAME[x.eigenschaft] ?? x.eigenschaft).replace(/\?$/, '')} ${wertText(x.eigenschaft, x.wert)}`).join(', ')} ({w.planSagt()[0]!.quelle}). Eine Angabe hier gilt statt dessen, wenn ihr Beleg stärker ist.</p></Show>
+          <For each={[['Zur Außenwand', WAND_IM_PLAN], ['Zum Dach', DACH_IM_PLAN]] as const}>{([wo, eig]) => { const l = () => w.planSagt().filter((x) => eig.includes(x.eigenschaft));
+            return <Show when={l().length}><p class="still-text klein-text">{wo} sagt der Plan: {l().map((x) => `${(NAME[x.eigenschaft] ?? x.eigenschaft).replace(/\?$/, '')} ${wertText(x.eigenschaft, x.wert)}`).join(', ')} ({l()[0]!.quelle}). Eine Angabe hier gilt statt dessen, wenn ihr Beleg stärker ist.</p></Show>; }}</For>
           <Wahl titel="Bauart der Außenwand" werte={[['', 'unbekannt'], ['einschalig', 'einschalig'], ['zweischalig', 'zweischalig']]} wert={bauart()} onWert={vorOrt('bauart', 'Bauart der Außenwand setzen')} />
           <For each={(bestand()?.wand[bauart()] ?? []).filter((x) => x.eig)}>{(schicht) => {
             // was der Katalog für diese Bauart und Bauzeit kennt – und was hier schon festgestellt ist, auch wenn es nicht dazugehört

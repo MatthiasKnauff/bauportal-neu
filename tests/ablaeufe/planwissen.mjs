@@ -119,6 +119,8 @@ await lies(/Das ganze Gebäude/, 'dachhaus.ifc', false);   // ein anderes Haus, 
 { const t = await teile(), dach = t.b.filter((x) => x.werte.art === 'dach' && !String(x.werte.kennung).startsWith('gw:')), neu = t.b.filter((x) => /^gw:dach:ziel:/.test(String(x.werte.kennung)));
   ok(dach.map((x) => x.werte.menge).sort().join() === '55.16,56.57', 'die Dachflächen stehen mit ihrer geneigten Fläche da · ' + dach.map((x) => x.werte.menge).join());
   ok(/Gerechnet wird mit 2 Außenwänden und 2 Dachflächen \(mit Überstand\) aus dem Gebäudemodell \(Plan\) – ihre Flächen lösen die Schätzung ab\.$/.test((await hinweis()).trim()), 'Wände, Giebel und Dach aus dem Plan – nichts bleibt geschätzt · ' + await hinweis());
+  const sagt = (await a.locator('.gw').first().innerText()).replace(/\s+/g, ' ').match(/Zum Dach sagt der Plan:.*?(?= Eine Angabe hier)/)?.[0] ?? '';
+  ok(/gedämmt[^,]* ja, .*12 cm \(.*dachhaus\.ifc/.test(sagt) && !/Ist das Dach schon gedämmt/.test(await a.locator('.gw').first().innerText()), 'dass das Dach gedämmt ist und wie dick, steht im Plan – danach wird nicht mehr gefragt · ' + sagt);
   ok(!bestand(t).length && !t.b.some((x) => x.werte.kennung === 'gw:dach:bestand') && await drempel() === 0, 'kein geschätztes Dach daneben, nach Drempel und Neigung wird nicht mehr gefragt');
   ok(neu.length === 2 && neu.every((n) => t.z.some((z) => z.werte.nach === n.id && dach.some((d) => d.id === z.werte.von && d.werte.menge === n.werte.menge))), 'das geplante Dach hängt an den Dachflächen aus dem Plan'); }
 ok(!fehler.length, 'keine Fehler auf der Seite ' + fehler.join(' | '));

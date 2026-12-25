@@ -5,7 +5,7 @@ import { bestandFuer, faelleAus, hausAus } from '../src/module/gebaeudewissen/ha
 import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
 import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
 import { planmasse, planSchichten } from '../src/module/gebaeudewissen/plan';
-import { anEigeneWand, huelleLesen, stoffeZu, wandLesen } from '../src/module/gebaeudewissen/planwand';
+import { anEigeneWand, dachHuelleLesen, dachLesen, huelleLesen, stoffeZu, wandLesen } from '../src/module/gebaeudewissen/planwand';
 import { geltung, type BelegDaten } from '../src/module/gebaeudewissen/aussagen';
 import type { Werte } from '../src/kern/modell';
 import { reich } from './wissendaten';
@@ -71,4 +71,24 @@ test('Wand aus dem Plan im geplanten Zustand: Welcher Rechenwert gilt, wo er kei
   assert.deepEqual(anEigeneWand(plan, heute, [wdvs, ...heute])!.davor.map((l) => l.id), ['wdvs']); assert.deepEqual(anEigeneWand(plan, heute, [...heute, wdvs])!.dahinter.map((l) => l.id), ['wdvs']);
   // etwas geht (Putz ab), etwas kommt dazwischen, oder der Plan zeigt schon eine Dämmung, von der die Rechnung nichts weiß
   assert.deepEqual([anEigeneWand(plan, heute, [wdvs, ...heute.slice(1)]), anEigeneWand(plan, heute, [heute[0]!, wdvs, ...heute.slice(1)]), anEigeneWand(s(['Mineralwolle', 8], ['Mauerwerk', 24]), heute, [wdvs, ...heute])], [null, null, null]);
+});
+
+test('Dach aus dem Plan (25.12.2026): Dämmung und ihre Dicke, gleich in welcher Reihenfolge; ungedämmt nur, wenn der ganze Aufbau dasteht; Unbekanntes sagt nichts', () => {
+  assert.deepEqual(dachLesen(s(['Betondachstein', 5], ['Lattung', 5], ['Unterspannbahn', 0.1], ['Mineralwolle zwischen den Sparren', 12], ['Gipskarton', 1.25])), { dach_gedaemmt: 'ja', dach_daemmung_cm: 12 });
+  assert.deepEqual(dachLesen(s(['Gipskartonplatte', 1.25], ['Untersparrendämmung', 4], ['Zwischensparrendämmung', 16], ['Dachziegel', 5])), { dach_gedaemmt: 'ja', dach_daemmung_cm: 20 });
+  assert.deepEqual(dachLesen(s(['Dämmung', null], ['Dachziegel', 5])), { dach_gedaemmt: 'ja' });
+  assert.deepEqual(dachLesen(s(['Dachziegel', 5], ['Lattung', 5], ['Sparren', 16], ['Holzverkleidung', 2])), { dach_gedaemmt: 'nein' });
+  for (const x of [s(['Dachziegel', 5], ['Sparren', 16]), s(['Dachhaut', 20]), s(['Schicht 3', 12], ['Mineralwolle', 12]), s()]) assert.deepEqual(dachLesen(x), {});
+  // beide Dachflächen müssen dasselbe sagen
+  const w = (name: string, ...l: [string, number | null][]) => ({ name, flaeche: 50, schichten: s(...l) });
+  assert.deepEqual([dachHuelleLesen([w('Süd', ['Dachziegel', 5], ['Mineralwolle', 12]), w('Nord', ['Dachziegel', 5], ['Mineralwolle', 16])]).werte, dachHuelleLesen([w('Süd', ['Mineralwolle', 12]), w('Nord')]).werte], [{ dach_gedaemmt: 'ja' }, {}]);
+});
+
+test('Dach aus dem Plan: Die Aussage hängt mit dem Beleg des Plans am Haus, wenn das Dachgeschoss ausgebaut ist – unter einem kalten Dach nicht', () => {
+  const g: Werte = { nutzung: 'efh', wohnflaeche: 160, geschosszahl: 1, dachform: 'sattel', keller: 'ohne', nachbarn: 'frei' }, belege = new Map<string, BelegDaten>([['ifc', { stufe: 'B', quelle: 'haus.ifc', umfang: 'ganz' }]]);
+  const zeilen = [{ id: 'b', werte: { gebaeude: 'H', eigenschaft: 'baujahr', zustand: 'bestand', beleg: 'ifc', zahl: 1975 } as Werte }], dach = (id: string) => ({ id, werte: { art: 'dach', name: id, menge: 60, zustand: 'bestand', einheit: 'm2' }, beleg: { menge: 'ifc' }, schichten: s(['Dachziegel', 5], ['Mineralwolle', 10], ['Gipskarton', 1.25]) });
+  const plan = planmasse([dach('d1'), dach('d2')], [], new Set(['ifc'])), bib = bestandFuer({ wand: reich }, bauzeit(1975)!)!;
+  const von = (oben: string) => { const h = hausAus({ ...g, dach_oben: oben }, 'H', zeilen, belege, bib, HK, plan)!; return [...['dach_gedaemmt', 'dach_daemmung_cm'].map((e) => { const x = h.aussagen.find((y) => y.element === 'H' && y.eigenschaft === e && y.beleg === 'ifc'); return [x?.wert, x?.stufe]; }), h.dachImPlan.map((x) => x.text)]; };
+  assert.deepEqual([von('ausgebaut'), von('kalt')], [[['ja', 'B'], [10, 'B'], ['Dachziegel 5 cm · Mineralwolle 10 cm · Gipskarton 1,3 cm']], [[undefined, undefined], [undefined, undefined], []]]);
+  assert.equal(planmasse([dach('d1')], [], new Set()).dachflaechen, undefined);   // ein Teilplan sagt nichts über das ganze Dach
 });

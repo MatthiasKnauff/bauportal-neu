@@ -19,7 +19,9 @@ export interface PlanEbene { ebene: number; waende: PlanTeil[]; fenster: number 
 /** `dach`: die Dachflächen des Gebäudes (geneigte Fläche); leer, wenn der Plan keine vollständige zeigt.
  *  `decken`: Ein Plan des ganzen Gebäudes zeigt Decken – zu welchem Geschoss eine gehört (dem darunter oder dem darüber), sagt eine Datei nicht einheitlich. */
 export interface Planmasse { ebenen: Map<number, PlanEbene>; /** Ebenen, von denen nur ein Teil dasteht (die Wände einer Wohnung, eine Wand von Hand): Diese Wände zählen, der Rest bleibt geschätzt */ teile: Map<number, PlanEbene>; dach: PlanTeil[]; decken?: boolean;
-  /** die Außenwände des Bestands mit ihren Schichten – nur, wenn eine Quelle das ganze Gebäude zeigt; was daraus folgt, liest planwand.ts */ waende?: PlanWand[] }
+  /** die Außenwände des Bestands mit ihren Schichten – nur, wenn eine Quelle das ganze Gebäude zeigt; was daraus folgt, liest planwand.ts */ waende?: PlanWand[]; /** … und die Dachflächen */ dachflaechen?: PlanWand[] }
+/** Arten von Bauteilen, deren Schichten etwas über das Haus sagen. */
+export const MIT_SCHICHTEN = ['aussenwand', 'dach'];
 /** Arten von Bauteilen, die als Maße gelesen werden (Ansicht und Server fragen nur diese ab). */
 export const PLANARTEN = ['aussenwand', 'fenster', 'dach', 'decke'];
 export interface PlanZeile { id: string; werte: Werte; /** Beleg je Feld (Zeile.beleg) */ beleg?: Record<string, string>; /** die Schichten seines Aufbaus, von außen nach innen */ schichten?: PlanSchicht[] }
@@ -65,12 +67,13 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
     return f == null ? null : { id: b.id, name: String(b.werte.name ?? ''), flaeche: f, beleg: b.beleg?.flaeche ?? b.beleg?.menge ?? null, ort: ort(b, ['geschoss']),
       ...(b.werte.art === 'aussenwand' && b.werte.aufbau && b.schichten?.some((s) => s.dicke) ? { aufbau: String(b.werte.aufbau), schichten: b.schichten } : {}) };
   };
+  // die Schichten: aus dem Aufbau, sonst das eine Material, das der Plan nennt
+  const mitSchichten = (b: PlanZeile, t: PlanTeil | null): PlanWand => ({ name: String(b.werte.name ?? ''), flaeche: t?.flaeche ?? 0, schichten: b.schichten?.length ? b.schichten : b.werte.material ? [{ material: String(b.werte.material), dicke: null, beleg: b.beleg?.material ?? null }] : [] });
   const zeigt = (t: PlanTeil) => !!t.beleg && ganze.has(t.beleg);
   for (const b of eigen.filter((x) => x.werte.art === 'aussenwand')) {
     const e = ebene(b); if (e == null) continue;
     const t = teil(b);
-    // die Schichten: aus dem Aufbau, sonst das eine Material, das der Plan nennt
-    waende.push({ name: String(b.werte.name ?? ''), flaeche: t?.flaeche ?? 0, schichten: b.schichten?.length ? b.schichten : b.werte.material ? [{ material: String(b.werte.material), dicke: null, beleg: b.beleg?.material ?? null }] : [] });
+    waende.push(mitSchichten(b, t));
     if (!t) { unvollstaendig.add(e); continue; }
     eintrag(e).waende.push(t);
     if (zeigt(t)) vollstaendig.add(e);
@@ -91,7 +94,8 @@ export function planmasse(bauteile: PlanZeile[], geschosse: { id: string; werte:
   for (const [e, x] of [...aus]) if (unvollstaendig.has(e) || !vollstaendig.has(e)) { aus.delete(e); if (x.waende.every((w) => w.beleg)) teile.set(e, x); }
   // Dach: alle Dachflächen des Gebäudes, gleich an welchem Geschoss sie hängen – nur, wenn jede ihre Fläche hat
   // … eine Fläche, die ganz außerhalb des Hauses liegt (Vordach), gehört nicht zur Hülle
-  const flaechen = eigen.filter((x) => x.werte.art === 'dach' && x.werte.flaeche !== 0).map((b) => { const t = teil(b), ganz = zahl(b.werte.menge); return t && ganz && ganz > t.flaeche + 0.01 && b.werte.einheit === 'm2' ? { ...t, gedeckt: ganz } : t; }), dach = flaechen.filter((t) => t != null);
+  const dachZeilen = eigen.filter((x) => x.werte.art === 'dach' && x.werte.flaeche !== 0), flaechen = dachZeilen.map((b) => { const t = teil(b), ganz = zahl(b.werte.menge); return t && ganz && ganz > t.flaeche + 0.01 && b.werte.einheit === 'm2' ? { ...t, gedeckt: ganz } : t; }), dach = flaechen.filter((t) => t != null);
   const decken = eigen.filter((x) => x.werte.art === 'decke').map(teil).some((t) => !!t && zeigt(t));
-  return { ebenen: aus, teile, decken, ...(aus.size ? { waende } : {}), dach: dach.length === flaechen.length && dach.some(zeigt) ? dach : [] };
+  const ganz = dach.length === flaechen.length && dach.some(zeigt);
+  return { ebenen: aus, teile, decken, ...(aus.size ? { waende } : {}), dach: ganz ? dach : [], ...(ganz ? { dachflaechen: dachZeilen.map((b, i) => mitSchichten(b, flaechen[i]!)) } : {}) };
 }

@@ -137,10 +137,10 @@ def raumdatei(pfad: str, mit_raum: bool = False) -> None:
     f.write(pfad)
 
 
-def dachdatei(pfad: str, umriss: bool = False) -> None:
+def dachdatei(pfad: str, umriss: bool = False, schichten=()) -> None:
     """Ein Haus mit Erdgeschoss und ausgebautem Dachgeschoss: je Geschoss eine Außenwand (90 und 32 m² als Mengenangabe) und ein Dach aus zwei Dachflächen ohne Mengenangabe, 10 m lang, je 4 m Grundmaß, 45° geneigt (lotrecht geschnitten): Es zählt die Fläche in
     der Neigung, 10 × 4 × √2 = 56,57 m² je Seite – nicht die 40 m² von oben. Eine Öffnung von 1 × 1 m Grundmaß geht mit 1,41 m² ab. `umriss`: dazu vier Außenwände, die
-    9 × 7 m umschließen – das Dach steht ringsum 50 cm über."""
+    9 × 7 m umschließen – das Dach steht ringsum 50 cm über. `schichten`: der Aufbau beider Dachflächen (Material, Dicke in mm)."""
     f = ifcopenshell.api.run("project.create_file", version="IFC4")
     projekt = run("root.create_entity", f, ifc_class="IfcProject", name="Haus mit Dach")
     run("unit.assign_unit", f)
@@ -172,6 +172,11 @@ def dachdatei(pfad: str, umriss: bool = False) -> None:
         e = run("root.create_entity", f, ifc_class="IfcSlab", name=name, predefined_type="ROOF")
         run("spatial.assign_container", f, products=[e], relating_structure=dg)
         koerper_an(e, punkte, 10000.0)
+        if schichten:
+            folge = run("material.add_material_set", f, name="Dach", set_type="IfcMaterialLayerSet")
+            for material, dicke in schichten:
+                run("material.edit_layer", f, layer=run("material.add_layer", f, layer_set=folge, material=run("material.add_material", f, name=material)), attributes={"LayerThickness": dicke})
+            run("material.assign_material", f, products=[e], type="IfcMaterialLayerSet", material=folge)
         if name == "Dach Nord":
             o = run("root.create_entity", f, ifc_class="IfcOpeningElement", name="Dachfenster")
             koerper_an(o, [(5000.0, 0.0), (6000.0, 0.0), (6000.0, 5000.0), (5000.0, 5000.0)], 1000.0)
@@ -357,7 +362,7 @@ def main() -> None:
             testdatei(f"{sys.argv[1]}/haus-allplan.ifc", schichten_aw=(("331.02.004", 405.0),))   # Code des Bauteil-Baukastens als Material, wie im Allplan-Katalog
             testdatei(f"{sys.argv[1]}/haus-schichten.ifc", schichten_aw=(("Außenputz", 20.0), ("Mauerwerk KS", 240.0), ("Innenputz", 15.0)))
             raumdatei(f"{sys.argv[1]}/raeume.ifc")
-            dachdatei(f"{sys.argv[1]}/dachhaus.ifc")
+            dachdatei(f"{sys.argv[1]}/dachhaus.ifc", schichten=(("Betondachstein", 50.0), ("Unterspannbahn", 1.0), ("Mineralwolle zwischen den Sparren", 120.0), ("Gipskarton", 12.5)))
             raumdatei(f"{sys.argv[1]}/raeume-teil.ifc", mit_raum=True)
         c = TestClient(dienst.app)
         assert c.post("/auswerten", content=open(pfad, "rb").read()).status_code == 403

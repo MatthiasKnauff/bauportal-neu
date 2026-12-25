@@ -73,14 +73,32 @@ export function anEigeneWand(plan: PlanSchicht[], heute: Wandlage[], danach: Wan
 
 /** Eine Außenwand aus dem Plan mit dem, was er über ihre Schichten sagt. */
 export interface PlanWand { name: string; flaeche: number; schichten: PlanSchicht[] }
-/** Was der Plan über die Außenwand des Hauses sagt: Eindeutig ist, worin alle Außenwände übereinstimmen – die Rechnung kennt für die ganze Hülle einen Aufbau.
- *  `belege`: die der Schichten, aus denen es folgt. `texte`: was im Plan steht, je Schichtfolge mit den Wänden, die sie haben – die größte zuerst. */
-export function huelleLesen(waende: PlanWand[], bauarten: Record<string, Bestandsbauart>): { werte: Record<string, Wert>; belege: (string | null)[]; texte: { text: string; waende: string[] }[] } {
+/** Was der Plan über ein Bauteil der Hülle sagt: Eindeutig ist, worin alle seine Teile übereinstimmen – die Rechnung kennt für die ganze Hülle einen Aufbau.
+ *  `belege`: die der Schichten, aus denen es folgt. `texte`: was im Plan steht, je Schichtfolge mit den Teilen, die sie haben – die größte zuerst. */
+export interface Gelesen { werte: Record<string, Wert>; belege: (string | null)[]; texte: { text: string; waende: string[] }[] }
+export const NICHTS_IM_PLAN: Gelesen = { werte: {}, belege: [], texte: [] };
+/** `lesen`: was die Schichten eines Teils sagen. `art`: die Eigenschaft, ohne die alles andere nichts heißt (stimmt schon die Bauart nicht überein, gibt es nichts zu sagen). */
+function uebereinstimmend(teile: PlanWand[], art: string, lesen: (s: PlanSchicht[]) => Record<string, Wert>): Gelesen {
   const komma = (n: number) => String(Math.round(n * 10) / 10).replace('.', ','), text = (w: PlanWand) => w.schichten.map((s) => `${s.material}${s.dicke && !/\d\s*cm/.test(s.material) ? ` ${komma(s.dicke)} cm` : ''}`).join(' · ');
   const je = new Map<string, { flaeche: number; waende: string[] }>();
-  for (const w of waende) if (w.schichten.length) { const t = text(w), x = je.get(t) ?? je.set(t, { flaeche: 0, waende: [] }).get(t)!; x.flaeche += w.flaeche; x.waende.push(w.name); }
-  const gelesen = waende.map((w) => (w.schichten.length ? wandLesen(w.schichten, bauarten) : {})), erste = gelesen[0] ?? {};
-  // stimmt schon die Bauart nicht überein, gibt es für die ganze Hülle nichts zu sagen
-  const werte = Object.fromEntries(Object.entries(erste).filter(([e, w]) => gelesen.every((x) => x[e] === w && x.bauart === erste.bauart)));
-  return { werte, belege: Object.keys(werte).length ? waende.flatMap((w) => w.schichten.map((s) => s.beleg)) : [], texte: [...je].sort((a, b) => b[1].flaeche - a[1].flaeche).map(([t, x]) => ({ text: t, waende: x.waende })) };
+  for (const w of teile) if (w.schichten.length) { const t = text(w), x = je.get(t) ?? je.set(t, { flaeche: 0, waende: [] }).get(t)!; x.flaeche += w.flaeche; x.waende.push(w.name); }
+  const gelesen = teile.map((w) => (w.schichten.length ? lesen(w.schichten) : {})), erste = gelesen[0] ?? {};
+  const werte = Object.fromEntries(Object.entries(erste).filter(([e, w]) => gelesen.every((x) => x[e] === w && x[art] === erste[art])));
+  return { werte, belege: Object.keys(werte).length ? teile.flatMap((w) => w.schichten.map((s) => s.beleg)) : [], texte: [...je].sort((a, b) => b[1].flaeche - a[1].flaeche).map(([t, x]) => ({ text: t, waende: x.waende })) };
 }
+export const huelleLesen = (waende: PlanWand[], bauarten: Record<string, Bestandsbauart>): Gelesen => uebereinstimmend(waende, 'bauart', (s) => wandLesen(s, bauarten));
+
+/** Eigenschaften des Dachs, zu denen ein Plan mit seinen Schichten etwas sagen kann. */
+export const DACH_IM_PLAN = ['dach_gedaemmt', 'dach_daemmung_cm'];
+// woran eine Schicht des Dachs zu erkennen ist: Dämmung zuerst („Holzfaserdämmung“ ist kein Holz), dann was außen liegt, was innen, der Rest trägt oder dichtet
+const DACHTEILE: ['daemmung' | 'deckung' | 'innen' | 'sonst', RegExp][] = [['daemmung', KLASSEN.at(-1)![1]], ['sonst', /folie|dampf|bahn|vlies|luft|lattung|latten|schalung|sparren|pfette|balken|OSB|konstruktion|unterdach|\bholz\b|vollholz|nadelholz/i],
+  ['deckung', /ziegel|dachstein|betonstein|pfanne|deckung|schiefer|blech|zink|kupfer|faserzement|wellplatte|dachhaut/i], ['innen', /gipskarton|gipsfaser|gipsplatte|putz|bekleidung|verkleidung|paneel|profilholz|täfelung/i]];
+/** Was die Schichten einer Dachfläche eindeutig sagen – in welcher Reihenfolge eine Datei sie nennt, spielt keine Rolle: Zeigt sie eine Dämmung, ist das Dach gedämmt, mit
+ *  der Dicke ihrer Dämmschichten zusammen. Ungedämmt ist es nur, wenn der Plan den Aufbau von der Deckung bis zur Bekleidung innen zeigt und keine dabei ist. Leer, wenn
+ *  eine Schicht unbekannt ist. */
+export function dachLesen(schichten: PlanSchicht[]): Record<string, Wert> {
+  const l = schichten.map((s) => ({ d: s.dicke, k: DACHTEILE.find(([, rx]) => rx.test(lesbar(s.material)))?.[0] })); if (l.some((s) => !s.k)) return {};
+  const daemmung = l.filter((s) => s.k === 'daemmung'); if (daemmung.length) return { dach_gedaemmt: 'ja', ...(daemmung.every((s) => s.d) ? { dach_daemmung_cm: Math.round(daemmung.reduce((m, s) => m + s.d!, 0) * 10) / 10 } : {}) };
+  return l.some((s) => s.k === 'deckung') && l.some((s) => s.k === 'innen') ? { dach_gedaemmt: 'nein' } : {};
+}
+export const dachHuelleLesen = (flaechen: PlanWand[]): Gelesen => uebereinstimmend(flaechen, 'dach_gedaemmt', dachLesen);
