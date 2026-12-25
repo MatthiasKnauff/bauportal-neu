@@ -610,10 +610,10 @@ test('Version kopieren: Was an einem gelöschten Bauteil hängt (Aussagen, Verbi
     const teil = (kennung: string, art: string, mehr = {}) => ({ kennung, art, name: kennung, geschoss: 'g0', lage: 'aussen', menge: 20, einheit: 'm2', abmessung: '', schichten: [], tragend: null, ...mehr });
     const plan = { schema: 'IFC4', uebersprungen: {}, flaechen_aus_geometrie: 0, gebaeude: [{ kennung: 'h', name: 'Haus' }], geschosse: [{ kennung: 'g0', name: 'EG', ebene: 0, hoehe: 2.8, gebaeude: 'h' }], raeume: [], bauteile: [teil('w1', 'aussenwand'), teil('w2', 'aussenwand'), teil('f1', 'fenster', { einheit: 'stk', menge: 1, wand: 'w1' })] };
     const r = await planen(db, register, wer, p, v, plan as Parameters<typeof planen>[5], { zustand: 'bestand', umfang: 'ganz', loestAb: null, name: 'haus.ifc', pruefsumme: 'a' }); await vorgangAusfuehren(db, register, wer, r.liste);
+    const in_ = async (version: string) => { const o = (await schnappschuss(db, register, leitung)).objekte, l = (x: string) => o[x]!.filter((y) => !y.geloescht && y.werte.version === version); return { bauteil: l('bauteil'), angabe: l('angabe'), beziehung: l('beziehung'), schicht: l('aufbau_schicht') }; };
     // ein Aufbau mit einer Schicht, der Aufbau gelöscht: Die Schicht bliebe in der Kopie ohne ihn stehen
     const auf = randomUUID(); await tun(db, leitung, { objekt: 'aufbau', art: 'anlegen', objektId: auf, werte: { projekt: p, version: v, name: 'Putz' } }); await tun(db, leitung, { objekt: 'aufbau_schicht', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, version: v, aufbau: auf, material: 'Putz' } });
     await tun(db, leitung, { objekt: 'aufbau', art: 'loeschen', objektId: auf });
-    const in_ = async (version: string) => { const o = (await schnappschuss(db, register, leitung)).objekte, l = (x: string) => o[x]!.filter((y) => !y.geloescht && y.werte.version === version); return { bauteil: l('bauteil'), angabe: l('angabe'), beziehung: l('beziehung'), schicht: l('aufbau_schicht') }; };
     const da = await in_(v), w1 = da.bauteil.find((b) => b.werte.kennung === 'w1')!; assert.ok(da.angabe.some((x) => x.werte.traeger === w1.id));
     await tun(db, leitung, { objekt: 'bauteil', art: 'loeschen', objektId: w1.id });
     await versionKopieren(db, register, leitung, { vorgang: randomUUID(), quelle: v, projekt: p, name: 'Kopie', versionId: v2 });
@@ -622,6 +622,16 @@ test('Version kopieren: Was an einem gelöschten Bauteil hängt (Aussagen, Verbi
     assert.ok(!neu.beziehung.some((x) => x.werte.art === 'sitzt_in'), 'das Fenster sitzt in der Kopie in keiner Wand mehr'); assert.deepEqual([da.schicht.length, neu.schicht.length], [1, 0]);
     // in der Vorlage bleibt alles für das Zurückholen stehen
     assert.ok((await in_(v)).angabe.some((x) => x.werte.traeger === w1.id));
+    // Was der Plan zum Haus sagt, gilt für den Zustand, den er zeigt: der Bestandsplan für heute, die Planung für „Geplant“ (25.12.2026)
+    {
+      const haus = (dg: number) => ({ ...plan, geschosse: [{ kennung: 'g0', name: 'EG', ebene: 0, hoehe: 2.8, flaeche: 80, gebaeude: 'h' }, { kennung: 'g1', name: 'DG', ebene: 1, hoehe: 2.4, flaeche: 80, gebaeude: 'h' }], raeume: [{ kennung: 'r0', nummer: '0.1', name: 'Wohnen', nutzung: '', flaeche: 20, hoehe: 2.5, geschoss: 'g0' }, ...(dg ? [{ kennung: 'r1', nummer: '1.1', name: 'Studio', nutzung: '', flaeche: 20, hoehe: 2.3, geschoss: 'g1' }] : [])],
+        bauteile: [...plan.bauteile, teil('d1', 'dach', { geschoss: 'g1', neigung: 40, richtung: 0 }), teil('d2', 'dach', { geschoss: 'g1', neigung: 40, richtung: 180 }), ...(dg ? [teil('w3', 'aussenwand', { geschoss: 'g1' })] : [])] });
+      const zumHaus = async () => (await in_(v)).angabe.filter((x) => !x.werte.traeger && x.werte.eigenschaft === 'dach_oben').map((x) => `${x.werte.zustand}: ${x.werte.wort}`).sort();
+      const heute = await planen(db, register, wer, p, v, haus(0) as Parameters<typeof planen>[5], { zustand: 'bestand', umfang: 'ganz', loestAb: null, name: 'haus.ifc', pruefsumme: 'b' }); await vorgangAusfuehren(db, register, wer, heute.liste);
+      assert.deepEqual(await zumHaus(), ['bestand: kalt']);
+      const geplant = await planen(db, register, wer, p, v, haus(1) as Parameters<typeof planen>[5], { zustand: 'ziel', umfang: 'ganz', loestAb: null, name: 'planung.ifc', pruefsumme: 'c' }); await vorgangAusfuehren(db, register, wer, geplant.liste);
+      assert.deepEqual(await zumHaus(), ['bestand: kalt', 'ziel: ausgebaut']); assert.match(geplant.hinweise.join(' '), /Zum Haus sagt der Plan/);
+    }
   } finally { await weg(); }
 });
 

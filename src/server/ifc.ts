@@ -242,8 +242,9 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
         ...(b.art === 'fenster' || b.art === 'tuer' ? { laenge: b.breite ?? null, hoehe: b.hoehe ?? null, bruestung: b.bruestung ?? null, raum: (b.raum && ort.raum!.get(b.raum)) || null } : {}),
       }) };
     }));
-    // Zeigt die Datei das ganze Haus, wie es heute dasteht, sagt sie auch etwas über das Haus: Geschosse, Grundfläche, Dach, Keller (planhaus.ts) – als Aussagen am Gebäude
-    const vomHaus = wie.umfang === 'ganz' && wie.zustand === 'bestand' && gebaeude.length === 1 ? Object.entries(hausLesen(d)) : [];
+    // Zeigt die Datei das ganze Haus, sagt sie auch etwas über das Haus: Geschosse, Grundfläche, Dach, Keller (planhaus.ts) – als Aussagen am Gebäude
+    // für den Zustand, den sie zeigt: der Bestandsplan für heute, die Planung für „Geplant“ (dort steht dann z. B. das ausgebaute Dach)
+    const vomHaus = wie.umfang === 'ganz' && gebaeude.length === 1 ? Object.entries(hausLesen(d)) : [];
     for (const [eigenschaft, w] of vomHaus) {
       const alt = neuester(gesagtA.filter((z) => z.gebaeude === erstes && !z.traeger && z.eigenschaft === eigenschaft && z.zustand === wie.zustand)), wert = typeof w === 'number' ? { zahl: w, wort: '' } : { wort: String(w), zahl: null };
       if (alt && (typeof w === 'number' ? Number(alt.zahl) === w : alt.wort === w)) continue;
