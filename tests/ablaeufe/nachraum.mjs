@@ -130,7 +130,7 @@ await a.screenshot({ path: 'nachraum.png' });
 await a.getByRole('tab', { name: 'Vergleich', exact: true }).click(); await a.waitForTimeout(600);
 { const t = (await a.locator('.nachraum tr.nr-zeile').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim()), kopf = await a.locator('.vg-kopf').innerText();
   ok(/Bestand heute/.test(kopf) && /Geplanter Zustand/.test(kopf) && await a.getByRole('radio', { name: 'Geplant' }).getAttribute('aria-checked') === 'true', 'Vergleich: von „Bestand heute“ zu „Geplant“, die Zustandswahl steht darüber');
-  ok(t.length === 6 && /^Boden 2\. OG · Bad 4,8 m² Fliese im Mörtelbett ?A$/.test(t[0]) && t.filter((x) => /^Waschtisch komplett/.test(x)).length === 2 && t.filter((x) => /^Boden .*Fliese auf Abdichtung/.test(x)).length === 2 && t.some((x) => /^Decke 2\. OG · Bad 2 3,9 m²/.test(x)),
+  ok(t.length === 6 && /^Boden 2\. OG · Bad 4,8 m² ?A Fliese im Mörtelbett ?A$/.test(t[0]) && t.filter((x) => /^Waschtisch komplett/.test(x)).length === 2 && t.filter((x) => /^Boden .*Fliese auf Abdichtung/.test(x)).length === 2 && t.some((x) => /^Decke 2\. OG · Bad 2 3,9 m²/.test(x)),
     'entfällt: der alte Boden im Bad; neu: zwei Böden, die Decke im Bad 2, zwei Waschtische · ' + t.join(' | '));
   await a.locator('.nachraum').getByRole('button', { name: 'Boden', exact: true }).first().click(); await a.waitForTimeout(400);
   ok(/Bad/.test(await a.locator('.platz-rechts .karte-kopf, .platz-rechts h2, .platz-rechts h3').first().innerText()), 'Klick auf den Boden: rechts die Karte des Raums');

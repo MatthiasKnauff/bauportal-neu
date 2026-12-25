@@ -673,6 +673,7 @@ for (const o of ['bauteil', 'geschoss', 'raum', 'aufbau']) { const vor = ANPASSU
     nur: (w) => (vor.nur?.(w) ?? true) && imZustand(w.zustand) !== null,
     rechenSpalten: [...(vor.rechenSpalten ?? []), { feld: { name: 'im_zustand', titel: 'Im Zustand', art: 'text', inListe: true, breite: 120 }, wert: (z) => imZustand(z.werte.zustand) ?? '' }],
     zelle: (f, z) => (f.name === 'im_zustand' ? <span class={`im-zustand ${imZustand(z.werte.zustand) === 'neu' ? 'neu' : imZustand(z.werte.zustand) === 'entfällt' ? 'weg' : ''}`}>{imZustand(z.werte.zustand)}</span> : vor.zelle?.(f, z)) }; }
+ANPASSUNG.bauteil = { ...ANPASSUNG.bauteil, karteFelder: ['geschoss', 'menge', 'aufbau', 'zustand'] };   // am Handy: wo, wie viel, woraus
 // Gebäudemodell: oben in der Karte eines Bausteins die Eigenschaftskarte des gewählten Werts (Klick auf die Belegstufe)
 for (const o of ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht', 'leistung']) { const vor = ANPASSUNG[o]?.kartenOben; ANPASSUNG[o] = { ...ANPASSUNG[o], kartenOben: (z) => <><Eigenschaftskarte objekt={o} zeile={z} />{vor?.(z)}</> }; }
 

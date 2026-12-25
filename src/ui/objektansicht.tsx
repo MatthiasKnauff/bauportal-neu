@@ -78,8 +78,9 @@ export function ObjektAnsicht(p: {
   const setSort = (x: Sortierung) => { setSortRoh(x); merken(SORT, x); };
   const [kacheln, setKacheln] = createSignal(!!a.kachel && (() => { try { const x = localStorage.getItem(FORM); return x ? x === 'kacheln' : !!a.kachelnZuerst || handy(); } catch { return false; } })());
   // Am Handy immer Karten (Entscheidung 29.11.2026): ohne eigene Kachel des Moduls die Standardkarte aus dem Beipackzettel
-  const listenKarte = (z: Zeile) => <Standardkarte titel={objektname(m, z.werte)} zeilen={spaltenFuer(m).sichtbare().filter((f) => f.name !== m.anzeigeFeld)
-    .map((f) => ({ titel: f.titel, text: anzeige(f, roh(z).werte[f.name]) })).filter((x) => x.text).slice(0, 4)} />;
+  const listenKarte = (z: Zeile) => <Standardkarte titel={objektname(m, z.werte)} zeilen={kartenFelder()
+    .map((f) => { const w = roh(z).werte, e = f.einheit ? m.felder.find((x) => x.name === f.einheit) : undefined, text = anzeige(f, w[f.name]); return { titel: f.titel, text: text && e ? `${text} ${anzeige(e, w[e.name])}`.trim() : text }; }).filter((x) => x.text).slice(0, 4)} />;
+  const kartenFelder = () => a.karteFelder?.flatMap((n) => m.felder.find((f) => f.name === n) ?? []) ?? spaltenFuer(m).sichtbare().filter((f) => f.name !== m.anzeigeFeld);
   const kachelInhalt = () => a.kachel ?? (handy() ? listenKarte : undefined);
   const alsKarten = () => !!kachelInhalt() && (handy() || kacheln());
   const formWechseln = () => { setKacheln(!kacheln()); merkenText(FORM, kacheln() ? 'kacheln' : 'tabelle'); };

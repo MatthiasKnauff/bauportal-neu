@@ -31,7 +31,7 @@ export function Haus({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
     return [{ titel: z.titel, teile: b.map((x) => x.name), menge: anlage ? '' : `${flaeche.toLocaleString('de-DE', { maximumFractionDigits: 0 })} m²`, was }]; });
   return <section class="gw-kasten"><h4>Das Haus steht – so weit es sich sagen lässt</h4>
     <p class="still-text klein-text">Größe und Kubatur folgen aus deinen Angaben, die Bauteile aus dem, was {zeit() ? `bei Baujahr ${baujahr()}` : 'damals'} üblich war. Grau heißt angenommen. Gerechnet wird nicht nur ein Haus, sondern jedes, das nach diesen Angaben möglich ist.</p>
-    <table class="tabelle nr-tabelle as-haus"><colgroup><col style={{ width: '24%' }} /><col style={{ width: '14%' }} /><col /></colgroup>
+    <table class="tabelle nr-tabelle as-haus as-karten"><colgroup><col style={{ width: '24%' }} /><col style={{ width: '14%' }} /><col /></colgroup>
       <thead><tr><th scope="col"><span>Bauteil</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Was es ist</span></th></tr></thead>
       <tbody><For each={zeilen()}>{(z) => <tr><td title={z.teile.join('\n')}>{z.titel}</td><td class="zahl">{z.menge}</td>
         <td><For each={z.was} fallback={<span class="still-text">–</span>}>{(x) => <div class={x.offen ? 'as-offen' : ''}>{x.titel && !z.titel.startsWith(x.titel) ? `${x.titel}: ` : ''}{x.text} <Show when={x.stufe}>{(s) => <span class={`belegstufe stufe-${s().toLowerCase()}`}>{s()}</span>}</Show></div>}</For></td></tr>}</For></tbody></table>

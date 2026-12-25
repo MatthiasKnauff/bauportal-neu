@@ -17,7 +17,7 @@ import { RaumHinzu } from './raumhinzu';
 import { RaumSchadstoffe } from './schadstoffe';
 import { leistungsRaeume } from './nachraum';
 import { lebendeMit, sicht } from './unterbau/abgleich';
-import { aenderungen, type Posten } from './vergleich';
+import { Postenmenge, aenderungen, type Posten } from './vergleich';
 
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch', h: 'h' };
 const liste = (w: unknown): string[] => (Array.isArray(w) ? w.map(String) : typeof w === 'string' && w ? w.split(',') : []);
@@ -58,7 +58,7 @@ export function Massnahmen(p: Mitte) {
   const im = (x: Posten) => <span class={`im-zustand ${x.im === 'neu' ? 'neu' : 'weg'}`}>{x.im}</span>;
   const aenderung = (x: Posten) => <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === x.id }} onClick={() => wahl(x.id)}>
     <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(x.id); }}>{x.was}</button></td><td>{x.wo}</td><td>{im(x)}</td>
-    <td class="zahl">{x.menge}<Show when={!x.raum}><Belegstufe zeile={x.zeile} feld="menge" /></Show></td>
+    <td class="zahl"><Postenmenge x={x} /></td>
     <td>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td></tr>;
   const leistungZeile = (l: Zeile) => { const a = sicht.aufbau?.[String(l.werte.aufbau ?? '')], r = sicht.raum?.[String(l.werte.raum ?? '')], b = sicht.bauteil?.[String(l.werte.bauteil ?? '')];
     return <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === l.id }} onClick={() => wahl(l.id)} title={String(l.werte.rechenweg ?? '')}>
@@ -93,7 +93,7 @@ export function Massnahmen(p: Mitte) {
             <span class="still-text">{ZUSTAENDE[(String(m.werte.von ?? '') || 'bestand') as Zustand].split(' (')[0]} → {ZUSTAENDE[nach(m)].split(' (')[0]} · Bereich: {bereich() || 'noch keiner'}</span>
           </header>
           <Show when={posten().length || leistungen().length} fallback={<p class="still-text nr-nichts">{bereich() ? 'In diesem Bereich ändert sich zwischen den beiden Zuständen nichts, und es ist keine Leistung eingetragen.' : 'Noch kein Bereich gewählt – rechts in der Karte Räume, Wohnungen, Geschosse oder Teile der Hülle wählen.'}</p>}>
-            <table class="tabelle nr-tabelle">{spalten}{kopf}
+            <table class="tabelle nr-tabelle nr-karten">{spalten}{kopf}
               <Show when={posten().length}><tbody>
                 <tr class="nr-gruppe"><th colspan="5" scope="rowgroup">Folgt aus dem Vergleich der Zustände <span class="still-text">· wird nicht eingegeben</span></th></tr>
                 <For each={posten()}>{aenderung}</For></tbody></Show>
@@ -107,7 +107,7 @@ export function Massnahmen(p: Mitte) {
     <Show when={teilung().frei.length || freieLeistungen().length}>
       <section class="nr-raum mn-frei" aria-label="Noch keiner Maßnahme zugeordnet">
         <header class="nr-kopf"><b>Noch keiner Maßnahme zugeordnet</b><span class="still-text">{[teilung().frei.length ? `${teilung().frei.length} ${teilung().frei.length === 1 ? 'Änderung' : 'Änderungen'} in keinem Bereich einer Maßnahme` : '', freieLeistungen().length ? `${freieLeistungen().length} ${freieLeistungen().length === 1 ? 'Leistung' : 'Leistungen'}` : ''].filter(Boolean).join(' · ')}</span></header>
-        <table class="tabelle nr-tabelle">{spalten}{kopf}
+        <table class="tabelle nr-tabelle nr-karten">{spalten}{kopf}
           <Show when={teilung().frei.length}><tbody><For each={teilung().frei}>{aenderung}</For></tbody></Show>
           <Show when={freieLeistungen().length}><tbody>
             <tr class="nr-gruppe"><th colspan="5" scope="rowgroup">Leistungen <span class="still-text">· aus dem Vergleich der Zustände (Rückbau, Gerüst, Anschlüsse) oder von Hand</span></th></tr>

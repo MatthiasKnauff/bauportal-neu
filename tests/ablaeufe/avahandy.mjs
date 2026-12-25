@@ -7,8 +7,9 @@ const cookie = r.headers.get('set-cookie').split(';')[0];
 const id = () => crypto.randomUUID();
 const projekt = (await (await fetch(B + '/api/schnappschuss', { headers: { cookie } })).json()).objekte.projekt[0].id;
 const an = (objekt, werte, objektId = id()) => ({ id: id(), art: 'anlegen', gesehen: 0, objekt, objektId, werte });
-const lv = id(), k1 = id(), p1 = id(), p2 = id(), ag = id(), r2 = id();
+const lv = id(), gw = id(), k1 = id(), p1 = id(), p2 = id(), ag = id(), r2 = id();
 const bef = [an('kontakt', { name: 'Maler Kunz', art: 'firma' }, k1),
+  an('gewerk', { name: 'Trockenbauarbeiten' }, gw), an('lv', { projekt, nummer: '039', name: 'Trockenbau', gewerk: gw, status: 'bearbeitung' }),
   an('lv', { projekt, nummer: '034', name: 'Malerarbeiten', status: 'vergeben' }, lv),
   an('lv_position', { projekt, lv, oz: '01', art: 'titel', kurztext: 'Innenwände' }),
   an('lv_position', { projekt, lv, oz: '01.0010', art: 'normal', kurztext: 'Wände streichen', langtext: 'Dispersionsfarbe, zweimal deckend', menge: 200, einheit: 'm²', ep: 8 }, p1),
@@ -30,7 +31,8 @@ await a.locator('.mv').waitFor();
 const breit = async () => a.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 ok(await breit(), 'kein waagerechtes Rollen');
 const lvk = a.locator('.mv-karte', { hasText: 'Malerarbeiten' });
-ok(/vergeben/.test(await lvk.innerText()) && /2 Positionen/.test(await lvk.innerText()) && /Maler Kunz/.test(await lvk.innerText()), 'LVs: Karte mit Stand, Firma, Positionen – ' + (await lvk.innerText()).replace(/\s+/g, ' '));
+ok(/abgerechnet/.test(await lvk.innerText()) && /2 Positionen/.test(await lvk.innerText()) && /Maler Kunz/.test(await lvk.innerText()), 'LVs: Karte mit Stand, Firma, Positionen – ' + (await lvk.innerText()).replace(/\s+/g, ' '));
+{ const t = (await a.locator('.mv-karte', { hasText: 'Trockenbau' }).innerText()).replace(/\s+/g, ' '); ok(/Entwurf/.test(t) && /Trockenbauarbeiten/.test(t) && !/[0-9a-f]{8}-[0-9a-f]{4}/.test(t), 'LVs: das Gewerk mit seinem Namen, ohne Versand „Entwurf“ – ' + t); }
 await a.screenshot({ path: '/tmp/pruef/avahandy-lvs.png' });
 await lvk.click(); await a.locator('.mv-lv').waitFor();
 ok(/01 Innenwände\s*2\.220 €/.test(await a.locator('.mv-gliederung').first().innerText()), 'Titel mit Summe (200 × 7,50 + 80 × 9 = 2.220)');

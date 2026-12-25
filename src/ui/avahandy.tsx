@@ -9,7 +9,7 @@ import type { Zeile } from '../kern/befehl';
 import { geprueft as istGeprueft, rechnungTitel, standAus, zeilenBis } from '../module/ava/aufmass';
 import { NACHTRAGSSTAENDE } from '../module/ava/beipackzettel';
 import { leiter, lvMenge, nachOz, zaehlt, zahl } from '../module/ava/rechnung';
-import { angeboteVon, bedingungenVon, epVon, gpMit, lvZahlen, name } from './avadaten';
+import { LV_STAND, angeboteVon, bedingungenVon, epVon, gpMit, lvStandVon, lvZahlen, name } from './avadaten';
 import { gewaehltesLv, lvFolge, setAktivesLv } from './avakopf';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { projektId } from './projekt';
@@ -85,11 +85,11 @@ const Balken = (p: { leistung: number; abgerechnet: number; von: number }) => (
 function Lvs(p: { lvs: Zeile[]; oeffne: (id: string) => void }): JSX.Element {
   return (
     <div class="mv-liste"><For each={p.lvs} fallback={<p class="still-text">In diesem Projekt gibt es noch kein Leistungsverzeichnis.</p>}>{(l) => {
-      const z = lvZahlen(l.id), n = lebende('lv_position').filter((q) => q.werte.lv === l.id && !istText(q.werte.art) && !q.werte.nachtrag).length, ang = angeboteVon(l.id).length;
+      const z = lvZahlen(l.id), n = lebende('lv_position').filter((q) => q.werte.lv === l.id && !istText(q.werte.art) && !q.werte.nachtrag).length, ang = angeboteVon(l.id).length, unter = [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, z.auftrag ? name(z.auftrag.werte.bieter) : ''].filter(Boolean).join(' · ');
       return (
         <button type="button" class="mv-karte" classList={{ gut: !!z.auftrag, warn: !z.auftrag && ang > 0 }} onClick={() => p.oeffne(l.id)}>
-          <span class="mv-kopf"><b>{lvName(l)}</b><span class="pille" classList={{ gut: !!z.auftrag }}>{z.auftrag ? 'vergeben' : ang ? `${ang} Angebot${ang === 1 ? '' : 'e'}` : 'in Ausschreibung'}</span></span>
-          <small>{[l.werte.gewerk, z.auftrag ? name(z.auftrag.werte.bieter) : ''].filter(Boolean).join(' · ')}</small>
+          <span class="mv-kopf"><b>{lvName(l)}</b><span class="pille" classList={{ gut: !!z.auftrag }}>{!z.auftrag && ang ? `${ang} Angebot${ang === 1 ? '' : 'e'}` : LV_STAND[lvStandVon(l)][0]}</span></span>
+          <Show when={unter}><small>{unter}</small></Show>
           <span class="mv-zeile"><span>{n} Positionen</span>{z.auftrag ? eur0(z.stand.aktuell) : z.schaetzung ? `Schätzung ${eur0(z.schaetzung)}` : ''}</span>
         </button>);
     }}</For></div>

@@ -12,14 +12,14 @@ import { raumleistungLesen } from '../module/gebaeudewissen/raumvergleich';
 import { TECHNIK_ARTEN } from '../module/gebaeudemodell/beipackzettel';
 import { mengeAus, raumFlaeche, wechselVon } from '../module/gebaeudemodell/raumbuch';
 import { LEISTUNGSARTEN } from '../module/gebaeudemodell/wissenmodell';
-import { schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import type { Mitte } from './baukasten/anpassung';
 import { Klappe } from './baukasten/baum';
-import { Belegstufe, belegVon } from './baukasten/belegstufe';
+import { Belegstufe } from './baukasten/belegstufe';
 import { alleAussagen, eigenschaftZeigen, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { RaumHinzu, WieAndererRaum } from './raumhinzu';
 import { SchichtFenster } from './schichtfenster';
 import { lebendeMit, sicht } from './unterbau/abgleich';
+import { schwaechstesFeld } from './vergleich';
 
 /** Das Bauteil, dessen Karte rechts steht (statt der Karte des Raums) – gewählt in der Ansicht „Nach Raum“. */
 export const [raumBauteil, setRaumBauteil] = createSignal<string | null>(null);
@@ -27,11 +27,6 @@ export const [raumBauteil, setRaumBauteil] = createSignal<string | null>(null);
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 /** Technik – Elektro, Sanitär, Heizung, Lüftung (Bauteilart) – steht für sich, alles andere unter den Stückteilen. */
 const istTechnik = (b: Zeile) => TECHNIK_ARTEN.includes(String(b.werte.art ?? ''));
-/** Der schwächste Beleg der Eingänge eines gerechneten Werts, und das Feld des Raums, an dem er steht (dorthin führt der Klick). */
-function schwaechstesFeld(raum: Zeile, felder: string[]): { feld: string; beleg: string } | null {
-  const ids = felder.map((f) => belegVon(raum, f)?.id), beleg = schwaechster(ids, (id) => sicht.beleg?.[id]?.werte.stufe as Stufe | undefined);
-  return beleg ? { feld: felder[ids.indexOf(beleg)]!, beleg } : null;
-}
 const imKlasse = (im: Im) => `im-zustand ${im === 'neu' ? 'neu' : im === 'entfällt' ? 'weg' : ''}`;
 
 /** Die Räume, in denen eine Leistung anfällt: der eine, zu dem sie gehört – oder alle, aus denen ihre Menge kommt. */
@@ -82,7 +77,7 @@ export function NachRaum(p: Mitte) {
           </header>
           <Show when={!istZu()}>
             <Show when={flaechen().length || teile().length || leistungen().length} fallback={<p class="still-text nr-nichts">Zu diesem Raum ist im gewählten Zustand noch nichts gesagt.</p>}>
-              <table class="tabelle nr-tabelle">
+              <table class="tabelle nr-tabelle nr-karten">
                 <colgroup><col /><col style={{ width: '120px' }} /><col style={{ width: '150px' }} /><col style={{ width: '42%' }} /></colgroup>
                 <thead><tr><th scope="col"><span>Was</span></th><th scope="col"><span>Im Zustand</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Aufbau / Ausführung</span></th></tr></thead>
                 <Show when={flaechen().length}><tbody>

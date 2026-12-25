@@ -5,16 +5,22 @@
 import { For, Show, createEffect, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
-import { ERBT_VON, ZUSTAENDE, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { ERBT_VON, ZUSTAENDE, schwaechster, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { flaechenVon } from '../module/gebaeudewissen/raumansicht';
-import { RAUMBUCH, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
+import { RAUMBUCH, mengeAus, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
 import type { Mitte } from './baukasten/anpassung';
-import { Belegstufe } from './baukasten/belegstufe';
+import { Belegstufe, belegVon } from './baukasten/belegstufe';
 import { alleAussagen, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { lebendeMit, sicht } from './unterbau/abgleich';
 
 const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
-export interface Posten { id: string; was: string; wo: string; menge: string; aufbau: string; zeile: Zeile; feld: string; beleg?: string; raum?: boolean;
+/** Der schwächste Beleg der Eingänge eines gerechneten Werts, und das Feld des Raums, an dem er steht (dorthin führt der Klick). */
+export function schwaechstesFeld(raum: Zeile, felder: string[]): { feld: string; beleg: string } | null {
+  const ids = felder.map((f) => belegVon(raum, f)?.id), beleg = schwaechster(ids, (id) => sicht.beleg?.[id]?.werte.stufe as Stufe | undefined);
+  return beleg ? { feld: felder[ids.indexOf(beleg)]!, beleg } : null;
+}
+/** `mass`: an welchem Maß des Raums die Fläche am schwächsten hängt */
+export interface Posten { mass?: { feld: string; beleg: string } | null; id: string; was: string; wo: string; menge: string; aufbau: string; zeile: Zeile; feld: string; beleg?: string; raum?: boolean;
   im: 'neu' | 'entfällt'; raumId: string; geschossId: string }
 const geschoss = (id: unknown) => String(sicht.geschoss?.[String(id ?? '')]?.werte.name ?? '');
 const raumName = (id: unknown) => { const r = sicht.raum?.[String(id ?? '')]; return r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : ''; };
@@ -34,10 +40,13 @@ export function aenderungen(bauteile: Zeile[], version: unknown, z: Zustand): Po
     if (f.im === 'bleibt') continue;
     const m = raumFlaeche(r.werte, f.teil);
     aus.push({ im: f.im, raumId: r.id, geschossId: String(r.werte.geschoss ?? ''), id: r.id, was: f.titel.replace(', bisher', ''), wo: [geschoss(r.werte.geschoss), raumName(r.id)].filter(Boolean).join(' · '),
-      menge: m == null ? '' : `${mengeText(Math.round(m * 100) / 100)} m²`, aufbau: String(sicht.aufbau?.[f.aufbau]?.werte.name ?? ''), zeile: r, feld: f.teil, beleg: f.beleg ?? '', raum: true });
+      menge: m == null ? '' : `${mengeText(Math.round(m * 100) / 100)} m²`, aufbau: String(sicht.aufbau?.[f.aufbau]?.werte.name ?? ''), zeile: r, feld: f.teil, beleg: f.beleg ?? '', raum: true, mass: m == null ? null : schwaechstesFeld(r, mengeAus(r.werte, f.teil)) });
   }
   return aus.sort((a, b) => a.wo.localeCompare(b.wo, 'de', { numeric: true }) || a.was.localeCompare(b.was, 'de', { numeric: true }));
 }
+
+/** Die Menge einer Änderung mit ihrer Belegstufe: am Bauteil die der Menge, am Raum die des schwächsten Maßes, aus dem die Fläche folgt. */
+export const Postenmenge = (p: { x: Posten }) => <>{p.x.menge}<Show when={p.x.raum} fallback={<Belegstufe zeile={p.x.zeile} feld="menge" />}><Show when={p.x.mass} keyed>{(m) => <Belegstufe zeile={p.x.zeile} feld={m.feld} beleg={m.beleg} />}</Show></Show></>;
 
 export function Vergleich(p: Mitte) {
   const z = gewaehlterZustand, vor = () => ERBT_VON[z()];
@@ -48,7 +57,7 @@ export function Vergleich(p: Mitte) {
     <For each={liste()}>{(x) => <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === x.id }} onClick={() => { p.onWahl(x.id); p.detailsZeigen?.(); }}>
       <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); p.onWahl(x.id); p.detailsZeigen?.(); }}>{x.was}</button></td>
       <td>{x.wo}</td>
-      <td class="zahl">{x.menge}<Show when={!x.raum}><Belegstufe zeile={x.zeile} feld="menge" /></Show></td>
+      <td class="zahl"><Postenmenge x={x} /></td>
       <td>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td>
     </tr>}</For>
   </tbody></Show>;
@@ -57,7 +66,7 @@ export function Vergleich(p: Mitte) {
     <Show when={vor()} keyed fallback={<p class="still-text nr-leer">„Wie gebaut“ ist der erste Zustand – davor gibt es nichts zu vergleichen. Oben einen späteren Zustand wählen.</p>}>{(v) => <>
       <p class="still-text vg-kopf">Was sich ändert von „{ZUSTAENDE[v]}“ zu „{ZUSTAENDE[z()]}“ – nichts hiervon wird eingegeben, es folgt aus dem Gebäudemodell.</p>
       <Show when={posten().neu.length || posten().weg.length} fallback={<p class="still-text nr-leer">Zwischen diesen beiden Zuständen ändert sich nichts.</p>}>
-        <section class="nr-raum"><table class="tabelle nr-tabelle">
+        <section class="nr-raum"><table class="tabelle nr-tabelle nr-karten">
           <colgroup><col /><col style={{ width: '24%' }} /><col style={{ width: '150px' }} /><col style={{ width: '34%' }} /></colgroup>
           <thead><tr><th scope="col"><span>Was</span></th><th scope="col"><span>Wo</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Aufbau / Ausführung</span></th></tr></thead>
           {gruppe('entfällt', 'weg', () => posten().weg)}

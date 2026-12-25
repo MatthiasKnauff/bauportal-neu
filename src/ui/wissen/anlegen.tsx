@@ -22,15 +22,15 @@ const klasseVon = (jahr: number) => BAUALTER.find((k) => jahr >= k.von && jahr <
 export function Anlegen({ w, projekt, version, onFertig, onNeubau }: { w: WissenRechnung; projekt: string; version: string; onFertig: () => void; /** Bestand oder Neubau gewählt – die Schritte heißen danach */ onNeubau: (ja: boolean) => void }) {
   const { gebaeude, baujahr, setze, setLandFenster, landZeilen } = w;
   const g = () => gebaeude()?.werte, feld = (name: string) => (g()?.[name] != null && g()?.[name] !== '' ? Number(g()![name]).toLocaleString('de-DE') : '');
-  // ein genaues Jahr steht als Zahl da; „etwa“ meint die Baualtersklasse, in der es liegt
-  const genau = () => /^\d+$/.test(baujahr()), k = bauzeit(baujahr());
+  // ein genaues Jahr steht als Zahl da; „etwa“ meint die Baualtersklasse, in der es liegt – gespeichert ist dann nur sie, also zeigt das Feld sie (grau) und kein Jahr aus ihrer Mitte
+  const genau = () => /^\d+$/.test(baujahr()), klasse = !genau() && bauzeit(baujahr()) ? baujahr() : '';
   const [art, setArt] = createSignal(String(g()?.nutzung ?? '') || 'efh'), [neubau, setNeubau] = createSignal(w.neubau()), [etwa, setEtwa] = createSignal(!genau());
-  const [jahr, setJahr] = createSignal(genau() ? baujahr() : k ? String(k.jahr) : ''), [geschosse, setGeschosse] = createSignal(feld('geschosszahl')), [grund, setGrund] = createSignal(feld('grundflaeche')), [wohn, setWohn] = createSignal(feld('wohnflaeche'));
+  const [jahr, setJahr] = createSignal(genau() ? baujahr() : ''), [geschosse, setGeschosse] = createSignal(feld('geschosszahl')), [grund, setGrund] = createSignal(feld('grundflaeche')), [wohn, setWohn] = createSignal(feld('wohnflaeche'));
   const [mitWohn, setMitWohn] = createSignal(!grund() && !!wohn());
   // eine einzelne Wohnung wird nicht neu gebaut
   const programm = programmEingabe(g, art), arten = () => (neubau() ? ARTEN.filter((o) => o.wert !== 'wohnung') : ARTEN), umNeubau = (ja: boolean) => { setNeubau(ja); onNeubau(ja); if (ja && art() === 'wohnung') setArt('efh'); };
   // was noch fehlt, steht ab dem ersten Versuch da und verschwindet beim Ausfüllen
-  const [versucht, setVersucht] = createSignal(false), gueltig = () => { const j = zahl(jahr()); return !!j && j >= 1000 && j <= 2100; };
+  const [versucht, setVersucht] = createSignal(false), bleibt = () => etwa() && !!klasse && !jahr().trim(), gueltig = () => { const j = zahl(jahr()); return bleibt() || (!!j && j >= 1000 && j <= 2100); };
   const fehlt = () => (neubau() ? [...programm.fehlt(), ...(zahl(geschosse()) ? [] : ['Geschosse'])] : [...(gueltig() ? [] : ['Baujahr']), ...(zahl(geschosse()) ? [] : ['Geschosse']), ...(zahl(mitWohn() ? wohn() : grund()) ? [] : [mitWohn() ? 'Wohnfläche' : 'Grundfläche'])]);
   const fertig = () => {
     setVersucht(true); if (fehlt().length) return;
@@ -42,7 +42,7 @@ export function Anlegen({ w, projekt, version, onFertig, onNeubau }: { w: Wissen
       onFertig(); return;
     }
     const j = zahl(jahr()), n = zahl(geschosse()), f = zahl(mitWohn() ? wohn() : grund());
-    const werte: Record<string, Wert> = { nutzung: art(), geschosszahl: Math.round(n!), ...(w.neubau() ? { massnahme: '', programm: '' } : {}), ...(mitWohn() ? { wohnflaeche: f, grundflaeche: null } : { grundflaeche: f }) }, alter = etwa() ? klasseVon(Math.round(j!)) : Math.round(j!), da = gebaeude();
+    const werte: Record<string, Wert> = { nutzung: art(), geschosszahl: Math.round(n!), ...(w.neubau() ? { massnahme: '', programm: '' } : {}), ...(mitWohn() ? { wohnflaeche: f, grundflaeche: null } : { grundflaeche: f }) }, alter = bleibt() ? klasse : etwa() ? klasseVon(Math.round(j!)) : Math.round(j!), da = gebaeude();
     if (da) {
       const neu = unterscheidet(da.werte, werte); // wird aus dem Neubau doch ein Haus, das steht, gehen seine Entscheidungen mit
       const hinfaellig = w.neubau() ? w.gespeichert().filter((z) => z.werte.zustand === 'ziel') : [];
@@ -64,8 +64,8 @@ export function Anlegen({ w, projekt, version, onFertig, onNeubau }: { w: Wissen
     </div>
     <div class="fb-zeile"><span class="fb-titel">Gebäudeart</span><div class="wahl-chips" role="radiogroup" aria-label="Gebäudeart"><For each={arten()}>{(o) => <button type="button" role="radio" aria-checked={art() === o.wert} classList={{ aktiv: art() === o.wert }} onClick={() => setArt(o.wert)}>{o.titel}</button>}</For></div></div>
       <Show when={!neubau()} fallback={<><Flaechenprogramm e={programm} art={art} /><div class="as-felder">{eingabe('Volle Geschosse', geschosse, setGeschosse, 'ohne Dach und Keller')}</div></>}><div class="as-felder">
-        <div class="feld as-feld"><span>Baujahr</span><div class="as-zusammen"><input type="text" inputmode="numeric" aria-label="Baujahr" style={{ width: '80px' }} value={jahr()} onInput={(e) => setJahr(e.currentTarget.value)} />
-          <label class="as-haken"><input type="checkbox" checked={etwa()} onChange={(e) => setEtwa(e.currentTarget.checked)} /> etwa</label></div><small>{etwa() && zahl(jahr()) && zahl(jahr())! <= 2100 ? `gerechnet als ${klasseVon(Math.round(zahl(jahr())!))}` : 'das genaue Jahr'}</small></div>
+        <div class="feld as-feld"><span>Baujahr</span><div class="as-zusammen"><input type="text" inputmode="numeric" aria-label="Baujahr" style={{ width: '88px' }} placeholder={etwa() ? klasse : ''} value={jahr()} onInput={(e) => setJahr(e.currentTarget.value)} />
+          <label class="as-haken"><input type="checkbox" checked={etwa()} onChange={(e) => setEtwa(e.currentTarget.checked)} /> etwa</label></div><small>{bleibt() ? `gerechnet als ${klasse}` : etwa() && zahl(jahr()) && zahl(jahr())! <= 2100 ? `gerechnet als ${klasseVon(Math.round(zahl(jahr())!))}` : etwa() ? 'die Baualtersklasse, in der es liegt' : 'das genaue Jahr'}</small></div>
         {eingabe('Volle Geschosse', geschosse, setGeschosse, 'ohne Dach und Keller')}
         <Show when={!mitWohn()} fallback={eingabe('Wohnfläche in m²', wohn, setWohn, 'des ganzen Hauses')}>{eingabe('Grundfläche in m²', grund, setGrund, 'je Geschoss, außen gemessen')}</Show>
         <button type="button" class="knopf klein as-wechsel" onClick={() => setMitWohn(!mitWohn())}>{mitWohn() ? 'lieber die Grundfläche angeben' : 'ich kenne nur die Wohnfläche'}</button>

@@ -75,10 +75,10 @@ const BEREICHE: Bereich[] = ['Baustelle', 'Rohbau', 'Hülle', 'Ausbau', 'Technik
 export function Teiltafel({ w, teile, sagen }: { w: WissenRechnung; teile: () => Bauteilbild[]; sagen?: Schichtsagen }) {
   const [auf, setAuf] = createSignal<Bauteilbild | null>(null);
   return <>
-    <table class="tabelle nr-tabelle as-haus"><colgroup><col style={{ width: '26%' }} /><col style={{ width: '14%' }} /><col /><col style={{ width: '16%' }} /></colgroup>
+    <table class="tabelle nr-tabelle as-haus as-karten"><colgroup><col style={{ width: '26%' }} /><col style={{ width: '14%' }} /><col /><col style={{ width: '16%' }} /></colgroup>
       <thead><tr><th scope="col"><span>Teil</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Wie es gebaut wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
       <For each={BEREICHE}>{(bereich) => { const l = () => teile().filter((b) => teilVon(b)?.bereich === bereich); return <Show when={l().length}><tbody><tr class="as-bereich"><th scope="rowgroup" colSpan={3}>{bereich}</th><td class="zahl">{euro0(gerundet(l().reduce((s, b) => s + preisVon(b), 0)))}</td></tr>
-        <For each={l()}>{(b) => <tr><td>{teilVon(b)?.name ?? b.name}</td><td class="zahl">{mengeVon(b.neu!.stuecke)}</td><td classList={{ 'as-offen': b.neu!.offen.length > 0 }}>{b.neu!.stuecke.map((s) => s.name).join(' · ') || 'keine Anlage'}{' '}
+        <For each={l()}>{(b) => <tr><td>{teilVon(b)?.name ?? b.name}</td><td class="zahl as-menge">{mengeVon(b.neu!.stuecke)}</td><td classList={{ 'as-offen': b.neu!.offen.length > 0 }}>{b.neu!.stuecke.map((s) => s.name).join(' · ') || 'keine Anlage'}{' '}
           <Show when={b.neu!.stufe}>{(s) => <Show when={s() !== 'B'} fallback={<span class="still-text klein-text">festgelegt</span>}><span class={`belegstufe stufe-${s().toLowerCase()}`} title={`${s()} – ${STUFE[s()]}`}>{s()}</span></Show>}</Show>{b.neu!.offen.length ? ' noch nicht entschieden' : ''}
           <Show when={b.neu!.stuecke.length}>{' '}<button type="button" class="verweis-knopf klein-text" onClick={() => setAuf(b)}>Schichten</button></Show></td><td class="zahl">{euro0(gerundet(preisVon(b)))}</td></tr>}</For></tbody></Show>; }}</For></table>
     <Show when={auf()} keyed>{(b) => <Schichten w={w} b={b} onZu={() => setAuf(null)} {...(sagen ? { sagen } : {})} />}</Show></>;

@@ -31,6 +31,8 @@ export interface Mitte {
 }
 
 export interface Anpassung {
+  /** Was am Handy auf der Standardkarte steht (Feldnamen) – ohne: die ersten vier Spalten der Liste, die etwas zeigen */
+  karteFelder?: string[];
   /** Doppelklick auf einen Eintrag – statt ihn im beweglichen Fenster zu öffnen (z. B. ein Dokument: das Original ansehen, 15.12.2026). */
   doppelklick?: (z: Zeile) => void;
   // --- Details (rechts) ---

@@ -104,5 +104,7 @@ export function lvStandVon(lv: Zeile): LvStand {
     eingegangen: ang.filter((a) => a.werte.eingang || lebendeMit('angebot_preis', 'angebot', a.id).length).length, vergeben: ang.some((a) => a.werte.beauftragt === true),
     abgerechnet: !lv.werte.auftrag_ruht && lebendeMit('rechnung', 'lv', lv.id).length > 0 });
 }
+/** Wie der Stand in Listen heißt, mit seiner Farbe. */
+export const LV_STAND: Record<LvStand, [string, string]> = { bearbeitung: ['Entwurf', 'entwurf'], versendet: ['versandt', 'versandt'], angebote: ['Angebote da', 'versandt'], vergeben: ['vergeben', 'vergeben'], abgerechnet: ['abgerechnet', 'abgerechnet'], aufgehoben: ['aufgehoben', 'aufgehoben'] };
 /** Liegt das LV schon bei den Bieter:innen (und ist noch nicht vergeben)? Dann gehen Änderungen als Ergänzung hinaus. */
 export const lvVersandt = (lv: Zeile): boolean => ['versendet', 'angebote'].includes(lvStandVon(lv));

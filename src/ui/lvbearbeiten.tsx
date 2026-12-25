@@ -43,7 +43,7 @@ import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from '
 import { lvTeilWahl } from '../kern/druck';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
-import { allePositionenVon, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, lvStandVon, lvVersandt, nachtragAnlegen, nachtragNeu } from './avadaten';
+import { allePositionenVon, LV_STAND, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, lvStandVon, lvVersandt, nachtragAnlegen, nachtragNeu } from './avadaten';
 import { LvExcelFenster, lvExcelAusgeben } from './lvexcel';
 import { LvAusDateiFenster } from './lvausdatei';
 import { lvImport, lvImportDatei } from './lvimport';
@@ -833,7 +833,6 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   // ---------- Zeilen über dem LV-Inhalt: Projekt und LVs ----------
   const lvTitel = (l: Zeile) => nummerUndName(l.werte);
   // Stand und Firma als zwei farbige Ovale (Wunsch 09.12.2026), davor das Gewerk, dahinter „im Archiv“
-  const LV_STAND: Record<string, [string, string]> = { bearbeitung: ['Entwurf', 'entwurf'], versendet: ['versandt', 'versandt'], angebote: ['Angebote da', 'versandt'], vergeben: ['vergeben', 'vergeben'], abgerechnet: ['abgerechnet', 'abgerechnet'], aufgehoben: ['aufgehoben', 'aufgehoben'] };
   const lvHinweis = (l: Zeile): JSX.Element => {
     const auftrag = lebende('angebot').find((a) => a.werte.lv === l.id && a.werte.beauftragt === true);
     const st = LV_STAND[lvStandVon(l)], firma = auftrag ? sicht.kontakt?.[String(auftrag.werte.bieter ?? '')]?.werte.name : undefined;
