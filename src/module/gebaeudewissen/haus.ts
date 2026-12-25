@@ -203,7 +203,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
     const amDach = mitDg && x.ebene === oberstes, anteil = amDach ? DACHGESCHOSS_ANTEIL : 1, fenster = flaechen ? (flaechen.fenster * anteil) / flaechen.geschosse * (g.fensteranteil === 'gross' ? 1.4 : 1) : von('fenster');
     const netto = flaechen ? Math.max(0, fassade * anteil - fenster) : von('aussenwand');
     // was der Plan zu dieser Ebene sagt – im Dachgeschoss sind das Giebel und Drempel
-    return netto > 0 ? [{ id: `wand.${x.schluessel}`, ebene: x.ebene, name: x.name, hoehe: x.hoehe, netto, fenster, dach: geneigt && x.ebene === oberstes, anteil: flaechen && !(geneigt && amDach && dachMasse) ? anteil : null as number | null, plan: plan?.ebenen.get(x.ebene) }] : [];
+    return netto > 0 ? [{ id: `wand.${x.schluessel}`, ebene: x.ebene, name: x.name, hoehe: x.hoehe, netto, fenster, dach: geneigt && x.ebene === oberstes, ungeheizt: false as boolean, anteil: flaechen && !(geneigt && amDach && dachMasse) ? anteil : null as number | null, plan: plan?.ebenen.get(x.ebene) }] : [];
   });
   if (!waende.length) return null;
   // ein Anbau steht mit einer Längsseite am Haus: Dort hat er keine Außenwand (Rechteck 1,5 : 1)
@@ -212,7 +212,12 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   // – steht die Grundfläche fest, das Rechteck dieser Größe
   const geschaetzt = flaechen?.boden ?? Math.max(...s.geschosse.filter((x) => x.ebene >= 0).map((x) => x.flaeche)), grund = Number(eigene(HAUSMASS.grund)?.werte.zahl) || geschaetzt, hausBreite = Math.sqrt(grund / SEITEN), hausLaenge = hausBreite * SEITEN;
   // die Wand des neuen Dachgeschosses: Giebel und Drempel – Fenster darin sind nicht bekannt
-  if (ausbau) waende.push({ id: `wand.geschoss:${oberstes + 1}`, ebene: oberstes + 1, name: 'Dachgeschoss', hoehe: 0, netto: flaechen ? fassade * DACHGESCHOSS_ANTEIL : dach(form as Dachform, hausLaenge, hausBreite, grad[form] ?? 0).giebel, fenster: 0, dach: true, anteil: flaechen && !dachMasse ? DACHGESCHOSS_ANTEIL : null, plan: plan?.ebenen.get(oberstes + 1) });
+  if (ausbau) waende.push({ id: `wand.geschoss:${oberstes + 1}`, ebene: oberstes + 1, name: 'Dachgeschoss', hoehe: 0, netto: flaechen ? fassade * DACHGESCHOSS_ANTEIL : dach(form as Dachform, hausLaenge, hausBreite, grad[form] ?? 0).giebel, fenster: 0, dach: true, ungeheizt: false, anteil: flaechen && !dachMasse ? DACHGESCHOSS_ANTEIL : null, plan: plan?.ebenen.get(oberstes + 1) });
+  // Giebel und Drempel über einem kalten Dachraum (Entscheidung von Matthias, 25.12.2026): keine warme Hülle. Ob sie mit der Fassade gedämmt werden, fragt der
+  // Assistent je Haus (GIEBEL); bis zur Antwort zählen sie in Kosten und Dauer mit, im Wärmeverlust nie. Ihre Fläche folgt aus der Dachgeometrie (das
+  // Flächenschätzverfahren kennt sie nicht) – zeigt ein Plan das ganze Haus, zählen nur die Wände, die er über dem obersten Geschoss zeigt.
+  const kaltgiebel = (!plan?.ebenen.size || !!plan.ebenen.get(oberstes + 1)) && kalt && steildach && !ausbau && g.nutzung !== 'wohnung' && dach(form as Dachform, hausLaenge, hausBreite, grad[form] ?? 0).giebel > 0;
+  if (kaltgiebel) waende.push({ id: 'wand.giebel', ebene: oberstes + 1, name: 'Giebel am kalten Dachraum', hoehe: 0, netto: dach(form as Dachform, hausLaenge, hausBreite, grad[form] ?? 0).giebel, fenster: 0, dach: true, ungeheizt: true, anteil: null, plan: plan?.ebenen.get(oberstes + 1) });
   // Zeigt ein Plan nur einen Teil eines Geschosses, sind das zwei Wände: die aus dem Plan mit ihren Maßen und der geschätzte Rest (Entscheidung vom 24.12.2026)
   const alleWaende = waende.flatMap((w) => { const t = plan?.teile.get(w.ebene); if (!t || w.plan) return [{ ...w, ganz: w.netto + w.fenster, imPlan: 0, imPlanBeleg: null as string | null }];
     const zeigt = t.waende.reduce((m, x) => m + x.flaeche, 0) + (t.fenster ?? 0);
@@ -229,7 +234,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
   // das geneigte Dach: nach der festgestellten Neigung über der Grundfläche – sonst nach dem Flächenschätzverfahren, bei anderen Gebäuden nach den Richtwerten
   const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, dachflaeche = flaechen ? (neigung ? grund / Math.cos((neigung * Math.PI) / 180) : flaechen.schraege) : s.flaechen.filter((t) => t.art === 'dach').reduce((m, t) => m + t.m2, 0);
-  return { neu, nutz: Number(g.wohnflaeche) || 0, laenge: hausLaenge, breite: hausBreite, ueblich, grad, eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, unten, waende: alleWaende, hausBreite, hausLaenge };
+  return { neu, nutz: Number(g.wohnflaeche) || 0, laenge: hausLaenge, breite: hausBreite, ueblich, grad, eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, kaltgiebel, unten, waende: alleWaende, hausBreite, hausLaenge };
 }
 type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;
 
@@ -258,9 +263,10 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
   return {
     // Neigung und Drempelhöhe, solange niemand sie festgestellt hat – für die Drempelhöhe gibt es keine Statistik
     // (nur, wo die Rechnung sie braucht: Bei einem Wohngebäude folgen Dachfläche und Wand des Dachgeschosses aus dem Flächenschätzverfahren)
-    dachform: (l.geneigt || l.ausbau) && !l.flaechen ? [
+    dachform: ((l.geneigt || l.ausbau) && !l.flaechen) || l.kaltgiebel ? [
       ...(eigene('dachneigung') ? [] : [l.ueblich[l.form]].filter((x) => !!x).map((x) => ({ id: `${huelle}.dachneigung`, element: huelle, eigenschaft: 'dachneigung', wert: x.wert, stufe: x.stufe, quelle: x.quelle, zustand: 'bestand' as const }))),
-      ...(eigene('drempel_m') || !jahr ? [] : vorwissenDrempel(h, huelle, jahr))] : [],
+      // über einem kalten Dachraum: Für einen Drempel dort gibt es keine Zahlen – gerechnet wird ohne, bis ihn jemand feststellt
+      ...(eigene('drempel_m') ? [] : l.kaltgiebel ? [{ id: `${huelle}.drempel_m`, element: huelle, eigenschaft: 'drempel_m', wert: 0, stufe: 'D' as const, quelle: 'kalter Dachraum: Drempel nicht bekannt – ohne gerechnet', zustand: 'bestand' as const }] : !jahr ? [] : vorwissenDrempel(h, huelle, jahr))] : [],
     // die Flächen des Hauses und wie viele Nachbarhäuser angrenzen (Wohngebäude)
     flaechen: l.flaechen ? flaechenAnnahmen(huelle, l.flaechen, l.stufe, l.schaetz) : [], nachbarn: l.flaechen && !l.nachbarn && l.hausart ? vorwissenNachbarn(h, huelle, l.hausart) : [],
     wand: jahr ? vorwissenAussenwand(h, huelle, jahr, l.region) : [],
@@ -351,6 +357,8 @@ function gespeicherte(gruppen: Annahmen[], zeilen: { id: string; werte: Werte }[
 
 /** Was die Bibliotheken für dieses Haus sagen würden, wäre nur bekannt, wann, wo und wie es grob gebaut ist – auch zu dem, was inzwischen
  *  festgestellt ist (Neigung, Drempel): das Angenommene der Prüffälle (pruefung.ts). */
+/** Ob der Giebel über einem kalten Dachraum mit der Fassade gedämmt wird (ja, nein) – gefragt je Haus (Entscheidung von Matthias, 25.12.2026). */
+export const GIEBEL = 'giebel_daemmen';
 const RAHMEN = ['geschosszahl', 'keller_da', 'nachbarn', 'baujahr', 'landesteil', 'dach_oben', 'dachform', 'unter_eg'];
 export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten): Aussage[] =>
   annahmenAus(g, huelle, eigen.filter((z) => RAHMEN.includes(String(z.werte.eigenschaft))), bibliothek, h).flatMap((x) => x.aussagen);
@@ -420,6 +428,9 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   const ortsaussagen = new Map<string, Aussage>(), ortVon = (x: Ortsziel, teil: Huellteil, wohnung = false): Zielort => { ortsaussagen.set(`${teil}@${x.id}`, { id: `${ortElement(x.id)}.${teil}`, element: ortElement(x.id), eigenschaft: teil, wert: teil === 'daemmung_cm' ? Number(x.ziel.wert) : x.ziel.wert, stufe: x.ziel.stufe, quelle: 'Entscheidung', zustand: 'ziel', ...(x.ziel.beleg ? { beleg: x.ziel.beleg } : {}) }); return { id: x.id, name: x.name, beleg: x.ziel.beleg, ...(wohnung ? { raeume: [...x.raeume].sort() } : {}) }; };
   const wandort = new Map<string, Zielort>(), raumbelege = new Map<string, string[]>(), ohneOrt: string[] = [];
   if (neubau.innen) for (const w of waende) { const g = ortsziele(neubau.innen, 'daemmung_cm', w.ebene).geschoss; if (g) wandort.set(w.id, ortVon(g, 'daemmung_cm')); }
+  // der Giebel am kalten Dachraum bleibt, wie er ist: ein eigener Ort ohne neue Dämmung
+  const giebelZiel = l.kaltgiebel ? eigene(GIEBEL, 'ziel') : undefined, giebelBeleg = String(giebelZiel?.werte.beleg ?? '');
+  if (giebelZiel?.werte.wort === 'nein') wandort.set('wand.giebel', ortVon({ id: 'giebel', name: 'Giebel am kalten Dachraum', flaeche: 0, belege: [], raeume: new Set(), ziel: { wert: '0', stufe: belege.get(giebelBeleg)?.stufe ?? 'B', beleg: giebelBeleg || null } }, 'daemmung_cm'));
   const fensterEl = fenster.flatMap(({ w, id }): Element[] => {
     const name = `Fenster ${w.name}`, el = (mehr: Partial<Element> = {}): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, ebene: w.ebene, name, ...mehr }); if (!neubau.innen) return [el()];
     const o = ortsziele(neubau.innen, 'fenster', w.ebene), ort = o.geschoss ? { ort: ortVon(o.geschoss, 'fenster') } : {}, imPlan = planTeile.get(id), nutzbar = Math.max(wohnflaecheVon(l.geschosse.find((x) => x.ebene === w.ebene)?.flaeche ?? 0), o.bewohnt), aus: Element[] = [];
@@ -470,14 +481,15 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
       ...(w.imPlan && w.imPlanBeleg && belege.has(w.imPlanBeleg) ? [belegt(w.id, IM_PLAN, cm2(w.imPlan), w.imPlanBeleg)] : []),
       ...(planTeile.has(w.id) || fensterteil.has(w.id) ? [] : w.anteil != null ? [belegtDurchFormel(a(w.id, GESCHOSSANTEIL, w.anteil, stufe, schaetz))] : w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'D', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'D', rechteck)]
         : [a(w.id, 'laenge', runde(w.ganz / w.hoehe), stufe, schaetz), a(w.id, 'hoehe', w.hoehe, stufe, schaetz)]),
-      !w.ganz ? a(w.id, 'oeffnungen_m2', 0, 'D', 'der Plan zeigt hier keine Fenster mit Maßen') : ausbau && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : g.fensteranteil === 'gross' ? a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), 'D', `${schaetz}, 1,4-fach für große Fenster`) : belegtDurchFormel(a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), stufe, schaetz)), a(w.id, 'fensterbank_m', runde((w.fenster * (fensterteil.get(w.id) ?? 1)) / 1.3), 'D', 'Fensterfläche ÷ 1,30 m Höhe')]),
+      !w.ganz ? a(w.id, 'oeffnungen_m2', 0, 'D', 'der Plan zeigt hier keine Fenster mit Maßen') : (ausbau || w.ungeheizt) && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : g.fensteranteil === 'gross' ? a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), 'D', `${schaetz}, 1,4-fach für große Fenster`) : belegtDurchFormel(a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), stufe, schaetz)), a(w.id, 'fensterbank_m', runde((w.fenster * (fensterteil.get(w.id) ?? 1)) / 1.3), 'D', 'Fensterfläche ÷ 1,30 m Höhe')]),
     // Wohngebäude: die Fassade eines Geschosses je nach Nachbarhäusern – am Gebäude angegeben, hier gesagt oder angenommen
     ...(l.flaechen ? [...(l.nachbarn && !eigene(NACHBARN) ? [a(huelle, NACHBARN, l.nachbarn, 'B', 'Angabe am Gebäude')] : []), ...gespeichert(teil.nachbarn), ...formel.filter((x) => x.eigenschaft === FASSADE)] : []),
     // Dach: Form aus den Angaben zum Gebäude
     ...Object.entries(l.angenommen).map(([e, w]) => a(huelle, e, w, 'D', QUELLE_FAELLE)),
-    ...(geneigt || ausbau ? [...(eigene('dachform') ? [] : [g.dachform ? a(huelle, 'dachform', form, 'B', 'Angabe am Gebäude') : a(huelle, 'dachform', form, 'D', 'Dachform nicht angegeben – als Satteldach gerechnet')]), ...gespeichert(teil.dachform)] : []),
+    ...(geneigt || ausbau || l.kaltgiebel ? [...(eigene('dachform') ? [] : [g.dachform ? a(huelle, 'dachform', form, 'B', 'Angabe am Gebäude') : a(huelle, 'dachform', form, 'D', 'Dachform nicht angegeben – als Satteldach gerechnet')]), ...gespeichert(teil.dachform)] : []),
     ...gespeichert(teil.wand),
     ...aussagenAusZeilen(eigen, belege),
+    ...(l.kaltgiebel && !giebelZiel ? [a(huelle, GIEBEL, 'ja', 'D', 'noch nicht gesagt – mitgerechnet', 'ziel')] : []),
     ...(eigene('daemmung_cm', 'ziel') ? [] : [a(huelle, 'daemmung_cm', 0, 'D', 'noch keine Maßnahme gewählt', 'ziel')]),
     ...(geneigt || ausbau ? [a('dach', 'haus_laenge', runde(hausLaenge), 'D', rechteck), a('dach', 'haus_breite', runde(hausBreite), 'D', rechteck),
       ...gespeichert(teil.dach),
@@ -499,7 +511,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   const anbauten = (neubau.anbauten ?? []).flatMap((t) => { const n = alsNeubau(g, t.werte), eigenT = eigeneZeilen(t.zeilen, belege), lt = grundlagen(n, eigenT, h); if (!lt) return [];
     const x = neuHaus(lt, n, t.id, t.zeilen, eigenT, belege, h, { vorlagen: neubau.vorlagen }); return [{ ...imHaus(huelle, t, x), fehlend: x.fehlend }]; });
   return {
-    elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, ebene: w.ebene, name: `Außenwand ${w.name}${w.dach ? dazu('dach_oben') : ''}`, ...(wandort.has(w.id) ? { ort: wandort.get(w.id)! } : {}) })),
+    elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, ebene: w.ebene, name: `${w.ungeheizt ? '' : 'Außenwand '}${w.name}${w.dach ? dazu('dach_oben') : ''}`, ...(w.ungeheizt ? { ungeheizt: true } : {}), ...(wandort.has(w.id) ? { ort: wandort.get(w.id)! } : {}) })),
       ...fensterEl,
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, ebene: l.oberstes, name: `Oberste Geschossdecke${dazu('dach_oben')}` }] : []),
       ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && flach ? { flachdach: true } : {}) })), ...innen.elemente, ...anbauten.flatMap((x) => x.elemente)],

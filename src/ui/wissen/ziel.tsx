@@ -5,6 +5,7 @@ import { kellerWahlen } from '../../module/gebaeudewissen/unten';
 import { anlagenWahlen } from '../../module/gebaeudewissen/technik';
 import { OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
 import { Wahl } from '../fensterbau';
+import { GIEBEL } from '../../module/gebaeudewissen/haus';
 import { WERT } from '../../module/gebaeudewissen/namen';
 import { Anbauten } from './anbau';
 import { Innen } from './innen';
@@ -17,6 +18,11 @@ export function Ziel({ w }: { w: WissenRechnung }) {
         <Innen w={w} />
         <section class="gw-kasten"><h4>Am Haus: Hülle und Anlagen</h4>
           <Wahl titel="Neue Dämmung (EPS 032)" werte={staerken().map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={(w) => setze('daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Dämmung wählen' })} />
+          {/* gefragt je Haus (Entscheidung von Matthias, 25.12.2026): Der Giebel über einem kalten Dachraum gehört nicht zur warmen Hülle */}
+          <Show when={Number(ziel()) > 0 && elemente().some((e) => e.ungeheizt)}>
+            <Wahl titel="Giebel am kalten Dachraum mitdämmen" werte={[['', 'noch offen – mitgerechnet'], ['ja', 'ja'], ['nein', 'nein']]} wert={String(eigene(GIEBEL, 'ziel')?.werte.wort ?? '')}
+              onWert={(w) => setze(GIEBEL, w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Giebel wählen' })} />
+          </Show>
           <Show when={mitFenster()}>
             <Wahl titel="Fenster tauschen" werte={[['', 'nein'], ...fensterWahlen(preise()?.vorlagen?.fenstertausch).map((o): [string, string] => [o.wert, o.text])]} wert={String(eigene('fenster', 'ziel')?.werte.wort ?? '')}
               onWert={(w) => setze('fenster', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Fenster wählen' })} />

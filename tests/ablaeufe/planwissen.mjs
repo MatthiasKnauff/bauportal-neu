@@ -26,7 +26,13 @@ await wissen(); await wahl('Neue Dämmung', '16 cm'); await a.locator('.gw-zahle
 const hinweis = async () => (await a.locator('.gw-masshinweis').innerText()).replace(/\s+/g, ' ');
 const teile = async () => { const o = await S(); return { b: o.bauteil.filter((x) => !x.geloescht && x.werte.version === v), z: o.beziehung.filter((x) => !x.geloescht && x.werte.version === v && x.werte.art === 'ersetzt'), g: o.geschoss.filter((x) => !x.geloescht && x.werte.version === v) }; };
 const bestand = (t) => t.b.filter((x) => /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).map((x) => x.werte.name).sort();
-ok(/folgen aus Wohnfläche, Geschossen und Nachbarhäusern – nach IWU/.test(await hinweis()) && bestand(await teile()).length === 3, 'ohne Plan: drei geschätzte Außenwände');
+ok(/folgen aus Wohnfläche, Geschossen und Nachbarhäusern – nach IWU/.test(await hinweis()) && bestand(await teile()).join() === 'Außenwand 1. Obergeschoss,Außenwand 2. Obergeschoss,Außenwand Erdgeschoss,Giebel am kalten Dachraum', 'ohne Plan: drei geschätzte Außenwände und der Giebel am kalten Dachraum');
+// Der Giebel am kalten Dachraum (Entscheidung von Matthias, 25.12.2026): gefragt je Haus, bis zur Antwort mitgerechnet
+{ const preis = async () => Number((/Kosten netto[^\d]*([\d.]+)/.exec((await a.locator('.gw-zahlen').innerText()).replace(/\s+/g, ' '))?.[1] ?? '').replace(/\./g, '')), geplant = async () => (await teile()).b.some((x) => /^gw:wand\.giebel:ziel$/.test(String(x.werte.kennung)));
+  const frage = a.locator('.gw .fb-zeile').filter({ hasText: 'Giebel am kalten Dachraum mitdämmen' }), offen = await frage.getByRole('radio', { name: 'noch offen – mitgerechnet' }).isChecked(), mit = await preis(), mitZiel = await geplant();
+  await wahl('Giebel am kalten Dachraum mitdämmen', 'nein'); await a.waitForTimeout(2500); const ohne = await preis(), ohneZiel = await geplant(); await a.locator('.gw').screenshot({ path: '/tmp/pruef/giebel.png' });
+  ok(offen && mitZiel && !ohneZiel && ohne > 0 && ohne < mit, `Giebel: offen zählt er mit, „nein“ nimmt ihn aus Kosten und geplantem Bauteil (${mit} → ${ohne} €)`);
+  await wahl('Giebel am kalten Dachraum mitdämmen', 'noch offen – mitgerechnet'); await a.waitForTimeout(2000); }
 // die Geschosse (24.12.2026): aus den Angaben geführt – in der Liste, im 3D, und jedes geführte Bauteil in seinem Geschoss
 const geschosse = async () => (await S()).geschoss.filter((x) => !x.geloescht && x.werte.version === v).sort((x, y) => x.werte.ebene - y.werte.ebene), geschaetzteGeschosse = await geschosse();
 ok(geschaetzteGeschosse.map((x) => `${x.werte.ebene} ${x.werte.name}`).join() === '-1 Keller,0 Erdgeschoss,1 1. Obergeschoss,2 2. Obergeschoss' && geschaetzteGeschosse.every((x) => String(x.werte.kennung).startsWith('gw:geschoss:')), 'ohne Plan: vier Geschosse aus den Angaben · ' + geschaetzteGeschosse.map((x) => x.werte.name).join());
@@ -52,7 +58,7 @@ const lies = async (umfang, datei = 'haus.ifc', neuerStand = true) => {
 await lies(/Nur einen Teil/);
 { const t = await teile(), f = t.b.find((x) => x.werte.art === 'fenster' && !String(x.werte.kennung).startsWith('gw:'));
   // Entscheidung vom 24.12.2026: Die Wände des Teilplans zählen, der Rest ihres Geschosses bleibt geschätzt
-  ok(bestand(t).join() === 'Außenwand 1. Obergeschoss (übrige),Außenwand 2. Obergeschoss,Außenwand Erdgeschoss (übrige)' && /Gerechnet wird mit 2 Außenwänden .*wo der Plan nur einen Teil des Geschosses zeigt, bleibt der Rest geschätzt/.test(await hinweis()),
+  ok(bestand(t).join() === 'Außenwand 1. Obergeschoss (übrige),Außenwand 2. Obergeschoss,Außenwand Erdgeschoss (übrige),Giebel am kalten Dachraum' && /Gerechnet wird mit 2 Außenwänden .*wo der Plan nur einen Teil des Geschosses zeigt, bleibt der Rest geschätzt/.test(await hinweis()),
     'Datei zeigt einen Teil: Ihre zwei Wände zählen, der Rest beider Geschosse bleibt geschätzt · ' + bestand(t).join() + ' · ' + await hinweis());
   ok(f && f.werte.laenge === 1.26 && f.werte.hoehe === 1.38, 'das Fenster kennt Breite und Höhe als Zahlen – ' + JSON.stringify([f?.werte.laenge, f?.werte.hoehe])); }
 const vorschau = await lies(/Das ganze Gebäude/);

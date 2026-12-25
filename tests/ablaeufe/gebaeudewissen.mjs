@@ -177,7 +177,7 @@ await a.locator('.gw .fb-zeile').filter({ hasText: 'Kellerdecke dämmen' }).getB
 // die Heizung (24.12.2026, technischer Generator): womit geheizt wird, ist angenommen – beim Tausch hängt der Rückbau daran
 t = await text(); ok(/Heizung heute Gaskessel \(Zentralheizung\) angenommen, trifft zu \d+ % zu/.test(t), 'Heizung heute: der wahrscheinlichste Wärmeerzeuger mit seiner Trefferchance');
 { const vorher = kosten(t); await wahl('Neue Heizung', 'Luft-Wasser-Wärmepumpe'); t = await text(); const mitWp = kosten(t);
-  ok(mitWp > vorher + 15000 && /Was sich ändert – Heizung/.test(t) && /ersetzt Wärmeerzeuger Gaskessel \(Zentralheizung\) → Monoblock 8 kW im Bestand/.test(t) && /Heizung klärt \d+ % der Unsicherheit|Womit wird heute geheizt\?/.test(t) && /Rückbau „Etagenheizung“: Der Baukasten hat dafür keine Vorlage/.test(t), `neue Wärmepumpe: Kosten ${vorher} → ${mitWp} €, der Bestand ist jetzt eine Rückfrage, was der Baukasten nicht kennt, steht da`);
+  ok(mitWp > vorher + 15000 && /Was sich ändert – Heizung/.test(t) && /ersetzt Wärmeerzeuger Gaskessel \(Zentralheizung\) → Monoblock 8 kW im Bestand/.test(t) && /Heizung klärt \d+ % der Unsicherheit|Womit wird heute geheizt\?|Bringt weniger als 5 %: [^.]*Heizung/.test(t) && /Rückbau „Etagenheizung“: Der Baukasten hat dafür keine Vorlage/.test(t), `neue Wärmepumpe: Kosten ${vorher} → ${mitWp} €, der Bestand steht unter dem, was offen ist, was der Baukasten nicht kennt, steht da`);
   await wahl('Heizung heute', 'Ölkessel (Zentralheizung)'); await wahl('Leistung der neuen Heizung', 'Monoblock 12 kW im Bestand'); t = await text();
   ok(kosten(t) > mitWp && /Rückbau: Ölkessel und Öltank bis 5\.000 l entsorgen/.test(t) && !/Etagenheizung“: Der Baukasten/.test(t) && /Heizung heute Ölkessel \(Zentralheizung\) festgestellt/.test(t), `Ölkessel festgestellt, 12 kW: ${mitWp} → ${kosten(t)} €, der Tank geht mit`);
   await a.locator('.gw-kasten').filter({ hasText: 'Was sich ändert – Heizung' }).scrollIntoViewIfNeeded(); await a.screenshot({ path: '/tmp/pruef/wissen-heizung.png' });
@@ -199,7 +199,7 @@ t = await text(); ok(/Heizung heute Gaskessel \(Zentralheizung\) angenommen, tri
 {
   const o1 = await S(), beleg = o1.beleg.find((x) => !x.geloescht && x.werte.projekt === p.id && !String(x.werte.kennung ?? '').startsWith('bibliothek:')).id;
   const eg = crypto.randomUUID(), pw = crypto.randomUUID(), sende = (b) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, herkunft: 'ifc', beleg, ...b }] } });
-  const vorher = o1.bauteil.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).length;
+  const vorher = o1.bauteil.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:wand\.(?!giebel).+:bestand$/.test(String(x.werte.kennung))).length;
   await sende({ objekt: 'geschoss', art: 'anlegen', objektId: eg, werte: { projekt: p.id, version: v.id, name: 'EG (Plan)', ebene: 0, gebaeude: haus.id } });
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'beleg', art: 'aendern', objektId: beleg, werte: { umfang: 'ganz' } }] } });   // die Quelle zeigt das ganze Gebäude
   const r = await (await sende({ objekt: 'bauteil', art: 'anlegen', objektId: pw, werte: { projekt: p.id, version: v.id, kennung: 'ifc-wand-1', name: 'Außenwand Süd (Plan)', art: 'aussenwand', lage: 'aussen', geschoss: eg, flaeche: 50, menge: 50, einheit: 'm2', zustand: 'bestand' } })).json();
@@ -207,5 +207,6 @@ t = await text(); ok(/Heizung heute Gaskessel \(Zentralheizung\) angenommen, tri
   const o2 = await S(), meine = o2.bauteil.filter((x) => !x.geloescht && x.werte.version === v.id);
   const hinweis = (await a.locator('.gw-masshinweis').innerText()).replace(/\s+/g, ' ');
   ok(!r.ergebnis?.[0]?.fehler && /Gerechnet wird mit 1 Außenwand aus dem Gebäudemodell \(Plan\)/.test(hinweis), 'Wand aus dem Plan: „Wissen“ rechnet mit ihr und sagt es am Ergebnis · ' + (r.ergebnis?.[0]?.fehler ?? hinweis.slice(0, 90)));
-  ok(meine.filter((x) => /^gw:wand\..+:bestand$/.test(String(x.werte.kennung))).length === vorher - 1, 'im Gebäudemodell: die geschätzte Wand des Erdgeschosses gibt es nicht mehr'); }
+  ok(meine.filter((x) => /^gw:wand\.(?!giebel).+:bestand$/.test(String(x.werte.kennung))).length === vorher - 1, 'im Gebäudemodell: die geschätzte Wand des Erdgeschosses gibt es nicht mehr');
+  ok(!meine.some((x) => /^gw:wand\.giebel/.test(String(x.werte.kennung))), 'der Plan zeigt das ganze Haus: Ein Giebel am kalten Dachraum wird nicht dazugeschätzt (25.12.2026)'); }
 ok(fehler.length === 0, 'keine Fehler in der Seite ' + fehler.join(' | ')); await br.close();

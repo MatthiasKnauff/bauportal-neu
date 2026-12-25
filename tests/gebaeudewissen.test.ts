@@ -988,7 +988,8 @@ test('Dachausbau (24.12.2026): Heute ist das Dach kalt, geplant ist das Dachgesc
   const arten = (h: Haus) => h.elemente.map((e) => e.art).filter((x) => !['aussenwand', 'huelle'].includes(x) && !istAnlage(x)).join();
   // was über dem obersten Geschoss liegt, ist noch nicht gesagt: gezeigt wird der häufigste Fall (ausgebaut) – gesagt werden kann es hier genauso gut wie am Gebäude
   assert.equal(arten(rech(g).h), 'dachwand,dach'); const oben = [a('o', 'dach_oben', 'kalt'), a('f', 'dachform', 'sattel')];
-  const kalt = rech(g, ...oben); assert.equal(arten(kalt.h), 'decke_oben'); assert.deepEqual(kalt.h.elemente, rech({ ...g, dach_oben: 'kalt', dachform: 'sattel' }).h.elemente);
+  const kalt = rech(g, ...oben); assert.equal(arten(kalt.h), 'dachwand,decke_oben');   // die Dachwand ist hier der Giebel am kalten Dachraum (25.12.2026)
+  assert.deepEqual(kalt.h.elemente, rech({ ...g, dach_oben: 'kalt', dachform: 'sattel' }).h.elemente);
   // das Dachgeschoss soll ausgebaut werden: das Dach und die Wand des Dachgeschosses kommen dazu, ohne Wahl mit der dünnsten Dämmung (als offen gekennzeichnet)
   const aus = rech(g, ...oben, a('z', 'dach_oben', 'ausgebaut', 'ziel')); assert.equal(arten(aus.h), 'dachwand,decke_oben,dach');
   assert.deepEqual(aus.h.aussagen.filter((x) => x.eigenschaft === 'dach_verfahren').map((x) => [x.wert, x.stufe]), [['innen', 'D']]);
@@ -1428,7 +1429,24 @@ test('Flächen eines Wohngebäudes nach dem Flächenschätzverfahren des IWU (24
   const g = { nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel', keller: 'ohne' };
   // freistehend ist am häufigsten: gezeigt wird das, gefragt wird danach – jede Antwort nimmt die übrigen Möglichkeiten weg
   const offen = rech(g), mitte = rech(g, a('nachbarn', 'zwei')), angabe = rech({ ...g, nachbarn: 'zwei' });
-  assert.deepEqual([wand(offen), wand(mitte), wand(angabe)], [164.4, 84.4, 84.4]);
+  // dazu der Giebel am kalten Dachraum (Entscheidung von Matthias, 25.12.2026): Er wird mit der Fassade gedämmt – freistehend zwei Dreiecke, zwischen zwei Nachbarhäusern keiner
+  assert.deepEqual([wand(offen), wand(mitte), wand(angabe)], [186.2, 84.4, 84.4]);
+  { const giebel = offen.d.bauteile.find((b) => b.element === 'wand.giebel')!, geschosse = offen.d.bauteile.filter((b) => b.art === 'aussenwand');
+    assert.ok(giebel.ungeheizt && r(giebel.flaeche) === 21.8 && !mitte.d.bauteile.some((b) => b.element === 'wand.giebel' && b.flaeche > 0), `Giebel ${giebel.flaeche} m²`);
+    // in den Kosten zählt er mit, im Wärmeverlust nicht: Mit Dämmung kostet das Haus mit Giebel mehr, der Verlust ist U × Fläche der Geschosse allein
+    const mit = rech(g, { id: 'z', werte: { gebaeude: 'H', eigenschaft: 'daemmung_cm', zahl: 16, zustand: 'ziel', beleg: 'hand' } as Werte }), ohne = rech({ ...g, dachform: 'walm' }, { id: 'z', werte: { gebaeude: 'H', eigenschaft: 'daemmung_cm', zahl: 16, zustand: 'ziel', beleg: 'hand' } as Werte });
+    assert.ok(!ohne.d.bauteile.some((b) => b.element === 'wand.giebel') && mit.d.kosten!.mitte > ohne.d.kosten!.mitte, `mit Giebel ${Math.round(mit.d.kosten!.mitte)} €, Walmdach ohne ${Math.round(ohne.d.kosten!.mitte)} €`);
+    assert.equal(r(geschosse.reduce((m, b) => m + b.flaeche, 0)), 164.4);
+    // wird er nicht mitgedämmt (gefragt je Haus): dieselben Kosten wie ohne Giebel; bis zur Antwort zählt er mit, als Annahme
+    const ziel = (e: string, w: Partial<Werte>) => ({ id: `z${e}`, werte: { gebaeude: 'H', eigenschaft: e, zustand: 'ziel', beleg: 'hand', ...w } as Werte }), nein = rech(g, ziel('daemmung_cm', { zahl: 16 }), ziel('giebel_daemmen', { wort: 'nein' })), ja = rech(g, ziel('daemmung_cm', { zahl: 16 }), ziel('giebel_daemmen', { wort: 'ja' }));
+    assert.deepEqual([Math.round(nein.d.kosten!.mitte), Math.round(ja.d.kosten!.mitte)], [Math.round(ohne.d.kosten!.mitte), Math.round(mit.d.kosten!.mitte)]);
+    assert.ok(nein.d.bauteile.some((b) => b.element === 'wand.giebel' && r(b.flaeche) === 21.8 && !b.teile.length), 'der Giebel steht da, an ihm wird nichts gemacht');
+    assert.deepEqual([nein.d.uZiel?.bis, nein.d.uZiel?.von], [mit.d.uZiel?.bis, mit.d.uZiel?.von], 'der U-Wert der Wand danach ist der der warmen Wände');
+    const giebelwort = (x: Haus) => x.aussagen.filter((v) => v.eigenschaft === 'giebel_daemmen').map((v) => [v.wert, v.stufe]);
+    assert.equal(JSON.stringify([giebelwort(mit.h), giebelwort(ja.h).map((v) => v[0]), giebelwort(ohne.h)]), JSON.stringify([[['ja', 'D']], ['ja'], []]));
+    // der Wärmeverlust heute (U × Fläche) ist derselbe wie beim Walmdach ohne Giebel: Die Wände der Geschosse sind gleich groß
+    const erwartet = (v: { x: number; g: number }[]) => v.reduce((m, p) => m + p.x * p.g, 0) / v.reduce((m, p) => m + p.g, 0), walm = rech({ ...g, dachform: 'walm' });
+    assert.ok(Math.abs(erwartet(offen.d.roh.verlust()) - erwartet(walm.d.roh.verlust())) < 1e-6 && erwartet(offen.d.roh.verlust()) > 50, `${erwartet(offen.d.roh.verlust())} W/K`); }
   const n = offen.d.offen.find((o) => /nachbarn/.test(o.name))!;
   assert.deepEqual([n.moeglich.map((m) => [m.wert, Math.round(m.gewicht * 1000) / 10]), mitte.d.offen.some((o) => /nachbarn/.test(o.name))], [[['frei', 65], ['eins', 25.6], ['zwei', 9.4]], false]);
   // im Gebäudemodell steht die Menge mit dem Beleg des Verfahrens da
@@ -1486,7 +1504,7 @@ test('Dachgeschoss oder Keller unbekannt (Entscheidung vom 24.12.2026): Beide F�
   const offen = rech({ ...g, keller: 'ohne' }, true), r = (x: number) => Math.round(x * 1000) / 1000;
   assert.deepEqual(offen.faelle.map((f) => [f.wahl, r(f.gewicht)]), [[{ dach_oben: 'ausgebaut' }, 0.578], [{ dach_oben: 'kalt' }, 0.422]]);
   const arten = (i: number) => offen.faelle[i]!.h.elemente.map((e) => [e.art, e.name]).filter(([x]) => ['dach', 'dachwand', 'decke_oben'].includes(x!));
-  assert.deepEqual([arten(0), arten(1)], [[['dachwand', 'Außenwand Dachgeschoss (angenommen)'], ['dach', 'Dach (angenommen)']], [['decke_oben', 'Oberste Geschossdecke (angenommen)']]]);
+  assert.deepEqual([arten(0), arten(1)], [[['dachwand', 'Außenwand Dachgeschoss (angenommen)'], ['dach', 'Dach (angenommen)']], [['dachwand', 'Giebel am kalten Dachraum (angenommen)'], ['decke_oben', 'Oberste Geschossdecke (angenommen)']]]);
   // dieselbe Rechnung, als wüsste man es: Die Spanne über beide Fälle umfasst die Mitten, das Mittel ist das gewichtete
   const kalt = rech({ ...g, keller: 'ohne', dach_oben: 'kalt', dachform: 'sattel' }, true), aus = rech({ ...g, keller: 'ohne', dach_oben: 'ausgebaut', dachform: 'sattel' }, true);
   assert.deepEqual([kalt.faelle.length, aus.faelle.length], [1, 1]);
