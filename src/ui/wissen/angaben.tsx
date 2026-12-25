@@ -18,6 +18,7 @@ const DREMPEL = [0, 0.3, 0.5, 0.8, 1, 1.25, 1.5, 1.8];
 export function Angaben({ w }: { w: WissenRechnung }) {
   const { gebaeude, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, setze, setLandFenster, landZeilen, landWert, groesseAus, landEntfernen, vorOrt, bestand, haeufigkeiten, haeuser, elemente, ausPlan, mitFenster, rahmen, dachOben, daecher, keller, kellerFrage, decken, anlagen, wohnhaus, geschaetzt } = w;
   const hausart = () => (['efh', 'mfh'] as const).find((x) => x === gebaeude()?.werte.nutzung), haeuserArt = () => ({ efh: 'Ein-/Zweifamilienhäusern', mfh: 'Mehrfamilienhäusern', '': 'Wohngebäuden' })[hausart() ?? ''];
+  const stoffe = (was: 'dach' | 'decke') => [...new Set((bestand()?.oben?.[was][0]?.optionen ?? []).map((o) => o.w))].map((x): [string, string] => [x, x]);
   return <>
         <section class="gw-kasten"><h4>Was über das Haus bekannt ist</h4>
           <Wahl titel="Baujahr" werte={[...BAUALTER.map((k): [string, string] => [k.name, k.name]), ...(baujahr() && !BAUALTER.some((k) => k.name === baujahr()) ? [[baujahr(), /^\d+$/.test(baujahr()) ? baujahr() : `${baujahr()} (bisherige, gröbere Angabe)`] as [string, string]] : [])]} wert={baujahr()} onWert={(w) => setze('baujahr', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Baujahr setzen' })} />
@@ -59,7 +60,12 @@ export function Angaben({ w }: { w: WissenRechnung }) {
             <Wahl titel="Fenster heute: Verglasung" werte={[['', 'unbekannt'], ...Object.keys(bestand()?.fenster ?? {}).map((v): [string, string] => [v, WERT[v] ?? v])]} wert={wort('verglasung')} onWert={vorOrt('verglasung', 'Verglasung der Fenster setzen')} />
             <Wahl titel="Fenster heute: Rahmen" werte={[['', 'unbekannt'], ...rahmen().map((r): [string, string] => [r, r])]} wert={wort('rahmen')} onWert={vorOrt('rahmen', 'Rahmen der Fenster setzen')} />
           </Show>
+          {/* woraus Dach und oberste Decke ohne Dämmung bestehen: was der Katalog kennt, auch wenn es in dieser Bauzeit nicht üblich war */}
+          <Show when={daecher().some((e) => !e.kalt) && wort('dach_gedaemmt') !== 'ja' && stoffe('dach').length}>
+            <Wahl titel={NAME.dachaufbau!} werte={[['', 'unbekannt'], ...stoffe('dach')]} wert={wort('dachaufbau')} onWert={vorOrt('dachaufbau', 'Dach, wie gebaut, setzen')} />
+          </Show>
           <Show when={elemente().some((e) => e.art === 'decke_oben')}>
+            <Show when={stoffe('decke').length}><Wahl titel={NAME.oberste_decke!} werte={[['', 'unbekannt'], ...stoffe('decke')]} wert={wort('oberste_decke')} onWert={vorOrt('oberste_decke', 'Bauart der obersten Decke setzen')} /></Show>
             <Wahl titel="Oberste Geschossdecke schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('ogd_gedaemmt')} onWert={vorOrt('ogd_gedaemmt', 'Dämmung der obersten Decke setzen')} />
           </Show>
           <Show when={wohnhaus() && !gebaeude()!.werte.nachbarn}>

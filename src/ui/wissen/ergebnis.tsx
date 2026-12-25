@@ -91,7 +91,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
           </section>
           <InnenErgebnis e={e} />
           <AnbauTafel w={w} e={e} fehlt />
-          <Show when={e().luecken.length}><p class="gw-warn klein-text">Nicht alle möglichen Gebäude ließen sich rechnen ({zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): {e().luecken.join('; ')}.</p></Show>
+          <Show when={e().luecken.length}><p class="gw-warn klein-text">{e().nichtRechenbar > 0 ? `Nicht alle möglichen Gebäude ließen sich rechnen (${zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): ` : 'Was dem Katalog für dieses Ergebnis fehlt: '}{e().luecken.join('; ')}.</p></Show>
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – damit lässt sich das Ergebnis nicht rechnen.</p></Show>
           <For each={geaendert()}>{(x) => (
             <section class="gw-kasten"><h4>Was sich ändert – {x.bauteil}{x.ort ? ` · ${x.ort}` : ''} <span class="still-text klein-text">{x.bauteil === 'Fenster' ? 'je m² Fenster' : x.bauteil === 'Kellerdecke' || x.bauteil === 'Bodenplatte' ? 'von oben nach unten' : anlageVon(x.bauteil) ? 'eine Anlage für das Haus' : 'von außen nach innen'} · wahrscheinlichstes Gebäude</span></h4>

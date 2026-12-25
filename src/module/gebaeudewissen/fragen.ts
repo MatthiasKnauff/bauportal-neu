@@ -11,7 +11,7 @@ export const massVon = (zwecke: string[]): Zweck[] => { const m = [...new Set(ZW
 /** So viel der Unsicherheit muss eine Frage klären, damit der Assistent sie stellt. */
 export const GRENZE = 0.05;
 /** Was es am Haus gibt, bestimmt, welche Bauteile zählen: Danach wird vor allem gefragt, was daran hängt – erst das Dachgeschoss, dann die Dämmung im Dach. */
-const GESTALT: Record<string, string[]> = { dach_oben: ['dach_gedaemmt', 'dach_daemmung_cm', 'ogd_gedaemmt', 'ogd_daemmung_cm', 'dachneigung', 'drempel_m'], unter_eg: ['kellerdecke', 'kd_gedaemmt', 'kd_daemmung_cm'] };
+const GESTALT: Record<string, string[]> = { dach_oben: ['dachaufbau', 'oberste_decke', 'dach_gedaemmt', 'dach_daemmung_cm', 'ogd_gedaemmt', 'ogd_daemmung_cm', 'dachneigung', 'drempel_m'], unter_eg: ['kellerdecke', 'kd_gedaemmt', 'kd_daemmung_cm'] };
 const eigVon = (name: string) => name.split('.').at(-1)!;
 /** Welche Fragen einer Frage vorausgehen: die, an denen ihre Möglichkeiten hängen, und die nach der Gestalt des Hauses. */
 const vorfragen = (o: OffeneEigenschaft, offen: OffeneEigenschaft[]): string[] => [...(o.nach?.von ?? []), ...offen.filter((x) => GESTALT[eigVon(x.name)]?.includes(eigVon(o.name))).map((x) => x.name)];

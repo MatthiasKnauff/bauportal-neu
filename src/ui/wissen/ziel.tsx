@@ -26,7 +26,7 @@ export function Ziel({ w }: { w: WissenRechnung }) {
             <Show when={kern() && (kernNicht() || w.bauart() !== 'zweischalig')}><p class="still-text klein-text">{kernNicht() || (w.bauart() ? 'Die Wand ist nicht zweischalig – hier gibt es nichts auszublasen.' : 'Das geht nur, wenn die Wand zweischalig ist. Solange die Bauart offen ist, rechnet das Ergebnis beide Möglichkeiten.')}</p></Show>
           </Show>
           {/* gefragt je Haus (Entscheidung von Matthias, 25.12.2026): Der Giebel über einem kalten Dachraum gehört nicht zur warmen Hülle */}
-          <Show when={(Number(ziel()) > 0 || kern()) && elemente().some((e) => e.ungeheizt)}>
+          <Show when={(Number(ziel()) > 0 || (kern() && !kernNicht())) && elemente().some((e) => e.ungeheizt)}>
             <Wahl titel="Giebel am kalten Dachraum mitdämmen" werte={[['', 'noch offen – mitgerechnet'], ['ja', 'ja'], ['nein', 'nein']]} wert={String(eigene(GIEBEL, 'ziel')?.werte.wort ?? '')}
               onWert={(w) => setze(GIEBEL, w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Giebel wählen' })} />
           </Show>

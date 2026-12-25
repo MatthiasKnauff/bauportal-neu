@@ -72,7 +72,7 @@ function positionsZeilen(teile: Teilelement[], menge: number): SollSchicht[] {
 
 /** Der Aufbau einer Wand (oder eines Fensters: seine eine Schicht) in einem Satz: die tragende Schicht und was an Dämmung oder Luftschicht dazukommt. */
 export const wandText = (lagen: Wandlage[]): string => {
-  const trag = lagen.find((l) => l.id === 'trag') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
+  const trag = lagen.find((l) => l.id === 'trag' || l.id === 'zwischen') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
   return [trag, ...lagen.filter((l) => l !== trag && (l.hohl || ['kerndaemmung', 'wdvs_daemmung', 'daemmung'].includes(String(l.art))))].map((l) => l?.text ?? '').filter(Boolean).join(' · ');
 };
 /** Offener Wert am Aufbau (Entscheidung von Matthias zum Entwurf, 23.12.2026): die Möglichkeiten mit ihrer Trefferchance – die gezeigte zuerst –
@@ -197,15 +197,15 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   }
 
   // ---------- Kellerdecke und Boden: ihre Schichten kennt niemand – der Aufbau trägt den amtlichen Pauschalwert als U-Wert, geplant mit der neuen Dämmung ----------
-  for (const b of bilder.filter((x) => x.art === 'kellerdecke' || x.art === 'boden')) {
-    const heute = b.bestand ?? [], danach = b.ziel ?? heute, ab = b.rueckbau ?? [], neu = danach.find((l) => l.id === 'daemmung' && l.teile.length), decke = b.art === 'kellerdecke', w = wissen.unten, uw = (x: number | null) => (x == null ? null : rund(x));
-    const kopf = { art: decke ? 'decke' : 'bodenplatte', lage: decke ? 'innen' : 'aussen', grenzt_an: decke ? 'keller' : 'erdreich', einheit: 'm2' }, text = (l: Wandlage[]) => l.map((x) => x.text).join(' · ');
+  for (const b of bilder.filter((x) => x.art === 'kellerdecke' || x.art === 'boden' || (x.art === 'decke_oben' && x.bestand))) {
+    const heute = b.bestand ?? [], danach = b.ziel ?? heute, ab = b.rueckbau ?? [], neu = danach.find((l) => l.id === 'daemmung' && l.teile.length), oben = b.art === 'decke_oben', decke = oben || b.art === 'kellerdecke', w = oben ? wissen.decke : wissen.unten, uw = (x: number | null) => (x == null ? null : rund(x));
+    const kopf = { art: decke ? 'decke' : 'bodenplatte', lage: decke ? 'innen' : 'aussen', grenzt_an: oben ? 'dachraum' : decke ? 'keller' : 'erdreich', einheit: 'm2' }, text = (l: Wandlage[]) => l.map((x) => x.text).join(' · ');
     aufbau(k(b.element, 'bestand'), { name: `${b.name} im Bestand: ${text(heute)}`, art: kopf.art, einheit: 'm2', u_wert: uw(b.uBestand), moeglich: moeglichText(w), folgt: folgtText(w?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: w?.beleg ?? null, u_wert: w?.beleg ?? null });
     if (neu) aufbau(k(b.element, 'ziel'), { name: `${b.name} geplant: ${neu.text}`, art: kopf.art, einheit: 'm2', u_wert: uw(b.uZiel), folgt: folgtText(w?.ausZiel) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: w?.belegZiel ?? null, u_wert: w?.belegZiel ?? null });
     if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: `${b.name}: Dämmung ausbauen`, art: kopf.art, einheit: 'm2' }, ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
     for (const t of teileVon(b)) {
       imBestand(b, t, k(b.element, 'bestand'), kopf, { aufbau: w?.beleg ?? null });
-      if (neu) geplant(b, t, k(b.element, 'ziel'), '354', `${t.name}: ${neu.text}`, 'unten', kopf, { aufbau: w?.belegZiel ?? null });
+      if (neu) geplant(b, t, k(b.element, 'ziel'), oben ? '353' : '354', `${t.name}: ${neu.text}`, oben ? 'dach' : 'unten', kopf, { aufbau: w?.belegZiel ?? null });
       if (ab.length) leistung(k(b.element, 'rueckbau'), k(b.element, 'rueckbau'), '394', k(b.element, 'bestand'), { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: 'unten', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, t.mehr);
     }
   }
@@ -225,7 +225,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   }
 
   // ---------- Oberste Geschossdecke: das Bauteil im Bestand, und was an ihm geleistet wird mit seinen Positionen ----------
-  for (const b of bilder.filter((x) => x.art === 'decke_oben')) {
+  for (const b of bilder.filter((x) => x.art === 'decke_oben' && !x.bestand)) {
     const kopf = { art: 'decke', lage: '', grenzt_an: 'dachraum', einheit: 'm2' }, stellen = teileVon(b);
     for (const t of stellen) imBestand(b, t, null, kopf);
     if (!b.teile.length) continue;
@@ -239,10 +239,13 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     const kopf = { art: 'dach', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' }, stellen = teileVon(b), danach = b.ziel ?? [], ab = b.rueckbau ?? [], innen = b.verfahren !== 'aussen', zwischen = danach.find((l) => l.id === 'zwischen');
     // gedeckt wird auch der Überstand: Deckung und Lattung zählen je m² Dämmfläche entsprechend mehr
     const mehr = b.flaeche > 0 && (b.brutto ?? 0) > b.flaeche + 0.01 ? b.brutto! / b.flaeche : 1, ueber = <L extends { teile: Position[] }>(id: string, l: L): L => (mehr > 1 && MIT_UEBERSTAND.has(id) ? { ...l, teile: l.teile.map(([c, f]) => [c, rund(f * mehr, 5)] as Position) } : l);
-    for (const t of stellen) imBestand(b, t, null, kopf);
+    // was heute zwischen den Sparren ist – ein kaltes Dach hat noch keinen Aufbau
+    const heute = b.kalt ? [] : b.bestand ?? [], beleg = wissen.dach?.beleg ?? null;
+    if (heute.length && stellen.some((t) => !t.id)) aufbau(k(b.element, 'bestand'), { name: `Dach im Bestand: ${wandText(heute)}`, art: 'dach', einheit: 'm2', u_wert: heute.some((l) => l.uAmtlich != null) && b.uBestand != null ? rund(b.uBestand) : null, moeglich: moeglichText(wissen.dach), folgt: folgtText(wissen.dach?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: beleg, u_wert: beleg });
+    for (const t of stellen) imBestand(b, t, heute.length && !t.id ? k(b.element, 'bestand') : null, kopf, { aufbau: beleg });
     if (danach.some((l) => l.teile.length)) {
       const name = b.kalt ? `Dachgeschoss ausbauen: Dachschräge dämmen und bekleiden${zwischen?.d ? `, ${de(zwischen.d * 100)} cm zwischen den Sparren` : ''}` : `Dach dämmen: ${innen ? 'von innen, zwischen den Sparren' : 'von außen, auf den Sparren'}`;
-      aufbau(k(b.element, 'ziel'), { name, art: 'dach', einheit: 'm2', folgt: folgtText(wissen.dach?.ausZiel) }, danach.map((l, i) => schichtZeile(ueber(l.id, l), i + 1, q, true)), { name: wissen.dach?.belegZiel ?? null });
+      aufbau(k(b.element, 'ziel'), { name, art: 'dach', einheit: 'm2', u_wert: danach.some((l) => l.uAmtlich != null) && b.uZiel != null ? rund(b.uZiel) : null, folgt: folgtText(wissen.dach?.ausZiel) }, danach.map((l, i) => schichtZeile(ueber(l.id, l), i + 1, q, true)), { name: wissen.dach?.belegZiel ?? null });
       if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: 'Rückbau am Dach', art: 'dach', einheit: 'm2' }, ab.map((x) => ueber(x.lage, x)).map((x, i) => schicht(x.lage, `Rückbau: ${x.text}`, i + 1, { teile: json(x.teile) })));
       for (const t of stellen) {
         // von innen ist es eine Dachbekleidung (KG 364, wie die Vorlage), von außen ein Dachbelag (KG 363)

@@ -104,7 +104,7 @@ const ZUORDNUNG: [gruppe: string, arbeit: string, kg?: RegExp][] = [
   ['000.06', 'schutz', /^39[348]/], ['000', 'be'], ['090', 'be'], ['099', 'schutz'], ['098', 'schutz'], ['001', 'geruest'],
   ['002.03.0', 'verfuell', /^(326|33)/], ['002', 'verfuell', /^33/], ['002', 'aushub'], ['003', 'aussenanl'], ['006.02', 'pfahl'], ['006.04', 'pfahl'], ['006', 'verbau'], ['008', 'wasserh'],
   ['009', 'grundl'], ['010', 'verfuell'], ['011', 'grundl'],
-  ['012', 'durchbr', /^(349|394|395)/], ['012.02', 'klinker', /^335/], ['012', 'innenw', /^342/], ['012', 'schornstein', /^42/], ['012', 'mauer'],
+  ['012.06', 'wdvs', /^335/], ['012', 'durchbr', /^(349|394|395)/], ['012.02', 'klinker', /^335/], ['012', 'innenw', /^342/], ['012', 'schornstein', /^42/], ['012', 'mauer'],
   ['013', 'grund', /^32/], ['013', 'aufzug', /^46/], ['013', 'durchbr', /^(349|394)/], ['013', 'mauer'],
   ['014.01', 'fensterbank_i'], ['014.05', 'vhf', /^335/], ['014', 'naturstein'],
   ['016.03', 'oberste', /^353/], ['016.03', 'dach_daemm', /^36/], ['016.03', 'innendaemm', /^336/], ['016', 'holz_mont', /^(33|34|35)/], ['016.02', 'dach_deck', /^363/], ['016', 'zimmer'],

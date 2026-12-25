@@ -12,7 +12,7 @@ const prozent = (g: number) => `${(g * 100).toLocaleString('de-DE', { maximumFra
 /** Welche Eigenschaften sagen, was ein Bauteil ist – die erste, zu der es etwas gibt, steht vorn. */
 const ZEILEN: { titel: string; arten: string[]; eig: string[] }[] = [
   { titel: 'Außenwände', arten: ['aussenwand', 'dachwand'], eig: ['bauart', 'wandbaustoff', 'gedaemmt'] }, { titel: 'Fenster', arten: ['fenster'], eig: ['verglasung', 'rahmen'] },
-  { titel: 'Dach', arten: ['dach'], eig: ['dach_oben', 'dach_gedaemmt'] }, { titel: 'Oberste Geschossdecke', arten: ['decke_oben'], eig: ['dach_oben', 'ogd_gedaemmt'] },
+  { titel: 'Dach', arten: ['dach'], eig: ['dach_oben', 'dach_gedaemmt', 'dachaufbau'] }, { titel: 'Oberste Geschossdecke', arten: ['decke_oben'], eig: ['dach_oben', 'oberste_decke', 'ogd_gedaemmt'] },
   { titel: 'Kellerdecke', arten: ['kellerdecke'], eig: ['unter_eg', 'kellerdecke', 'kd_gedaemmt'] }, { titel: 'Boden gegen Erdreich', arten: ['boden'], eig: ['unter_eg'] },
   { titel: 'Heizung', arten: ['heizung'], eig: ['heizung'] }, { titel: 'Lüftungsanlage', arten: ['lueftung'], eig: ['lueftung'] }, { titel: 'Solarthermie', arten: ['solarthermie'], eig: ['solarthermie'] }, { titel: 'Photovoltaik', arten: ['photovoltaik'], eig: ['photovoltaik'] },
 ];

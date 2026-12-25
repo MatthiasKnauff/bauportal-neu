@@ -208,7 +208,7 @@ export const aufbau: ObjektModell = {
     zustandFeld('Aufbau'),
     // Fenster und Türen haben keine Schichten, aus denen er sich rechnet; bei Kellerdecke und Boden kennt man sie im Bestand oft nicht: der U-Wert, wie ihn Plan,
     // Datenblatt oder der amtliche Pauschalwert nennt – der Wärmeschutz liest ihn hier, er geht der Rechnung aus den Schichten vor
-    { name: 'u_wert', errechnet: true, titel: 'U-Wert in W/(m²K)', art: 'zahl', spalte: true, breite: 110, gruppe: 'Aufbau', wenn: { art: ['fenster', 'tuer', 'decke', 'bodenplatte'] } },
+    { name: 'u_wert', errechnet: true, titel: 'U-Wert in W/(m²K)', art: 'zahl', spalte: true, breite: 110, gruppe: 'Aufbau', wenn: { art: ['fenster', 'tuer', 'decke', 'dach', 'bodenplatte'] } },
     { name: 'vorlage', titel: 'aus dem Baukasten (Nr. der Vorlage)', art: 'text', verborgen: true },
     { name: 'einheit', titel: 'Einheit der Vorlage', art: 'text', verborgen: true },   // Schlüssel wie beim Bauteil (m2, m, stk) – nicht gleichsetzen
     { name: 'teile', titel: 'immer enthaltene Positionen', art: 'text', verborgen: true, grenze: 4000 },   // vom Programm geführt (JSON aus dem Baukasten) – Vorlagen wie „Bad komplett“ brauchen bis ~500 Zeichen

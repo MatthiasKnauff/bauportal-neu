@@ -11,6 +11,8 @@ import { SCHICHTARTEN, type Schichtart } from './schichtarten';
 import type { Lage } from './vergleich';
 
 export const QUELLE_BESTAND = 'Katalog „Bestandsaufbauten nach Baualter“ – was in der Bauzeit üblich war, gleich wahrscheinlich (keine Statistik)';
+/** Dach und oberste Decke: Die Typologie zeigt je Baualter ein Beispielhaus – das ist ein Beleg für die Bauweise der Zeit, keine Häufigkeit. */
+export const QUELLE_BEISPIEL = 'Katalog „Bestandsaufbauten nach Baualter“ – Beispielhaus der Baualtersklasse (IWU, Deutsche Wohngebäudetypologie 2015), keine Häufigkeit';
 export const komma = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
 
 /** Eine Schicht der Außenwand: Lage für den Zustandsvergleich, dazu für den U-Wert entweder Stoff und Dicke oder – wo der Katalog die
@@ -43,7 +45,7 @@ export function bestandLesen(v: VorlageDaten, z?: Bauzeit | null): Bestandsbauar
 const ueblich = (s: Bestandsschicht) => { const u = s.optionen.filter((o) => o.ueblich); return u.length ? u : s.optionen; };
 
 /** Die Bestandsaufbauten, für die Bauzeit eines Hauses gelesen: die Außenwand je Bauart, die Fenster je Verglasung, die Decke über dem Keller und der Boden (fehlen, solange der Katalog sie nicht führt). */
-export interface Bestandsbibliothek { wand: Record<string, Bestandsbauart>; fenster?: Record<string, Bestandsbauart>; unten?: { kellerdecke: Bestandsbauart; boden: Bestandsbauart } }
+export interface Bestandsbibliothek { wand: Record<string, Bestandsbauart>; fenster?: Record<string, Bestandsbauart>; unten?: { kellerdecke: Bestandsbauart; boden: Bestandsbauart }; /** das geneigte Dach und die Decke unter einem kalten Dachraum, wie sie ohne Dämmung gebaut wurden (ab Fassung 4) */ oben?: { dach: Bestandsbauart; decke: Bestandsbauart } }
 /** Vorwissen aus dem Katalog: je Bauart die Möglichkeiten jeder Schicht, die Varianten hat – gleich wahrscheinlich (Stufe D: geschätzt, keine
  *  Statistik). Die Möglichkeiten hängen an der Bauart (`nach`: beim Fenster an der Verglasung), die Dicke zusätzlich am Baustoff. Was zur Wand gesagt
  *  ist, gilt „wie gebaut“; ein Fenster ist oft schon getauscht – es gilt für den Bestand heute. */
@@ -65,9 +67,9 @@ export function vorwissenBestand(element: string, bauarten: Record<string, Besta
 }
 
 /** Vorwissen aus dem Katalog zu einem Bauteil, das es nur in einer Bauart gibt (die Decke über dem Keller): was in der Bauzeit üblich war, gleich wahrscheinlich. */
-export const vorwissenBauteil = (element: string, schichten: Bestandsbauart, zustand: Zustand = 'ursprung'): Aussage[] => schichten.flatMap((s) => { if (!s.eig) return [];
+export const vorwissenBauteil = (element: string, schichten: Bestandsbauart, zustand: Zustand = 'ursprung', beispiel = false): Aussage[] => schichten.flatMap((s) => { if (!s.eig) return [];
   const werte = [...new Set(ueblich(s).map((o) => o.w))];
-  return werte.map((w): Aussage => ({ id: `${element}.${s.eig}=${w}`, element, eigenschaft: s.eig!, wert: w, stufe: 'D', quelle: QUELLE_BESTAND, zustand, gewicht: 1 / werte.length })); });
+  return werte.map((w): Aussage => ({ id: `${element}.${s.eig}=${w}`, element, eigenschaft: s.eig!, wert: w, ...(beispiel ? { stufe: 'C' as const, quelle: QUELLE_BEISPIEL } : { stufe: 'D' as const, quelle: QUELLE_BESTAND }), zustand, gewicht: 1 / werte.length })); });
 
 /** Die Eigenschaften, an denen die Schichten des Bestands hängen (Baustoff, Dicke, Zwischenraum …) – so, wie der Katalog sie nennt. */
 export const bestandEigenschaften = (bauarten: Record<string, Bestandsbauart>): string[] =>

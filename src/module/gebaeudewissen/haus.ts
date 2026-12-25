@@ -56,7 +56,7 @@ export const VARIANTEN = 256;
 export type KatPos = Preis & { stunden: number; genauigkeit: string };
 export type Vorlagen = Katalog['vorlagen'];
 /** Die Bestandsaufbauten des Katalogs, wie sie dort stehen: Außenwände je Bauart, Fenster je Verglasung, Kellerdecke und Boden. */
-export interface Bestandsvorlagen { wand: Record<string, VorlageDaten>; fenster?: Record<string, VorlageDaten>; unten?: Record<string, VorlageDaten>; /** wann mit einem Schadstoff zu rechnen ist (ab Fassung 3) */ schadstoffe?: Verdachtsregel[] }
+export interface Bestandsvorlagen { wand: Record<string, VorlageDaten>; fenster?: Record<string, VorlageDaten>; unten?: Record<string, VorlageDaten>; oben?: Record<string, VorlageDaten>; /** wann mit einem Schadstoff zu rechnen ist (ab Fassung 3) */ schadstoffe?: Verdachtsregel[] }
 /** Was aus den Katalogen gebraucht wird: Positionen nach Nummer, die Vorlagen des Baukastens, die Bestandsaufbauten, die Baustoffe nach Kennung. */
 export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorlagen | null; bestand: Bestandsvorlagen; baustoffe: Record<string, Stoff>; /** wie oft es was im Bestand gibt (Katalog „Baualtersklassen“) */ haeufigkeiten: Haeufigkeiten; /** wie weit Angebotspreise streuen – der Server braucht es nicht: Welches Gebäude das wahrscheinlichste ist, hängt an keinem Preis */ markt?: Preisstreuung | null }
 
@@ -74,7 +74,8 @@ export const bestandFuer = (roh: Bestandsvorlagen | undefined, zeit: Bauzeit | n
   if (!zeit || !Object.keys(roh?.wand ?? {}).length) return null;
   const lies = (je: Record<string, VorlageDaten>): Record<string, Bestandsbauart> => Object.fromEntries(Object.entries(je).map(([art, v]) => [art, bestandLesen(v, zeit)]));
   return { wand: lies(roh!.wand), ...(Object.keys(roh!.fenster ?? {}).length ? { fenster: lies(roh!.fenster!) } : {}),
-    ...(roh!.unten?.kellerdecke && roh!.unten.boden ? { unten: lies(roh!.unten) as NonNullable<Bestandsbibliothek['unten']> } : {}) };
+    ...(roh!.unten?.kellerdecke && roh!.unten.boden ? { unten: lies(roh!.unten) as NonNullable<Bestandsbibliothek['unten']> } : {}),
+    ...(roh!.oben?.dach && roh!.oben.decke ? { oben: lies(roh!.oben) as NonNullable<Bestandsbibliothek['oben']> } : {}) };
 };
 
 // ---------- Lesen aus den Katalogen: dieselben Funktionen in der Ansicht (Einträge über die Nachschlage-Adressen) und am Server (aus der Datenbank) ----------
@@ -108,7 +109,7 @@ export function vorlagenAus(eintraege: Werte[], mehr: string[] = []): { vorlagen
 /** Die Bestandsaufbauten aus Einträgen des Katalogs „Bestandsaufbauten nach Baualter“ – das Feld „Bauart“ nennt bei der Außenwand die Bauart, beim Fenster die Verglasung. */
 export function bestandsaufbautenAus(eintraege: Werte[]): Bestandsvorlagen {
   const je = (bauteil: string): Record<string, VorlageDaten> => Object.fromEntries(eintraege.filter((w) => w.bauteil === bauteil && w.bauart).map((w) => [String(w.bauart), vorlageLesen(w.aufbau)]));
-  return { wand: je('Außenwand'), fenster: je('Fenster'), unten: { ...je('Kellerdecke'), ...je('Boden') }, schadstoffe: schadstoffregelnAus(eintraege) };
+  return { wand: je('Außenwand'), fenster: je('Fenster'), unten: { ...je('Kellerdecke'), ...je('Boden') }, oben: { ...je('Dach'), ...je('Oberste Decke') }, schadstoffe: schadstoffregelnAus(eintraege) };
 }
 
 /** Der Katalog des Rechenkerns aus den Daten der Kataloge. null: Es fehlt etwas, ohne das sich nicht rechnen lässt (Vorlagen, Gerüst,
@@ -270,8 +271,9 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
     // die Flächen des Hauses und wie viele Nachbarhäuser angrenzen (Wohngebäude)
     flaechen: l.flaechen ? flaechenAnnahmen(huelle, l.flaechen, l.stufe, l.schaetz) : [], nachbarn: l.flaechen && !l.nachbarn && l.hausart ? vorwissenNachbarn(h, huelle, l.hausart) : [],
     wand: jahr ? vorwissenAussenwand(h, huelle, jahr, l.region) : [],
-    dach: l.geneigt && jahr ? vorwissenDach(h, huelle, jahr) : [],
-    decke: l.kalt && jahr ? vorwissenObersteDecke(h, huelle, jahr) : [],
+    // … ob sie gedämmt sind, sagt die Erhebung; woraus sie ohne Dämmung bestehen, der Katalog
+    dach: l.geneigt && jahr ? [...vorwissenDach(h, huelle, jahr), ...(bibliothek?.oben ? vorwissenBauteil(huelle, bibliothek.oben.dach, 'ursprung', true) : [])] : [],
+    decke: l.kalt && jahr ? [...vorwissenObersteDecke(h, huelle, jahr), ...(bibliothek?.oben ? vorwissenBauteil(huelle, bibliothek.oben.decke, 'ursprung', true) : [])] : [],
     // was in der Bauzeit üblich war, aus dem Katalog „Bestandsaufbauten nach Baualter“
     bestand: bibliothek ? vorwissenBestand(huelle, bibliothek.wand) : [],
     // die Decke über dem unbeheizten Keller: welche es ist, der Katalog; ob sie gedämmt ist, die Erhebung

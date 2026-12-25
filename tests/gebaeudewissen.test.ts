@@ -610,6 +610,22 @@ test('Kerndämmung: Die Luftschicht wird ausgeblasen – ohne Rückbau und ohne 
   for (const nicht of [lauf([ja, belegt('lu', 'h', 'luftschicht_cm', 3)]), lauf([ja, belegt('tr', 'h', 'schalen_trocken', 'nein')]), lauf([ja], 'einschalig')]) { assert.deepEqual(codes(nicht), []); assert.equal(nicht.kosten!.mitte, 0); }
 });
 
+test('Dach und oberste Decke, wie gebaut (Katalog ab Fassung 4): amtlicher Pauschalwert, eine Dämmung verbessert ihn; ohne Maßnahme bleibt er', async () => {
+  const { bestandLesen: lies } = await import('../src/module/gebaeudewissen/bestand');
+  const op = (w: string, art: string, u: number | null, jahre: [number, number], mehr = {}) => ({ k: `${w} ${jahre[0]}`, t: w, teile: [], w, art, jahre, ...(u ? { u: [[0, u]] } : {}), ...mehr });
+  const dach = { fest: [], schichten: [{ id: 'zwischen', name: 'Zwischen den Sparren', eig: 'dachaufbau', optionen: [op('Hohlraum', 'luftschicht', 1.4, [1919, 1968], { stoff: BAUSTOFF.luft, d: 5 }), op('Strohlehmwickel', 'einschub', 2.6, [1860, 1918])] }, { id: 'bekleidung', name: 'Bekleidung innen', optionen: [op('Gipskarton', 'wandbekleidung', null, [0, 9999], { stoff: BAUSTOFF.gipskarton, d: 1.25 })] }] } as unknown as VorlageDaten;
+  const decke = { fest: [], schichten: [{ id: 'decke', name: 'Oberste Geschossdecke', eig: 'oberste_decke', optionen: [op('Holzbalken', 'holzbalkendecke', 1, [0, 1957]), op('Stahlbeton', 'stahlbeton', 2.1, [1958, 9999])] }] } as unknown as VorlageDaten;
+  const k0 = katalogGanz('1958–1968'), oben = { dach: lies(dach, HK.length ? bauzeit(1965) : null), decke: lies(decke, bauzeit(1965)) }, k: Katalog = { ...k0, bestand: { ...k0.bestand, oben } };
+  const el = (art: 'dach' | 'decke_oben'): Element[] => [{ id: 'h', art: 'huelle', name: 'Hülle' }, { id: 'x', art, teilVon: 'h', name: 'Oben' }], mass = [belegt('l', 'x', 'haus_laenge', 10), belegt('br', 'x', 'haus_breite', 8)];
+  const d = (cm: number, mehr: Aussage[]) => rechne(el('decke_oben'), [...mass, belegt('z', 'h', 'ogd_daemmung_cm', cm, 'ziel'), belegt('od', 'h', 'oberste_decke', 'Stahlbeton'), ...mehr], k), roh = [belegt('g', 'h', 'ogd_gedaemmt', 'nein'), belegt('c', 'h', 'ogd_daemmung_cm', 0)];
+  assert.ok(Math.abs(d(0, roh).uDeckeBestand!.mitte - 2.1) < 1e-9 && Math.abs(d(0, roh).uDeckeZiel!.mitte - 2.1) < 1e-9);
+  const mit = d(24, roh); assert.ok(Math.abs(1 / mit.uDeckeZiel!.mitte - 1 / 2.1 - 0.24 / k.stoffe[BAUSTOFF.mineralwolle]!.lambda!) < 1e-6); assert.deepEqual(mit.lv.amBauteil.map((p) => [p.code, p.menge]), [['OGD24', 80]]);
+  const bild = mit.bauteile.find((b) => b.art === 'decke_oben')!; assert.deepEqual([bild.bestand!.map((l) => l.text), bild.ziel!.length], [['Stahlbeton'], 2]);
+  const steil = (wie: string, aufbau = 'Hohlraum') => rechne(el('dach'), [...mass, belegt('f', 'h', 'dachform', 'sattel'), belegt('n', 'h', 'dachneigung', 38), belegt('g', 'h', 'dach_gedaemmt', 'nein'), belegt('c', 'h', 'dach_daemmung_cm', 0), belegt('a', 'h', 'dachaufbau', aufbau), belegt('z', 'h', 'dach_verfahren', wie, 'ziel')], k);
+  assert.deepEqual([steil('keine').uDachBestand!.mitte, steil('keine').uDachZiel!.mitte].map((x) => Math.round(x * 1000) / 1000), [1.4, 1.4]);
+  assert.equal(Math.round(steil('keine', 'Strohlehmwickel').uDachBestand!.mitte * 10) / 10, 2.6);
+});
+
 test('Durchstich mit Katalog: Fachwerk rechnet mit dem amtlichen Pauschalwert; was der Katalog für eine Bauart nicht kennt, wird als Lücke gemeldet', () => {
   const k = katalogFuer('bis 1918');
   const grund = [...wandmasse, belegt('g', 'h', 'gedaemmt', 'nein'), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')];
@@ -768,7 +784,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   const d = rechne(el, [...grund, ...fest, belegt('z', 'h', 'daemmung_cm', 16, 'ziel'), belegt('v2', 'h', 'dach_verfahren', 'aussen', 'ziel')], k, {}, 'kosten', 256);
   assert.equal(d.varianten, 1);
   const soll = sollAus('h', d.bauteile, stoffquelle(k));
-  assert.deepEqual(soll.aufbauten.map((a) => a.kennung), ['gw:wand:bestand', 'gw:wand:ziel', 'gw:geruest', 'gw:fensterbank', 'gw:o:ziel', 'gw:d:ziel', 'gw:d:rueckbau', 'gw:d:fang']);
+  assert.deepEqual(soll.aufbauten.map((a) => a.kennung), ['gw:wand:bestand', 'gw:wand:ziel', 'gw:geruest', 'gw:fensterbank', 'gw:o:ziel', 'gw:d:bestand', 'gw:d:ziel', 'gw:d:rueckbau', 'gw:d:fang']);
   // das geplante Dach Schicht für Schicht, von außen: Positionen an den neuen, was bleibt ohne; Dicke und Rechenwert für den U-Wert
   assert.deepEqual(soll.aufbauten.find((a) => a.kennung === 'gw:d:ziel')!.schichten.map((x) => [x.kennung, x.werte.dicke, x.werte.teile]), [['deckung', null, '[["ZIEGEL",1]]'], ['lattung', null, '[["DL",1]]'], ['konterlattung', null, '[["KL",1]]'], ['auf', 14, '[["PIR",1]]'], ['zwischen', 5, null], ['bekleidung', 1.25, null]]);
   // heute: die drei Schichten aus dem Katalog der Bestandsaufbauten, mit Dicke und Baustoff, ohne Positionen
@@ -785,7 +801,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   assert.deepEqual(soll.bauteile.map((b) => [b.kennung, b.werte.zustand, b.kg, b.aufbau]), [
     ['gw:w0:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:w0:ziel', '', null, 'gw:wand:ziel'], ['gw:w1:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:w1:ziel', '', null, 'gw:wand:ziel'],
     ['gw:dw:bestand', 'bestand', null, 'gw:wand:bestand'], ['gw:dw:ziel', '', null, 'gw:wand:ziel'],
-    ['gw:o:bestand', 'bestand', null, null], ['gw:o:ziel', '', null, 'gw:o:ziel'], ['gw:d:bestand', 'bestand', null, null], ['gw:d:ziel', '', null, 'gw:d:ziel']]);
+    ['gw:o:bestand', 'bestand', null, null], ['gw:o:ziel', '', null, 'gw:o:ziel'], ['gw:d:bestand', 'bestand', null, 'gw:d:bestand'], ['gw:d:ziel', '', null, 'gw:d:ziel']]);
   // das Bauteil ist der körperliche Teil; was an ihm herzustellen ist, steht als Leistung mit der Kostengruppe (Plan-Dokument, Punkt 21)
   assert.deepEqual(soll.leistungen.filter((l) => l.werte.art === 'herstellen').map((l) => [l.kennung, l.kg, l.aufbau, l.bauteil, l.werte.menge === soll.bauteile.find((b) => b.kennung === l.bauteil)!.werte.menge]), [
     ['gw:w0:herstellen', '335', 'gw:wand:ziel', 'gw:w0:ziel', true], ['gw:w1:herstellen', '335', 'gw:wand:ziel', 'gw:w1:ziel', true], ['gw:dw:herstellen', '335', 'gw:wand:ziel', 'gw:dw:ziel', true],
@@ -818,7 +834,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
 
   // nichts vor: nur der Bestand – keine Zeile, die etwas kostet
   const bleibt = sollAus('h', rechne(el, [...grund, ...fest, belegt('z', 'h', 'daemmung_cm', 0, 'ziel'), belegt('zo2', 'h', 'ogd_daemmung_cm', 0, 'ziel')].filter((x) => x.id !== 'zo'), k, {}, 'kosten', 256).bauteile, stoffquelle(k));
-  assert.deepEqual(bleibt.aufbauten.map((a) => a.kennung), ['gw:wand:bestand']); assert.ok(bleibt.bauteile.every((b) => b.werte.zustand === 'bestand'));
+  assert.deepEqual(bleibt.aufbauten.map((a) => a.kennung), ['gw:wand:bestand', 'gw:d:bestand']); assert.ok(bleibt.bauteile.every((b) => b.werte.zustand === 'bestand'));
 });
 
 test('Plan wirkt im Gebäudewissen (Konzept, Ebene 1; 24.12.2026): Maße der Außenwände aus dem Plan lösen die Schätzung ab, die Schätzung bleibt als überholt; das Geplante hängt an der Wand aus dem Plan', async () => {
