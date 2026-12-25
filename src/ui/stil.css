@@ -1687,7 +1687,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Bauzeitenplan: Spaltenkopf wie in jeder Tabelle – verschiebbar, Breite an der Kante */
 .bzp-kopfzellen .bzp-zelle { cursor: grab; }
 /* Summenzeile (vorläufige Summe der Menge) – bleibt unten stehen */
-.tabelle tfoot .summenzeile td { position: sticky; bottom: 0; background: var(--still-hell); border-top: 2px solid var(--rand); font-size: 0.92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tabelle tfoot .summenzeile td { position: sticky; bottom: 0; z-index: 2; background: var(--still-hell); border-top: 2px solid var(--rand); font-size: 0.92em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .summenzeile td > * + * { margin-left: calc(14 * var(--px)); }
 /* Projekt löschen: was soll gelöscht werden? – je App ein Kästchen */
 .loesch-teile { display: flex; flex-direction: column; gap: calc(8 * var(--px)); margin-top: calc(8 * var(--px)); }
@@ -4066,8 +4066,8 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .beleg-vorgabe .knopf { text-align: left; white-space: normal; }
 .beleg-vorgabe .belegstufe { margin-left: 0; }
 
-.wert-beleg { display: inline-flex; align-items: baseline; max-width: 100%; vertical-align: bottom; } .wert-beleg > * { flex: none; } .wert-beleg > .wb-text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wb-chance { margin-left: 5px; }
-.wert-offen { color: var(--text-still); }   /* noch offen: der wahrscheinlichste Wert mit seiner Trefferchance */
+.wert-beleg { display: inline-flex; align-items: baseline; max-width: 100%; vertical-align: bottom; } .wert-beleg > * { flex: none; } .wert-beleg > .wb-text { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .wert-beleg > .wb-chance { flex: 0 1 auto; min-width: 0; margin-left: 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wert-offen { color: var(--text-still); } .wert-offen > .wb-text { min-width: 3em; }   /* noch offen: der wahrscheinlichste Wert mit seiner Trefferchance */
 button.belegstufe { cursor: pointer; }
 button.belegstufe:hover { filter: brightness(1.15); }
 /* Eigenschaftskarte: was zu einem Wert gesagt ist */

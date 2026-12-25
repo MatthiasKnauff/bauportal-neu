@@ -48,18 +48,20 @@ export function GebaeudeAssistent(p: Mitte) {
   const projekt = () => String(p.fest().projekt ?? ''), version = () => String(p.fest().version ?? '');
   // ohne Gebäude oder Baujahr beginnt es immer vorn
   const steht = () => !!gebaeude() && (neubau() || !!baujahr()), hier = () => (steht() ? schritt() : 'anlegen'), alles = () => hier() === 'alles';
-  const gehe = (id: string) => { setSchritt(id); merken('bp_gm_assistent', id); };
+  // auf der ersten Seite heißen die Schritte schon nach dem, was dort gerade gewählt ist
+  const [gewaehlt, setGewaehlt] = createSignal<boolean | null>(null), schritte = () => ((hier() === 'anlegen' ? gewaehlt() : null) ?? neubau() ? SCHRITTE_NEUBAU : SCHRITTE);
+  const gehe = (id: string) => { setSchritt(id); setGewaehlt(null); merken('bp_gm_assistent', id); };
   const weiter = (zurueck: string | null, vor: string | null, text = 'Weiter') => <div class="reihe as-weiter"><Show when={zurueck} keyed>{(z) => <button type="button" class="knopf" onClick={() => gehe(z)}>Zurück</button>}</Show><Show when={vor} keyed>{(v) => <button type="button" class="knopf haupt" onClick={() => gehe(v)}>{text}</button>}</Show></div>;
   const mitErgebnis = (inhalt: (e: () => Durchstich) => unknown) => <Show when={d()} fallback={<p class="still-text gw-zeile">{warum()}</p>}>{(e) => <>{inhalt(e)}</>}</Show>;
   return <div class="gw" classList={{ breit: hier() === 'fragen' }}>
-    <div class="as-kopf"><Abfolgeleiste eingebettet schritte={neubau() ? SCHRITTE_NEUBAU : SCHRITTE} aktiv={hier()} bisher={!steht()} onWahl={gehe} />
+    <div class="as-kopf"><Abfolgeleiste eingebettet schritte={schritte()} aktiv={hier()} bisher={!steht()} onWahl={gehe} />
       <Show when={steht()}><button type="button" class="verweis-knopf klein-text" aria-pressed={alles()} onClick={() => gehe(alles() ? 'haus' : 'alles')}>{alles() ? 'Schritt für Schritt' : 'alles auf einer Seite'}</button></Show></div>
     <Show when={gebaeudeDa().length > 1 || (gebaeudeDa().length && !gebaeude())}><div class="wahl-chips" role="radiogroup" aria-label="Gebäude"><For each={gebaeudeDa()}>{(g) =>
       <button type="button" role="radio" aria-checked={gebaeude()?.id === g.id} classList={{ aktiv: gebaeude()?.id === g.id }} onClick={() => gebaeudeWaehlen(g.id)}>{String(g.werte.name ?? '') || 'Gebäude'}</button>}</For></div></Show>
     <Show when={landFenster() && gebaeude()}><LandeshausFenster projekt={projekt()} dachform={geantwortet('dachform') ? String(geantwortet('dachform')!.werte.wort) : String(gebaeude()!.werte.dachform ?? '')} onZu={() => setLandFenster(false)} onWahl={landUebernehmen} /></Show>
     <Show when={!alles()} fallback={<Show when={!neubau()} fallback={<><Zweck w={w} />{mitErgebnis((e) => <><NeubauHaus w={w} e={e} /><Entscheidungen w={w} e={e} /><NeubauErgebnis w={w} e={e} /></>)}</>}><Angaben w={w} /><Zweck w={w} /><Ziel w={w} />{mitErgebnis((e) => <><Haus w={w} e={e} /><Rueckfragen w={w} e={e} /><AnbauEntscheidungen w={w} e={e} /><Ergebnis w={w} e={e} /></>)}</Show>}>
       <Switch>
-        <Match when={hier() === 'anlegen'}><Show when={gebaeude()?.id ?? 'neu'} keyed>{(_id) => <Anlegen w={w} projekt={projekt()} version={version()} onFertig={() => gehe('haus')} />}</Show></Match>
+        <Match when={hier() === 'anlegen'}><Show when={gebaeude()?.id ?? 'neu'} keyed>{(_id) => <Anlegen w={w} projekt={projekt()} version={version()} onFertig={() => gehe('haus')} onNeubau={setGewaehlt} />}</Show></Match>
         <Match when={hier() === 'haus'}>{mitErgebnis((e) => <Show when={!neubau()} fallback={<NeubauHaus w={w} e={e} />}><Haus w={w} e={e} /><AnbauTafel w={w} e={e} /></Show>)}{weiter('anlegen', 'ziel', 'Weiter: Wofür brauchst du es?')}</Match>
         <Match when={hier() === 'ziel'}><Zweck w={w} /><Show when={!neubau()}><Ziel w={w} /></Show>{weiter('haus', 'fragen', neubau() ? 'Weiter zu den Entscheidungen' : 'Weiter zu den Rückfragen')}</Match>
         <Match when={hier() === 'fragen'}><div class="as-zwei"><div>{mitErgebnis((e) => <Show when={!neubau()} fallback={<Entscheidungen w={w} e={e} />}><Rueckfragen w={w} e={e} /><AnbauEntscheidungen w={w} e={e} /></Show>)}

@@ -19,10 +19,10 @@ type Marken = { herkunft?: Record<string, string>; beleg?: Record<string, string
 export const nurGeschaetzt = (z: Marken, feld: string, stufe: (beleg: string) => unknown): boolean => [GENERATOR, 'geschaetzt'].includes(z.herkunft?.[feld] ?? '') && !['A', 'B'].includes(String(stufe(z.beleg?.[feld] ?? '') ?? ''));
 /** So heißt im Namen eines geführten Aufbaus, was niemand gesagt hat und wofür es keine Quelle gibt. */
 export const ANGENOMMEN = '(angenommen)';
-/** Ein Maß, das das Programm nach eigenen Richtwerten geschätzt hat: Es hat keine Quelle, also auch keinen Beleg – das ist Stufe D (Entscheidung von Matthias,
- *  24.12.2026). Angezeigt wird sie an Flächen und Höhen, gespeichert ist sie nicht (Punkt 45). */
+/** Ein Maß oder eine Anzahl, die das Programm nach eigenen Richtwerten geschätzt hat (auch „eine Innentür je Raum“, Meter Dachrinne): ohne Quelle, also ohne Beleg –
+ *  das ist Stufe D (Entscheidung von Matthias, 24.12.2026). Angezeigt wird sie an Mengen, Flächen und Höhen, gespeichert ist sie nicht (Punkt 45). */
 export const ohneQuelle = (z: Marken & { werte: Record<string, unknown> }, feld: string): boolean => z.herkunft?.[feld] === GENERATOR && !z.beleg?.[feld] && z.werte[feld] != null && z.werte[feld] !== ''
-  && (['flaeche', 'hoehe'].includes(feld) || (feld === 'menge' && z.werte.einheit === 'm2'));
+  && ['flaeche', 'hoehe', 'menge'].includes(feld);
 /** Die Belegstufe eines Werts am Gebäudemodell: die seines Belegs, D bei eigenen Richtwerten ohne Quelle, null: nichts dazu gesagt. `stufe`: die eines Belegs. */
 export const belegstufe = (z: Marken & { werte: Record<string, unknown> }, feld: string, stufe: (beleg: string) => unknown): string | null => { const id = z.beleg?.[feld]; return (id ? String(stufe(id) ?? '') : ohneQuelle(z, feld) ? 'D' : '') || null; };
 /** Die schwächste von mehreren Stufen – null, wenn einem Eingang die Stufe fehlt (wie `schwaechster`). */

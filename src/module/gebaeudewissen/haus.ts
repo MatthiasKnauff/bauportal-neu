@@ -4,6 +4,7 @@
 // des Gebäudemodells aus dem Gebäudewissen nachführt) rufen dieselben auf – so rechnen beide mit demselben Haus.
 // Die Flächen eines Wohngebäudes kommen aus dem Flächenschätzverfahren des IWU (flaechen.ts, Stufe C), die anderer Gebäude aus den eigenen
 // Richtwerten der Größenschätzung (schaetzung.ts, Stufe D: ohne Quelle) – ein Plan und das 3D-Gebäudemodell des Landes gehen vor.
+import { arbeitszeit } from '../kataloge/umrechnung';
 import { LEUTE, STUNDEN_JE_TAG } from '../bauzeitenplan/arbeiten';   // Annahme für die Dauer, dieselbe wie im Terminplan – der Zeitansatz (h je Einheit) kommt aus der Position
 import type { Werte } from '../../kern/modell';
 import { SEITEN } from '../../kern/massenmodell';
@@ -88,7 +89,7 @@ export function positionenAus(eintraege: Iterable<Werte | undefined>, faktor: (w
     if (!w || !(mittel > 0)) continue;
     const f = faktor(w);
     je.set(String(w.code), { code: String(w.code), kurz: String(w.kurz ?? ''), einheit: String(w.einheit ?? ''), von: (Number(w.ep_von) || mittel) * f, mittel: mittel * f, bis: (Number(w.ep_bis) || mittel) * f,
-      stunden: Number(w.stunden) || 0, genauigkeit: String(w.genauigkeit ?? ''), ...((l) => (l ? { lambda: l } : {}))(waermeleitstufe(`${String(w.kurz ?? '')} ${String(w.grundtext ?? '')}`)) });
+      stunden: arbeitszeit(w), genauigkeit: String(w.genauigkeit ?? ''), ...((l) => (l ? { lambda: l } : {}))(waermeleitstufe(`${String(w.kurz ?? '')} ${String(w.grundtext ?? '')}`)) });
   }
   return je;
 }

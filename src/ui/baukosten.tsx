@@ -557,11 +557,13 @@ const knoepfe = (z: Record<string, string | number | boolean | null> = {}) => [
 /** Rechts wie bisher: Reiter „Bauteile“ (die Bauteile des Gebäudemodells – Name, Menge, Aufbau, Kostengruppe; neue von Hand) –
  *  derselbe Baustein wie im Gebäudemodell und im LV. */
 const [rechtsReiter, setRechtsReiter] = createSignal<string | null>('Bauteile');
+/** nach Kostengruppe wie die Zeilen links, darin nach dem Namen; ohne Kostengruppe zuletzt */
+const nachKg = (a: Zeile, b: Zeile) => { const f = (z: Zeile) => `${String(sicht.kostengruppe?.[String(z.werte.kostengruppe ?? '')]?.werte.nummer ?? '') || '999'} ${String(z.werte.name ?? '')}`; return f(a).localeCompare(f(b), 'de', { numeric: true }); };
 const BauteileRechts = () => {
   const pr = () => projektId() ?? '', v = () => modellVersion(pr());
   return <Show when={v()} fallback={<p class="still-text">Für das Projekt gibt es noch kein Gebäudemodell. <button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'gebaeude')}>Gebäudemodell …</button></p>}>
     {(ver) => <Unterliste titel={`Bauteile – Gebäudemodell „${String(ver().werte.name ?? '')}“`} objekt="bauteil" fest={{ projekt: pr(), version: ver().id }} haupt="name"
-      neben={['menge', 'einheit', 'aufbau', 'kostengruppe']} platzhalter="Bauteil von Hand eingeben und Enter" />}</Show>;
+      folge={nachKg} neben={['menge', 'einheit', 'aufbau', 'kostengruppe']} platzhalter="Bauteil von Hand eingeben und Enter" />}</Show>;
 };
 export const BAUKOSTEN_OBEN: Anpassung = { ohneNeu: true, linksTitel: 'Kosten', menueMitte: () => <></>, knoepfe,
   detailsReiter: () => ({ reiter: [{ titel: 'Bauteile', inhalt: () => <BauteileRechts /> }], wahl: rechtsReiter, onWahl: setRechtsReiter, ohneHinweis: true }) };

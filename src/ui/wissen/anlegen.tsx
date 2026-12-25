@@ -19,7 +19,7 @@ const QUELLE = { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal' } 
 /** Der Name der Baualtersklasse eines Jahres. */
 const klasseVon = (jahr: number) => BAUALTER.find((k) => jahr >= k.von && jahr <= k.bis)!.name;
 
-export function Anlegen({ w, projekt, version, onFertig }: { w: WissenRechnung; projekt: string; version: string; onFertig: () => void }) {
+export function Anlegen({ w, projekt, version, onFertig, onNeubau }: { w: WissenRechnung; projekt: string; version: string; onFertig: () => void; /** Bestand oder Neubau gewählt – die Schritte heißen danach */ onNeubau: (ja: boolean) => void }) {
   const { gebaeude, baujahr, setze, setLandFenster, landZeilen } = w;
   const g = () => gebaeude()?.werte, feld = (name: string) => (g()?.[name] != null && g()?.[name] !== '' ? Number(g()![name]).toLocaleString('de-DE') : '');
   // ein genaues Jahr steht als Zahl da; „etwa“ meint die Baualtersklasse, in der es liegt
@@ -28,7 +28,7 @@ export function Anlegen({ w, projekt, version, onFertig }: { w: WissenRechnung; 
   const [jahr, setJahr] = createSignal(genau() ? baujahr() : k ? String(k.jahr) : ''), [geschosse, setGeschosse] = createSignal(feld('geschosszahl')), [grund, setGrund] = createSignal(feld('grundflaeche')), [wohn, setWohn] = createSignal(feld('wohnflaeche'));
   const [mitWohn, setMitWohn] = createSignal(!grund() && !!wohn());
   // eine einzelne Wohnung wird nicht neu gebaut
-  const programm = programmEingabe(g, art), arten = () => (neubau() ? ARTEN.filter((o) => o.wert !== 'wohnung') : ARTEN), umNeubau = (ja: boolean) => { setNeubau(ja); if (ja && art() === 'wohnung') setArt('efh'); };
+  const programm = programmEingabe(g, art), arten = () => (neubau() ? ARTEN.filter((o) => o.wert !== 'wohnung') : ARTEN), umNeubau = (ja: boolean) => { setNeubau(ja); onNeubau(ja); if (ja && art() === 'wohnung') setArt('efh'); };
   // was noch fehlt, steht ab dem ersten Versuch da und verschwindet beim Ausfüllen
   const [versucht, setVersucht] = createSignal(false), gueltig = () => { const j = zahl(jahr()); return !!j && j >= 1000 && j <= 2100; };
   const fehlt = () => (neubau() ? [...programm.fehlt(), ...(zahl(geschosse()) ? [] : ['Geschosse'])] : [...(gueltig() ? [] : ['Baujahr']), ...(zahl(geschosse()) ? [] : ['Geschosse']), ...(zahl(mitWohn() ? wohn() : grund()) ? [] : [mitWohn() ? 'Wohnfläche' : 'Grundfläche'])]);

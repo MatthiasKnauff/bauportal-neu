@@ -16,21 +16,18 @@ import { BEFUND_BELEG, SchadstoffKasten, Verdachtzeile } from '../schadstoffe';
 import { NAME, nameDer, wertText } from '../../module/gebaeudewissen/namen';
 import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
-import { appOeffnen } from '../sprung';
-import { appErlaubt, zustand } from '../unterbau/api';
 import { AnbauTafel } from './anbau';
 import { anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { istInnen } from '../../module/gebaeudewissen/innen';
 import { InnenErgebnis } from './innen';
 import { spanne, type WissenRechnung } from './rechnung';
+import { WeiterDamit } from './weiter';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 const AENDERUNG: Record<string, string> = { bleibt: 'bleibt', neu: 'neu', ersetzt: 'ersetzt', entfaellt: 'entfällt', erneuert: 'erneuern' };
 /** „a, b und c“ – leere fallen weg. */
 const aufzaehlen = (teile: string[]): string => { const t = teile.filter(Boolean); return t.length > 1 ? `${t.slice(0, -1).join(', ')} und ${t.at(-1)}` : t[0] ?? ''; };
 const GENAU: Record<string, string> = { A: 'Standard', B: 'üblich', C: 'stark abhängig' };
-/** Wohin es vom Ergebnis aus weitergeht – jede App liest das Gebäudemodell selbst. */
-const APPS = [{ id: 'baukosten', titel: 'Kosten' }, { id: 'waermeschutz', titel: 'Wärmeschutz' }, { id: 'ava', titel: 'Ausschreibung' }, { id: 'bauzeitenplan', titel: 'Termine' }];
 /** Was an den Außenwänden kostet – nur daran hängt die Wandfläche. */
 const wandkosten = (e: Durchstich) => e.bauteile.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand').reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0);
 export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
@@ -181,8 +178,6 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
             </Show>
             <Show when={!e().lv.verbindlich}><p class="klein-text">Noch zu belegen: {[...new Set(e().lv.schranke.flatMap(zuBelegen))].join('; ')}.</p></Show>
           </section>
-          <section class="gw-kasten"><h4>Weiter damit <span class="still-text klein-text">dieselben Bauteile, dieselben Leistungen</span></h4>
-            <div class="reihe as-knoepfe"><For each={APPS.filter((a) => appErlaubt(a.id) && zustand()?.module.some((m) => m.id === a.id))}>{(a) => <button type="button" class="knopf" onClick={() => appOeffnen(a.id)}>{a.titel}</button>}</For>
-              <button type="button" class="knopf" onClick={() => appOeffnen('gebaeudemodell', 'vergleich')}>Vergleich: heute und geplant</button></div></section>
+          <WeiterDamit vergleich />
   </>;
 }

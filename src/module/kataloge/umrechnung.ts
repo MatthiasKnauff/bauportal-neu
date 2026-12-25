@@ -67,6 +67,10 @@ export function preisMitLohn(w: Record<string, unknown>, feld: string, u: Umrech
   const neu = h * lohn + sg * u.faktor;
   return Math.round(neu * (Number(preis) / mittel) * 100) / 100;
 }
+const JE_ZEIT = /^(?:Tag|Mon|(?:St|m²|m)?Wo)$/;
+/** Der Zeitansatz, nach dem eine Arbeit dauert (h je Einheit). Was je Tag, Woche oder Monat abgerechnet wird (Baustelleneinrichtung, Bauzaun, Gerüst vorhalten),
+ *  läuft neben den Arbeiten her: Es kostet Stunden, verlängert aber keinen Balken. */
+export const arbeitszeit = (w: Record<string, unknown> | undefined): number => (JE_ZEIT.test(String(w?.einheit ?? '')) ? 0 : Number(w?.stunden) || 0);
 /** Verrechnungslohn, mit dem der Katalog gerechnet hat (aus Preis, Zeitansatz, Stoff und Gerät) – zum Vergleich. */
 export function katalogLohn(w: Record<string, unknown>): number | null {
   const h = Number(w.stunden), m = Number(w.ep_mittel);

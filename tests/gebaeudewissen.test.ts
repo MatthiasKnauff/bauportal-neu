@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { GENERATOR, ohneQuelle } from '../src/module/gebaeudewissen/gefuehrt';
 import type { Werte } from '../src/kern/modell';
 import { aussagenAusZeilen, belegeAusZeilen, BIBLIOTHEK, ERBT_VON, geltung, offene, sonstText, traegerVon, wennText, ZUSTAENDE, type Aussage, type BelegDaten, type Zustand } from '../src/module/gebaeudewissen/aussagen';
 import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
@@ -1016,6 +1017,9 @@ test('Heizung (24.12.2026, technischer Generator): womit geheizt wird, ist angen
   const soll = sollAus('H', oel.bauteile, stoffquelle(k), new Map(), oel.bestand), nur = <T extends { kennung: string }>(l: T[]) => l.filter((x) => /heizung/.test(x.kennung));
   assert.deepEqual(nur(soll.bauteile).map((x) => [x.kennung, x.werte.art, x.werte.einheit, x.werte.menge, x.werte.name]), [['gw:heizung:bestand', 'heizung', 'stk', 1, 'Heizung'], ['gw:heizung:ziel', 'heizung', 'stk', 1, 'Heizung: Monoblock 12 kW im Bestand']]);
   assert.deepEqual(nur(soll.leistungen).map((x) => [x.kennung, x.kg, x.werte.einheit]), [['gw:heizung:herstellen', '421', 'stk'], ['gw:heizung:rueckbau', '494', 'stk']]);
+  // dass es eine Heizung gibt, sagt derselbe Beleg wie, welche es ist – ihre Anzahl ist nicht „geschätzt“; eine Anzahl ohne Beleg ist es (Stufe D)
+  assert.deepEqual([...nur(soll.bauteile), ...nur(soll.leistungen)].map((x) => x.belege?.menge), ['b', 'b', 'b', 'b']);
+  { const z = (werte: Werte, mehr = {}) => ({ herkunft: { menge: GENERATOR }, werte, ...mehr }); assert.deepEqual([ohneQuelle(z({ menge: 6, einheit: 'stk' }), 'menge'), ohneQuelle(z({ menge: 20.9, einheit: 'm' }), 'menge'), ohneQuelle(z({ menge: 1, einheit: 'stk' }, { beleg: { menge: 'b' } }), 'menge'), ohneQuelle({ werte: { menge: 6 } }, 'menge')], [true, true, false, false]); }
   assert.deepEqual([...new Set(nur(soll.leistungen).map((x) => x.werte.teil))], ['technik']);   // der Bereich, über den sie zu einer Maßnahme gehört
   // die alte Heizung gibt es geplant nicht mehr – die neue tritt an ihre Stelle
   assert.deepEqual(nur(soll.bauteile).map((x) => [x.werte.zustand, !!x.statt]), [['abbruch', false], ['', true]]);

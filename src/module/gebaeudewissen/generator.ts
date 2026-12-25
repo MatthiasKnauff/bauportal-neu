@@ -113,7 +113,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   /** Das geplante Bauteil neben dem im Bestand, und was an ihm herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
   const geplant = (b: Bauteilbild, t: Baustelle, aufbau: string, kg: string, name: string, teil: string, werte: Werte, belege: Belege = {}, statt = false) => {
     bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), ...(statt ? { statt } : {}), ...(b.ort?.beleg ? { grund: b.ort.beleg } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...t.ort, ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
-    leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, ...dort(b), art: 'herstellen', teil, menge: rund(t.flaeche), einheit: String(werte.einheit), rechenweg: werte.einheit === 'm2' ? flaecheVon(t) : 'eine Anlage für das Haus' }, t.mehr);
+    leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, ...dort(b), art: 'herstellen', teil, menge: rund(t.flaeche), einheit: String(werte.einheit), rechenweg: werte.einheit === 'm2' ? flaecheVon(t) : 'eine Anlage für das Haus' }, { ...t.mehr, belege: { ...t.mehr.belege, ...('menge' in belege ? { menge: belege.menge ?? null } : {}) } });
   };
   const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[], belege: Belege = {}) => aufbauten.push({ kennung, werte: { moeglich: '', folgt: '', ...werte, gebaeude }, belege, schichten });
 
@@ -190,8 +190,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     if (neu.length) aufbau(k(b.element, 'ziel'), { name: `${anlage} geplant: ${neu[0]!.text}`, art, einheit: 'stk', folgt: folgtText(w?.ausZiel) }, neu.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: w?.belegZiel ?? null });
     if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: `${anlage}: ${ab[0]!.variante}`, art, einheit: 'stk' }, ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text} (${x.variante})`, i + 1, { teile: json(x.teile) })));
     for (const t of teileVon(b)) {
-      if (heute.length) imBestand(b, t, k(b.element, 'bestand'), kopf, { aufbau: w?.beleg ?? null }, neu.length > 0);
-      if (neu.length) geplant(b, t, k(b.element, 'ziel'), kg, `${t.name}: ${neu[0]!.text}`, 'technik', kopf, { aufbau: w?.belegZiel ?? null }, heute.length > 0);
+      if (heute.length) imBestand(b, t, k(b.element, 'bestand'), kopf, { menge: w?.beleg ?? null, aufbau: w?.beleg ?? null }, neu.length > 0);   // dass es eine gibt, sagt derselbe Beleg wie, welche es ist
+      if (neu.length) geplant(b, t, k(b.element, 'ziel'), kg, `${t.name}: ${neu[0]!.text}`, 'technik', kopf, { menge: w?.belegZiel ?? null, aufbau: w?.belegZiel ?? null }, heute.length > 0);
       if (ab.length) leistung(k(b.element, 'rueckbau'), k(b.element, 'rueckbau'), '494', k(b.element, 'bestand'), { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: 'technik', menge: 1, einheit: 'stk', rechenweg: 'eine Anlage für das Haus' }, { ...t.mehr, belege: { menge: w?.beleg ?? null } });
     }
   }

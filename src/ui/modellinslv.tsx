@@ -4,7 +4,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
-import { MODELL, ohneAufbau } from '../module/ava/modellplan';
+import { MODELL, ohneAufbau, ueberListen } from '../module/ava/modellplan';
 import { lvAbgleichen, lvVersion, modellBauteile, modellQuelle, positionenVon } from './lvquelle';
 import { Haken } from './baukasten/haken';
 
@@ -49,7 +49,8 @@ export function ModellInsLv(p: { lv: Zeile }) {
                 </div>)}</For>
             </div>)}</For>
         </Show>
-        <Show when={ohne().length}><p class="still-text">{ohne().length} {ohne().length === 1 ? 'Bauteil hat' : 'Bauteile haben'} noch keinen Aufbau und {ohne().length === 1 ? 'fehlt' : 'fehlen'} hier: {ohne().slice(0, 8).map((b) => String(b.werte.name)).join(', ')}{ohne().length > 8 ? ' …' : ''}. Fenster und Türen kommen über die Fenster- & Türliste.</p></Show>
+        <Show when={ohne().length}><p class="still-text">{ohne().length} {ohne().length === 1 ? 'Bauteil hat' : 'Bauteile haben'} noch keinen Aufbau und {ohne().length === 1 ? 'fehlt' : 'fehlen'} hier: {ohne().slice(0, 8).map((b) => String(b.werte.name)).join(', ')}{ohne().length > 8 ? ' …' : ''}.</p></Show>
+        <Show when={ueberListen(modellBauteile(projekt, lvVersion(projekt)))}>{(satz) => <p class="still-text">{satz()}</p>}</Show>
       </div>
       <div class="kq-fuss"><span class="still-text klein-text">{wahl().size ? `${wahl().size} ${wahl().size === 1 ? 'Position' : 'Positionen'} gewählt` : 'Anhaken wählt · ein Aufbau bringt seine Schichten mit'}</span>
         <button type="button" class="knopf haupt" disabled={!wahl().size} onClick={ok}>← Übernehmen</button></div>

@@ -271,11 +271,12 @@ export function Tabelle(p: {
   // Voreingestellt passen die Spalten in den Platz: zu breite werden alle im selben Verhältnis schmaler – kein waagerechtes Rollen.
   // Hat der Benutzer Breiten gezogen, gelten sie genau wie in Excel; wird die Tabelle breiter als der Platz, rollt sie waagerecht.
   // Schmale Zahlenspalten (Preise, Mengen – bis 120 px) behalten dabei ihre Breite, sonst wird aus „1.234,56“ ein „1.2…“ (08.12.2026, Kataloge:
-  // Tief · Mittel · Hoch); schmaler werden die übrigen – solange denen wenigstens 40 % bleiben.
+  // Tief · Mittel · Hoch); schmaler werden die übrigen – solange denen wenigstens ein Drittel bleibt
+  // (25.12.2026, Bauteile auf 1.440 px: bei 39 % verschwand die Menge hinter ihrer Belegstufe).
   const starr = (f: Feld) => !istStreifen(f) && f.art === 'zahl' && spalten.breite(f) <= 120;
   const summeStarr = createMemo(() => gezeigt().reduce((s, f) => s + (starr(f) ? spalten.breite(f) : 0), 0));
   const eng = () => !spalten.eigeneBreiten() && !!platz() && summe() + haken() + nummer() > platz() && !stehend().length;
-  const schonend = () => eng() && summe() > summeStarr() && (platz() - haken() - nummer() - summeStarr()) / (summe() - summeStarr()) >= 0.4;
+  const schonend = () => eng() && summe() > summeStarr() && (platz() - haken() - nummer() - summeStarr()) / (summe() - summeStarr()) >= 1 / 3;
   const faktor = () => (!eng() ? 1 : schonend() ? (platz() - haken() - nummer() - summeStarr()) / (summe() - summeStarr()) : (platz() - haken() - nummer()) / summe());
   const spaltenbreite = (f: Feld) => (istStreifen(f) ? 18 : schonend() && starr(f) ? spalten.breite(f) : spalten.breite(f) * faktor());
   const breite = () => gezeigt().reduce((s, f) => s + spaltenbreite(f), 0) + haken() + nummer();

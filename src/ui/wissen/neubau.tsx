@@ -11,7 +11,7 @@ import { GRENZE, massVon, rangliste, type Rangfrage } from '../../module/gebaeud
 import { innenwandKennwert } from '../../module/gebaeudewissen/haeufigkeiten';
 import { LEUTE } from '../../module/bauzeitenplan/arbeiten';
 import { NAME, WERT } from '../../module/gebaeudewissen/namen';
-import { NEUTEILE, RICHTWERTE, fehltImNeubau, neuEigenschaft, programmFlaeche, programmLesen, schichtenEigenschaft, type Bereich, type Neubaustueck, type Programmzeile } from '../../module/gebaeudewissen/neubau';
+import { NEUTEILE, RICHTWERTE, fehltImNeubau, koerperArt, neuEigenschaft, programmFlaeche, programmLesen, schichtenEigenschaft, type Bereich, type Neubaustueck, type Programmzeile } from '../../module/gebaeudewissen/neubau';
 import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
 import type { Bauteilbild, Durchstich } from '../../module/gebaeudewissen/wand';
 import { Dialog } from '../baukasten/dialog';
@@ -23,6 +23,7 @@ import { Huelltafel, OHNE_QUERSCHNITT, mitQuerschnitt, wegeUWert } from './huell
 import { anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { eigeneZeilen } from '../../module/gebaeudewissen/haus';
 import { spanne, type Ort, type WissenRechnung } from './rechnung';
+import { WeiterDamit } from './weiter';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: stellen });
 const lies = (t: string): number => { const n = Number(t.replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(n) && n > 0 ? n : 0; };
@@ -63,8 +64,11 @@ export function Flaechenprogramm({ e, art }: { e: Programmeingabe; art: () => st
 const teilVon = (b: Bauteilbild) => NEUTEILE[anbauLesen(b.element.slice(4)).name as keyof typeof NEUTEILE];
 const preisVon = (b: Bauteilbild) => b.teile.reduce((s, t) => s + t.menge * t.preis.mittel, 0);
 const EINHEIT: Record<string, string> = { St: 'Stück' };
-/** Die Menge eines Teils: die seiner ersten Vorlage über alle Stellen. */
-const mengeVon = (st: Neubaustueck[]) => { const x = st[0]; if (!x) return ''; const m = x.mengen.reduce((s, y) => s + y.menge, 0); return `${zahl(m, m < 10 ? 1 : 0)} ${EINHEIT[x.einheit] ?? x.einheit}`; };
+/** Die Menge eines Teils: jeder Körper einmal, der von derselben Art ist wie der erste – der Fußboden im Erdgeschoss und der in den Geschossen darüber (zwei
+ *  Vorlagen) zusammen, die Decke mit ihrem Putz nur einmal, die Heizflächen neben dem Fußboden nicht dazu. */
+const mengeVon = (st: Neubaustueck[]) => { const x = st[0]; if (!x) return ''; const art = (k: string | null | undefined) => (k ? koerperArt(k).art : ''), je = new Map<string | null, number>();
+  for (const s of st) if (s.einheit === x.einheit) for (const y of s.mengen) if (art(y.koerper) === art(x.mengen[0]?.koerper) && !je.has(y.koerper)) je.set(y.koerper, y.menge);
+  const m = [...je.values()].reduce((s, y) => s + y, 0); return `${zahl(m, m < 10 && m % 1 ? 1 : 0)} ${EINHEIT[x.einheit] ?? x.einheit}`; };
 const BEREICHE: Bereich[] = ['Baustelle', 'Rohbau', 'Hülle', 'Ausbau', 'Technik'];
 
 /** Die Teile, die gebaut werden, nach Bereichen: Menge, Weg, was noch nicht entschieden ist, Kosten – und ihre Schichten zum Wählen. */
@@ -137,7 +141,7 @@ export function Entscheidungen({ w, e }: { w: WissenRechnung; e: () => Durchstic
       <p class="still-text klein-text as-frage-kopf">{f === viel()[0] ? 'Ändert gerade am meisten' : f.anteil < 0.005 ? 'Ändert kaum etwas' : ''}{f.anteil >= 0.005 ? `${f === viel()[0] ? ' · ' : ''}${zahl(f.anteil * 100)} % der offenen Spanne` : ''}{GESTALT.includes(f.eigenschaft) ? ' · daran hängen weitere Entscheidungen' : ''}</p>
       <h4>{FRAGE[anbauLesen(f.eigenschaft).name] ?? name(f.eigenschaft)}{anbauLesen(f.eigenschaft).teil ? <span class="still-text klein-text"> {name(f.eigenschaft).split(' · ').at(-1)}</span> : ''}</h4>
       <div class="as-antworten"><For each={f.moeglich}>{(m) => { const folge = k.folgen.find((x) => x.wert === m.wert); return <button type="button" class="as-antwort" disabled={!darfs() || !folge} onClick={() => waehle(f.eigenschaft, m.wert)}>
-        <b>{text(f.eigenschaft, m.wert)}</b><span>{folge && k.mass === 'kosten' ? (folge.mittel - tief < 0.5 ? 'am günstigsten' : `+ ${euro0(gerundet(folge.mittel - tief))}`) : ''}</span><small>{folge ? `→ das ganze Haus ${[k, ...dazu].flatMap((x) => { const y = x.folgen.find((z) => z.wert === m.wert); return y ? [`${x.mass === 'waerme' ? 'verliert ' : ''}${MASS[x.mass].folge(y.mittel)}`] : []; }).join(' · ')}` : 'lässt sich an diesem Haus nicht rechnen – der Baukasten hat keine passende Größe'}</small>
+        <b>{text(f.eigenschaft, m.wert)}</b><span>{folge && k.mass === 'kosten' ? (folge.mittel - tief < 0.5 ? 'am günstigsten' : gerundet(folge.mittel) === gerundet(tief) ? 'etwa gleich' : `+ ${euro0(gerundet(folge.mittel - tief))}`) : ''}</span><small>{folge ? `→ das ganze Haus ${[k, ...dazu].flatMap((x) => { const y = x.folgen.find((z) => z.wert === m.wert); return y ? [`${x.mass === 'waerme' ? 'verliert ' : ''}${MASS[x.mass].folge(y.mittel)}`] : []; }).join(' · ')}` : 'lässt sich an diesem Haus nicht rechnen – der Baukasten hat keine passende Größe'}</small>
         <Show when={folge && uWerte().get(m.wert)}>{(x) => <small>{x()}</small>}</Show></button>; }}</For></div>
     </section>; };
   return <>
@@ -175,5 +179,6 @@ export function NeubauErgebnis({ w, e }: { w: WissenRechnung; e: () => Durchstic
     <section class="gw-kasten"><Huelltafel e={e} /></section>
     <section class="gw-kasten"><h4>Was nicht enthalten ist</h4><p class="gw-zeile">{fehltImNeubau(wohnen()).join(' · ')}. Räume und Grundriss entstehen aus dem Flächenprogramm noch nicht.</p>
       <p class="still-text klein-text">{wohnen() ? `Die Flächen folgen aus dem Flächenprogramm nach ${QUELLE_FLAECHEN} – aus bestehenden Häusern abgeleitet, Stufe C.` : 'Die Flächen folgen aus dem Flächenprogramm nach eigenen Richtwerten (Stufe D).'} Die Innenwände folgen aus einem Kennwert: {zahl(Number(innenwandKennwert(w.haeufigkeiten())?.wert), 2)} m² je m² Brutto-Grundfläche ({innenwandKennwert(w.haeufigkeiten())?.werk}) – die Streuung ist groß, im Einzelfall ist es halb oder anderthalbmal so viel. Eigene Richtwerte ohne Quelle: {RICHTWERTE}. Wie weit das Haus davon abweicht, ist in der Spanne nicht enthalten – ein Entwurf (Plan einlesen) ersetzt die Schätzung. Baugrund, Statik, Brandschutz und Genehmigung prüft die Rechnung nicht.</p></section>
+    <WeiterDamit />
   </>;
 }

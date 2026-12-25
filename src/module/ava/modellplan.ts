@@ -18,6 +18,15 @@ const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
 const zahl = (n: number, s = 2) => n.toLocaleString('de-DE', { maximumFractionDigits: s });
 const nimmt = (b: E) => !!b.werte.aufbau && b.werte.art !== 'fenster' && b.werte.art !== 'tuer' && b.werte.zustand !== 'bestand';   // Bestand kommt nicht ins LV
 
+/** Fenster und Türen, die neu kommen: Sie gehen nicht aus dem Modell ins LV, sondern über Fensterliste und Türliste, jedes mit seinen Maßen (Entscheidung
+ *  07.12.2026) – als Satz mit der Menge, damit niemand sie im LV vermisst. Leer, wenn es keine gibt. */
+export function ueberListen(posten: E[]): string {
+  const neu = posten.filter((b) => (b.werte.art === 'fenster' || b.werte.art === 'tuer') && b.werte.zustand !== 'bestand' && b.werte.zustand !== 'abbruch');
+  const teil = (art: string, name: string) => { const je = new Map<string, number>(); for (const b of neu) if (b.werte.art === art) { const e = EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? ''; je.set(e, (je.get(e) ?? 0) + (Number(b.werte.menge) || 0)); }
+    return je.size ? `${name} (${[...je].map(([e, m]) => `${zahl(m, 0)} ${e === 'St' ? 'Stück' : e}`).join(', ')})` : ''; };
+  const l = [teil('fenster', 'Fenster'), teil('tuer', 'Türen')].filter(Boolean);
+  return l.length ? `${l.join(' und ')} sind nicht dabei: Sie kommen über die Fensterliste und die Türliste ins LV, jedes Stück mit seinen Maßen.` : '';
+}
 /** Bauteile, die nicht ins LV gehen, weil ihnen der Aufbau fehlt (ohne Fenster und Türen). */
 export const ohneAufbau = (bauteile: E[]) => bauteile.filter((b) => !b.werte.aufbau && b.werte.art !== 'fenster' && b.werte.art !== 'tuer');
 

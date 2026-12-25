@@ -7,7 +7,7 @@ import type { Werte } from '../src/kern/modell';
 import { alsFreie, eigenerStimmt, entfallenLesen, folgtVonSelbst, gesehen, lvFolgen, modellNehmen, sagtLesen, vorherLesen, type LvStand } from '../src/module/ava/lvfolgen';
 import { abgleichen, standVon, teilplan, type LvZeilePlan } from '../src/module/ava/lvplan';
 import { zeilenBefehle } from '../src/module/ava/lvzeilen';
-import { MODELL, bauteileInsLv, type LvGliederung } from '../src/module/ava/modellplan';
+import { MODELL, bauteileInsLv, ueberListen, type LvGliederung } from '../src/module/ava/modellplan';
 
 type E = { id: string; werte: Werte };
 const P: Record<string, Werte> = Object.fromEntries([['D16', 'WDVS EPS 032, 16 cm', '023 Putz- und Stuckarbeiten', 'WDVS', 109.8], ['D20', 'WDVS EPS 032, 20 cm', '023 Putz- und Stuckarbeiten', 'WDVS', 118.4], ['OP', 'Oberputz mineralisch, 2 mm', '023 Putz- und Stuckarbeiten', 'Oberputz', 21.9],
@@ -116,4 +116,9 @@ test('LV folgt dem Modell: neben der Menge steht die schwächste Belegstufe ihre
     // aus einer Zeit ohne Folgen: die eigene Menge bleibt stehen, die Stufe des Modells gehört nicht dazu
     b.folge(plan({ g, stufen: S })); b.setze(p, { menge: 200, quelle_stand: standVon({ ...p.werte, menge: 199 }) }); b.folge(plan({ g, stufen: S, menge: 101 })); assert.equal(b.pos.get(p.id)!.werte.menge, 200); assert.equal(stufe(), null);
   }
+});
+test('LV aus dem Modell: Neue Fenster und Türen fehlen nicht still – ein Satz nennt ihre Menge und den Weg über die Listen', () => {
+  const b = (id: string, art: string, menge: number, einheit: string, zustand = 'neu') => ({ id, werte: { art, menge, einheit, zustand } });
+  assert.equal(ueberListen([b('w', 'aussenwand', 80, 'm2'), b('f', 'fenster', 9, 'm2', 'bestand'), b('t', 'tuer', 1, 'stk', 'abbruch')]), '');
+  assert.match(ueberListen([b('a', 'fenster', 10.9, 'm2'), b('b', 'fenster', 8.2, 'm2'), b('c', 'tuer', 6, 'stk'), b('d', 'tuer', 1, 'stk')]), /^Fenster \(19 m²\) und Türen \(7 Stück\) sind nicht dabei: Sie kommen über die Fensterliste und die Türliste/);
 });

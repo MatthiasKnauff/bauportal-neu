@@ -6,9 +6,9 @@ import { naechsteLaufnummer } from '../kern/modell';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
-import { MODELL, gliederungText } from '../module/ava/modellplan';
+import { MODELL, gliederungText, ueberListen } from '../module/ava/modellplan';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { lvAbgleichBefehle, lvName, lvOffen, modellQuelle, positionenVon } from './lvquelle';
+import { lvAbgleichBefehle, lvName, lvOffen, lvVersion, modellBauteile, modellQuelle, positionenVon } from './lvquelle';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -118,6 +118,7 @@ export function ModellAufteilen(p: { a: Aufteilen; projekt: string }) {
             </tr>}</For>
           </tbody>
         </table>
+        <Show when={ueberListen(modellBauteile(p.projekt, lvVersion(p.projekt)))}>{(satz) => <p class="still-text">{satz()}</p>}</Show>
       </Show>
     </div>
   );

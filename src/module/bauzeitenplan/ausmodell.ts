@@ -7,6 +7,7 @@ import type { Werte } from '../../kern/modell';
 import { teileLesen } from '../gebaeudemodell/baukasten';
 import { postenAus } from '../baukosten/rechnen';
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
+import { arbeitszeit } from '../kataloge/umrechnung';
 import { ABBRUCH } from '../gebaeudewissen/gefuehrt';
 import { ARBEITEN, DAZU_AB_WERK, EIGENE_FOLGE, LEUTE, STUNDEN_JE_TAG, arbeitVon, arbeitZuKatalog, type Ort } from './arbeiten';
 
@@ -86,10 +87,9 @@ function stundenJeArbeit(q: Planquelle): { je: Map<string, Map<string, Menge>>; 
   for (const p of q.posten) {
     if (p.werte.zustand === 'bestand') continue;
     const a = q.aufbauten[t(p.werte, 'aufbau')], menge = Number(p.werte.menge) || 0, kg = kgVon(p, q), ort = rueckbauAn(p, kg, q), teil = teilVon(p, q);
-    let summe = 0;
+    let bekannt = false;   // hat der Posten einen Zeitansatz? Was nur vorgehalten wird, hat einen, braucht aber keinen Balken
     for (const [code, faktor] of a ? [...teileLesen(a.werte.teile), ...(schichten.get(a.id) ?? []).flatMap((s) => teileLesen(s.werte.teile))] : []) {
-      const w = q.positionen[code], h = menge * faktor * (Number(w?.stunden) || 0); if (!(h > 0)) continue;
-      summe += h;
+      const w = q.positionen[code], h = menge * faktor * arbeitszeit(w); if (Number(w?.stunden) > 0) bekannt = true; if (!(h > 0)) continue;
       const k = arbeitVon(t(w, 'gruppe') || code, kg, ort), dicke = DICKE.exec(t(w, 'kurz'))?.[1];
       // ein Gerüst wird gestellt und wieder abgebaut: zwei Drittel und ein Drittel des Zeitansatzes (Annahme, wie im Assistenten)
       for (const [arbeit, anteil] of k === 'geruest' ? [['geruest', 2 / 3], ['geruest_ab', 1 / 3]] as const : [[k, 1]] as const) {
@@ -100,7 +100,7 @@ function stundenJeArbeit(q: Planquelle): { je: Map<string, Map<string, Menge>>; 
         x.stunden += h * anteil;
       }
     }
-    if (!summe && menge > 0) ohneZeit.push(p);
+    if (!bekannt && menge > 0) ohneZeit.push(p);
   }
   return { je, ohneZeit };
 }

@@ -47,11 +47,13 @@ export function Unterliste(p: {
   neuAufTippen?: boolean;
   /** Stellschraube „verschieben“ (Regel: Dinge direkt verschiebbar, 17.12.2026): Einträge am ⋮⋮ ziehen oder mit Strg+↑/↓ – das Modell braucht „reihe“ */
   verschieben?: boolean;
+  /** Stellschraube „folge“: wie die Einträge stehen – ohne: nach „reihe“, sonst wie angelegt */
+  folge?: (a: Zeile, b: Zeile) => number;
 }) {
   const m = (): ObjektModell => modell(p.objekt);
   const feld = (n: string): Feld => m().felder.find((f) => f.name === n)!;
   const schreiben = () => !p.nurLesen && darf(p.objekt, 'schreiben') && !fest(p.objekt, p.fest);   // hängt die Liste an einem gesperrten Eintrag: nur ansehen
-  const eintraege = createMemo(() => Object.values(sicht[p.objekt] ?? {}).filter((z) => !z.geloescht && Object.entries(p.fest).every(([k, w]) => z.werte[k] === w)).sort(listenfolge));
+  const eintraege = createMemo(() => Object.values(sicht[p.objekt] ?? {}).filter((z) => !z.geloescht && Object.entries(p.fest).every(([k, w]) => z.werte[k] === w)).sort(p.folge ?? listenfolge));
   const [fotos, setFotos] = createSignal<File[]>([]);
   const neu = (werte: Werte) => {
     const voll: Werte = {};
