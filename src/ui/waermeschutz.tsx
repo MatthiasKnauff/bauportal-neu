@@ -22,6 +22,7 @@ import { hinweis } from './unterbau/meldungen';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { druckOeffnen } from './druck';
 import { appOeffnen } from './sprung';
+import { schichtenVon } from './aufbauwert';
 import { bauteileNachher, modellVersion } from './lvquelle';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { Waermeschutz3d } from './waermeschutz3d';
@@ -229,7 +230,6 @@ function KatalogSchichten(p: { k: Zeile }) {
 // Bauteil des Modells zeigt darauf, darum nicht in Kosten und LV; Liste und Auswahl im Modell lassen sie weg); ↩ gibt sie ins Gebäudemodell
 // zurück – dann rechnen Kosten und Ausschreibung damit.
 const BAUPHYSIK = ['material', 'dicke', 'baustoff', 'lambda', 'mu', 'sd', 'gefach_baustoff', 'gefach_breite', 'gefach_abstand', 'gefach_flucht'];
-const schichtenVon = (a: string) => [...lebendeMit('aufbau_schicht', 'aufbau', a)].sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
 function arbeitsstand(b: Zeile, a: Zeile) {
   const id = neueKennung();   // in der Version des Modells (Versionen gehören zu ihrem Bereich) – Liste und Auswahl im Modell zeigen sie nicht (ursprung)
   ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...a.werte, ursprung: a.id } },

@@ -42,6 +42,7 @@ import { darstellungRegelnAnmelden } from './darstellung';
 import { waermeschutzRegelnAnmelden } from './waermeschutz';
 import { Dienstfehler, ablageRouten } from './ablage';
 import { ifcRouten } from './ifc';
+import { ifcausgabeRouten } from './ifcausgabe';
 import { netzRouten } from './netz';
 import { avaRouten } from './ava';
 import { bauantragRouten, vordruckAbgleichRouten } from './bauantrag';
@@ -462,6 +463,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   baudatenImportRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   allplanRouten(app, { db, nurAngemeldet });
   netzRouten(app, { db, nurAngemeldet });
+  ifcausgabeRouten(app, { db, nurAngemeldet });
   buerodateiRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   bildRouten(app, { db, nurAngemeldet });
   meldungRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });

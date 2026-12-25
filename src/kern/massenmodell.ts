@@ -6,8 +6,11 @@
 
 export interface MassenGeschoss { kennung: string; name: string; ebene: number; hoehe: number; flaeche: number }
 export interface MassenBauteil { kennung: string; art: string; geschoss: string | null /* Kennung des Geschosses */; menge: number; /** Dach: Ist der Überstand in der Menge enthalten? Ohne Angabe ja (10 %), wie im Plan */ ohneUeberstand?: boolean }
+/** Der Körper zum Teil, in Metern: Wände als Ring (außen x × y, Höhe h ab z), Platten (Oberkante z), Decke (Oberkante z), Dach mit First über der
+ *  Länge (first = 0: flach). Die Dicke d setzt, wer sie kennt (IFC-Ausgabe) – das Bild in 3D braucht sie nicht. */
+export interface Koerperform { art: 'ring' | 'platte' | 'decke' | 'dach'; x: number; y: number; z: number; h: number; d?: number; first?: number }
 export interface MassenNetz {
-  elemente: { k: string; t: string; g: string; v: number[]; i: number[] }[];
+  elemente: { k: string; t: string; g: string; v: number[]; i: number[]; form: Koerperform }[];
   geschosse: { k: string; name: string; ebene: number }[];
 }
 
@@ -36,14 +39,15 @@ export function massenmodell(geschosse: MassenGeschoss[], bauteile: MassenBautei
     viereck(v, i, [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]);
     viereck(v, i, [[x1, y1, z0], [x0, y1, z0], [x0, y1, z1], [x1, y1, z1]]);
     viereck(v, i, [[x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1]]);
-    elemente.push({ k: teil('aussenwand', g.kennung), t: 'w', g: g.kennung, v, i });
+    const form = (art: Koerperform['art'], oben: number, hoch = 0): Koerperform => ({ art, x: l / 100, y: b / 100, z: oben / 100, h: hoch / 100 });
+    elemente.push({ k: teil('aussenwand', g.kennung), t: 'w', g: g.kennung, v, i, form: form('ring', z0, z1 - z0) });
     if (g === gs[0]) {   // unten: die Bodenplatte
       const bv: number[] = [], bi: number[] = [];
       viereck(bv, bi, [[x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [x0, y0, z0]]);
-      elemente.push({ k: teil('bodenplatte', g.kennung) || teil('bodenplatte', null), t: 's', g: g.kennung, v: bv, i: bi });
+      elemente.push({ k: teil('bodenplatte', g.kennung) || teil('bodenplatte', null), t: 's', g: g.kennung, v: bv, i: bi, form: form('platte', z0) });
     }
     const decke = teil('decke', g.kennung);
-    if (decke) { const dv: number[] = [], di: number[] = []; viereck(dv, di, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]); elemente.push({ k: decke, t: 's', g: g.kennung, v: dv, i: di }); }
+    if (decke) { const dv: number[] = [], di: number[] = []; viereck(dv, di, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]); elemente.push({ k: decke, t: 's', g: g.kennung, v: dv, i: di, form: form('decke', z1) }); }
     z = z1;
   }
   // Dach über dem obersten Geschoss: Satteldach mit dem First über der Länge, die Neigung aus Dachfläche ÷ Grundfläche (enthaltener Überstand 10 %)
@@ -59,7 +63,7 @@ export function massenmodell(geschosse: MassenGeschoss[], bauteile: MassenBautei
       dreieck(v, i, [[x1, y0, z], [x1, y1, z], [x1, 0, z + first]]);
       dreieck(v, i, [[x0, y1, z], [x0, y0, z], [x0, 0, z + first]]);
     }
-    elemente.push({ k: dach.kennung, t: 'r', g: oben.kennung, v, i });
+    elemente.push({ k: dach.kennung, t: 'r', g: oben.kennung, v, i, form: { art: 'dach', x: l / 100, y: b / 100, z: z / 100, h: 0, first: first / 100 } });
   }
   return { elemente, geschosse: gs.map((g) => ({ k: g.kennung, name: g.name, ebene: g.ebene })) };
 }

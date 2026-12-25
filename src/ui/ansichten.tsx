@@ -97,8 +97,8 @@ import { AblageAufraeumen } from './ablagepruefung';
 import { AufbauAnsicht } from './aufbau';
 import { Altdaten } from './altdaten';
 import { KiEinrichten, kiAn } from './baukasten/ki';
-import { uWert as physikU } from '../module/waermeschutz/physik';
-import { fehlt, rechenmodell, typVonArt } from '../module/waermeschutz/regeln';
+import { uAusSchichten } from './aufbauwert';
+import { ifcAusgeben } from './ifcausgabe';
 import { Unterliste } from './baukasten/unterliste';
 import { Gebaeude3d } from './gebaeude3d';
 import { Grundriss } from './grundriss';
@@ -269,8 +269,7 @@ const EINHEIT_TEXT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk
 // Aufbau: seine Schichten von innen nach außen, dazu Gesamtdicke, überschlägiger U-Wert und wer ihn verwendet
 function AufbauSchichten(p: { aufbau: Zeile }) {
   // U-Wert wie im Wärmeschutz (DIN EN ISO 6946, mit Baustoff und Gefachen) – nur, wenn jede Schicht ein λ hat
-  const rechen = () => rechenmodell(typVonArt(p.aufbau.werte.art, lebende('gebaeude').find((g) => g.werte.version === p.aufbau.werte.version)?.werte.dachform), alle().map((s) => s.werte), (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined));
-  const u = () => { const b = rechen(); return b.schichten.length && !fehlt(b).length ? physikU(b).u : null; };
+  const u = () => uAusSchichten(p.aufbau);
   const dicke = () => alle().reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0);
   const nutzer = () => lebendeMit('bauteil', 'aufbau', p.aufbau.id);
   const bauteile = () => nutzer().length;
@@ -525,6 +524,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     knoepfe: (z) => [...(darf('bauteil', 'schreiben') ? [{ titel: 'IFC einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => ifcEinlesen(String(z.projekt), String(z.version)) },
       ...(o === 'raum' ? [{ titel: 'Raumbuch: Vorschläge', zeichen: 'assistent', gruppe: 'Planen', tun: () => void raumbuchVorschlaege(String(z.projekt), String(z.version)) },
         { titel: 'Wohnflächen einlesen', zeichen: 'datei_hoch', gruppe: 'Planen', tun: () => wohnflaechenEinlesen(String(z.projekt), String(z.version)) }] : [])] : []),
+      { titel: 'IFC ausgeben', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => ifcAusgeben(String(z.projekt), String(z.version)) },
 ],
     // mehrere wählen und gemeinsam ändern (ein Feld für alle setzen), Excel der Auswahl
     // die Gebäudekarte: Plan einlesen, Kostenrahmen und weitere Gebäudeteile

@@ -14,8 +14,13 @@ import dienst  # noqa: E402
 run = ifcopenshell.api.run
 
 
-def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, georeferenz: bool = False, schichten_aw=(("Außenputz", 20.0), ("Mauerwerk", 365.0), ("Innenputz", 15.0))) -> None:
-    f = ifcopenshell.api.run("project.create_file", version="IFC4")
+def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, georeferenz: bool = False, schichten_aw=(("Außenputz", 20.0), ("Mauerwerk", 365.0), ("Innenputz", 15.0)), version: str = "IFC4") -> None:
+    f = ifcopenshell.api.run("project.create_file", version=version)
+    if version == "IFC2X3":   # das ältere Format verlangt, wer die Datei geschrieben hat
+        import ifcopenshell.api.owner.settings as besitzer
+        wer = f.create_entity("IfcPersonAndOrganization", f.create_entity("IfcPerson", FamilyName="CAD"), f.create_entity("IfcOrganization", Name="CAD"))
+        womit = f.create_entity("IfcApplication", wer.TheOrganization, "1", "CAD", "CAD")
+        besitzer.get_user, besitzer.get_application = (lambda _: wer), (lambda _: womit)
     projekt = run("root.create_entity", f, ifc_class="IfcProject", name="Test")
     run("unit.assign_unit", f)   # Millimeter, wie viele CAD-Programme
     modell = run("context.add_context", f, context_type="Model")
@@ -73,7 +78,7 @@ def testdatei(pfad: str, og_wand_laenge: float = 6.0, mit_tuer: bool = True, geo
     run("feature.add_filling", f, opening=oeffnung, element=fenster)   # das Fenster sitzt in der Außenwand Nord
     if mit_tuer:
         bauteil("IfcDoor", "Haustür", "EG")
-    bauteil("IfcFurniture", "Sofa", "EG")
+    bauteil("IfcFurniture" if version == "IFC4" else "IfcFurnishingElement", "Sofa", "EG")
     raum = run("root.create_entity", f, ifc_class="IfcSpace", name="0.01")
     raum.LongName = "Wohnen"
     run("aggregate.assign_object", f, products=[raum], relating_object=etagen["EG"])
@@ -240,7 +245,106 @@ def brutto_pruefen() -> None:
         assert dienst.auswerten(pfad)["bauteile"][0]["menge"] == 25.0, "die Nettofläche der Datei geht vor"
 
 
+def ausgabe_pruefen() -> None:
+    """Das Gebäudemodell als IFC ausgeben: als neue Datei und in den Plan geschrieben – beides liest derselbe Dienst wieder ein."""
+    import gzip
+    import json
+    import uuid
+
+    import ifcopenshell.util.element as el
+    import ifcopenshell.validate
+
+    client, kopf = TestClient(dienst.app), {"x-schluessel": "test"}
+
+    def holen(modell: dict, **dateien) -> bytes:
+        r = client.post("/ausgeben", headers=kopf, data={"schichten": "true"}, files={"modell": ("m.json", json.dumps(modell).encode()), **{k: (k, gzip.compress(v)) for k, v in dateien.items()}})
+        assert r.status_code == 200, r.text
+        return r.content
+
+    def oeffnen(inhalt: bytes):
+        with tempfile.NamedTemporaryFile(suffix=".ifc") as t:
+            t.write(inhalt)
+            t.flush()
+            f = ifcopenshell.open(t.name)
+            protokoll = ifcopenshell.validate.json_logger()
+            ifcopenshell.validate.validate(f, protokoll)
+            fehler = [x["message"] for x in protokoll.statements]
+            return f, fehler, dienst.auswerten(t.name), dienst.netz(t.name)
+    u = lambda: str(uuid.uuid4())  # noqa: E731
+    leer = {"laenge": None, "hoehe": None, "dicke": None, "flaeche": None, "volumen": None, "uwert": None, "lage": "", "tragend": "", "vorlage": "", "kostengruppe": "", "schichten": [], "schichtenAusDatei": False, "mengeAusDatei": False, "herkunft": {}, "aufbau": "", "nameSetzen": True, "status": "NEW", "zustand": "neu", "einheit": "m2", "kennung": "gw:x"}
+    haus, eg, raum = u(), u(), u()
+    schicht = lambda m, d, st="NEW": {"material": m, "dicke": d, "lambda": 0.035, "status": st}  # noqa: E731
+    modell = {"projekt": {"name": "A514 Lindenweg"}, "zustand": "ziel", "gebaeude": [{"id": haus, "kennung": "", "name": "Einfamilienhaus"}], "geschosse": [{"id": eg, "kennung": "gw:geschoss:0", "name": "Erdgeschoss", "gebaeude": haus, "unten": 0.0, "hoehe": 2.9}],
+              "wohnungen": [{"id": u(), "name": "Wohnung 1", "raeume": [raum]}],
+              "raeume": [{"id": raum, "kennung": "", "nummer": "0.01", "name": "Bad", "nameSetzen": True, "nutzung": "Bad", "geschoss": eg, "status": "NEW", "flaeche": 8.5, "hoehe": 2.5, "umfang": 12.0, "volumen": None, "herkunft": {"Fläche in m²": "A – gemessen oder dokumentiert · Aufmaß"},
+                          "flaechen": [{"teil": "boden", "titel": "Boden", "aufbau": "Fliese auf Estrich", "status": "NEW", "flaeche": 8.5, "schichten": [schicht("Fliese", 1.0), schicht("Estrich", 6.0)], "herkunft": {}}]}],
+              "bauteile": [{**leer, "id": u(), "name": "Außenwand Erdgeschoss", "art": "aussenwand", "artTitel": "Außenwand", "lage": "aussen", "tragend": "ja", "geschoss": eg, "menge": 101.4, "uwert": 0.2, "aufbau": "KS mit WDVS", "schichten": [schicht("Kalksandstein", 17.5), schicht("Mineralwolle", 16.0)],
+                            "herkunft": {"Menge": "C – aus Regeln und Typologien abgeleitet · IWU"}, "form": {"art": "ring", "x": 12.0, "y": 8.0, "z": 0.0, "h": 2.7, "d": 0.335}},
+                           {**leer, "id": u(), "name": "Decke", "art": "decke", "artTitel": "Decke", "geschoss": eg, "menge": 96.0, "form": {"art": "decke", "x": 12.0, "y": 8.0, "z": 2.9, "h": 0, "d": 0.2}},
+                           {**leer, "id": u(), "name": "Dach", "art": "dach", "artTitel": "Dach", "geschoss": eg, "menge": 125.0, "form": {"art": "dach", "x": 12.0, "y": 8.0, "z": 2.9, "h": 0, "d": 0.25, "first": 3.3}},
+                           {**leer, "id": u(), "name": "Wärmepumpe", "art": "heizung", "artTitel": "Heizung", "geschoss": "", "menge": 1, "einheit": "stk"}]}
+    f, fehler, d, n = oeffnen(holen(modell))
+    assert not fehler, fehler[:5]
+    assert f.schema == "IFC4" and [(g["name"], g["ebene"]) for g in d["geschosse"]] == [("Erdgeschoss", 0)] and [(r["nummer"], r["name"], r["flaeche"], r["umfang"]) for r in d["raeume"]] == [("0.01", "Bad", 8.5, 12.0)], d
+    w = next(b for b in d["bauteile"] if b["art"] == "aussenwand")
+    assert w["menge"] == 101.4 and w["lage"] == "aussen" and w["tragend"] is True and w["schichten"] == [{"material": "Kalksandstein", "dicke": 17.5}, {"material": "Mineralwolle", "dicke": 16.0}], w
+    assert sorted((b["art"], b["menge"]) for b in d["bauteile"]) == [("aussenwand", 101.4), ("dach", 125.0), ("decke", 96.0)] and "IfcBuildingElementPart" not in d["uebersprungen"], (d["bauteile"], d["uebersprungen"])
+    wand = f.by_type("IfcWall")[0]
+    ps, teile = el.get_psets(wand), el.get_parts(wand)
+    assert ps["Pset_WallCommon"]["Status"] == ["NEW"] and ps["Bauportal"]["Aufbau"] == "KS mit WDVS" and ps["Bauportal_Herkunft"]["Menge"].startswith("C – ") and ps["Bauportal"]["Körper"].startswith("angenommen"), ps
+    assert [(t.Name, el.get_material(t).Name, round(el.get_psets(t)["Qto_BuildingElementPartBaseQuantities"]["NetVolume"], 3)) for t in teile] == [("Kalksandstein", "Kalksandstein", 17.745), ("Mineralwolle", "Mineralwolle", 16.224)], teile
+    assert [c.Name for c in f.by_type("IfcCovering")] == ["Boden · Fliese auf Estrich"] and f.by_type("IfcRelCoversSpaces")[0].RelatingSpace.Name == "0.01" and len(f.by_type("IfcZone")) == 1
+    lage = {e["t"]: (min(e["v"][2::3]), max(e["v"][2::3])) for e in n["elemente"] if e["v"]}
+    assert lage["w"] == (0, 270) and lage["s"] == (270, 290) and lage["r"][0] == 290 and lage["r"][1] > 620, lage
+    assert holen(modell)[:20] and {e.GlobalId for e in oeffnen(holen(modell))[0].by_type("IfcElement")} == {e.GlobalId for e in f.by_type("IfcElement")}   # dieselben Kennungen bei jeder Ausgabe
+
+    # in den Plan geschrieben: Die Datei bleibt, wie sie ist, und bekommt Zustand, Aufbau und Herkunft dazu
+    for version in ("IFC4", "IFC2X3"):
+        with tempfile.TemporaryDirectory() as ordner:
+            pfad = os.path.join(ordner, "plan.ifc")
+            testdatei(pfad, version=version)   # viele Büros geben noch das ältere Format aus
+            q = ifcopenshell.open(pfad)   # Allplan schreibt den Zustand zusätzlich als Text an jede Schicht – hier teilen sich zwei Wände denselben Satz
+            schicht_attribute = q.create_entity("IfcComplexProperty", Name="Object Layer Attributes #1", UsageName="Allplan", HasProperties=[q.create_entity("IfcPropertySingleValue", Name="Status", NominalValue=q.create_entity("IfcText", "Neubau"))])
+            satz = q.create_entity("IfcPropertySet", GlobalId=ifcopenshell.guid.new(), OwnerHistory=next(iter(q.by_type("IfcOwnerHistory")), None), Name="AllplanAttributes", HasProperties=[schicht_attribute])
+            q.create_entity("IfcRelDefinesByProperties", GlobalId=ifcopenshell.guid.new(), OwnerHistory=satz.OwnerHistory, RelatedObjects=[e for e in q.by_type("IfcWall") if e.Name in ("Innenwand Flur", "Außenwand OG")], RelatingPropertyDefinition=satz)
+            q.write(pfad)
+            with open(pfad, "rb") as dat:
+                plan = dat.read()
+            vor = dienst.auswerten(pfad)
+            netzdaten = json.dumps(dienst.netz(pfad)).encode()
+            b = {x["name"]: x for x in vor["bauteile"]}
+            g = {x["name"]: x for x in vor["geschosse"]}
+            eg = u()
+            aw, iw, fe = u(), u(), u()
+            m2 = {**modell, "geschosse": [{"id": eg, "kennung": g["EG"]["kennung"], "name": "EG", "gebaeude": haus, "unten": 0.0, "hoehe": 2.85}], "wohnungen": [],
+                  "raeume": [{**modell["raeume"][0], "kennung": vor["raeume"][0]["kennung"], "nummer": "0.01", "name": "Wohnzimmer", "geschoss": eg, "status": "EXISTING", "flaeche": 28.4}],
+                  "bauteile": [{**leer, "id": aw, "kennung": b["Außenwand Nord"]["kennung"], "name": "Außenwand Nord", "nameSetzen": False, "art": "aussenwand", "artTitel": "Außenwand", "lage": "aussen", "geschoss": eg, "menge": 22.0, "mengeAusDatei": True, "status": "EXISTING", "zustand": "bleibt, neuer Aufbau", "aufbau": "WDVS auf Bestand",
+                                "schichten": [schicht("WDVS", 16.0), schicht("Mauerwerk", 36.5, "EXISTING")]},
+                               {**leer, "id": iw, "kennung": b["Innenwand Flur"]["kennung"], "name": "Innenwand Flur", "nameSetzen": False, "art": "innenwand", "artTitel": "Innenwand", "geschoss": eg, "menge": 11.0, "status": "DEMOLISH", "zustand": "entfällt"},
+                               {**leer, "id": fe, "kennung": b["Fenster 1,26 x 1,38"]["kennung"], "name": "Fenster", "nameSetzen": False, "art": "fenster", "artTitel": "Fenster", "geschoss": eg, "menge": 1, "einheit": "stk", "status": "DEMOLISH", "zustand": "entfällt"},
+                               {**leer, "id": u(), "statt": fe, "name": "Fenster neu", "art": "fenster", "artTitel": "Fenster", "geschoss": eg, "menge": 1, "einheit": "stk", "laenge": 1.26, "hoehe": 1.38, "uwert": 0.9}]}
+            f, fehler, d, n = oeffnen(holen(m2, plan=plan, netz=netzdaten))
+            assert fehler == oeffnen(plan)[1] and f.schema == version, (version, fehler[:5])   # nichts Ungültiges dazu
+            nach = {x["kennung"]: x for x in d["bauteile"]}
+            assert set(x["kennung"] for x in vor["bauteile"]) < set(nach) and len(nach) == len(vor["bauteile"]) + 1, (version, "der Plan bleibt vollständig, das neue Fenster kommt dazu")
+            w = nach[b["Außenwand Nord"]["kennung"]]
+            assert w["schichten"] == [{"material": "WDVS", "dicke": 16.0}, {"material": "Mauerwerk", "dicke": 36.5}] and w["menge"] == 22.0, w
+            assert nach[b["Außenwand OG"]["kennung"]] == b["Außenwand OG"], "was das Bauportal nicht nennt, bleibt unberührt"
+            stand = {e.Name: el.get_psets(e)[satz]["Status"] for kl, satz in (("IfcWall", "Pset_WallCommon"), ("IfcWindow", "Pset_WindowCommon")) for e in f.by_type(kl) if "Status" in el.get_psets(e).get(satz, {})}
+            assert stand == {"Außenwand Nord": ["EXISTING"], "Innenwand Flur": ["DEMOLISH"], "Fenster 1,26 x 1,38": ["DEMOLISH"], "Fenster neu": ["NEW"]}, stand
+            allplan = {e.Name: el.get_psets(e)["AllplanAttributes"]["Object Layer Attributes #1"]["properties"]["Status"] for e in f.by_type("IfcWall") if "AllplanAttributes" in el.get_psets(e)}
+            assert allplan == {"Innenwand Flur": "Abbruch", "Außenwand OG": "Neubau"}, (allplan, "die Attribute von Allplan ziehen mit, die andere Wand bleibt unberührt")
+            schicht_teile = sorted((el.get_psets(t)["Bauportal"]["Schicht"], t.Name, el.get_psets(t)["Bauportal"]["Zustand"]) for t in el.get_parts(f.by_guid(w["kennung"])))
+            assert schicht_teile == [(1, "WDVS", "neu"), (2, "Mauerwerk", "Bestand")], schicht_teile
+            assert next(r for r in d["raeume"])["name"] == "Wohnzimmer" and next(r for r in d["raeume"])["flaeche"] == 28.4, d["raeume"]
+            assert len(n["elemente"]) == len(json.loads(netzdaten)["elemente"]) + (1 if any(x["k"] == b["Fenster 1,26 x 1,38"]["kennung"] for x in json.loads(netzdaten)["elemente"]) else 0), "die Körper des Plans sind alle da"
+            zweimal, fehler, d2, _ = oeffnen(holen(m2, plan=holen(m2, plan=plan, netz=netzdaten), netz=netzdaten))
+            assert fehler == oeffnen(plan)[1] and len(zweimal.by_type("IfcBuildingElementPart")) == len(f.by_type("IfcBuildingElementPart")) and len(d2["bauteile"]) == len(d["bauteile"]), (version, "noch einmal ausgegeben: nichts doppelt")
+    print("IFC ausgeben: in Ordnung")
+
+
 def main() -> None:
+    ausgabe_pruefen()
     brutto_pruefen()
     ebenen_pruefen()
     dach_pruefen()

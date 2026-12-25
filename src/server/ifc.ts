@@ -22,6 +22,7 @@ import { familieZu, optionFuer, schichtFamilien } from '../module/kataloge/schic
 import { createHash, randomUUID } from 'node:crypto';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Benutzer } from './anmeldung';
+import { IFC_BELEG, planAblegen } from './ifcausgabe';
 import { netzDa, netzRechnen, netzSpeichern } from './netz';
 
 interface Gelesen {
@@ -93,7 +94,6 @@ async function schichtenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(s
 /** Wie eine Datei eingelesen wird (Entscheidungen von Matthias, 23.12.2026): für welchen Zustand sie gilt, ob sie das ganze Gebäude zeigt (was
  *  fehlt, ist Abbruch) oder nur einen Teil, und ob sie der neue Stand einer schon eingelesenen ist (Beleg des bisherigen Stands). */
 export interface Einlesen { zustand: 'bestand' | 'ziel'; umfang: 'ganz' | 'teil'; loestAb: string | null; name: string; pruefsumme: string; /** zu welchem Gebäude der Version die Datei gehört – „neu“: zu keinem davon; leer: nach der Kennung in der Datei */ gebaeude?: string | null }
-export const IFC_BELEG = 'ifc:';
 /** Ein Gebäude ohne Plan: von Hand angelegt oder vom früheren Assistenten. */
 const vonHand = (x: Record<string, unknown>) => !x.kennung || String(x.kennung).startsWith(ASSISTENT);
 type Zeile = Record<string, unknown> & { id: string };
@@ -307,7 +307,8 @@ export function ifcRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
     const ablegen = () => { void netz.then((n) => (n ? netzSpeichern(e.db, e.register, b.version!, n).then(e.nachBefehlen) : undefined))
       .catch((f) => console.error('3D-Ansicht des Plans nicht gespeichert:', (f as Error).message)); };   // läuft nebenher – der Fehler gehört ins Protokoll des Servers
     const plan = await planen(e.db, e.register, req.benutzer!, b.projekt!, b.version!, g.d, { zustand: b.zustand, umfang: b.umfang, loestAb: b.loestAb ?? null, gebaeude: b.gebaeude || null, name: g.name, pruefsumme: g.pruefsumme });
-    if (!plan.liste.length && !(await netzDa(b.version!))) ablegen();
-    return merken(req.benutzer!.id, plan, async () => ablegen());
+    // … und die Datei selbst, damit das Gebäudemodell später wieder hineingeschrieben werden kann (IFC ausgeben)
+    if (!plan.liste.length) { await planAblegen(g.pruefsumme, g.datei); if (!(await netzDa(b.version!))) ablegen(); }
+    return merken(req.benutzer!.id, plan, async () => { ablegen(); await planAblegen(g.pruefsumme, g.datei); });
   });
 }

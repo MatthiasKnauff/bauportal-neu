@@ -14,7 +14,7 @@ import ifcopenshell
 import ifcopenshell.util.element as el
 import numpy as np
 import ifcopenshell.util.unit as einheit
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 SCHLUESSEL = os.environ.get("DIENST_SCHLUESSEL", "")
@@ -560,6 +560,8 @@ def auswerten(pfad: str) -> dict:
         if klasse not in ARTEN:
             if e.is_a("IfcOpeningElement") or e.is_a("IfcVirtualElement"):
                 continue
+            if klasse == "IfcBuildingElementPart" and (ganzes := el.get_aggregate(e)) is not None and ganzes.is_a() in (*ARTEN, "IfcCovering"):
+                continue   # eine Schicht als eigenes Teil (so gibt das Bauportal sie selbst aus): Es zählt das Bauteil, zu dem sie gehört
             lose.append(e)
             continue
         if klasse == "IfcStairFlight" and el.get_aggregate(e) is not None:
@@ -840,3 +842,28 @@ async def route_netz(req: Request, x_schluessel: str | None = Header(default=Non
         except Exception as e:  # noqa: BLE001
             return JSONResponse({"fehler": f"Die Datei lässt sich nicht als IFC lesen ({str(e)[:160]})"}, status_code=400)
     return Response(gzip.compress(json.dumps(d, separators=(",", ":")).encode(), 6), media_type="application/gzip")
+
+
+@app.post("/ausgeben")
+def route_ausgeben(modell: UploadFile = File(), schichten: bool = Form(True), plan: UploadFile | None = File(None), netz: UploadFile | None = File(None), x_schluessel: str | None = Header(default=None)):
+    """Das Gebäudemodell als IFC (ausgabe.py): in den eingelesenen Plan geschrieben (`plan`, gepackt) oder als neue Datei – `netz`: die Körper aus dem Plan."""
+    import gzip
+    import json
+    import shutil
+
+    from ausgabe import ausgeben, netz_lesen
+    if not SCHLUESSEL or x_schluessel != SCHLUESSEL:
+        raise HTTPException(status_code=403)
+    uhr = _Uhr("IFC ausgeben")
+    with tempfile.TemporaryDirectory() as ordner:
+        pfad = None
+        if plan is not None:
+            pfad = os.path.join(ordner, "plan.ifc")
+            with gzip.open(plan.file) as von, open(pfad, "wb") as nach:
+                shutil.copyfileobj(von, nach)
+        ziel = os.path.join(ordner, "aus.ifc")
+        ausgeben(json.load(modell.file), pfad, netz_lesen(netz.file.read() if netz else None), schichten, ziel)
+        with open(ziel, "rb") as d:
+            inhalt = d.read()
+    uhr.ende(f"{len(inhalt) // 1024} KB")
+    return Response(inhalt, media_type="application/x-step")

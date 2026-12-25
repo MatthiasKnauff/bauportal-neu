@@ -61,6 +61,7 @@ import { setSprung, springeZu, sprung } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
 import { projektId, setProjektId } from './projekt';
 import { BelegFrageFenster, gebaeudeeingabeStarten } from './gebaeudeeingabe';
+import { IfcAusgabeFenster } from './ifcausgabe';
 import { Uebernahmefenster } from './uebernahme';
 import { WohnflaechenFenster } from './wohnflaechen';
 import { OrcaImportfenster } from './orcaimport';
@@ -155,6 +156,7 @@ export function App() {
       <Hinweise />
       <Kontextmenue />
       <Uebernahmefenster />
+      <IfcAusgabeFenster />
       <OrcaImportfenster />
       <Aufraeumen />
       <TabelleEinlesen />
