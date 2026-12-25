@@ -90,6 +90,8 @@ export const EIGENE_FOLGE: { auf: string; nach: string[]; grund: string }[] = [
   { auf: 'fassade_ab', nach: ['fenster', 'wdvs', 'klinker', 'vhf', 'aussenputz'], grund: 'Die alte Bekleidung muss vorher herunter.' },
   { auf: 'dach_ab', nach: ['zimmer', 'dach_deck', 'dach_daemm', 'flachdach'], grund: 'Das alte Dach muss vorher herunter.' },
   { auf: 'flachdach', nach: ['san_roh', 'hz_roh', 'el_roh', 'lueft', 'trocken', 'putz'], grund: 'Erst muss das Dach dicht sein.' },
+  // … ebenso unter einem geneigten Dach (25.12.2026: Im Neubau begannen Elektro und Innenputz vor der Dachdeckung)
+  { auf: 'dach_deck', nach: ['san_roh', 'hz_roh', 'el_roh', 'lueft', 'trocken', 'putz'], grund: 'Erst muss das Dach dicht sein.' },
   { auf: 'grund', nach: ['boden_abd'], grund: 'Erst muss die Bodenplatte fertig sein.' }, { auf: 'flachdach', nach: ['boden_abd'], grund: 'Erst muss das Dach dicht sein.' }, { auf: 'dach_deck', nach: ['boden_abd'], grund: 'Erst muss das Dach dicht sein.' },
   { auf: 'boden_abd', nach: ['fbh', 'estrich'], grund: 'Die Abdichtung liegt unter dem Estrich.' },
   { auf: 'schad', nach: ['rueckbau'], grund: 'Erst die Schadstoffe, dann der übrige Rückbau.' },

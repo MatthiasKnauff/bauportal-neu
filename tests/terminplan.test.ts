@@ -13,10 +13,10 @@ type E = { id: string; werte: Werte };
 const KATALOG: { werte: Werte }[] = (JSON.parse(readFileSync(new URL('./daten/leistungen.json', import.meta.url), 'utf8')).eintraege as { schluessel: string; werte: Werte }[]).map((e) => ({ werte: { ...e.werte, kennung: e.schluessel } }));
 /** Nummer, Gruppe der Positionsdatenbank, Kurztext, Stunden je Einheit */
 const POS: Record<string, Werte> = Object.fromEntries(([['PUTZ', '023.02.010', 'Innenputz', 0.4], ['EST', '025.02.010', 'Zementestrich', 0.2], ['FLI', '024.02.010', 'Bodenfliesen', 1], ['MAL', '034.02.010', 'Dispersionsanstrich', 0.1], ['D16', '023.04.010', 'WDVS EPS 032, 16 cm', 0.8], ['D20', '023.04.020', 'WDVS EPS 032, 20 cm', 1], ['RIE', '023.04.040', 'Brandriegel Mineralwolle im EPS-WDVS, Höhe 20 cm', 0.1],
-  ['GER', '001.01.010', 'Fassadengerüst', 0.15], ['OHNE', '027.05.010', 'ohne Zeitansatz', 0], ['VOR', '001.01.020', 'Gerüst vorhalten', 0.5, 'm²Wo']] as [string, string, string, number, string?][]).map(([code, gruppe, kurz, stunden, einheit]) => [code, { code, gruppe, kurz, stunden, ...(einheit ? { einheit } : {}) }]));
+  ['DACH', '020.01.010', 'Dachdeckung Betondachstein', 0.8], ['GER', '001.01.010', 'Fassadengerüst', 0.15], ['OHNE', '027.05.010', 'ohne Zeitansatz', 0], ['VOR', '001.01.020', 'Gerüst vorhalten', 0.5, 'm²Wo']] as [string, string, string, number, string?][]).map(([code, gruppe, kurz, stunden, einheit]) => [code, { code, gruppe, kurz, stunden, ...(einheit ? { einheit } : {}) }]));
 const ANBAU = '11111111-1111-4111-8111-111111111111';
 /** Ein kleines Haus: Räume mit Putz, Estrich, Fliesen, Anstrich; auf Wunsch gedämmt, mit Anbau. */
-function modell(o: { fassade?: number; daemmung?: string | null; anbau?: boolean; ohneFliesen?: boolean; putz?: number; riegel?: boolean; vorhalten?: 'dazu' | 'allein' } = {}): Modellzeilen {
+function modell(o: { dach?: number; fassade?: number; daemmung?: string | null; anbau?: boolean; ohneFliesen?: boolean; putz?: number; riegel?: boolean; vorhalten?: 'dazu' | 'allein' } = {}): Modellzeilen {
   const aufbauten: E[] = [], bauteile: E[] = [], b = (id: string, name: string, kg: string, art: string, menge: number, codes: string[], teil?: string) => {
     aufbauten.push({ id: `a-${id}`, werte: { name, vorlage: `${kg}.01`, teile: JSON.stringify(codes.map((c) => [c, 1])) } });
     bauteile.push({ id, werte: { name, art, menge, einheit: 'm2', aufbau: `a-${id}`, zustand: 'neu', kennung: teil ? `gw:neu.${id}@${teil}:ziel` : '', geschoss: 'eg' } }); };
@@ -24,6 +24,7 @@ function modell(o: { fassade?: number; daemmung?: string | null; anbau?: boolean
   if (!o.ohneFliesen) b('fliesen', 'Fliesen', '353', 'sonstiges', 20, ['FLI']);
   if (o.daemmung !== null) { b('daemm', 'Außenwand dämmen', '335', 'aussenwand', o.fassade ?? 100, [o.daemmung ?? 'D16', ...(o.riegel ? ['RIE'] : [])]); b('ger', 'Gerüst', '392', 'sonstiges', 200, o.vorhalten === 'allein' ? ['VOR'] : ['GER', ...(o.vorhalten ? ['VOR'] : [])]); }
   if (o.anbau) { b('awand', 'Innenputz Anbau', '345', 'sonstiges', 50, ['PUTZ'], ANBAU); b('aestrich', 'Estrich Anbau', '353', 'sonstiges', 40, ['EST'], ANBAU); }
+  if (o.dach) b('dach', 'Dach decken', '363', 'dach', o.dach, ['DACH']);
   b('nichts', 'Schließanlage', '344', 'sonstiges', 1, ['OHNE']);
   return { bauteile, leistungen: [], geschosse: [{ id: 'eg', werte: { name: 'EG' } }], raeume: [], aufbauten, schichten: [], teile: o.anbau ? [{ id: ANBAU, werte: { name: 'Anbau' } }] : [], kgs: [] };
 }
@@ -129,4 +130,10 @@ test('Terminplan: Endreinigung und Abnahme kommen nach allen Arbeiten – auch n
   const letztes = Math.max(...arbeiten.map((x) => ende(x.kennung)));
   for (const x of [...schluss, abnahme]) assert.ok(an.get(x.kennung)! >= letztes, `${x.name} beginnt am Tag ${an.get(x.kennung)}, die Arbeiten enden am Tag ${letztes}`);
   assert.equal(s.tage, Math.max(...s.vorgaenge.map((x) => ende(x.kennung))));
+});
+
+test('Terminplan: Innenputz und Installationen beginnen erst unter dem gedeckten Dach – auch beim geneigten Dach (25.12.2026)', () => {
+  const s = plan({ daemmung: null, dach: 200 }), an = anfaenge(s), dach = balken(s, 'dach_deck'), putz = balken(s, 'putz');
+  assert.ok(dach && putz && an.get(putz.kennung)! >= an.get(dach.kennung)! + dach.dauer, `Putz ab Tag ${an.get(putz.kennung)}, Dach fertig am Tag ${an.get(dach.kennung)! + dach.dauer}`);
+  assert.ok(s.verbindungen.some((v) => v.von === dach.kennung && v.grund === 'Erst muss das Dach dicht sein.'));
 });
