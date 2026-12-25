@@ -66,11 +66,11 @@ export const einVorgang = (vs: Vorlage[], neueKennung: () => string): Vorlage[] 
 /** Wendet einen Befehl auf eine Zeile an (ohne Prüfung – geprüft wird auf dem Server). */
 export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId' | 'werte' | 'herkunft' | 'beleg'> & { herkunftFelder?: string[]; seq?: number }): Zeile | undefined {
   const seq = b.seq ?? NOCH_NICHT_BESTAETIGT;
-  // Herkunft und Beleg: Ein Befehl kennzeichnet seine Felder mit dem, was er mitbringt – eine Eingabe von Hand ohne Beleg nimmt beides wieder weg.
-  const felder = () => (b.art === 'anlegen' || b.herkunft || b.beleg ? herkunftsfelder(b) : Object.keys(b.werte ?? {}));
+  // Herkunft und Beleg: Ein Befehl kennzeichnet seine Felder mit dem, was er mitbringt; jeder andere Wert, den er ändert, ist von Hand und verliert, was vorher an ihm stand (wie am Server).
   const marken = (name: 'herkunft' | 'beleg', alt?: Record<string, string>) => {
     const h = { ...(alt ?? {}) }, wert = b[name];
-    for (const k of felder()) { if (wert) h[k] = wert; else delete h[k]; }
+    for (const k of Object.keys(b.werte ?? {})) delete h[k];
+    if (wert) for (const k of herkunftsfelder(b)) h[k] = wert;
     return Object.keys(h).length ? { [name]: h } : {};
   };
   switch (b.art) {

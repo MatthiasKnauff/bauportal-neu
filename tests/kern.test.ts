@@ -162,6 +162,12 @@ test('Befehle: anwenden und Gegenbefehl heben sich auf', () => {
   assert.equal(z!.geloescht, true);
 });
 
+test('Ein Befehl mit zwei Werten, von denen nur einer gerechnet ist: Der andere ist von Hand und verliert seine Herkunft – wie am Server', () => {
+  const id = 'v1', m = 'gebaeudemodell'; let z: Zeile | undefined = anwenden(undefined, { art: 'anlegen', objektId: id, werte: { leute: 2, dauer: 11 }, herkunft: m });
+  z = anwenden(z, { art: 'aendern', objektId: id, werte: { leute: 4, dauer: 6 }, herkunft: m, herkunftFelder: ['dauer'] });
+  assert.deepEqual([z?.werte, z?.herkunft], [{ leute: 4, dauer: 6 }, { dauer: m }]);
+});
+
 test('Beleg je Wert: ein Befehl kennzeichnet seine Felder, eine Eingabe ohne Beleg nimmt ihn weg, Rückgängig bringt Herkunft und Beleg zurück', () => {
   const id = randomUUID(), plan = randomUUID(), ortstermin = randomUUID();
   // angelegt aus dem Plan: Der Beleg gilt für die gelieferten, nicht leeren Felder
