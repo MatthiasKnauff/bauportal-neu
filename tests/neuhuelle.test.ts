@@ -10,6 +10,7 @@ import { zusammenlegen } from '../src/module/gebaeudewissen/faelle';
 import { rangliste } from '../src/module/gebaeudewissen/fragen';
 import { sollAus } from '../src/module/gebaeudewissen/generator';
 import { haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { mitPlan, vorlageZumPlan, type Kandidat } from '../src/module/gebaeudemodell/vorlagenwahl';
 import { BANK_BREIT, BANK_SCHMAL, GERUEST, OGD, annahmeWerte, annahmenAus, eigeneZeilen, faelleAus, hausAus, katalogAus, vorlagenAus, type KatPos } from '../src/module/gebaeudewissen/haus';
 import { NEUBAU_VORLAGEN } from '../src/module/gebaeudewissen/neubau';
 import { huellverlust, neuhuelle, querschnitt } from '../src/module/gebaeudewissen/neuhuelle';
@@ -99,4 +100,23 @@ test('Baukasten von Hand: eine Option mit einer Lage bringt Dicke, Baustoff, Rec
   // zwei Hölzer liegen kreuzweise, eine Deckenbekleidung unter einem Dach innen
   const q = querschnitt([{ vorlage: '361.03', schichten: [{ id: 'b', name: 'Balken', text: 'Balken', teile: [], schicht: true, quer: { stelle: 45, lagen: [] } }] }, { vorlage: '354.08', schichten: [{ id: 'g', name: 'Bekleidung', text: 'GKB', teile: [], schicht: true, quer: { stelle: 30, lagen: [{ s: 'gkb', d: 1.25 }] } }] }])!; assert.deepEqual(q.lagen.map((x) => x.id), ['b', 'g']);
   assert.equal(neuhuelle(katalog(bau(QUER)), []).length, 0);
+});
+
+test('Vorlage zu einem Aufbau aus dem Plan (Entscheidung vom 25.12.2026): nach Baustoff und Dicke, lieber keine als eine falsche', () => {
+  const o = (k: string, t: string, lagen: Querlage[], std = false) => ({ k, t, teile: [[`p.${k}`, 1]] as [string, number][], lagen, ...(std ? { std } : {}) });
+  const wdvs: Kandidat = { code: '331.01', name: 'AW Mauerwerk + WDVS', einheit: 'm²', daten: { fest: [], schichten: [
+    { name: 'Tragschicht', o: 50, optionen: [o('KS 17,5', 'Kalksand-Plansteine d = 17,5 cm', [{ s: 'bs-ks_1800', d: 17.5 }], true), o('KS 24', 'Kalksand-Plansteine d = 24 cm', [{ s: 'bs-ks_1800', d: 24 }])] },
+    { name: 'Wärmedämmung außen', o: 30, optionen: [o('EPS 16', 'WDVS EPS, 16 cm', [{ s: 'bs-eps_035', d: 16 }], true), o('EPS 20', 'WDVS EPS, 20 cm', [{ s: 'bs-eps_035', d: 20 }])] },
+    { name: 'Innenseite', o: 80, optionen: [o('Gipsputz', 'Gipsputz 15 mm', [{ s: 'bs-putz_kalkgips', d: 1.5 }], true)] }] } };
+  const flach: Kandidat = { code: '363.15', name: 'Flachdach', einheit: 'm²', daten: { fest: [], schichten: [{ name: 'Dämmung', o: 45, optionen: [o('MW 20', 'Mineralwolle 20 cm', [{ s: 'bs-mw_035', d: 20 }], true)] }, { name: 'Abdichtung', o: 10, optionen: [o('PYE', 'Bitumenabdichtung', [{ s: 'bs-bitumen_bahn', d: 0.8 }], true)] }] } };
+  const plan = [{ material: 'Außenputz', dicke: 1.5 }, { material: 'EPS 035', dicke: 20 }, { material: 'Kalksandstein', dicke: 24 }, { material: 'Gipsputz', dicke: 1.5 }], v = vorlageZumPlan(plan, [wdvs])!;
+  assert.deepEqual([v.code, v.wahl, v.eindeutig, v.nichtInVorlage], ['331.01', [1, 1, 0], true, ['Außenputz 1,5 cm']]);
+  // die Dicke aus dem Plan bleibt, auch wo die Option eine andere hat; was die Vorlage nicht kennt, bleibt ohne Positionen stehen
+  const knapp = [plan[0]!, { material: 'EPS 035', dicke: 18 }, plan[2]!, plan[3]!], k = vorlageZumPlan(knapp, [wdvs])!, { schichten } = ausVorlage({ code: '331.01', einheit: 'm²' }, wdvs.daten, k.wahl);
+  const aus = mitPlan(schichten, wdvs.daten, knapp, k);
+  assert.deepEqual(aus.map((w) => [w.material, w.dicke, !!w.teile]), [['Tragschicht: Kalksand-Plansteine d = 24 cm', 24, true], ['Wärmedämmung außen: WDVS EPS, 20 cm', 18, true], ['Innenseite: Gipsputz 15 mm', 1.5, true], ['Außenputz', 1.5, false]]);
+  // kein Vorschlag: „Mauerwerk“ nennt keinen Stein, ein Ziegeldach ist kein abgedichtetes Flachdach, ein Estrich fehlt der Vorlage
+  assert.equal(vorlageZumPlan([{ material: 'Mauerwerk', dicke: 24 }, { material: 'Putz', dicke: 1.5 }], [wdvs]), null);
+  assert.equal(vorlageZumPlan([{ material: 'Dachziegel', dicke: 2 }, { material: 'Mineralwolle', dicke: 20 }], [flach]), null);
+  assert.equal(vorlageZumPlan([{ material: 'Zementestrich', dicke: 6 }, { material: 'Kalksandstein', dicke: 24 }], [wdvs]), null);
 });

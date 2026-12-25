@@ -5,6 +5,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { alleCodes, ausVorlage, waermeBehalten, optionText, preisVon, standardWahl, teileDerWahl, vorlageLesen, type Preis, type VorlageDaten } from '../module/gebaeudemodell/baukasten';
+import { mitPlan, type Vorlagenvorschlag } from '../module/gebaeudemodell/vorlagenwahl';
 import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -16,17 +17,18 @@ import { hinweis } from './unterbau/meldungen';
 import { geld } from '../kern/werttext';
 
 /** Die Befehle, die eine Vorlage des Baukastens auf einen Aufbau anwenden: Aufbau ändern, alte Schichten weg, neue aus der Wahl –
- *  gleichartige Schichten behalten Baustoff, λ und Dicke aus dem Wärmeschutz (Entscheidung 20.12.2026). */
+ *  gleichartige Schichten behalten Baustoff, λ und Dicke aus dem Wärmeschutz (Entscheidung 20.12.2026). `plan`: welche Schicht der Vorlage welcher aus dem Plan
+ *  entspricht (vorlagenwahl.ts) – dann bleibt die Dicke aus dem Plan, und was die Vorlage nicht kennt, bleibt stehen. */
 /** Baustoff des Katalogs nach seiner Kennung (21.12.2026: Schichten aus dem Baukasten bekommen ihn gleich). */
 export const baustoffNachKennung = (k: string): string | null => lebendeMit('baustoff', 'kennung', k)[0]?.id ?? null;
-export function vorlageBefehle(a: Zeile, v: Werte, d: VorlageDaten, wahl: number[]): Vorlage[] {
+export function vorlageBefehle(a: Zeile, v: Werte, d: VorlageDaten, wahl: number[], plan?: Pick<Vorlagenvorschlag, 'paare' | 'uebrig'>): Vorlage[] {
   const { aufbau, schichten } = ausVorlage(v, d, wahl, baustoffNachKennung);
   const zus = { projekt: a.werte.projekt ?? null, version: a.werte.version ?? null, aufbau: a.id };
   const alt = lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
   return [
     { objekt: 'aufbau', art: 'aendern', objektId: a.id, werte: { ...aufbau, ...(String(a.werte.name ?? '').trim() ? {} : { name: String(v.name ?? '') }) } },
     ...alt.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
-    ...waermeBehalten(schichten, alt.map((s) => s.werte)).map((w) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w } })),
+    ...(plan ? mitPlan(schichten, d, alt.map((s) => s.werte), plan) : waermeBehalten(schichten, alt.map((s) => s.werte))).map((w) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w } })),
   ];
 }
 /** Vorlage auf einen Aufbau anwenden – ein Schritt im Protokoll. */

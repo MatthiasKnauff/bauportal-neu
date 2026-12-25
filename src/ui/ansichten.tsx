@@ -96,7 +96,7 @@ import { Datensicherung } from './sicherung';
 import { AblageAufraeumen } from './ablagepruefung';
 import { AufbauAnsicht } from './aufbau';
 import { Altdaten } from './altdaten';
-import { KiEinrichten, kiAn } from './baukasten/ki';
+import { KiEinrichten } from './baukasten/ki';
 import { uAusSchichten } from './aufbauwert';
 import { ifcAusgeben } from './ifcausgabe';
 import { Unterliste } from './baukasten/unterliste';
@@ -557,8 +557,8 @@ const ANPASSUNG: Record<string, Anpassung> = {
     details: (z, heftzwecke) => (berichtDetailsDa() || !handy() ? BerichtDetails(z, heftzwecke) : undefined),
   },
   aufbau: { kartenZusatz: (z) => <AufbauSchichten aufbau={z} />,
-    // KI-Schicht (21.12.2026): Aufbauten ohne Vorlage dem Baukasten zuordnen – nur mit KI-Modus, sonst „Aus dem Baukasten …“ an der Karte
-    knoepfe: (z) => (darf('aufbau', 'schreiben') && kiAn(String(z.projekt)) ? [{ titel: 'KI: Vorlagen zuordnen', zeichen: 'assistent', gruppe: 'Planen', tun: () => void aufbauVorschlaege(String(z.projekt), String(z.version)) }] : []) },
+    // Aufbauten ohne Vorlage dem Baukasten zuordnen – nach Baustoff und Dicke, mit KI-Modus auch das Übrige (25.12.2026)
+    knoepfe: (z) => (darf('aufbau', 'schreiben') ? [{ titel: 'Vorlagen vorschlagen', zeichen: 'assistent', gruppe: 'Planen', tun: () => void aufbauVorschlaege(String(z.projekt), String(z.version)) }] : []) },
   ws_bauteil: WS_BAUTEIL,
   ws_katalog: WS_KATALOG,
   nachricht: { kartenZusatz: (z) => <NachrichtAnhaenge nachricht={z} /> },
