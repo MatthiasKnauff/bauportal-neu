@@ -40,7 +40,8 @@ export function hausLesen(d: PlanHaus): Record<string, Wert> {
   } else if (voll) {
     aus.geschosszahl = oben.length;
     // über dem obersten vollen Geschoss steht keine Wand und kein Raum mehr: Unter einem geneigten Dach ist das ein kalter Dachraum – wenn der Plan überhaupt Räume zeigt
-    if (steil && d.raeume.length && !nach.some((g) => g.ebene > letztes.ebene && raeume(g))) aus.dach_oben = 'kalt';
+    // … stehen darüber Räume, ohne dass das Geschoss eigene Außenwände hätte (das Dach reicht bis auf die Decke), ist das Dachgeschoss ausgebaut
+    if (steil && d.raeume.length) aus.dach_oben = nach.some((g) => g.ebene > letztes.ebene && raeume(g)) ? 'ausgebaut' : 'kalt';
     if (flach) { aus.dach_oben = 'nichts'; aus.dachform = 'flach'; }
   }
   // die Form: wohin die Flächen fallen – eine Richtung Pult, zwei gegenüber Sattel, vier Walm

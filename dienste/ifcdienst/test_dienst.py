@@ -398,7 +398,7 @@ def main() -> None:
             raumdatei(f"{sys.argv[1]}/raeume.ifc")
             dachdatei(f"{sys.argv[1]}/dachhaus.ifc", schichten=(("Betondachstein", 50.0), ("Unterspannbahn", 1.0), ("Mineralwolle zwischen den Sparren", 120.0), ("Gipskarton", 12.5)))
             raumdatei(f"{sys.argv[1]}/raeume-teil.ifc", mit_raum=True)
-            ganzhaus.schreiben(f"{sys.argv[1]}/ganzhaus.ifc")
+            ganzhaus.schreiben(f"{sys.argv[1]}/ganzhaus.ifc", f"{sys.argv[1]}/ganzhaus-planung.ifc")
         c = TestClient(dienst.app)
         assert c.post("/auswerten", content=open(pfad, "rb").read()).status_code == 403
         r = c.post("/auswerten", content=open(pfad, "rb").read(), headers={"X-Schluessel": "test"})

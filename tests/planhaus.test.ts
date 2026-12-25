@@ -22,6 +22,8 @@ test('Plan des ganzen Hauses: volle Geschosse, Grundfläche, kaltes Dach, Keller
   // Räume unter dem Dach: ausgebaut; Wände ohne Räume, während die übrigen Geschosse Räume haben: kalt; hat der Plan gar keine Räume, sagt er dazu nichts
   assert.deepEqual(hausLesen(haus([['EG', 0, 90, 5], ['DG', 1, 90, 3, 40]], SATTEL)), { [HAUSMASS.grund]: 90, geschosszahl: 1, dach_oben: 'ausgebaut', dachform: 'sattel' });
   assert.equal(hausLesen(haus([['EG', 0, 90, 5], ['Dachgeschoss', 1, 90, 0, 40]], SATTEL)).dach_oben, 'kalt');
+  // Räume unter dem Dach, das Geschoss hat aber keine eigenen Außenwände (das Dach reicht bis auf die Decke): ausgebaut
+  assert.deepEqual(hausLesen(haus([['EG', 0, 90, 5], ['OG', 1, 90, 5], ['DG', 2, 0, 2]], SATTEL)), { [HAUSMASS.grund]: 90, geschosszahl: 2, dach_oben: 'ausgebaut', dachform: 'sattel' });
   assert.equal(hausLesen(haus([['EG', 0, 90, 0], ['Dachgeschoss', 1, 90, 0, 40]], SATTEL)).dach_oben, undefined);
   // ohne Keller, mit Bodenplatte; ohne Bodenplatte bleibt offen, was darunter liegt
   assert.equal(hausLesen(haus([['EG', 0, 90, 5]], SATTEL, [{ art: 'bodenplatte', geschoss: 'EG', menge: 90 }])).unter_eg, 'kein_keller');

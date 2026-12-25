@@ -8,7 +8,8 @@ import ifcopenshell.api
 run = ifcopenshell.api.run
 
 
-def schreiben(pfad: str) -> None:
+def schreiben(pfad: str, planung: str | None = None) -> None:
+    """`planung`: dorthin kommt die Planung desselben Hauses (dieselben Kennungen) – unter dem Dach stehen zwei Räume (Dachausbau)."""
     f = run("project.create_file", version="IFC4")
     pr = run("root.create_entity", f, ifc_class="IfcProject", name="Bestand Musterweg 7"); run("unit.assign_unit", f)
     mo = run("context.add_context", f, context_type="Model"); ko = run("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=mo)
@@ -61,3 +62,4 @@ def schreiben(pfad: str) -> None:
         raum(f"{n}.01", "Wohnen", g, D, D, 5.155, 4.2); raum(f"{n}.02", "Schlafen", g, 5.3, D, L - D, 4.2); raum(f"{n}.03", "Küche", g, D, 4.47, 3.455, B - D); raum(f"{n}.04", "Flur", g, 3.6, 4.47, 7.055, B - D); raum(f"{n}.05", "Bad", g, 7.2, 4.47, L - D, B - D)
     raum("-1.01", "Keller Süd", "KG", 0.365, 0.365, L - 0.365, 4.2); raum("-1.02", "Keller Nord", "KG", 0.365, 4.47, L - 0.365, B - 0.365)
     f.write(pfad)
+    if planung: raum("2.01", "Studio", "DG", 1.5, D, L - D, 4.2); raum("2.02", "Zimmer", "DG", 1.5, 4.47, L - D, B - 1.5); f.write(planung)

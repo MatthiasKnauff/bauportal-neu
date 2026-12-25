@@ -1,0 +1,57 @@
+// Die Planung eines Hauses als zweiter Plan (25.12.2026): erst ganzhaus.ifc als Bestand, dann ganzhaus-planung.ifc (dieselben Kennungen, zwei Räume unter dem Dach)
+// als geplanter Zustand – der Plan sagt „ausgebautes Dachgeschoss“ für „Geplant“, der Assistent rechnet den Dachausbau, ohne dass ihn jemand anklickt.
+// Läuft nach f2, positionen und gebaeudewissen (Kataloge eingespielt).
+import { readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { belegVorgeben, planFragen } from './_beleg.mjs';
+const B = 'http://localhost:8000', DATEIEN = readFileSync('/tmp/pruef/ifc.txt', 'utf8').trim();
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 1400 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor(); await belegVorgeben(a, B);
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const bef = async (befehle) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: befehle.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b })) } })).json()).ergebnis;
+const p = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)), v = crypto.randomUUID();
+await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Bestand und Planung', gueltig: false } }]);
+await a.reload(); await a.locator('.st-raster').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
+await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Bestand und Planung/ }).click();
+const gw = a.locator('.gw'), schritt = (n) => gw.getByRole('list', { name: 'Abfolge' }).getByRole('button', { name: n }), text = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
+const lesen = async (datei, zustand) => { const [w] = await Promise.all([a.waitForEvent('filechooser'), gw.getByRole('button', { name: /Plan einlesen \(IFC\)/ }).click()]); await w.setFiles(`${DATEIEN}/${datei}`);
+  const f = a.getByRole('dialog', { name: 'Plan einlesen' }); await f.waitFor();
+  await planFragen(a, { zustand, umfang: /Das ganze Gebäude/, neuerStand: false });
+  const d = a.getByRole('dialog').last(), u = d.getByRole('button', { name: 'Übernehmen' }); await u.waitFor({ timeout: 60000 }); const punkte = (await d.locator('li').allInnerTexts()).join(' || ');
+  await u.click(); await a.getByText(/ist ins Gebäudemodell übernommen/).first().waitFor({ timeout: 60000 }); await a.waitForTimeout(2500); return punkte; };
+await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await gw.waitFor({ timeout: 15000 });
+await lesen('ganzhaus.ifc', /^Bestand heute/);
+await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await a.waitForTimeout(1500);
+await gw.getByRole('radio', { name: /^Ein-\/Zweifamilienhaus/ }).click(); await gw.getByLabel('Baujahr').fill('1965'); await gw.getByRole('button', { name: 'Übernehmen und weiter' }).click(); await a.waitForTimeout(4000);
+await schritt(/Gebäude anlegen/).click(); await a.waitForTimeout(1500);
+const vorschau = await lesen('ganzhaus-planung.ifc', /^Geplanter Zustand/);
+ok(/Zum Haus sagt der Plan – .*Über dem obersten Geschoss: ausgebautes Dachgeschoss/.test(vorschau), 'die Vorschau der Planung nennt das ausgebaute Dachgeschoss · ' + (/Zum Haus[^|]+/.exec(vorschau)?.[0] ?? vorschau.slice(0, 200)));
+{ const o = await S(), an = o.angabe.filter((x) => !x.geloescht && x.werte.version === v && !x.werte.traeger && x.werte.eigenschaft === 'dach_oben').map((x) => `${x.werte.zustand}=${x.werte.wort}:${o.beleg.find((b) => b.id === x.werte.beleg)?.werte.kennung.slice(0, 4)}`).sort();
+  ok(an.join(' ') === 'bestand=kalt:ifc: ziel=ausgebaut:ifc:', 'am Gebäude: heute kaltes Dach, geplant ausgebaut – jede Aussage mit dem Beleg ihrer Datei · ' + an.join(' '));
+  const neu = o.raum.filter((x) => !x.geloescht && x.werte.version === v && /^2\./.test(x.werte.nummer)), alt = o.bauteil.filter((x) => !x.geloescht && x.werte.version === v && x.werte.zustand === 'abbruch');
+  ok(neu.length === 2 && neu.every((x) => !x.werte.zustand) && alt.length === 0, 'die zwei Räume unter dem Dach sind neu, abgebrochen wird nichts (dieselben Kennungen in beiden Dateien) · ' + neu.length + ' · ' + alt.length); }
+await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await a.waitForTimeout(3000);
+await schritt(/Zweck und Ziel/).click(); await a.waitForTimeout(3000);
+ok(await gw.locator('.fb-zeile').filter({ hasText: 'Dachgeschoss ausbauen' }).first().getByRole('radio', { name: 'ja' }).isChecked(), 'Ziel: „Dachgeschoss ausbauen: ja“ steht da, ohne dass es jemand angeklickt hat');
+await schritt(/Ergebnis/).click(); await gw.locator('.gw-zahlen').waitFor({ timeout: 30000 }); await a.waitForTimeout(1500);
+{ const t = await text(gw), kosten = Number((/mittel ([\d.]+) €/.exec(t)?.[1] ?? '0').replace(/\./g, ''));
+  ok(/Dach heute – Dachraum unbeheizt/.test(t) && /Dach danach 0,\d+ W\/m²K/.test(t) && kosten > 5000 && /Was sich ändert – Dach/.test(t), 'Ergebnis: der Dachausbau ist gerechnet – Dach danach mit U-Wert, Kosten · ' + kosten + ' €'); }
+
+// ---------- nur die Planung, kein Bestand: Das ist ein Neubau – Schritt 1 schlägt es vor, mit Geschossen und Fläche aus dem Plan ----------
+{ const v2 = crypto.randomUUID(); await bef([{ objekt: 'version', art: 'anlegen', objektId: v2, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Nur Planung', gueltig: false } }]);
+  await a.reload(); await a.locator('.platz-links .versionswahl .auswahlliste-knopf').waitFor({ timeout: 30000 }); await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Nur Planung/ }).click();
+  await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await gw.waitFor({ timeout: 15000 });
+  await lesen('ganzhaus-planung.ifc', /^Geplanter Zustand/);
+  await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await a.waitForTimeout(3000);
+  const t = await text(gw), f = await gw.getByLabel('m² je Einheit, Zeile 1').inputValue();
+  ok(await gw.getByRole('radio', { name: /^Neubau/ }).isChecked() && await gw.getByLabel(/^Volle Geschosse/).inputValue() === '2' && /ohne Dach und Keller – aus dem Plan/.test(t), 'Schritt 1: „Neubau“ ist gewählt, zwei Geschosse stehen „aus dem Plan“ da');
+  ok(f === '195,4' && /Aus dem Plan: 12 Räume über dem Keller mit zusammen 195,4 m² – als Fläche vorgeschlagen/.test(t), 'die Fläche der Räume aus dem Plan ist vorgeschlagen · ' + f + ' · ' + (/Aus dem Plan:[^.]+\./.exec(t)?.[0] ?? ''));
+  await gw.getByRole('button', { name: /Haus erzeugen|Übernehmen und weiter/ }).click(); await a.waitForTimeout(6000);
+  await schritt(/Ergebnis/).click(); await gw.locator('.gw-zahlen').waitFor({ timeout: 30000 }); await a.waitForTimeout(1500);
+  const e = await text(gw);
+  ok(/Das sind nicht die Kosten des ganzen Hauses\. Es fehlen: .*Außenwand.*Fenster/.test(e) && !/je m² Wohnfläche [\d.]+ €/.test(e), 'Ergebnis: Es steht da, dass die Bauteile aus dem Plan in diesen Kosten fehlen – ohne Preis je m² · ' + (/Es fehlen:[^–]+/.exec(e)?.[0] ?? e.slice(0, 200))); }
+ok(!fehler.length, 'keine Fehler der Seite · ' + fehler.join(' | ')); await br.close();

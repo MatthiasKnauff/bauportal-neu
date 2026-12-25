@@ -160,12 +160,14 @@ export function NeubauErgebnis({ w, e }: { w: WissenRechnung; e: () => Durchstic
   const je = createMemo(() => { const m = new Map<string, number>(); for (const b of e().bauteile) for (const s of b.neu?.stuecke ?? []) { const kg = `${s.vorlage.slice(0, 2)}0`, menge = s.mengen.reduce((x, y) => x + y.menge, 0);
     m.set(kg, (m.get(kg) ?? 0) + s.schichten.flatMap((l) => l.teile).reduce((x, [code, f]) => x + menge * f * (w.preise()?.je.get(code)?.mittel ?? 0), 0)); } return [...m].sort(([a], [b]) => a.localeCompare(b)); });
   const summe = () => je().reduce((s, [, x]) => s + x, 0);
+  const ausgelassen = () => w.aussagen()?.ausgelassen ?? [];
   return <>
     <section class="gw-kasten"><h4>Ergebnis <span class="still-text klein-text">über alle offenen Entscheidungen · Spanne = 10 bis 90 %</span></h4>
       <div class="gw-zahlen">
         <div><span class="still-text klein-text">Kosten netto</span><b>{e().kostenMarkt ? `${euro0(gerundet(e().kostenMarkt!.von))} bis ${euro0(gerundet(e().kostenMarkt!.bis))}` : '–'}</b><span class="klein-text">mittel {euro0(gerundet(e().kosten?.mitte ?? 0))}</span></div>
-        <div><span class="still-text klein-text">je m² {wohnen() ? 'Wohnfläche' : 'Nutzfläche'}</span><b>{e().kosten ? euro0(gerundet(e().kosten!.mitte / flaeche())) : '–'}</b><span class="klein-text">bei {zahl(flaeche())} m²</span></div>
+        <Show when={!ausgelassen().length}><div><span class="still-text klein-text">je m² {wohnen() ? 'Wohnfläche' : 'Nutzfläche'}</span><b>{e().kosten ? euro0(gerundet(e().kosten!.mitte / flaeche())) : '–'}</b><span class="klein-text">bei {zahl(flaeche())} m²</span></div></Show>
         <div><span class="still-text klein-text">Arbeit ({LEUTE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage nacheinander</span></div></div>
+      <Show when={ausgelassen().length}><p class="gw-warn klein-text"><b>Das sind nicht die Kosten des ganzen Hauses.</b> Es fehlen: {ausgelassen().join(', ')} – sie stehen als eigene Bauteile im Gebäudemodell (aus dem Plan oder von Hand), der Assistent rechnet sie nicht noch einmal. Ihre Kosten kommen in der App Kosten aus ihren Aufbauten; nennt ein Aufbau noch keine Positionen, wähle unter „Aufbauten“ einen aus dem Baukasten.</p></Show>
       <Show when={!w.preise()?.markt}><p class="gw-warn klein-text">Der Katalog „Streuung der Angebotspreise“ ist auf diesem Server nicht eingespielt (Verwaltung → Updates → Einspielen) – ohne ihn gibt es keine Spanne der Kosten.</p></Show>
       <Show when={e().kosten && w.preise()?.markt}>{(m) => <p class="klein-text gw-zeile"><b>Woher die Spanne kommt:</b> {e().offen.length ? `noch nicht entschieden: ${euro0(gerundet(e().kosten!.von))} bis ${euro0(gerundet(e().kosten!.bis))}` : 'entschieden ist alles'}; Preis am Markt: {spanneAmMarkt(m()).map((f) => euro0(gerundet(e().kosten!.mitte * f))).join(' bis ')} <span class="still-text">– {m().quelle}</span></p>}</Show>
     </section>
