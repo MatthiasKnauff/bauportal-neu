@@ -141,14 +141,14 @@ const [aendern, setAendern] = createSignal<{ objekt: string; id: string; feld: s
 /** Alles, was an einem Baustein gesagt ist: seine Aussagen und seine Beziehungen als Aussagen über die Verweisfelder. */
 export function alleAussagen(objekt: string, id: string): Aussage[] {
   const m = modellVon(objekt); if (!m) return [];
-  const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), belege = belegeAusZeilen(paare(lebende('beleg')));
+  const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte, seq: x.seq })), belege = belegeAusZeilen(paare(lebende('beleg')));
   return [...aussagenAusZeilen(paare(aussagenAn(id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(id)), belege)];
 }
 /** Wohin ein Klick auf einen Baustein führt: in seine Liste (nicht in die erste Ansicht seiner Art – das wäre beim Bauteil das 3D). */
 const LISTE: Record<string, string> = { bauteil: 'bauteile', raum: 'raeume' };
 /** Was „Folgt aus“ und „Wirkt auf“ vom Modell einer Version brauchen (abhaengig.ts) – die Aufbauten der Räume einmal für alle gelesen. */
 export function modellsicht(version: string): Modellsicht {
-  const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), teile = new Map<string, RaumTeile>();
+  const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte, seq: x.seq })), teile = new Map<string, RaumTeile>();
   let gesagt: Aussage[] | undefined;
   return {
     // der Nachweis hat seine eigene Version und rechnet mitunter mit einer Kopie des Aufbaus – gemeint ist der im Modell
@@ -344,7 +344,7 @@ export function gebaeudeeingabeStarten(): void {
     rechnen(objekt, z) {
       const m = modellVon(objekt);
       if (!m) return z;
-      const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte })), belege = belegeAusZeilen(paare(lebende('beleg')));
+      const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte, seq: x.seq })), belege = belegeAusZeilen(paare(lebende('beleg')));
       const soll = darstellung(m, z.id, [...aussagenAusZeilen(paare(aussagenAn(z.id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(z.id)), belege)]);
       const werte = { ...z.werte }, beleg = { ...(z.beleg ?? {}) }, herkunft = { ...(z.herkunft ?? {}) };
       for (const f of m.felder) {

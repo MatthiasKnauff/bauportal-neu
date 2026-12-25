@@ -1,7 +1,7 @@
 // Befehlsprotokoll: der einzige Weg, auf dem sich Daten ändern.
 import { createHash } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
-import { BEFEHL_ARTEN, herkunftsfelder, type Befehl, type Protokolliert, type Ueberschrieben, type Zeile } from '../kern/befehl';
+import { BEFEHL_ARTEN, herkunftsfelder, zuletztGeaendert, type Befehl, type Protokolliert, type Ueberschrieben, type Zeile } from '../kern/befehl';
 import { Eingabefehler, KENNUNG as UUID, istKennung, naechsteLaufnummer, ohneNullen, pruefeWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { SPERRE_PROTOKOLL, alsBenutzer, spalte, tabelle, type Absender, type Db, type Verbindung } from './db';
 
@@ -311,10 +311,10 @@ export interface Geraetebestand { objekte: string[]; projekte: Record<string, nu
 export const jeProjektObjekte = (register: Modulregister): string[] => register.alleModelle.filter((m) => m.jeProjekt).map((m) => m.name);
 
 /** Herkunft und Beleg je Feld einer gespeicherten Zeile – nur, wo es welche gibt. */
-export function kennzeichen(z: Record<string, unknown>): { herkunft?: Record<string, string>; beleg?: Record<string, string> } {
+export function kennzeichen(z: Record<string, unknown>): { herkunft?: Record<string, string>; beleg?: Record<string, string>; seq: number } {
   const herkunft: Record<string, string> = {}, beleg: Record<string, string> = {};
   for (const [k, st] of Object.entries(z._stand as Record<string, Stand>)) { if (st.herkunft) herkunft[k] = st.herkunft; if (st.beleg) beleg[k] = st.beleg; }
-  return { ...(Object.keys(herkunft).length ? { herkunft } : {}), ...(Object.keys(beleg).length ? { beleg } : {}) };
+  return { ...(Object.keys(herkunft).length ? { herkunft } : {}), ...(Object.keys(beleg).length ? { beleg } : {}), seq: zuletztGeaendert(z._stand) };
 }
 /** Der ganze Datenbestand auf einmal, soweit der Benutzer ihn sehen darf – für ein Gerät, das noch nichts hat.
  *  teil 'grund': ohne das, was erst mit dem Projekt aufs Gerät kommt (`jeProjekt`) · teil { projekt }: nur das, für dieses eine Projekt. */

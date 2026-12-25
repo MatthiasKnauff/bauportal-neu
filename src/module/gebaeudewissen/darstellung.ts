@@ -4,7 +4,7 @@
 // „errechnet“). Welche Aussage gilt, entscheidet dieselbe Regel wie überall (aussagen.ts: A vor B vor C vor D, ein Vorschlag der KI erst nach
 // Bestätigung). Reine Rechnung: auf dem Server und im Gerät gleich.
 import { leerwert, type Feld, type ObjektModell, type Wert as Feldwert } from '../../kern/modell';
-import { GIBT_ES, ZUSTAENDE, geltung, zustandAusGibtEs, type Aussage, type BelegDaten, type Wert, type Zustand } from './aussagen';
+import { GIBT_ES, ZUSTAENDE, folgeVon, geltung, zustandAusGibtEs, type Aussage, type BelegDaten, type Wert, type Zustand } from './aussagen';
 
 /** Ein errechneter Feldwert und der Beleg der Aussage, aus der er kommt. Ohne Beleg: Es ist etwas gesagt, aber nichts gilt (mehrere
  *  Möglichkeiten sind offen) – das Feld ist leer. */
@@ -37,14 +37,15 @@ export const gehoertZumFeld = (f: Beziehungsfeld, w: Record<string, unknown>): b
   f.errechnet.beziehung === w.art && (f.errechnet.rolle ?? '') === String(w.rolle ?? '') && String(w.nach_art ?? '') === (endeVon(f).mehr.nach_art ?? '');
 /** Beziehungen eines Bausteins als Aussagen über seine Verweisfelder: „Fenster sitzt in Wand W2“ ist die Aussage „wand = W2“ am Fenster. So
  *  gilt für Beziehungen dieselbe Regel wie für Werte (welche gilt, was offen ist, was die KI nur vorschlägt). */
-export function beziehungenAlsAussagen(m: ObjektModell, zeilen: { id: string; werte: Record<string, unknown> }[], belege: Map<string, BelegDaten>): Aussage[] {
+export function beziehungenAlsAussagen(m: ObjektModell, zeilen: { id: string; werte: Record<string, unknown>; seq?: number }[], belege: Map<string, BelegDaten>): Aussage[] {
   const felder = m.felder.filter(istBeziehungsfeld);
-  return zeilen.flatMap(({ id, werte: w }): Aussage[] => {
+  return zeilen.flatMap((zeile): Aussage[] => {
+    const { id, werte: w } = zeile, folge = folgeVon(zeile);
     const beleg = belege.get(String(w.beleg ?? ''));
     const f = felder.find((x) => gehoertZumFeld(x, w)), wert = f && w[endeVon(f).spalte];
     if (!beleg || !f || typeof w.von !== 'string' || typeof wert !== 'string' || !wert) return [];
     return [{ id, element: w.von, eigenschaft: f.name, wert, stufe: beleg.stufe, quelle: beleg.quelle, beleg: String(w.beleg), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
-      ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(beleg.vonKi ? { vonKi: true } : {}), ...(beleg.loestAb ? { loestAb: beleg.loestAb } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
+      ...(folge ? { folge } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(beleg.vonKi ? { vonKi: true } : {}), ...(beleg.loestAb ? { loestAb: beleg.loestAb } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });
 }
 

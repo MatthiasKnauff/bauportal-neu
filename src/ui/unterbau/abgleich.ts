@@ -183,7 +183,7 @@ const karte = (objekt: string) => {
 
 // ---------- Sicht = Stand des Servers + eigene wartende Befehle ----------
 // Die Sicht bekommt eigene Kopien: Was die Oberfläche vorläufig zeigt, darf den bestätigten Stand nie verändern.
-const kopie = (z: Zeile): Zeile => ({ id: z.id, geloescht: z.geloescht, werte: { ...z.werte }, ...(z.herkunft ? { herkunft: { ...z.herkunft } } : {}), ...(z.beleg ? { beleg: { ...z.beleg } } : {}) });
+const kopie = (z: Zeile): Zeile => ({ id: z.id, geloescht: z.geloescht, werte: { ...z.werte }, ...(z.herkunft ? { herkunft: { ...z.herkunft } } : {}), ...(z.beleg ? { beleg: { ...z.beleg } } : {}), ...(z.seq != null ? { seq: z.seq } : {}) });
 function neuRechnen(objekt: string, id: string): void {
   let z = karte(objekt).get(id);
   const eigene = wartendJe.get(schl(objekt, id));

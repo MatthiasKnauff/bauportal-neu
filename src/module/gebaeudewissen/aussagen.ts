@@ -3,6 +3,7 @@
 // nebeneinander; eine gilt. Nichts wird gelöscht – eine überholte Annahme bleibt als Prüffall stehen (lag der spätere Messwert
 // in der angenommenen Spanne?). Reine Rechnung ohne Datenbank und ohne KI: läuft im Browser, auf dem Server und in den Tests.
 // (Im Programm heißt die Angabe für die Rechnung „Aussage“; gespeichert wird sie als Objekt „angabe“ mit ihrem Beleg.)
+import { zuletztGeaendert } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 
 /** Die vier Informationsklassen im Wortlaut des Konzepts: A gemessen oder dokumentiert · B aus Plänen oder Unterlagen übernommen ·
@@ -39,6 +40,8 @@ export interface Aussage {
   /** Die älteren Stände derselben Quelle (Kennungen ihrer Belege): Was sie zur selben Eigenschaft gesagt haben, ist durch diese Aussage überholt. */
   loestAb?: string[];
   zustand: Zustand;
+  /** Wann sie zuletzt gesagt oder geändert wurde: die Nummer des Protokolls – nur zum Vergleich zweier Aussagen (welche ist die jüngere). */
+  folge?: number;
   seit?: number;              // Jahr, seit dem der Wert gilt (Baujahr, Jahr der Modernisierung, Fertigstellung) – die zeitliche Gültigkeit
   gewicht?: number;           // Häufigkeit dieser Möglichkeit (nur bei „unbekannt“, Stufen C und D); Summe je Eigenschaft = 1
   /** Die Möglichkeit gilt nur, wenn andere Eigenschaften desselben Elements bestimmte Werte haben (die Dämmstärke nur bei gedämmter Wand, der
@@ -67,6 +70,10 @@ export interface Geltung {
 
 const schluessel = (element: string, eigenschaft: string, zustand: Zustand) => `${element}|${eigenschaft}|${zustand}`;
 
+export const folgeVon = (z: { werte: Record<string, unknown>; seq?: number }): number => z.seq ?? zuletztGeaendert(z.werte._stand);
+/** Die jüngste von mehreren Aussagen – ohne Angabe dazu die letzte der Liste. */
+const juengste = (l: Aussage[]): Aussage => l.reduce((x, y) => ((y.folge ?? 0) >= (x.folge ?? 0) ? y : x));
+
 /** Welche Aussage gilt: A vor B vor C vor D. Ein Vorschlag der KI gilt nie, solange ihn kein Mensch bestätigt hat (Entscheidung 27 vom
  *  22.12.2026; vorher zählte er eine Stufe schwächer und konnte damit von selbst gelten) – er steht unter `vorschlag` zur Bestätigung da.
  *  Auf Stufe C/D dürfen mehrere Möglichkeiten nebeneinander stehen – dann gilt keine, die Eigenschaft ist offen.
@@ -85,8 +92,8 @@ export function geltung(alle: Aussage[], element: string, eigenschaft: string, z
   const best = Math.min(...da.map(rang)), oben = da.filter((a) => rang(a) === best), ueberholt = [...abgeloest, ...da.filter((a) => rang(a) !== best)];
   const werte = [...new Set(oben.map((a) => String(a.wert)))];
   // eine Möglichkeit, die nur unter einer Bedingung gilt, gilt nie von selbst – auch wenn sie die einzige ist
-  if (werte.length === 1 && !oben.some((a) => a.wenn?.length)) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: [], ueberholt, vorschlag };
-  if (best <= 1) return { gilt: oben.at(-1)!, offen: null, moeglich: [], widerspruch: oben, ueberholt, vorschlag };   // belegte Quellen widersprechen sich: die jüngste gilt, der Widerspruch steht da
+  if (werte.length === 1 && !oben.some((a) => a.wenn?.length)) return { gilt: juengste(oben), offen: null, moeglich: [], widerspruch: [], ueberholt, vorschlag };
+  if (best <= 1) return { gilt: juengste(oben), offen: null, moeglich: [], widerspruch: oben, ueberholt, vorschlag };   // belegte Quellen widersprechen sich: die jüngste gilt, der Widerspruch steht da
   const mitGewicht = oben.some((a) => a.gewicht != null);
   return { gilt: null, offen: mitGewicht ? 'unbekannt' : 'unentschieden', moeglich: oben, widerspruch: [], ueberholt, vorschlag };
 }
@@ -179,14 +186,15 @@ function wennAus(text: unknown): { eigenschaft: string; wert: Wert }[] {
 
 /** Aus den gespeicherten Zeilen (Objekt „angabe“) die Aussagen für die Rechnung: eine Zahl oder ein Wort je Zeile, Stufe und Quelle aus
  *  ihrem Beleg. Eine Aussage, deren Beleg es nicht (mehr) gibt, zählt nicht – ohne Beleg hat sie keine Stufe. */
-export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, unknown> }[], belege: Map<string, BelegDaten>): Aussage[] {
-  return zeilen.flatMap(({ id, werte: w }): Aussage[] => {
+export function aussagenAusZeilen(zeilen: { id: string; werte: Record<string, unknown>; seq?: number }[], belege: Map<string, BelegDaten>): Aussage[] {
+  return zeilen.flatMap((zeile): Aussage[] => {
+    const { id, werte: w } = zeile, folge = folgeVon(zeile);
     const wert = typeof w.zahl === 'number' ? w.zahl : typeof w.wort === 'string' && w.wort !== '' ? w.wort : null;
     const beleg = belege.get(String(w.beleg ?? '')), element = traegerVon(w);
     if (wert == null || !element || !w.eigenschaft || !beleg) return [];
     const wenn = wennAus(w.wenn), sonst = sonstAus(w.sonst);
     return [{ id, element, eigenschaft: String(w.eigenschaft), wert, stufe: beleg.stufe, quelle: beleg.quelle, beleg: String(w.beleg), zustand: String(w.zustand) in ZUSTAENDE ? (w.zustand as Zustand) : 'bestand',
-      ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(wenn.length ? { wenn } : {}), ...(sonst !== undefined ? { sonst } : {}),
+      ...(folge ? { folge } : {}), ...(typeof w.seit === 'number' ? { seit: w.seit } : {}), ...(typeof w.gewicht === 'number' ? { gewicht: w.gewicht } : {}), ...(wenn.length ? { wenn } : {}), ...(sonst !== undefined ? { sonst } : {}),
       ...(beleg.vonKi ? { vonKi: true } : {}), ...(beleg.loestAb ? { loestAb: beleg.loestAb } : {}), ...(w.bestaetigt === true ? { bestaetigt: true } : {}) }];
   });
 }

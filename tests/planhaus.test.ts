@@ -56,3 +56,19 @@ test('Was der Plan zum Haus sagt, geht in die Rechnung: Geschosse, Größe, weni
   // wer das Haus im Ganzen beschreibt, liest dasselbe
   assert.deepEqual([gebaeudeMitAussagen(g, [jahr, ...ausPlan], belege, 'ziel')].map((x) => [x.geschosszahl, x.dach_oben, x.keller]), [[2, 'kalt', 'vorhanden']]);
 });
+
+test('Zwei gleich starke Aussagen widersprechen sich: Es gilt die jüngere – gleich, in welcher Reihenfolge die Zeilen kommen (25.12.2026)', async () => {
+  const { aussagenAusZeilen, geltung } = await import('../src/module/gebaeudewissen/aussagen'), { anwenden, NOCH_NICHT_BESTAETIGT } = await import('../src/kern/befehl');
+  const belege = new Map<string, BelegDaten>([['plan', { stufe: 'B', quelle: 'haus.ifc' }], ['auskunft', { stufe: 'B', quelle: 'Auskunft' }], ['ort', { stufe: 'A', quelle: 'vor Ort' }]]);
+  const z = (id: string, zahl: number, beleg: string, seq?: number) => ({ id, werte: { gebaeude: 'h', eigenschaft: 'geschosszahl', zustand: 'bestand', zahl, beleg } as Werte, ...(seq != null ? { seq } : {}) });
+  const gilt = (...l: ReturnType<typeof z>[]) => { const g = geltung(aussagenAusZeilen(l, belege), 'h', 'geschosszahl', 'bestand'); return [g.gilt?.wert, g.widerspruch.length]; };
+  assert.deepEqual([gilt(z('a', 2, 'plan', 10), z('b', 3, 'auskunft', 20)), gilt(z('b', 3, 'auskunft', 20), z('a', 2, 'plan', 10))], [[3, 2], [3, 2]]);
+  // die stärkere Quelle gilt, auch wenn sie älter ist; ohne Nummer (Zeilen von früher) wie bisher die letzte
+  assert.deepEqual([gilt(z('c', 4, 'ort', 5), z('b', 3, 'auskunft', 20)), gilt(z('a', 2, 'plan'), z('b', 3, 'auskunft'))], [[4, 0], [3, 2]]);
+  // am Server steht die Nummer je Feld im Stand der Zeile
+  const amServer = (id: string, zahl: number, beleg: string, seq: number) => ({ id, werte: { ...z(id, zahl, beleg).werte, _stand: { zahl: { seq }, beleg: { seq: seq - 1 } } } as unknown as Werte });
+  assert.deepEqual(gilt(amServer('b', 3, 'auskunft', 20), amServer('a', 2, 'plan', 10)), [3, 2]);
+  // das Gerät führt die Nummer an der Zeile: bestätigt die des Protokolls, eine eigene wartende Änderung ist die jüngste
+  const zeile = anwenden(undefined, { art: 'anlegen', objektId: 'x', werte: { zahl: 2 }, seq: 7 })!;
+  assert.deepEqual([zeile.seq, anwenden(zeile, { art: 'aendern', objektId: 'x', werte: { zahl: 3 }, seq: 9 })!.seq, anwenden(zeile, { art: 'aendern', objektId: 'x', werte: { zahl: 4 } })!.seq], [7, 9, NOCH_NICHT_BESTAETIGT]);
+});

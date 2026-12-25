@@ -51,7 +51,12 @@ export interface Protokolliert extends Befehl {
   herkunftFelder?: string[];                         // Felder, für die „herkunft“ gilt
 }
 
-export interface Zeile { id: string; geloescht: boolean; werte: Werte; herkunft?: Record<string, string> /* je Feld, nur wenn nicht von Hand */; beleg?: Record<string, string> /* je Feld: Kennung des Belegs */ }
+export interface Zeile { id: string; geloescht: boolean; werte: Werte; herkunft?: Record<string, string> /* je Feld, nur wenn nicht von Hand */; beleg?: Record<string, string> /* je Feld: Kennung des Belegs */;
+  /** Nummer des Protokolls, mit der ein Wert der Zeile zuletzt geändert wurde (Löschen und Zurückholen zählen nicht) – daran ist abzulesen, welche von zwei Zeilen die jüngere ist. Fehlt bei Zeilen, die ein Gerät vor dem 25.12.2026 geladen hat. */ seq?: number }
+/** Wann eine gespeicherte Zeile zuletzt geändert wurde: Das Gerät führt es an der Zeile (`seq`), am Server steht es je Feld in ihrem Stand (`_stand`). */
+export const zuletztGeaendert = (stand: unknown): number => (stand && typeof stand === 'object' ? Math.max(0, ...Object.values(stand as Record<string, { seq?: number }>).map((x) => Number(x?.seq) || 0)) : 0);
+/** Eine Änderung, die der Server noch nicht bestätigt hat, ist jünger als alles Bestätigte. */
+export const NOCH_NICHT_BESTAETIGT = Number.MAX_SAFE_INTEGER;
 
 export type Vorlage = Pick<Befehl, 'objekt' | 'art' | 'objektId' | 'werte' | 'herkunft' | 'herkunftFelder' | 'beleg' | 'vorgang'>;
 
@@ -59,7 +64,8 @@ export type Vorlage = Pick<Befehl, 'objekt' | 'art' | 'objektId' | 'werte' | 'he
 export const einVorgang = (vs: Vorlage[], neueKennung: () => string): Vorlage[] => { if (vs.length < 2) return vs; const vorgang = neueKennung(); return vs.map((v) => ({ ...v, vorgang })); };
 
 /** Wendet einen Befehl auf eine Zeile an (ohne Prüfung – geprüft wird auf dem Server). */
-export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId' | 'werte' | 'herkunft' | 'beleg'> & { herkunftFelder?: string[] }): Zeile | undefined {
+export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId' | 'werte' | 'herkunft' | 'beleg'> & { herkunftFelder?: string[]; seq?: number }): Zeile | undefined {
+  const seq = b.seq ?? NOCH_NICHT_BESTAETIGT;
   // Herkunft und Beleg: Ein Befehl kennzeichnet seine Felder mit dem, was er mitbringt – eine Eingabe von Hand ohne Beleg nimmt beides wieder weg.
   const felder = () => (b.art === 'anlegen' || b.herkunft || b.beleg ? herkunftsfelder(b) : Object.keys(b.werte ?? {}));
   const marken = (name: 'herkunft' | 'beleg', alt?: Record<string, string>) => {
@@ -69,11 +75,11 @@ export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId
   };
   switch (b.art) {
     case 'anlegen':
-      return { id: b.objektId, geloescht: false, werte: { ...(b.werte ?? {}) }, ...marken('herkunft'), ...marken('beleg') };
+      return { id: b.objektId, geloescht: false, werte: { ...(b.werte ?? {}) }, ...marken('herkunft'), ...marken('beleg'), seq };
     case 'aendern': {
       if (!z) return z;
       const { herkunft: altHerkunft, beleg: altBeleg, ...rest } = z;
-      return { ...rest, werte: { ...z.werte, ...(b.werte ?? {}) }, ...marken('herkunft', altHerkunft), ...marken('beleg', altBeleg) };
+      return { ...rest, werte: { ...z.werte, ...(b.werte ?? {}) }, ...marken('herkunft', altHerkunft), ...marken('beleg', altBeleg), seq };
     }
     case 'loeschen':
       return z && { ...z, geloescht: true };
