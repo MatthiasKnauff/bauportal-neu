@@ -277,15 +277,22 @@ class Schreiber:
     def _form(self, e, k: dict) -> None:
         f, x, y, d = self.f, k["x"] / 2, k["y"] / 2, k["d"]
         lage = np.eye(4)
+        dx, dy = k.get("dx") or 0.0, k.get("dy") or 0.0   # ein Anbau steht neben dem Haus
+        lage[:2, 3] = dx, dy
         rechteck = [(-x, -y), (x, -y), (x, y), (-x, y)]
-        if k["art"] == "ring":
+        if k["art"] == "ring" and k.get("offen"):   # an dieser Längsseite steht das Haus: drei Wände
+            s = 1 if k["offen"] == "vorn" else -1
+            u = [(-x, -y * s), (-x + d, -y * s), (-x + d, (y - d) * s), (x - d, (y - d) * s), (x - d, -y * s), (x, -y * s), (x, y * s), (-x, y * s)]
+            lage[2, 3] = k["z"]
+            self._ziehen(e, f.create_entity("IfcArbitraryClosedProfileDef", "AREA", None, self._punkte(u)), k["h"], lage)
+        elif k["art"] == "ring":
             lage[2, 3] = k["z"]
             innen = [(-x + d, -y + d), (-x + d, y - d), (x - d, y - d), (x - d, -y + d)]
             self._ziehen(e, f.create_entity("IfcArbitraryProfileDefWithVoids", "AREA", None, self._punkte(rechteck), [self._punkte(innen)]), k["h"], lage)
         elif k["art"] == "dach" and k.get("first"):
             # Querschnitt quer zum First, über die Länge gezogen: Profil in der Ebene y–z
             h, dz = k["first"], d * (1 + (k["first"] / y) ** 2) ** 0.5
-            lage[:3, 0], lage[:3, 1], lage[:3, 2], lage[:3, 3] = (0, 1, 0), (0, 0, 1), (1, 0, 0), (-x, 0, k["z"])
+            lage[:3, 0], lage[:3, 1], lage[:3, 2], lage[:3, 3] = (0, 1, 0), (0, 0, 1), (1, 0, 0), (dx - x, dy, k["z"])
             self._ziehen(e, f.create_entity("IfcArbitraryClosedProfileDef", "AREA", None, self._punkte([(-y, 0), (0, h), (y, 0), (y, dz), (0, h + dz), (-y, dz)])), 2 * x, lage)
         else:
             lage[2, 3] = k["z"] if k["art"] == "dach" else k["z"] - d   # Decke und Bodenplatte: Oberkante, Flachdach: liegt auf

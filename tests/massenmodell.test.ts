@@ -20,3 +20,16 @@ test('Massenmodell: ohne Geschoss mit Fläche nichts; flaches Dach', () => {
   const n = massenmodell([{ kennung: 'EG', name: 'EG', ebene: 0, hoehe: 3, flaeche: 100 }], [{ kennung: 'd', art: 'dach', geschoss: null, menge: 105 }])!;
   const d = n.elemente.find((x) => x.k === 'd')!; assert.ok(d.v.filter((_, i) => i % 3 === 2).every((z) => Math.round(z) === 300));
 });
+
+test('Massenmodell mit Anbau (25.12.2026): Er steht mit einer Längsseite am Haus und hat dort keine Wand, seine Bauteile sind eigene Teile; ein zweiter kommt auf die andere Seite', () => {
+  const gs = [{ kennung: 'EG', name: 'EG', ebene: 0, hoehe: 3, flaeche: 150 }, { kennung: 'KG', name: 'KG', ebene: -1, hoehe: 2.5, flaeche: 150 }, { kennung: 'OG', name: 'OG', ebene: 1, hoehe: 3, flaeche: 150 }];
+  const anbau = (n: string, geschosse = ['EG']) => ({ grund: 24, bauteile: [...geschosse.map((g) => ({ kennung: `w${n}${g}`, art: 'aussenwand', geschoss: g, menge: 30 })), { kennung: `p${n}`, art: 'bodenplatte', geschoss: 'EG', menge: 24 }, { kennung: `d${n}`, art: 'dach', geschoss: 'EG', menge: 24, ohneUeberstand: true }] });
+  const n = massenmodell(gs, [{ kennung: 'w0', art: 'aussenwand', geschoss: 'EG', menge: 100 }], [anbau('A'), anbau('B')])!, e = (k: string) => n.elemente.find((x) => x.k === k)!;
+  const spanne = (k: string, a: number) => { const v = e(k).v.filter((_, i) => i % 3 === a); return [Math.round(Math.min(...v)), Math.round(Math.max(...v))]; };
+  // das Haus ist 15 × 10 m, der Anbau 6 × 4 m: hinten von 5 bis 9 m, vorn von −9 bis −5 m; er steht auf dem Boden, nicht im Keller
+  assert.deepEqual([spanne('w0', 1), spanne('wAEG', 0), spanne('wAEG', 1), spanne('wAEG', 2), spanne('dA', 1), spanne('dA', 2), spanne('wBEG', 1)], [[-500, 500], [-300, 300], [500, 900], [0, 300], [500, 900], [300, 300], [-900, -500]]);
+  assert.deepEqual([e('w0').i.length / 6, e('wAEG').i.length / 6, e('wAEG').form.offen, e('wBEG').form.offen, e('wAEG').form.dy, e('pA').form.art], [4, 3, 'vorn', 'hinten', 7, 'platte']);
+  // zwei Geschosse hoch; ohne Grundfläche oder ohne Wand im Erdgeschoss wird kein Körper geraten
+  assert.deepEqual(['wAEG', 'wAOG'].map((k) => Math.round(Math.max(...massenmodell(gs, [], [anbau('A', ['EG', 'OG'])])!.elemente.find((x) => x.k === k)!.v.filter((_, i) => i % 3 === 2)))), [300, 600]);
+  for (const a of [{ ...anbau('A'), grund: 0 }, anbau('A', ['OG'])]) assert.equal(massenmodell(gs, [], [a])!.elemente.length, massenmodell(gs, [])!.elemente.length);
+});

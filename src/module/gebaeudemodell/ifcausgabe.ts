@@ -6,6 +6,7 @@
 import type { Feld, Werte } from '../../kern/modell';
 import { massenmodell, type Koerperform } from '../../kern/massenmodell';
 import { STUFE, type Stufe, type Zustand } from '../gebaeudewissen/aussagen';
+import { koerperTeile } from '../gebaeudewissen/anbau';
 import { istGefuehrt, ohneQuelle } from '../gebaeudewissen/gefuehrt';
 import type { Flaeche } from '../gebaeudewissen/raumansicht';
 import { BAUTEILARTEN, bauteil as BAUTEIL, raum as RAUM } from './beipackzettel';
@@ -102,13 +103,15 @@ export function ifcModell(q: IfcQuelle, z: Zustand): IfcModell {
 
   // Ohne Plan: der angenommene Körper des Hauses (dasselbe Massenmodell wie in 3D), je Bauteil mit der Dicke seines Aufbaus
   const nachId = new Map(bauteile.map((b) => [b.id, b])), ohnePlan = bauteile.filter((b) => (!b.kennung || istGefuehrt(b.kennung)) && !b.statt);
-  const massen = massenmodell(geschosse.map((g) => ({ kennung: g.id, name: text(g.werte.name), ebene: Number(g.werte.ebene ?? 0), hoehe: zahl(g.werte.hoehe) ?? 0, flaeche: zahl(g.werte.flaeche) ?? 0 })),
-    ohnePlan.map((b) => ({ kennung: b.id, art: b.art, geschoss: b.geschoss || null, menge: b.menge ?? 0, ohneUeberstand: istGefuehrt(b.kennung) })));
+  // ein Anbau steht nur neben einem Haus, das selbst angenommen ist – wo er an einem gezeichneten steht, weiß niemand
+  const gezeichnet = bauteile.some((b) => b.kennung && !istGefuehrt(b.kennung) && ['aussenwand', 'dach'].includes(b.art));
+  const { haus, anbauten } = koerperTeile(ohnePlan.map((b) => ({ kennung: b.id, art: b.art, geschoss: b.geschoss || null, menge: b.menge ?? 0, ohneUeberstand: istGefuehrt(b.kennung) })), (b) => nachId.get(b.kennung)!.kennung);
+  const massen = massenmodell(geschosse.map((g) => ({ kennung: g.id, name: text(g.werte.name), ebene: Number(g.werte.ebene ?? 0), hoehe: zahl(g.werte.hoehe) ?? 0, flaeche: zahl(g.werte.flaeche) ?? 0 })), haus, gezeichnet ? [] : anbauten);
   const dicke = (b: IfcBauteil | undefined, sonst: number) => { const d = b ? b.dicke ?? b.schichten.reduce((s, x) => s + (x.dicke ?? 0), 0) : 0; return (d > 0 ? d : sonst) / 100; };
   for (const e of massen?.elemente ?? []) {
     const b = nachId.get(e.k); if (!b) continue;
     const f = { ...e.form, d: dicke(b, ANGENOMMENE_DICKE[b.art] ?? 20), x: e.form.x, y: e.form.y };
-    if (f.art === 'ring') { const decke = massen!.elemente.find((x) => x.g === e.g && x.form.art === 'decke'); f.h -= decke ? dicke(nachId.get(decke.k), ANGENOMMENE_DICKE.decke!) : 0; }   // die Wand endet unter der Decke
+    if (f.art === 'ring') { const decke = massen!.elemente.find((x) => x.g === e.g && x.form.art === 'decke' && x.form.dy === e.form.dy && x.form.dx === e.form.dx); f.h -= decke ? dicke(nachId.get(decke.k), ANGENOMMENE_DICKE.decke!) : 0; }   // die Wand endet unter der Decke
     b.form = f;
   }
 

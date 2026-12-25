@@ -2,13 +2,14 @@
 // (Ebene, Höhe, Brutto-Grundfläche) und Bauteile mit Mengen. Daraus entsteht ein Massenmodell wie beim Schätzen angenommen:
 // je Geschoss ein Rechteck im Seitenverhältnis 1,5 : 1 (module/gebaeudemodell/schaetzung.ts), übereinander gestapelt, mit Decken,
 // Bodenplatte und Dach – geneigt, wenn die Dachfläche größer ist als die Grundfläche (Neigung aus dem Verhältnis), sonst flach.
+// Ein Anbau steht mit einer Längsseite am Haus (25.12.2026): der erste hinter ihm, der zweite davor – wo er wirklich steht, sagt erst ein Plan.
 // Jedes Teil trägt die Kennung seines Bauteils, so lässt es sich anklicken. Reine Rechnung; Maße in cm, z nach oben (wie das Netz aus dem IFC).
 
 export interface MassenGeschoss { kennung: string; name: string; ebene: number; hoehe: number; flaeche: number }
 export interface MassenBauteil { kennung: string; art: string; geschoss: string | null /* Kennung des Geschosses */; menge: number; /** Dach: Ist der Überstand in der Menge enthalten? Ohne Angabe ja (10 %), wie im Plan */ ohneUeberstand?: boolean }
 /** Der Körper zum Teil, in Metern: Wände als Ring (außen x × y, Höhe h ab z), Platten (Oberkante z), Decke (Oberkante z), Dach mit First über der
  *  Länge (first = 0: flach). Die Dicke d setzt, wer sie kennt (IFC-Ausgabe) – das Bild in 3D braucht sie nicht. */
-export interface Koerperform { art: 'ring' | 'platte' | 'decke' | 'dach'; x: number; y: number; z: number; h: number; d?: number; first?: number }
+export interface Koerperform { art: 'ring' | 'platte' | 'decke' | 'dach'; x: number; y: number; z: number; h: number; d?: number; first?: number; /** Mitte des Körpers, wo er nicht im Nullpunkt steht (Anbau) */ dx?: number; dy?: number; /** Ring ohne Wand an dieser Längsseite – dort steht das Haus */ offen?: 'vorn' | 'hinten' }
 export interface MassenNetz {
   elemente: { k: string; t: string; g: string; v: number[]; i: number[]; form: Koerperform }[];
   geschosse: { k: string; name: string; ebene: number }[];
@@ -24,23 +25,24 @@ function dreieck(v: number[], i: number[], p: [number, number, number][]): void 
   const n = v.length / 3; for (const q of p) v.push(...q); i.push(n, n + 1, n + 2);
 }
 
-export function massenmodell(geschosse: MassenGeschoss[], bauteile: MassenBauteil[]): MassenNetz | null {
-  const gs = geschosse.filter((g) => g.flaeche > 0 && g.hoehe > 0).sort((a, b) => a.ebene - b.ebene);
-  if (!gs.length) return null;
-  const teil = (art: string, g: string | null) => bauteile.find((b) => b.art === art && b.geschoss === g)?.kennung ?? '';
-  const elemente: MassenNetz['elemente'] = [];
-  // Unterkante: das Erdgeschoss steht auf 0, Kellergeschosse darunter
-  let z = -gs.filter((g) => g.ebene < 0).reduce((s, g) => s + g.hoehe, 0) * 100;
-  const mass = (g: MassenGeschoss) => { const b = Math.sqrt(g.flaeche / SEITEN) * 100; return { l: b * SEITEN, b }; };
+/** Ein Anbau: seine Grundfläche und seine Bauteile, in den Geschossen des Hauses. */
+export interface MassenAnbau { grund: number; bauteile: MassenBauteil[] }
+/** Wo ein Körper steht (Mitte, in cm), wie groß er je Geschoss ist und an welcher Längsseite er keine Wand hat. */
+interface Stand { dx: number; dy: number; offen?: 'vorn' | 'hinten'; mass: (g: MassenGeschoss) => { l: number; b: number }; /** Unterkante des untersten Geschosses */ unten: number }
+
+const rechteck = (flaeche: number) => { const b = Math.sqrt(flaeche / SEITEN) * 100; return { l: b * SEITEN, b }; };
+function stapel(gs: MassenGeschoss[], bauteile: MassenBauteil[], o: Stand): MassenNetz['elemente'] {
+  const teil = (art: string, g: string | null) => bauteile.find((b) => b.art === art && b.geschoss === g)?.kennung ?? '', elemente: MassenNetz['elemente'] = [], ort = { ...(o.dx ? { dx: o.dx / 100 } : {}), ...(o.dy ? { dy: o.dy / 100 } : {}) };
+  let z = o.unten;
   for (const g of gs) {
-    const { l, b } = mass(g), x0 = -l / 2, x1 = l / 2, y0 = -b / 2, y1 = b / 2, z0 = z, z1 = z + g.hoehe * 100;
+    const { l, b } = o.mass(g), x0 = o.dx - l / 2, x1 = o.dx + l / 2, y0 = o.dy - b / 2, y1 = o.dy + b / 2, z0 = z, z1 = z + g.hoehe * 100;
     const v: number[] = [], i: number[] = [];
-    viereck(v, i, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
+    if (o.offen !== 'vorn') viereck(v, i, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
     viereck(v, i, [[x1, y0, z0], [x1, y1, z0], [x1, y1, z1], [x1, y0, z1]]);
-    viereck(v, i, [[x1, y1, z0], [x0, y1, z0], [x0, y1, z1], [x1, y1, z1]]);
+    if (o.offen !== 'hinten') viereck(v, i, [[x1, y1, z0], [x0, y1, z0], [x0, y1, z1], [x1, y1, z1]]);
     viereck(v, i, [[x0, y1, z0], [x0, y0, z0], [x0, y0, z1], [x0, y1, z1]]);
-    const form = (art: Koerperform['art'], oben: number, hoch = 0): Koerperform => ({ art, x: l / 100, y: b / 100, z: oben / 100, h: hoch / 100 });
-    elemente.push({ k: teil('aussenwand', g.kennung), t: 'w', g: g.kennung, v, i, form: form('ring', z0, z1 - z0) });
+    const form = (art: Koerperform['art'], oben: number, hoch = 0): Koerperform => ({ art, x: l / 100, y: b / 100, z: oben / 100, h: hoch / 100, ...ort });
+    elemente.push({ k: teil('aussenwand', g.kennung), t: 'w', g: g.kennung, v, i, form: { ...form('ring', z0, z1 - z0), ...(o.offen ? { offen: o.offen } : {}) } });
     if (g === gs[0]) {   // unten: die Bodenplatte
       const bv: number[] = [], bi: number[] = [];
       viereck(bv, bi, [[x0, y1, z0], [x1, y1, z0], [x1, y0, z0], [x0, y0, z0]]);
@@ -51,19 +53,35 @@ export function massenmodell(geschosse: MassenGeschoss[], bauteile: MassenBautei
     z = z1;
   }
   // Dach über dem obersten Geschoss: Satteldach mit dem First über der Länge, die Neigung aus Dachfläche ÷ Grundfläche (enthaltener Überstand 10 %)
-  const oben = gs[gs.length - 1]!, dach = bauteile.find((x) => x.art === 'dach'), { l, b } = mass(oben);
+  const oben = gs[gs.length - 1]!, dach = bauteile.find((x) => x.art === 'dach'), { l, b } = o.mass(oben);
   if (dach) {
-    const v: number[] = [], i: number[] = [], x0 = -l / 2, x1 = l / 2, y0 = -b / 2, y1 = b / 2;
-    const verhaeltnis = dach.menge / (oben.flaeche * (dach.ohneUeberstand ? 1 : 1.1)), winkel = verhaeltnis > 1.02 ? Math.acos(Math.min(1, 1 / verhaeltnis)) : 0;
+    const v: number[] = [], i: number[] = [], x0 = o.dx - l / 2, x1 = o.dx + l / 2, y0 = o.dy - b / 2, y1 = o.dy + b / 2, m = o.dy;
+    const verhaeltnis = dach.menge / ((l * b) / 10000 * (dach.ohneUeberstand ? 1 : 1.1)), winkel = verhaeltnis > 1.02 ? Math.acos(Math.min(1, 1 / verhaeltnis)) : 0;
     const first = winkel ? Math.tan(winkel) * (b / 2) : 0;
     if (!first) viereck(v, i, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]);
     else {
-      viereck(v, i, [[x0, y0, z], [x1, y0, z], [x1, 0, z + first], [x0, 0, z + first]]);
-      viereck(v, i, [[x1, y1, z], [x0, y1, z], [x0, 0, z + first], [x1, 0, z + first]]);
-      dreieck(v, i, [[x1, y0, z], [x1, y1, z], [x1, 0, z + first]]);
-      dreieck(v, i, [[x0, y1, z], [x0, y0, z], [x0, 0, z + first]]);
+      viereck(v, i, [[x0, y0, z], [x1, y0, z], [x1, m, z + first], [x0, m, z + first]]);
+      viereck(v, i, [[x1, y1, z], [x0, y1, z], [x0, m, z + first], [x1, m, z + first]]);
+      dreieck(v, i, [[x1, y0, z], [x1, y1, z], [x1, m, z + first]]);
+      dreieck(v, i, [[x0, y1, z], [x0, y0, z], [x0, m, z + first]]);
     }
-    elemente.push({ k: dach.kennung, t: 'r', g: oben.kennung, v, i, form: { art: 'dach', x: l / 100, y: b / 100, z: z / 100, h: 0, first: first / 100 } });
+    elemente.push({ k: dach.kennung, t: 'r', g: oben.kennung, v, i, form: { art: 'dach', x: l / 100, y: b / 100, z: z / 100, h: 0, first: first / 100, ...ort } });
+  }
+  return elemente;
+}
+
+export function massenmodell(geschosse: MassenGeschoss[], bauteile: MassenBauteil[], anbauten: MassenAnbau[] = []): MassenNetz | null {
+  const gs = geschosse.filter((g) => g.flaeche > 0 && g.hoehe > 0).sort((a, b) => a.ebene - b.ebene);
+  if (!gs.length) return null;
+  // das Erdgeschoss steht auf 0, Kellergeschosse darunter
+  const elemente = stapel(gs, bauteile, { dx: 0, dy: 0, mass: (g) => rechteck(g.flaeche), unten: -gs.filter((g) => g.ebene < 0).reduce((s, g) => s + g.hoehe, 0) * 100 });
+  const eg = gs.find((g) => g.ebene >= 0);
+  if (eg) for (const [n, a] of anbauten.entries()) {
+    const seine = gs.filter((g) => g.ebene >= 0 && a.bauteile.some((b) => b.art === 'aussenwand' && b.geschoss === g.kennung)), m = rechteck(a.grund), haus = rechteck(eg.flaeche), hinten = n % 2 === 0;
+    if (!seine.length || seine[0] !== eg || !(a.grund > 0)) continue;   // er beginnt im Erdgeschoss
+    // stehen auf einer Seite mehrere, reihen sie sich nebeneinander
+    const dx = anbauten.slice(0, n).filter((_, i) => i % 2 === n % 2).reduce((s, x) => s + rechteck(x.grund).l + 100, 0);
+    elemente.push(...stapel(seine, a.bauteile, { dx, dy: ((haus.b + m.b) / 2) * (hinten ? 1 : -1), offen: hinten ? 'vorn' : 'hinten', mass: () => m, unten: 0 }));
   }
   return { elemente, geschosse: gs.map((g) => ({ k: g.kennung, name: g.name, ebene: g.ebene })) };
 }

@@ -21,6 +21,14 @@ export const ANBAU_VORLAGEN = [...NEUBAU_VORLAGEN, '334.17', '363.20'];
 export const mitAnbau = (name: string, id: string): string => `${name}@${id}`;
 /** … und zurück: was gemeint ist und an welchem Gebäudeteil (null: am Gebäude selbst). */
 export const anbauLesen = (name: string): { name: string; teil: string | null } => { const i = name.indexOf('@'); return i < 0 ? { name, teil: null } : { name: name.slice(0, i), teil: name.slice(i + 1) }; };
+/** Zu welchem Anbau ein geführtes Bauteil gehört („gw:neu.wand.0@<Kennung>:ziel“) – null: zum Haus. */
+export const anbauVon = (kennung: unknown): string | null => /^gw:neu\.[^@:]+@([^:]+)/.exec(String(kennung ?? ''))?.[1] ?? null;
+/** Die Bauteile für das Massenmodell in 3D und in der IFC-Ausgabe: die des Hauses, daneben je Anbau seine mit seiner Grundfläche. */
+export function koerperTeile<B extends { art: string; menge: number }>(bauteile: B[], kennung: (b: B) => unknown): { haus: B[]; anbauten: { grund: number; bauteile: B[] }[] } {
+  const haus: B[] = [], je = new Map<string, B[]>();
+  for (const b of bauteile) { const a = anbauVon(kennung(b)); if (a) (je.get(a) ?? je.set(a, []).get(a)!).push(b); else haus.push(b); }
+  return { haus, anbauten: [...je.values()].map((l) => ({ grund: l.find((b) => b.art === 'bodenplatte')?.menge ?? 0, bauteile: l })) };
+}
 /** Ein Element des Anbaus. */
 export const istAnbauElement = (element: string): boolean => element.startsWith('neu.') && element.includes('@');
 

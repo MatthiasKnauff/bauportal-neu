@@ -56,6 +56,13 @@ test('IFC-Ausgabe ohne Plan: angenommene Körper mit der Dicke des Aufbaus, die 
   assert.equal(m.bauteile.find((b) => b.id === 'aw')!.form, undefined, 'was im Plan steht, bekommt keinen angenommenen Körper');
   assert.match(og.herkunft['Menge']!, /^D – geschätzt oder unbekannt · eigener Richtwert/);
 });
+test('IFC-Ausgabe: Ein Anbau steht als eigener Körper neben dem angenommenen Haus – neben einem Haus aus dem Plan bekommt er keinen, weil niemand weiß, wo er steht', () => {
+  const vorher = MODELL.bauteil, teil = (id: string, kennung: string, art: string, menge: number): Z => ({ id, werte: { name: id, kennung, art, geschoss: 'eg', menge, einheit: 'm2', aufbau: 'neu', zustand: '' } }), anbau = [teil('anw', 'gw:neu.wand.0@T:ziel', 'aussenwand', 30), teil('anp', 'gw:neu.platte@T:ziel', 'bodenplatte', 24), teil('and', 'gw:neu.dach@T:ziel', 'dach', 24)];
+  const form = (l: Z[]) => { MODELL.bauteil = l; try { return ['anw', 'anp', 'and', 'hw'].map((id) => ifcModell(quelle(), 'ziel').bauteile.find((b) => b.id === id)?.form); } finally { MODELL.bauteil = vorher!; } };
+  const [w, p, d, h] = form([teil('hw', 'gw:wand.eg:bestand', 'aussenwand', 100), ...anbau]);
+  assert.deepEqual([w!.x, w!.y, w!.dy, w!.offen, w!.d, p!.art, d!.dy, h!.x, h!.dy, h!.offen], [6, 4, 6, 'vorn', 0.485, 'platte', 6, 12, undefined, undefined]);
+  assert.deepEqual(form([...vorher!, ...anbau]), [undefined, undefined, undefined, undefined]);
+});
 test('IFC-Ausgabe: Räume mit ihren Flächen, Wohnungen als Zonen, Herkunft je Maß; Gebäude ohne Geschosse bleiben weg', () => {
   const m = ifcModell(quelle(), 'ziel'), r = m.raeume[0]!;
   assert.deepEqual([r.name, r.status, r.nameSetzen, r.herkunft['Fläche in m²'], r.herkunft['Umfang in m']], ['Bad', 'EXISTING', false, 'B – aus Plänen oder Unterlagen übernommen · haus.ifc', 'D – geschätzt oder unbekannt · Annahme']);
