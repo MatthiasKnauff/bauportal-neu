@@ -139,15 +139,15 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
       const zielName = `Außenwand geplant${wo}: ${(neu.find((l) => l.stoff) ?? neu[0])?.text ?? wandText(danach)}`.trim(), fertig = new Set<string>();
       /** Der geplante Aufbau dieser Wand (seine Kennung) – angelegt, sobald ihn die erste braucht. */
       const zielFuer = (t: Baustelle): string => {
-        const an = t.eigen && !ab.length ? anEigeneWand(t.eigen.schichten, heute, danach) : null, kennung = an ? anAufbau(kZiel, t.eigen!.aufbau) : kZiel;
+        const an = t.eigen ? anEigeneWand(t.eigen.schichten, heute, danach) : null, kennung = an ? anAufbau(kZiel, t.eigen!.aufbau) : kZiel;
         if (fertig.has(kennung)) return kennung;
         fertig.add(kennung);
         const belege = { name: w0?.belegZiel ?? null }, werte = { art: 'aussenwand', einheit: 'm2', folgt: folgtText(w0?.ausZiel) };
         if (!an) aufbau(kennung, { name: zielName, ...werte }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), belege);
         else {
-          const plan = t.eigen!.schichten, stoffe = stoffeZu(plan, heute), dickste = [...plan].sort((x, y) => (y.dicke ?? 0) - (x.dicke ?? 0))[0]!;
+          const alle = t.eigen!.schichten, plan = alle.slice(an.ab), stoffe = stoffeZu(alle, heute).slice(an.ab), dickste = [...plan].sort((x, y) => (y.dicke ?? 0) - (x.dicke ?? 0))[0]!;
           aufbau(kennung, { name: `${zielName} auf ${dickste.material}${dickste.dicke && !/\d\s*cm/.test(dickste.material) ? ` ${de(dickste.dicke)} cm` : ''}`, ...werte },
-            [...an.davor.map((l, i) => schichtZeile(l, i + 1, q, true)), ...plan.map((s, i) => planZeile(s, i, an.davor.length + i + 1, stoffe[i], wissen.wand?.beleg ?? null)), ...an.dahinter.map((l, i) => schichtZeile(l, an.davor.length + plan.length + i + 1, q, true))], belege);
+            [...an.davor.map((l, i) => schichtZeile(l, i + 1, q, true)), ...plan.map((s, i) => planZeile(s, an.ab + i, an.davor.length + i + 1, stoffe[i], wissen.wand?.beleg ?? null)), ...an.dahinter.map((l, i) => schichtZeile(l, an.davor.length + plan.length + i + 1, q, true))], belege);
         }
         return kennung;
       };

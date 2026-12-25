@@ -62,13 +62,15 @@ export function stoffeZu(plan: PlanSchicht[], heute: Wandlage[]): (string | unde
     return k[i] === 'putz' && !/dämm/i.test(t) ? (i < trag ? putz(0, h) : putz(h + 1, heute.length)) : undefined;
   });
 }
-/** Lässt sich das Geplante an die eigenen Schichten der Wand setzen? Nur, wenn außen oder innen etwas dazukommt und nichts geht – und der Plan nicht schon eine
- *  Dämmung zeigt, von der die Rechnung nichts weiß. Liefert, was davor und was dahinter kommt; null: Es gilt der Aufbau für das ganze Haus. */
-export function anEigeneWand(plan: PlanSchicht[], heute: Wandlage[], danach: Wandlage[]): { davor: Wandlage[]; dahinter: Wandlage[] } | null {
-  const von = heute.length ? danach.findIndex((l) => l.id === heute[0]!.id) : -1, bis = von + heute.length;
-  if (von < 0 || heute.some((l, i) => { const z = danach[von + i]; return z?.id !== l.id || z.text !== l.text || z.teile.length > 0; })) return null;
-  const gedaemmt = (texte: string[]) => texte.some((t) => klasse(lesbar(t)) === 'daemmung');
-  return gedaemmt(plan.map((s) => s.material)) && !gedaemmt(heute.map((l) => l.text)) ? null : { davor: danach.slice(0, von), dahinter: danach.slice(bis) };
+/** Lässt sich das Geplante an die eigenen Schichten der Wand setzen? Nur, wenn außen oder innen etwas dazukommt und von außen höchstens die alte Dämmung mit ihrem Putz
+ *  geht – die muss der Plan dann auch zeigen; zeigt er eine, von der die Rechnung nichts weiß, geht es nicht. Liefert, was davor und was dahinter kommt und ab welcher
+ *  Schicht des Plans die Wand bleibt; null: Es gilt der Aufbau für das ganze Haus. */
+export function anEigeneWand(plan: PlanSchicht[], heute: Wandlage[], danach: Wandlage[]): { davor: Wandlage[]; dahinter: Wandlage[]; ab: number } | null {
+  const erste = heute.findIndex((l) => danach.some((z) => z.id === l.id && !z.teile.length)), bleibt = heute.slice(Math.max(0, erste)), von = erste < 0 ? -1 : danach.findIndex((l) => l.id === bleibt[0]!.id);
+  if (von < 0 || bleibt.some((l, i) => { const z = danach[von + i]; return z?.id !== l.id || z.text !== l.text || z.teile.length > 0; })) return null;
+  const gedaemmt = (texte: string[]) => texte.some((t) => klasse(lesbar(t)) === 'daemmung'), k = plan.map((s) => klasse(lesbar(s.material))), alte = k.slice(0, k.lastIndexOf('mauer')).lastIndexOf('daemmung');
+  if (erste > 0 ? alte < 0 || !gedaemmt(heute.slice(0, erste).map((l) => l.text)) : gedaemmt(plan.map((s) => s.material)) && !gedaemmt(heute.map((l) => l.text))) return null;
+  return { davor: danach.slice(0, von), dahinter: danach.slice(von + bleibt.length), ab: erste > 0 ? alte + 1 : 0 };
 }
 
 /** Eine Außenwand aus dem Plan mit dem, was er über ihre Schichten sagt. */

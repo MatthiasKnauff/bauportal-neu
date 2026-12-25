@@ -895,8 +895,13 @@ test('Eine Wand aus dem Plan behält im geplanten Zustand ihre eigenen Schichten
     const stellen = normal[0]!.stellen!.filter((x) => x.includes('.')).map((x) => x.split('.')[1]); assert.deepEqual([...new Set(stellen)].sort(), ['gw:wand:ziel', 'gw:wand:ziel>A1', 'gw:wand:ziel>A2'].map((x) => `${nr(x)}-1-x`).sort());
     // zwei Wände mit verschiedenem Aufbau im Plan, keine ohne: der Name lässt das Verschiedene weg
     const zwei = bauteileInsLv(posten.filter((x) => !String(x.werte.kennung).endsWith('p4')), Object.fromEntries(soll.aufbauten.map((x) => [x.kennung, { id: x.kennung, werte: { ...x.werte, kennung: x.kennung } }])), [], {}); assert.ok(zwei.some((x) => x.kurztext === String(je.get('gw:wand:ziel')!.werte.name) && x.menge === 30), JSON.stringify(zwei.map((x) => x.kurztext))); }
-  // geht vorher etwas von der Wand ab, gilt der Aufbau für das ganze Haus
+  // geht vorher eine alte Dämmung ab, die der Plan nicht zeigt, gilt der Aufbau für das ganze Haus
   const ab = rech(belegt('ge', 'h', 'gedaemmt', 'ja'), belegt('gd', 'h', 'daemmung_cm', 6)).soll; assert.deepEqual([...new Set(ab.bauteile.filter((b) => /^gw:w0:ziel/.test(b.kennung)).map((b) => b.aufbau))], ['gw:wand:ziel']);
+  // … zeigt er sie, geht sie mit ihrem Putz, die Wand dahinter bleibt, wie der Plan sie zeigt
+  const wdvs = [lage('Oberputz', 0.5), lage('Dämmung EPS', 6), lage('Altputz', 2), lage('Mauerwerk', 36.5), lage('Innenputz', 1.5)], d2 = rechne(el, [...grund, ...fest.filter((x) => x.eigenschaft !== 'gedaemmt'), belegt('ge', 'h', 'gedaemmt', 'ja'), belegt('gd', 'h', 'daemmung_cm', 6), belegt('z', 'h', 'daemmung_cm', 16, 'ziel')], k, {}, 'kosten', 256);
+  const s2 = sollAus('h', d2.bauteile, stoffquelle(k), new Map([['w0', [teil('p5', { aufbau: 'A3', schichten: wdvs })]]]), d2.bestand), a3 = s2.aufbauten.find((x) => x.kennung === 'gw:wand:ziel>A3')!;
+  assert.deepEqual(a3.schichten.slice(-3).map((x) => [x.kennung, x.werte.material, x.werte.reihe]), [['plan:3', 'Altputz', 4], ['plan:4', 'Mauerwerk', 5], ['plan:5', 'Innenputz', 6]]);
+  assert.ok(!a3.schichten.some((x) => /EPS$|Oberputz/.test(String(x.werte.material))) && s2.leistungen.some((l) => l.kennung === 'gw:w0:rueckbau:p5'));
 });
 
 test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Giebel und Drempel lösen die Formel ab – nach Neigung und Drempel wird dann nicht mehr gefragt, das Geplante hängt an den Dachflächen', async () => {

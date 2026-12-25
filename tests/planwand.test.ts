@@ -70,6 +70,9 @@ test('Wand aus dem Plan im geplanten Zustand: Welcher Rechenwert gilt, wo er kei
   const wdvs = lage('wdvs', 'WDVS 16 cm', 'bs-eps', [['P', 1]]), plan = s(['Außenputz', 2], ['Mauerwerk', 24]);
   assert.deepEqual(anEigeneWand(plan, heute, [wdvs, ...heute])!.davor.map((l) => l.id), ['wdvs']); assert.deepEqual(anEigeneWand(plan, heute, [...heute, wdvs])!.dahinter.map((l) => l.id), ['wdvs']);
   // etwas geht (Putz ab), etwas kommt dazwischen, oder der Plan zeigt schon eine Dämmung, von der die Rechnung nichts weiß
+  // die alte Dämmung geht mit ihrem Putz: Aus dem Plan bleibt, was dahinter liegt
+  const alt = [lage('wdvsputz', 'Oberputz des WDVS'), lage('daemmung', 'WDVS, Dämmung 6 cm'), ...heute], gezeigt = s(['Oberputz', 0.5], ['Dämmung', 6], ['Außenputz', 2], ['Mauerwerk', 24]);
+  assert.deepEqual([anEigeneWand(gezeigt, alt, [wdvs, ...heute])!.ab, anEigeneWand(plan, heute, [wdvs, ...heute])!.ab, anEigeneWand(plan, alt, [wdvs, ...heute])], [2, 0, null]);
   assert.deepEqual([anEigeneWand(plan, heute, [wdvs, ...heute.slice(1)]), anEigeneWand(plan, heute, [heute[0]!, wdvs, ...heute.slice(1)]), anEigeneWand(s(['Mineralwolle', 8], ['Mauerwerk', 24]), heute, [wdvs, ...heute])], [null, null, null]);
 });
 
