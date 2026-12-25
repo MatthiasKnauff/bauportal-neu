@@ -70,6 +70,9 @@ const inWorten = (L: Aenderung[]) => (['anders', 'neu', 'weg'] as const).map((a)
 const Tabelle = (p: { zeilen: Aenderung[] }) => <table class="form-tabelle lvf-tabelle"><colgroup><col /><col class="lvf-alt" /><col class="lvf-neu" /></colgroup><thead><tr><th>Leistung</th><th>vorher</th><th>jetzt</th></tr></thead>
   <tbody><For each={p.zeilen}>{(z) => <tr class={`plf-${z.art}`}><td>{z.name}</td><td>{z.vorher}</td><td>{z.art === 'neu' ? <b>neu: </b> : null}{z.jetzt}</td></tr>}</For></tbody></table>;
 
+/** Gleiche Namen zusammengezählt, in der Reihenfolge ihres ersten Vorkommens – 16 gleiche Fenster sind eine Zeile. */
+const jeName = (namen: string[]): [string, number][] => { const m = new Map<string, number>(); for (const n of namen) m.set(n, (m.get(n) ?? 0) + 1); return [...m]; };
+
 export function PlanFolgeBand(p: { projekt: string; version: string }): JSX.Element {
   const [offen, setOffen] = createSignal<'gefolgt' | 'uebernehmen' | null>(null), schreiben = () => darf('vorgang', 'schreiben');
   const vorgaenge = createMemo(() => lebendeMit('vorgang', 'version', p.version)), hat = createMemo(() => vorgaenge().some((v) => istAusModell(v.werte.kennung)));
@@ -121,7 +124,9 @@ export function PlanAusModell(p: { projekt: string; version: string }): JSX.Elem
               <div class="pam-zeile"><span>Folgt dem Gebäudemodell</span><Auswahlliste titel="Folgt dem Gebäudemodell" optionen={FOLGT_MODELL} wert={String(wirksameWerte(modell('zeitplan'), zp()?.werte).folgt_modell || 'selbst')} gesperrt={!schreiben()} onWert={(w) => ausfuehren({ objekt: 'zeitplan', art: 'aendern', objektId: zp()!.id, werte: { folgt_modell: w } }, 'Folgen umstellen')} /></div>
               <p class="still-text klein-text">Was du selbst setzt – Dauer, Leute, Beginn, Reihenfolge –, bleibt.</p></Show>
           </Show>
-          <Show when={f().soll.ohneZeit.length}><details class="pam-ohne"><summary>{zahlWort(f().soll.ohneZeit.length, 'Leistung', 'Leistungen')} ohne Zeitansatz – nicht im Plan</summary><ul><For each={f().soll.ohneZeit}>{(x) => <li>{String(x.werte.name ?? '')}</li>}</For></ul></details></Show>
+          <Show when={f().soll.ohneZeit.length}><details class="pam-ohne"><summary>{zahlWort(f().soll.ohneZeit.length, 'Bauteil oder Leistung', 'Bauteile und Leistungen')} ohne Zeitansatz – nicht im Plan</summary>
+            <p class="still-text klein-text">Ein Balken entsteht aus den Stunden der Positionen. Diese haben keinen Aufbau, oder ihr Aufbau nennt keine Positionen – so ist es bei Bauteilen aus einem Plan, bis im Gebäudemodell unter „Aufbauten“ einer aus dem Baukasten gewählt ist.</p>
+            <ul><For each={jeName(f().soll.ohneZeit.map((x) => String(x.werte.name ?? '')))}>{([name, n]) => <li>{n > 1 ? `${n} × ` : ''}{name}</li>}</For></ul></details></Show>
           <Show when={f().soll.vorgaenge.length}>
           <h4>Aus dem Leistungskatalog dazu</h4>
           <p class="still-text klein-text">Was nicht im Gebäudemodell steht. Planung und Bauantrag kommen erst, wenn du sie einschaltest.</p>

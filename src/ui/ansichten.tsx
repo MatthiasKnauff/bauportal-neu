@@ -939,7 +939,7 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   // Leere Seite wie im bisherigen Bauportal: großer Titel, ein Satz, ein Knopf
   const leerAnlegen = () => (
     <LeereSeite mitte titel={<>„{bereich!.titel}“ gibt es für {String(projekt()?.werte.name ?? 'dieses Projekt')} noch nicht</>}>
-      <p class="still-text">{nurAnsehen() ? 'Am Handy nur zum Ansehen – angelegt wird am Rechner.' : 'Neu anlegen – leer, aus einer vorhandenen Version oder aus einem anderen Projekt.'}</p>
+      <p class="still-text">{nurAnsehen() ? 'Am Handy nur zum Ansehen – angelegt wird am Rechner.' : 'Neu anlegen – leer, aus einer vorhandenen Version oder aus einem anderen Projekt.'}{!nurAnsehen() && bereich!.danach ? ` ${bereich!.danach}` : ''}</p>
       <Show when={darf('version', 'schreiben')}><div><button class="knopf haupt" onClick={() => versionen_?.oeffneNeu()}>{bereich!.titel} anlegen …</button></div></Show>
     </LeereSeite>
   );

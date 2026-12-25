@@ -169,5 +169,5 @@ Mit der Maus: Balken ziehen verschiebt, rechte Kante ziehen ändert die Dauer, d
     { id: 'frei', titel: 'Arbeitszeit & Feiertage', abschnitt: 'Projekt', zeichen: 'arbeitszeit', brauchtProjekt: true, fenster: true },
   ],
   kataloge: [{ id: 'leistungen', titel: 'Leistungen für den Bauzeitenplan', objekt: 'leistungsvorlage' }],
-  versionen: [{ bereich: 'bauzeitenplan', titel: 'Bauzeitenplan', wege: ['kopie', 'leer', 'projekt'] }],
+  versionen: [{ bereich: 'bauzeitenplan', titel: 'Bauzeitenplan', wege: ['kopie', 'leer', 'projekt'], danach: 'Aus dem Gebäudemodell entsteht der Terminplan danach mit einem Klick: „Gebäudemodell“ in der Menüleiste, dann „Terminplan erzeugen“.' }],
 };
