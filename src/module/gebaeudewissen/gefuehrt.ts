@@ -9,6 +9,11 @@ export const GW = 'gw:';
 export const ABBRUCH = 'abbruch:';
 export const istGefuehrt = (kennung: unknown): boolean => { const k = String(kennung ?? ''); return k.startsWith(GW) || k.startsWith(RAUMBUCH) || k.startsWith(ABBRUCH); };
 
+/** Der geplante Aufbau einer Wand, die im Plan ihre eigenen Schichten hat, heißt wie der für das ganze Haus und nennt dahinter den Aufbau, an den er kommt:
+ *  Verschieden ist die Wand dahinter, die Arbeit ist dieselbe – im LV stehen solche Aufbauten zusammen. */
+export const anAufbau = (kennung: string, aufbau: string) => `${kennung}>${aufbau}`;
+export const arbeitVon = (kennung: unknown): string | null => { const k = String(kennung ?? ''); return k.startsWith(GW) ? k.split('>')[0]! : null; };
+
 /** Folgt etwas dem Gebäudemodell (LV vor dem Versand, Terminplan)? Leer (ab Werk): von selbst. */
 export const FOLGT_MODELL = [{ wert: 'selbst', titel: 'von selbst' }, { wert: 'knopf', titel: 'auf Knopfdruck' }];
 /** Herkunft der Felder, die der Generator aus den Angaben zum Gebäude schreibt. */

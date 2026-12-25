@@ -798,7 +798,7 @@ test('Generator: Aus dem wahrscheinlichsten Gebäude werden Bauteile mit Aufbaut
   assert.ok(Math.abs(kostenDerZeilen(mitRueckbau, k, alt) - alt.wahrscheinlichste!.kosten.mittel) < alt.wahrscheinlichste!.kosten.mittel * 1e-4, `${kostenDerZeilen(mitRueckbau, k, alt)} statt ${alt.wahrscheinlichste!.kosten.mittel}`);
   // die alte Dämmung steht im Bestand als Schicht mit ihrem Rechenwert, im Ziel nicht mehr
   assert.ok(mitRueckbau.aufbauten[0]!.schichten.some((x) => x.kennung === 'daemmung' && x.werte.dicke === 6 && x.werte.lambda === k.stoffe[BAUSTOFF.daemmungAlt]!.lambda));
-  assert.ok(!mitRueckbau.aufbauten[1]!.schichten.some((x) => x.kennung === 'daemmung'));
+  assert.ok(!mitRueckbau.aufbauten.find((x) => x.kennung === 'gw:wand:ziel')!.schichten.some((x) => x.kennung === 'daemmung'));
 
   // nichts vor: nur der Bestand – keine Zeile, die etwas kostet
   const bleibt = sollAus('h', rechne(el, [...grund, ...fest, belegt('z', 'h', 'daemmung_cm', 0, 'ziel'), belegt('zo2', 'h', 'ogd_daemmung_cm', 0, 'ziel')].filter((x) => x.id !== 'zo'), k, {}, 'kosten', 256).bauteile, stoffquelle(k));
@@ -862,6 +862,41 @@ test('Generator mit Wänden aus dem Plan: kein eigenes Bestands-Bauteil – das 
   assert.ok(/^Außenwand Süd: /.test(String(von(/p1$/)[0]!.werte.name)) && !von(/^gw:w0:bestand$/).length && von(/^gw:w1:bestand$/).length === 1);   // die anderen Wände wie bisher
   assert.deepEqual(soll.leistungen.filter((l) => /^gw:w0:rueckbau/.test(l.kennung)).map((l) => [l.kennung, l.bauteilId, l.bauteil, l.werte.menge, l.kg]), [['gw:w0:rueckbau:p1', 'p1', null, 14, '394'], ['gw:w0:rueckbau:p2', 'p2', null, 9, '394']]);
   assert.equal(soll.bauteile.length, ohne.bauteile.length);   // statt Bestand + geplant: zweimal geplant
+});
+
+test('Eine Wand aus dem Plan behält im geplanten Zustand ihre eigenen Schichten (25.12.2026): das Neue kommt davor, je Aufbau im Plan ein geplanter – mit dem Beleg des Plans', async () => {
+  const k = katalogGanz('1958–1968'), { el, grund } = ganzesHaus(2, 1963);
+  const fest = [belegt('ba', 'h', 'bauart', 'einschalig'), belegt('ws', 'h', 'wandbaustoff', 'Hohlblock'), belegt('di', 'h', 'dicke_cm', 24), belegt('ge', 'h', 'gedaemmt', 'nein'), belegt('dr', 'h', 'drempel_m', 1), belegt('dg', 'h', 'dach_gedaemmt', 'nein'), belegt('og', 'h', 'ogd_gedaemmt', 'nein')];
+  const lage = (material: string, dicke: number, mehr: Werte = {}) => ({ material, dicke, beleg: 'ifc', werte: { material, dicke, ...mehr }, belege: { material: 'ifc', dicke: 'ifc', ...(mehr.lambda ? { lambda: 'ifc' } : {}) } });
+  const dick = [lage('Außenputz', 2), lage('Mauerwerk', 36.5), lage('Innenputz', 1.5)], leicht = [lage('Kalkzementputz', 2), lage('Porenbeton PP2', 30, { lambda: 0.13 })], teil = (id: string, mehr = {}) => ({ id, name: `Wand ${id}`, flaeche: 10, beleg: 'ifc', ort: { geschoss: 'eg' }, ...mehr });
+  const plan = new Map([['w0', [teil('p1', { aufbau: 'A1', schichten: dick }), teil('p2', { aufbau: 'A1', schichten: dick }), teil('p3', { aufbau: 'A2', schichten: leicht }), teil('p4')]]]);
+  const rech = (...mehr: ReturnType<typeof belegt>[]) => { const f = fest.filter((x) => !mehr.some((y) => y.eigenschaft === x.eigenschaft && y.zustand === x.zustand)), d = rechne(el, [...grund, ...f, ...mehr, belegt('z', 'h', 'daemmung_cm', 16, 'ziel')], k, {}, 'kosten', 256); return { d, soll: sollAus('h', d.bauteile, stoffquelle(k), plan, d.bestand) }; };
+  const { d, soll } = rech(), je = new Map(soll.aufbauten.map((a) => [a.kennung, a])), wand = soll.bauteile.filter((b) => /^gw:w0:ziel/.test(b.kennung));
+  assert.deepEqual(wand.map((b) => b.aufbau), ['gw:wand:ziel>A1', 'gw:wand:ziel>A1', 'gw:wand:ziel>A2', 'gw:wand:ziel']);   // ohne Schichten im Plan der übliche Aufbau
+  const text = (id: string) => je.get(id)!.schichten.map((x) => [x.werte.material, x.werte.dicke]), neu = text('gw:wand:ziel').slice(0, -3);
+  assert.deepEqual(neu.map(([m]) => m), ['Oberfläche: Silikonharzputz hell (im System)', 'Dämmung: EPS 032, 16 cm', 'Untergrund: Bestand: Altputz prüfen, ausbessern, grundieren']);
+  assert.deepEqual([text('gw:wand:ziel>A1'), text('gw:wand:ziel>A2')], [[...neu, ['Außenputz', 2], ['Mauerwerk', 36.5], ['Innenputz', 1.5]], [...neu, ['Kalkzementputz', 2], ['Porenbeton PP2', 30]]]);
+  assert.match(String(je.get('gw:wand:ziel>A1')!.werte.name), / auf Mauerwerk 36,5 cm$/);
+  // Rechenwerte: „Mauerwerk“ rechnet mit dem Baustoff, der für das Haus gilt; nennt der Plan selbst einen Rechenwert, gilt der; die Belege sagen, woher
+  const s = (id: string, m: string) => je.get(id)!.schichten.find((x) => x.werte.material === m)!;
+  assert.deepEqual([s('gw:wand:ziel>A1', 'Mauerwerk').werte.baustoff, s('gw:wand:ziel>A2', 'Porenbeton PP2').werte.baustoff, s('gw:wand:ziel>A2', 'Porenbeton PP2').werte.lambda], ['id-hb', null, 0.13]);
+  assert.deepEqual([s('gw:wand:ziel>A1', 'Mauerwerk').belege, s('gw:wand:ziel>A2', 'Porenbeton PP2').belege], [{ material: 'ifc', dicke: 'ifc', baustoff: d.bestand.wand!.beleg ?? null, lambda: null }, { material: 'ifc', dicke: 'ifc', baustoff: null, lambda: 'ifc' }]);
+  // die Kosten ändern sich dadurch nicht: herzustellen sind dieselben Schichten
+  assert.ok(Math.abs(kostenDerZeilen(soll, k, d) - kostenDerZeilen(sollAus('h', d.bauteile, stoffquelle(k), new Map([['w0', ['p1', 'p2', 'p3', 'p4'].map((id) => teil(id))]]), d.bestand), k, d)) < 0.01);
+  // im LV ist es eine Leistung über alle Wände – der Hinweis nennt jede Wand dahinter; jede Position findet ihre Stelle an jeder Wand wieder
+  { const { postenAus } = await import('../src/module/baukosten/rechnen'), { bauteileInsLv } = await import('../src/module/ava/modellplan');
+    const E = (z: { kennung: string; aufbau: string | null; werte: Werte; bauteil?: string | null }): { id: string; werte: Werte } => ({ id: z.kennung, werte: { ...z.werte, kennung: z.kennung, aufbau: z.aufbau, ...('bauteil' in z ? { bauteil: z.bauteil ?? null } : {}) } });
+    const her = soll.leistungen.filter((l) => l.werte.art === 'herstellen' && /^gw:w0:/.test(l.kennung)), posten = postenAus(wand.map(E), her.map(E)), nr = (kennung: string) => String(soll.aufbauten.findIndex((x) => x.kennung === kennung)).padStart(3, '0');
+    const lv = bauteileInsLv(posten, Object.fromEntries(soll.aufbauten.map((x) => [x.kennung, { id: x.kennung, werte: { ...x.werte, kennung: x.kennung } }])), soll.aufbauten.flatMap((x) => x.schichten.map((y, i) => ({ id: `${nr(x.kennung)}-${i}-x`, werte: { ...y.werte, kennung: y.kennung, aufbau: x.kennung } }))), {});
+    const hinweis = lv.filter((x) => x.art === 'hinweis'), normal = lv.filter((x) => x.art === 'normal');
+    assert.deepEqual([her.length, hinweis.length, normal.map((x) => [x.katalog, x.menge, x.herkunft.length])], [4, 1, [['WDVS16', 40, 4], ['ALT', 40, 4]]]);
+    assert.equal(hinweis[0]!.kurztext, `Aufbau ${String(je.get('gw:wand:ziel')!.werte.name)}`);
+    assert.match(hinweis[0]!.langtext, /^1\. Oberfläche: [^\n]+\n2\. Dämmung: [^\n]+\n3\. Untergrund: [^\n]+\n4\. je nach Bauteil: [^\n]*Hohlblock 24 cm, d = 24 cm[^\n]* – oder – Außenputz, d = 2 cm · Mauerwerk, d = 36,5 cm · Innenputz, d = 1,5 cm – oder – Kalkzementputz, d = 2 cm · Porenbeton PP2, d = 30 cm$/);
+    const stellen = normal[0]!.stellen!.filter((x) => x.includes('.')).map((x) => x.split('.')[1]); assert.deepEqual([...new Set(stellen)].sort(), ['gw:wand:ziel', 'gw:wand:ziel>A1', 'gw:wand:ziel>A2'].map((x) => `${nr(x)}-1-x`).sort());
+    // zwei Wände mit verschiedenem Aufbau im Plan, keine ohne: der Name lässt das Verschiedene weg
+    const zwei = bauteileInsLv(posten.filter((x) => !String(x.werte.kennung).endsWith('p4')), Object.fromEntries(soll.aufbauten.map((x) => [x.kennung, { id: x.kennung, werte: { ...x.werte, kennung: x.kennung } }])), [], {}); assert.ok(zwei.some((x) => x.kurztext === String(je.get('gw:wand:ziel')!.werte.name) && x.menge === 30), JSON.stringify(zwei.map((x) => x.kurztext))); }
+  // geht vorher etwas von der Wand ab, gilt der Aufbau für das ganze Haus
+  const ab = rech(belegt('ge', 'h', 'gedaemmt', 'ja'), belegt('gd', 'h', 'daemmung_cm', 6)).soll; assert.deepEqual([...new Set(ab.bauteile.filter((b) => /^gw:w0:ziel/.test(b.kennung)).map((b) => b.aufbau))], ['gw:wand:ziel']);
 });
 
 test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Giebel und Drempel lösen die Formel ab – nach Neigung und Drempel wird dann nicht mehr gefragt, das Geplante hängt an den Dachflächen', async () => {

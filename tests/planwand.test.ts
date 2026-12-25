@@ -5,7 +5,7 @@ import { bestandFuer, faelleAus, hausAus } from '../src/module/gebaeudewissen/ha
 import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
 import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
 import { planmasse, planSchichten } from '../src/module/gebaeudewissen/plan';
-import { huelleLesen, wandLesen } from '../src/module/gebaeudewissen/planwand';
+import { anEigeneWand, huelleLesen, stoffeZu, wandLesen } from '../src/module/gebaeudewissen/planwand';
 import { geltung, type BelegDaten } from '../src/module/gebaeudewissen/aussagen';
 import type { Werte } from '../src/kern/modell';
 import { reich } from './wissendaten';
@@ -57,4 +57,18 @@ test('Wand aus dem Plan: Die Aussagen tragen den Beleg des Plans und lösen die 
   assert.deepEqual([gilt([...z, zeile('d', 'gedaemmt', { wort: 'ja' })], 'gedaemmt')?.wert, gilt([...z, zeile('d', 'gedaemmt', { wort: 'ja' })], 'bauart')?.wert], ['ja', 'einschalig']);
   // zeigt der Plan nur einen Teil des Hauses, sagt er über die ganze Hülle nichts
   assert.equal(planmasse([wand('w1', 'eg')], [{ id: 'eg', werte: { ebene: 0 } }], new Set()).waende, undefined);
+});
+
+test('Wand aus dem Plan im geplanten Zustand: Welcher Rechenwert gilt, wo er keinen Baustoff nennt – und wann das Neue an ihre Schichten kommt', () => {
+  const lage = (id: string, text: string, stoff?: string, teile: [string, number][] = []) => ({ id, name: text, text, teile, schicht: true, ...(stoff ? { stoff } : {}) }) as Parameters<typeof stoffeZu>[1][number];
+  const heute = [lage('aussenputz', 'Kalkputz 2 cm', 'bs-kalk'), lage('trag', 'Vollziegel 36,5 cm', 'bs-vz'), lage('innenputz', 'Gipsputz 1,5 cm', 'bs-gips')];
+  const stoffe = (...l: [string, number | null][]) => stoffeZu(s(...l), heute);
+  assert.deepEqual(stoffe(['Außenputz', 2], ['Mauerwerk 24 cm', 24], ['Innenputz', 1.5]), ['bs-kalk', 'bs-vz', 'bs-gips']);
+  assert.deepEqual(stoffe(['Mauerwerk Vollziegel', 24], ['Dämmputz', 4]), ['bs-vz', undefined]);
+  assert.deepEqual(stoffe(['Außenputz', 2], ['Porenbeton', 30]), ['bs-kalk', undefined], 'der Plan nennt einen anderen Stein: kein geratener Rechenwert');
+  assert.deepEqual(stoffe(['Stahlbeton', 20]), [undefined]);
+  const wdvs = lage('wdvs', 'WDVS 16 cm', 'bs-eps', [['P', 1]]), plan = s(['Außenputz', 2], ['Mauerwerk', 24]);
+  assert.deepEqual(anEigeneWand(plan, heute, [wdvs, ...heute])!.davor.map((l) => l.id), ['wdvs']); assert.deepEqual(anEigeneWand(plan, heute, [...heute, wdvs])!.dahinter.map((l) => l.id), ['wdvs']);
+  // etwas geht (Putz ab), etwas kommt dazwischen, oder der Plan zeigt schon eine Dämmung, von der die Rechnung nichts weiß
+  assert.deepEqual([anEigeneWand(plan, heute, [wdvs, ...heute.slice(1)]), anEigeneWand(plan, heute, [heute[0]!, wdvs, ...heute.slice(1)]), anEigeneWand(s(['Mineralwolle', 8], ['Mauerwerk', 24]), heute, [wdvs, ...heute])], [null, null, null]);
 });

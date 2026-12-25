@@ -9,7 +9,7 @@ import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
 import { aufmessen, rechenwegText, regelFuer, type Aufgemessen, type Oeffnungen, type Uebermessen } from './uebermessung';
 import { teileLesen, type Teil } from '../gebaeudemodell/baukasten';
-import { schwaechsteStufe } from '../gebaeudewissen/gefuehrt';
+import { arbeitVon, schwaechsteStufe } from '../gebaeudewissen/gefuehrt';
 
 type E = { id: string; werte: Werte };
 export const MODELL = 'modell';
@@ -34,6 +34,21 @@ export const ohneAufbau = (bauteile: E[]) => bauteile.filter((b) => !b.werte.auf
 const kurz8 = (id: string) => id.slice(0, 8);
 /** Text einer Schicht: „Kalksandstein, d = 17,5 cm“. */
 export const schichtText = (s: E) => `${t(s.werte, 'material') || 'Schicht'}${Number(s.werte.dicke) ? `, d = ${zahl(Number(s.werte.dicke), 1)} cm` : ''}`;
+
+/** Die Schichtenfolge von Aufbauten, an denen dieselbe Arbeit gemacht wird (das WDVS vor verschiedenen Wänden aus dem Plan): was alle haben, steht als Schicht da,
+ *  wo sie sich unterscheiden, eine Zeile mit jeder Folge. Bei einem Aufbau sind es einfach seine Schichten. */
+function schichtfolge(aufbauten: string[][]): string[] {
+  const erste = aufbauten[0]!, kurz = Math.min(...aufbauten.map((l) => l.length)); let vorn = 0, hinten = 0;
+  while (vorn < kurz && aufbauten.every((l) => l[vorn] === erste[vorn])) vorn++;
+  while (hinten < kurz - vorn && aufbauten.every((l) => l.at(-1 - hinten) === erste.at(-1 - hinten))) hinten++;
+  const mitte = [...new Set(aufbauten.map((l) => l.slice(vorn, l.length - hinten).join(' · ')))].filter(Boolean);
+  return [...erste.slice(0, vorn), ...(mitte.length ? [mitte.length === 1 ? mitte[0]! : `je nach Bauteil: ${mitte.join(' – oder – ')}`] : []), ...(hinten ? erste.slice(-hinten) : [])];
+}
+/** Der Name, den alle tragen („… auf Mauerwerk 36,5 cm“ und „… auf Porenbeton 30 cm“ → ohne das Verschiedene). */
+function gemeinsamerName(namen: string[]): string {
+  const w = namen.map((x) => x.split(' ')), erste = w[0]!; let i = 0; while (i < erste.length && w.every((x) => x[i] === erste[i])) i++;
+  const vorn = erste.slice(0, i).join(' '), auf = `${vorn} `.lastIndexOf(' auf '); return namen.includes(vorn) || auf < 0 ? vorn || namen[0]! : vorn.slice(0, auf);
+}
 
 /** Alle Positionsnummern, die die Aufbauten dieser Bauteile brauchen (zum Nachschlagen vor der Rechnung). */
 export function modellCodes(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[]): string[] {
@@ -72,13 +87,15 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
   for (const kg of nach) {
     const B = jeKg.get(kg)!, k0 = `${MODELL}|${kg}`;
     const kgZeile = Object.values(kgs).find((x) => t(x?.werte, 'nummer') === kg), kgTitel = kg === 'ohne' ? 'ohne Kostengruppe' : [kg, t(kgZeile?.werte, 'name')].filter(Boolean).join(' ');
-    const jeAufbau = new Map<string, E[]>();
-    for (const b of B) { const a = String(b.werte.aufbau); (jeAufbau.get(a) ?? jeAufbau.set(a, []).get(a)!).push(b); }
+    // dieselbe Arbeit an verschiedenen Wänden (WDVS vor dem, was der Plan je Wand zeigt) ist eine Leistung: Der erste ihrer Aufbauten steht für alle
+    const jeAufbau = new Map<string, E[]>(), arbeit = new Map<string, string>(), kennung = (id: string) => t(aufbauten[id]!.werte, 'kennung'), arbeitAn = (b: E) => (b.werte.nur_positionen ? arbeitVon(kennung(String(b.werte.aufbau))) : null);
+    for (const b of B) { const w = arbeitAn(b), id = String(b.werte.aufbau), bisher = w ? arbeit.get(w) : undefined; if (w && (!bisher || kennung(id) < kennung(bisher))) arbeit.set(w, id); }
+    for (const b of B) { const w = arbeitAn(b), a = w ? arbeit.get(w)! : String(b.werte.aufbau); (jeAufbau.get(a) ?? jeAufbau.set(a, []).get(a)!).push(b); }
     for (const [aid, bts] of [...jeAufbau].sort((x, y) => t(aufbauten[x[0]]?.werte, 'name').localeCompare(t(aufbauten[y[0]]?.werte, 'name'), 'de'))) {
-      const a = aufbauten[aid]!, S = schichten.filter((s) => s.werte.aufbau === aid).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0));
-      const dicke = S.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0), an = t(a.werte, 'name');
+      const a = aufbauten[aid]!, alle = [aid, ...new Set(bts.map((b) => String(b.werte.aufbau)).filter((x) => x !== aid))], je = new Map(alle.map((id) => [id, schichten.filter((s) => s.werte.aufbau === id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0))])), S = je.get(aid)!;
+      const dicken = new Set([...je.values()].map((l) => Math.round(l.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0) * 10) / 10)), dicke = dicken.size === 1 ? [...dicken][0]! : 0, an = gemeinsamerName(alle.map((id) => t(aufbauten[id]!.werte, 'name')));
       const blk: Block = { kg, kgTitel, aufbau: aid, pos: [], ...(S.length ? { hinweis: { schluessel: `${k0}|${aid}`, art: 'hinweis' as const, kurztext: `Aufbau ${an}`, menge: null, einheit: '', herkunft: [],
-        langtext: [...S.map((s, i) => `${i + 1}. ${schichtText(s)}`), ...(dicke ? [`Gesamtdicke ${zahl(dicke, 1)} cm`] : [])].join('\n') } } : {}) };
+        langtext: [...schichtfolge([...je.values()].map((l) => l.map(schichtText))).map((s, i) => `${i + 1}. ${s}`), ...(dicke ? [`Gesamtdicke ${zahl(dicke, 1)} cm`] : [])].join('\n') } } : {}) };
       bloecke.push(blk);
       const jeEinheit = new Map<string, E[]>();
       for (const b of bts) { const e = t(b.werte, 'einheit') || 'm2'; (jeEinheit.get(e) ?? jeEinheit.set(e, []).get(e)!).push(b); }
@@ -87,7 +104,9 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
       const menge = (be: E[]) => Math.round(be.reduce((x, b) => x + (Number(b.werte.menge) || 0), 0) * 100) / 100;
       const dazu = (z: LvZeilePlan, w?: Werte, mass?: Pos['mass']) => blk.pos.push({ ...z, ...stufeVon(z.herkunft), stellen: stellenVon(z, t(w, 'gruppe')), ...(mass ? { mass } : {}), aufteilung: t(w, 'bereich') || (kg === 'ohne' ? 'Weitere Leistungen' : kgTitel), bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), text: posText(w) });
       // die Stelle im Modell: Bauteil und Schicht (genau diese), Bauteil und Gruppe der Positionsdatenbank (für einen ganz anderen Aufbau)
-      const stellenVon = (z: LvZeilePlan, gruppe: string) => { const s = kurz8(z.schluessel.split('|')[3] ?? ''); return z.herkunft.flatMap((b) => [`${kurz8(b)}.${s}`, ...(gruppe ? [`${kurz8(b)}~${abdruck(gruppe)}`] : [])]); };
+      const stellenVon = (z: LvZeilePlan, gruppe: string) => { const s = z.schluessel.split('|')[3] ?? '', stelle = t(S.find((x) => x.id === s)?.werte, 'kennung');
+        const bei = (b: string) => { const id = String(bts.find((x) => x.id === b)!.werte.aufbau); return kurz8((id !== aid && stelle && je.get(id)!.find((x) => x.werte.kennung === stelle)?.id) || s); };
+        return z.herkunft.flatMap((b) => [`${kurz8(b)}.${bei(b)}`, ...(gruppe ? [`${kurz8(b)}~${abdruck(gruppe)}`] : [])]); };
       // weder Schichten noch Positionen: eine Position für den ganzen Aufbau (trägt er selbst Positionen, stehen die darunter – sonst käme dieselbe Leistung zweimal)
       if (!S.length && !teileLesen(a.werte.teile).length) for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: an, einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: '', herkunft: be.map((b) => b.id) });
       // Positionen aus dem Baukasten: Menge = Bauteilmenge × Faktor, Text und Einheit von der Position

@@ -3,11 +3,12 @@
 // und ob sie gedämmt ist. Die Worte dafür kommen aus dem Katalog „Bestandsaufbauten nach Baualter“: Nennt der Plan genau einen seiner Baustoffe, der in der
 // Bauzeit üblich war, ist es der. „Mauerwerk“ allein sagt nicht, woraus – das bleibt offen. Reine Rechnung ohne Datenbank und ohne KI.
 import { lesbar } from '../kataloge/schichten';
+import type { Werte } from '../../kern/modell';
 import type { Wert } from './aussagen';
-import type { Bestandsbauart } from './bestand';
+import type { Bestandsbauart, Wandlage } from './bestand';
 
 /** Eine Schicht der Wand, wie sie im Gebäudemodell steht: von außen nach innen, Dicke in cm. */
-export interface PlanSchicht { material: string; dicke: number | null; beleg: string | null }
+export interface PlanSchicht { material: string; dicke: number | null; beleg: string | null; /** die Zeile selbst (λ, Baustoff, Gefach) mit dem Beleg je Feld – für den geplanten Aufbau dieser Wand */ werte?: Werte; belege?: Record<string, string> }
 type Klasse = 'schale' | 'mauer' | 'beton' | 'daemmung' | 'luft' | 'putz' | 'belag';
 // das Genauere zuerst: „Dämmziegel“ ist Mauerwerk, „Porenbeton“ kein Beton, „Dämmputz“ Putz
 const KLASSEN: [Klasse, RegExp][] = [['belag', /riemchen|anstrich|farbe|tapete|fliesen|gipskarton|gipsfaser|folie|dampf|spachtel|kleber|armierung/i], ['schale', /verblend|klinker|vormauer/i], ['putz', /putz/i],
@@ -47,6 +48,27 @@ export function wandLesen(schichten: PlanSchicht[], bauarten: Record<string, Bes
   const aussen = davor.filter((s) => s.k === 'daemmung'), dicke = aussen.every((s) => s.dicke) ? aussen.reduce((m, s) => m + s.dicke!, 0) : 0;
   return { bauart: 'einschalig', ...stoff('einschalig'), ...(cm(trag) ? { dicke_cm: cm(trag)! } : {}),
     ...(aussen.length ? { gedaemmt: 'ja', ...(dicke ? { daemmung_cm: dicke } : {}) } : davor.some((s) => s.k === 'putz') && l.every((s) => s.k !== 'daemmung') ? { gedaemmt: 'nein' } : {}) };
+}
+
+/** Der Baustoff, mit dem eine Schicht aus dem Plan rechnet, solange an ihr selbst keiner steht: der, der für dieses Haus angenommen ist – für die tragende Schicht,
+ *  wenn der Plan nicht sagt, woraus sie ist („Mauerwerk“) oder denselben nennt, und für Putz. Sagt er etwas anderes, bleibt der Rechenwert offen. */
+export function stoffeZu(plan: PlanSchicht[], heute: Wandlage[]): (string | undefined)[] {
+  const k = plan.map((s) => klasse(lesbar(s.material))), trag = k.lastIndexOf('mauer'), h = heute.findIndex((l) => l.id === 'trag'), name = (l: Wandlage) => glatt(l.text.replace(/\s*[\d.,]+\s*cm$/, ''));
+  if (trag < 0 || h < 0) return plan.map(() => undefined);
+  const putz = (von: number, bis: number) => heute.slice(von, bis).find((l) => /putz/i.test(`${l.name} ${l.text}`))?.stoff;
+  return plan.map((s, i) => {
+    const t = lesbar(s.material);
+    if (i === trag) return /^\s*mauerwerk[\s\d.,cm]*$/i.test(t) || glatt(t).includes(name(heute[h]!)) ? heute[h]!.stoff : undefined;
+    return k[i] === 'putz' && !/dämm/i.test(t) ? (i < trag ? putz(0, h) : putz(h + 1, heute.length)) : undefined;
+  });
+}
+/** Lässt sich das Geplante an die eigenen Schichten der Wand setzen? Nur, wenn außen oder innen etwas dazukommt und nichts geht – und der Plan nicht schon eine
+ *  Dämmung zeigt, von der die Rechnung nichts weiß. Liefert, was davor und was dahinter kommt; null: Es gilt der Aufbau für das ganze Haus. */
+export function anEigeneWand(plan: PlanSchicht[], heute: Wandlage[], danach: Wandlage[]): { davor: Wandlage[]; dahinter: Wandlage[] } | null {
+  const von = heute.length ? danach.findIndex((l) => l.id === heute[0]!.id) : -1, bis = von + heute.length;
+  if (von < 0 || heute.some((l, i) => { const z = danach[von + i]; return z?.id !== l.id || z.text !== l.text || z.teile.length > 0; })) return null;
+  const gedaemmt = (texte: string[]) => texte.some((t) => klasse(lesbar(t)) === 'daemmung');
+  return gedaemmt(plan.map((s) => s.material)) && !gedaemmt(heute.map((l) => l.text)) ? null : { davor: danach.slice(0, von), dahinter: danach.slice(bis) };
 }
 
 /** Eine Außenwand aus dem Plan mit dem, was er über ihre Schichten sagt. */

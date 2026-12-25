@@ -211,9 +211,12 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     for (const x of a.aendern) befehle.push(aendern('aufbau', x.id, x.werte));
     for (const x of soll.aufbauten) {
       const aid = aufbauId.get(x.kennung)!, s = abgleich(x.schichten, istSchichten.filter((z) => z.aufbau === aid).map(vorhanden));
-      for (const y of s.anlegen) befehle.push(anlegen('aufbau_schicht', randomUUID(), h.projekt, { aufbau: aid, kennung: y.kennung, ...y.werte }));
+      const ids = new Map(s.ids);
+      for (const y of s.anlegen) { const neu = randomUUID(); ids.set(y.kennung, neu); befehle.push(anlegen('aufbau_schicht', neu, h.projekt, { aufbau: aid, kennung: y.kennung, ...y.werte })); }
       for (const y of s.aendern) befehle.push(aendern('aufbau_schicht', y.id, y.werte));
       for (const y of s.loeschen) befehle.push(loeschen('aufbau_schicht', y));
+      // die Schichten, die der Plan nennt, zeigen auf seinen Beleg
+      mitBeleg('aufbau_schicht', ['material', 'dicke', 'baustoff', 'lambda'], x.schichten.filter((y) => y.belege), ids, istSchichten, s.aendern);
     }
     // Bauteile: Aufbau und Kostengruppe als Verweise. Ohne Kostengruppe im Soll (oder im Katalog) entscheidet die Regel aus Art und Lage.
     const b = abgleich(soll.bauteile.map((x) => ({ kennung: x.kennung, werte: { ...x.werte, aufbau: x.aufbau ? aufbauId.get(x.aufbau)! : null, ...(x.kg && kg.get(x.kg) ? { kostengruppe: kg.get(x.kg)! } : {}) } })),
@@ -310,8 +313,8 @@ export function gebaeudewissenRegelnAnmelden(): void {
     // … an einem Neubau zählt jede Art: Was als eigenes Bauteil dasteht, stellt das Programm nicht noch einmal daneben
     return PLANARTEN.includes(String(w.art ?? '')) ? nachfuehren(w.version) : { schluessel: `gebaeudewissen:neubau:${String(w.version)}`, tun: async (c) =>
       ((await c.query("select 1 from o_gebaeude where version = $1 and not geloescht and coalesce(programm, '') <> ''", [w.version])).rows.length ? bauteileNachfuehren(c, String(w.version)) : []) }; } });
-  // … den Schichten ihrer Aufbauten: Was sie eindeutig sagen, beantwortet die Fragen nach Bauart, Baustoff und Dämmung
-  regelAnmelden('aufbau_schicht', 'wissen', { amEnde: (b, vorher, werte) => { const w = { ...vorher, ...werte }; return !istGefuehrt(String(w.kennung ?? '')) && b.herkunft !== GENERATOR && (b.art !== 'aendern' || ['material', 'dicke', 'reihe', 'aufbau'].some((k) => k in (b.werte ?? {}))) ? nachfuehren(w.version) : null; } });
+  // … den Schichten ihrer Aufbauten: Was sie eindeutig sagen, beantwortet die Fragen nach Bauart, Baustoff und Dämmung – und der geplante Aufbau trägt sie mit
+  regelAnmelden('aufbau_schicht', 'wissen', { amEnde: (b, vorher, werte) => { const w = { ...vorher, ...werte }; return !istGefuehrt(String(w.kennung ?? '')) && b.herkunft !== GENERATOR && (b.art !== 'aendern' || ['material', 'dicke', 'reihe', 'aufbau', 'lambda', 'baustoff', 'gefach_baustoff', 'gefach_breite', 'gefach_abstand', 'gefach_flucht'].some((k) => k in (b.werte ?? {}))) ? nachfuehren(w.version) : null; } });
   // … auf welcher Ebene sie stehen (und ob es das Geschoss schon gibt), und ob ihre Quelle das ganze Gebäude zeigt: Davon hängt ab, was sie ablösen
   regelAnmelden('geschoss', 'wissen', { amEnde: (b, vorher, werte) => ((b.art === 'loeschen' || b.art === 'wiederherstellen' || ['ebene', 'name', 'kennung', 'gebaeude'].some((k) => k in (b.werte ?? {}))) && !String(werte?.kennung ?? vorher?.kennung ?? '').startsWith(GW)
     ? nachfuehren(werte?.version ?? vorher?.version) : null) });
