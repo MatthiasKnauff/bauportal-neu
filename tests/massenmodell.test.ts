@@ -33,3 +33,15 @@ test('Massenmodell mit Anbau (25.12.2026): Er steht mit einer Längsseite am Hau
   assert.deepEqual(['wAEG', 'wAOG'].map((k) => Math.round(Math.max(...massenmodell(gs, [], [anbau('A', ['EG', 'OG'])])!.elemente.find((x) => x.k === k)!.v.filter((_, i) => i % 3 === 2)))), [300, 600]);
   for (const a of [{ ...anbau('A'), grund: 0 }, anbau('A', ['OG'])]) assert.equal(massenmodell(gs, [], [a])!.elemente.length, massenmodell(gs, [])!.elemente.length);
 });
+
+test('Massenmodell: Ein ausgebautes Dachgeschoss steckt im Dach – so breit wie das Geschoss darunter, mit Giebeln und Drempel; ein Staffelgeschoss unter flachem Dach bleibt ein Kasten', () => {
+  const gs = [{ kennung: 'EG', name: 'EG', ebene: 0, hoehe: 3, flaeche: 150 }, { kennung: 'DG', name: 'Dachgeschoss', ebene: 1, hoehe: 2.6, flaeche: 112 }], b = 1000, l = 1500, first = Math.tan(Math.PI / 4) * b / 2;
+  const mit = (dach: number, wand: number) => massenmodell(gs, [{ kennung: 'e', art: 'aussenwand', geschoss: 'EG', menge: 120 }, { kennung: 'g', art: 'aussenwand', geschoss: 'DG', menge: wand }, { kennung: 'd', art: 'dach', geschoss: 'DG', menge: dach, ohneUeberstand: true }])!;
+  const spanne = (n: ReturnType<typeof mit>, k: string, a: number) => { const v = n.elemente.find((x) => x.k === k)!.v.filter((_, i) => i % 3 === a); return [Math.round(Math.min(...v)), Math.round(Math.max(...v))]; };
+  // 45°, 1 m Drempel: Giebel 5 × 10 m (beide zusammen) und 50 m Umfang × 1 m
+  const n = mit(150 * Math.SQRT2, (first * b) / 10000 + 2 * (l + b) / 100), g = n.elemente.find((x) => x.k === 'g')!;
+  assert.deepEqual([spanne(n, 'g', 0), spanne(n, 'g', 1), spanne(n, 'g', 2), spanne(n, 'd', 2), spanne(n, 'd', 1)], [[-750, 750], [-500, 500], [300, 900], [400, 900], [-500, 500]]);
+  assert.deepEqual([Math.round(g.form.h * 100), Math.round(g.form.first! * 100), n.elemente.find((x) => x.k === 'd')!.i.length / 3], [100, 500, 4], 'die Giebel gehören zur Wand, das Dach sind nur seine zwei Flächen');
+  // die Wand reicht nur für die Giebel: kein Drempel; flaches Dach: Staffelgeschoss
+  assert.deepEqual([spanne(mit(150 * Math.SQRT2, 30), 'd', 2), spanne(mit(112, 90), 'g', 2), spanne(mit(112, 90), 'g', 1)], [[300, 800], [300, 560], [-432, 432]]);
+});

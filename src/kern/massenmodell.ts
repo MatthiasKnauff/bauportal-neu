@@ -1,14 +1,15 @@
 // 3D ohne Plan (Wunsch 05.12.2026): ein Gebäudemodell aus dem Assistenten oder dem Baukasten hat keine Geometrie – nur Geschosse
 // (Ebene, Höhe, Brutto-Grundfläche) und Bauteile mit Mengen. Daraus entsteht ein Massenmodell wie beim Schätzen angenommen:
 // je Geschoss ein Rechteck im Seitenverhältnis 1,5 : 1 (module/gebaeudemodell/schaetzung.ts), übereinander gestapelt, mit Decken,
-// Bodenplatte und Dach – geneigt, wenn die Dachfläche größer ist als die Grundfläche (Neigung aus dem Verhältnis), sonst flach.
+// Bodenplatte und Dach – geneigt, wenn die Dachfläche größer ist als die Grundfläche (Neigung aus dem Verhältnis), sonst flach. Ein ausgebautes
+// Dachgeschoss steckt im geneigten Dach (25.12.2026): so breit wie das Geschoss darunter, mit Giebeln und dem Drempel, der von seiner Wandfläche bleibt.
 // Ein Anbau steht mit einer Längsseite am Haus (25.12.2026): der erste hinter ihm, der zweite davor – wo er wirklich steht, sagt erst ein Plan.
 // Jedes Teil trägt die Kennung seines Bauteils, so lässt es sich anklicken. Reine Rechnung; Maße in cm, z nach oben (wie das Netz aus dem IFC).
 
 export interface MassenGeschoss { kennung: string; name: string; ebene: number; hoehe: number; flaeche: number }
 export interface MassenBauteil { kennung: string; art: string; geschoss: string | null /* Kennung des Geschosses */; menge: number; /** Dach: Ist der Überstand in der Menge enthalten? Ohne Angabe ja (10 %), wie im Plan */ ohneUeberstand?: boolean }
 /** Der Körper zum Teil, in Metern: Wände als Ring (außen x × y, Höhe h ab z), Platten (Oberkante z), Decke (Oberkante z), Dach mit First über der
- *  Länge (first = 0: flach). Die Dicke d setzt, wer sie kennt (IFC-Ausgabe) – das Bild in 3D braucht sie nicht. */
+ *  Länge (first = 0: flach; am Ring: so hoch gehen seine Giebel über h hinaus). Die Dicke d setzt, wer sie kennt (IFC-Ausgabe) – das Bild in 3D braucht sie nicht. */
 export interface Koerperform { art: 'ring' | 'platte' | 'decke' | 'dach'; x: number; y: number; z: number; h: number; d?: number; first?: number; /** Mitte des Körpers, wo er nicht im Nullpunkt steht (Anbau) */ dx?: number; dy?: number; /** Ring ohne Wand an dieser Längsseite – dort steht das Haus */ offen?: 'vorn' | 'hinten' }
 export interface MassenNetz {
   elemente: { k: string; t: string; g: string; v: number[]; i: number[]; form: Koerperform }[];
@@ -33,8 +34,13 @@ interface Stand { dx: number; dy: number; offen?: 'vorn' | 'hinten'; mass: (g: M
 const rechteck = (flaeche: number) => { const b = Math.sqrt(flaeche / SEITEN) * 100; return { l: b * SEITEN, b }; };
 function stapel(gs: MassenGeschoss[], bauteile: MassenBauteil[], o: Stand): MassenNetz['elemente'] {
   const teil = (art: string, g: string | null) => bauteile.find((b) => b.art === art && b.geschoss === g)?.kennung ?? '', elemente: MassenNetz['elemente'] = [], ort = { ...(o.dx ? { dx: o.dx / 100 } : {}), ...(o.dy ? { dy: o.dy / 100 } : {}) };
+  const dach = bauteile.find((x) => x.art === 'dach'), oben = gs[gs.length - 1]!, unter = gs[gs.length - 2], neigung = (grund: number) => { const v = dach ? dach.menge / (grund * (dach.ohneUeberstand ? 1 : 1.1)) : 0; return v > 1.02 ? Math.acos(1 / v) : 0; };
+  // das Dachgeschoss im Dach: kleiner als das Geschoss darunter, und das Dach darüber ist geneigt
+  const im = unter && unter.ebene >= 0 && oben.flaeche < unter.flaeche * 0.95 ? (() => { const { l, b } = o.mass(unter), w = neigung((l * b) / 10000); if (!w) return null;
+    const first = Math.tan(w) * (b / 2), wand = (bauteile.find((x) => x.art === 'aussenwand' && x.geschoss === oben.kennung)?.menge ?? 0) * 10000;
+    return { l, b, first, drempel: Math.max(0, Math.min(oben.hoehe * 100, (wand - first * b) / (2 * (l + b)))) }; })() : null;
   let z = o.unten;
-  for (const g of gs) {
+  for (const g of im ? gs.slice(0, -1) : gs) {
     const { l, b } = o.mass(g), x0 = o.dx - l / 2, x1 = o.dx + l / 2, y0 = o.dy - b / 2, y1 = o.dy + b / 2, z0 = z, z1 = z + g.hoehe * 100;
     const v: number[] = [], i: number[] = [];
     if (o.offen !== 'vorn') viereck(v, i, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]]);
@@ -53,17 +59,21 @@ function stapel(gs: MassenGeschoss[], bauteile: MassenBauteil[], o: Stand): Mass
     z = z1;
   }
   // Dach über dem obersten Geschoss: Satteldach mit dem First über der Länge, die Neigung aus Dachfläche ÷ Grundfläche (enthaltener Überstand 10 %)
-  const oben = gs[gs.length - 1]!, dach = bauteile.find((x) => x.art === 'dach'), { l, b } = o.mass(oben);
+  const { l, b } = im ?? o.mass(oben), x0 = o.dx - l / 2, x1 = o.dx + l / 2, y0 = o.dy - b / 2, y1 = o.dy + b / 2, m = o.dy;
+  if (im) {   // Drempel ringsum, an den Schmalseiten die Giebel
+    const v: number[] = [], i: number[] = [], h = im.drempel, zd = z + h;
+    if (h > 0) { viereck(v, i, [[x0, y0, z], [x1, y0, z], [x1, y0, zd], [x0, y0, zd]]); viereck(v, i, [[x1, y0, z], [x1, y1, z], [x1, y1, zd], [x1, y0, zd]]); viereck(v, i, [[x1, y1, z], [x0, y1, z], [x0, y1, zd], [x1, y1, zd]]); viereck(v, i, [[x0, y1, z], [x0, y0, z], [x0, y0, zd], [x0, y1, zd]]); }
+    dreieck(v, i, [[x1, y0, zd], [x1, y1, zd], [x1, m, zd + im.first]]); dreieck(v, i, [[x0, y1, zd], [x0, y0, zd], [x0, m, zd + im.first]]);
+    elemente.push({ k: teil('aussenwand', oben.kennung), t: 'w', g: oben.kennung, v, i, form: { art: 'ring', x: l / 100, y: b / 100, z: z / 100, h: h / 100, first: im.first / 100, ...ort } });
+    z = zd;
+  }
   if (dach) {
-    const v: number[] = [], i: number[] = [], x0 = o.dx - l / 2, x1 = o.dx + l / 2, y0 = o.dy - b / 2, y1 = o.dy + b / 2, m = o.dy;
-    const verhaeltnis = dach.menge / ((l * b) / 10000 * (dach.ohneUeberstand ? 1 : 1.1)), winkel = verhaeltnis > 1.02 ? Math.acos(Math.min(1, 1 / verhaeltnis)) : 0;
-    const first = winkel ? Math.tan(winkel) * (b / 2) : 0;
+    const v: number[] = [], i: number[] = [], first = im?.first ?? Math.tan(neigung((l * b) / 10000)) * (b / 2);
     if (!first) viereck(v, i, [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]);
     else {
       viereck(v, i, [[x0, y0, z], [x1, y0, z], [x1, m, z + first], [x0, m, z + first]]);
       viereck(v, i, [[x1, y1, z], [x0, y1, z], [x0, m, z + first], [x1, m, z + first]]);
-      dreieck(v, i, [[x1, y0, z], [x1, y1, z], [x1, m, z + first]]);
-      dreieck(v, i, [[x0, y1, z], [x0, y0, z], [x0, m, z + first]]);
+      if (!im) { dreieck(v, i, [[x1, y0, z], [x1, y1, z], [x1, m, z + first]]); dreieck(v, i, [[x0, y1, z], [x0, y0, z], [x0, m, z + first]]); }
     }
     elemente.push({ k: dach.kennung, t: 'r', g: oben.kennung, v, i, form: { art: 'dach', x: l / 100, y: b / 100, z: z / 100, h: 0, first: first / 100, ...ort } });
   }

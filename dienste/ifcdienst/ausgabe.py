@@ -266,11 +266,19 @@ class Schreiber:
     def _punkte(self, p):
         return self.f.create_entity("IfcPolyline", [self.f.create_entity("IfcCartesianPoint", [float(x) * self.laenge, float(y) * self.laenge]) for x, y in [*p, p[0]]])
 
-    def _ziehen(self, e, flaeche, hoehe: float, lage: np.ndarray) -> None:
+    def _zug(self, flaeche, hoehe: float, ort=(0.0, 0.0, 0.0), quer: bool = False):
+        """Eine Fläche, zu einem Körper gezogen: nach oben – oder `quer`: Die Fläche steht in der Ebene y–z und wird entlang x gezogen."""
         f = self.f
-        koerper = f.create_entity("IfcExtrudedAreaSolid", SweptArea=flaeche, Position=f.create_entity("IfcAxis2Placement3D", f.create_entity("IfcCartesianPoint", (0.0, 0.0, 0.0))),
-                                  ExtrudedDirection=f.create_entity("IfcDirection", (0.0, 0.0, 1.0)), Depth=float(hoehe) * self.laenge)
-        rep = f.create_entity("IfcShapeRepresentation", ContextOfItems=self.koerper, RepresentationIdentifier="Body", RepresentationType="SweptSolid", Items=[koerper])
+        richtung = [f.create_entity("IfcDirection", (1.0, 0.0, 0.0)), f.create_entity("IfcDirection", (0.0, 1.0, 0.0))] if quer else []
+        return f.create_entity("IfcExtrudedAreaSolid", SweptArea=flaeche, Position=f.create_entity("IfcAxis2Placement3D", f.create_entity("IfcCartesianPoint", [float(p) * self.laenge for p in ort]), *richtung),
+                               ExtrudedDirection=f.create_entity("IfcDirection", (0.0, 0.0, 1.0)), Depth=float(hoehe) * self.laenge)
+
+    def _ziehen(self, e, flaeche, hoehe: float, lage: np.ndarray) -> None:
+        self._setzen(e, [self._zug(flaeche, hoehe)], lage)
+
+    def _setzen(self, e, koerper: list, lage: np.ndarray) -> None:
+        f = self.f
+        rep = f.create_entity("IfcShapeRepresentation", ContextOfItems=self.koerper, RepresentationIdentifier="Body", RepresentationType="SweptSolid", Items=koerper)
         run("geometry.assign_representation", f, product=e, representation=rep)
         run("geometry.edit_object_placement", f, product=e, matrix=lage)
 
@@ -280,7 +288,14 @@ class Schreiber:
         dx, dy = k.get("dx") or 0.0, k.get("dy") or 0.0   # ein Anbau steht neben dem Haus
         lage[:2, 3] = dx, dy
         rechteck = [(-x, -y), (x, -y), (x, y), (-x, y)]
-        if k["art"] == "ring" and k.get("offen"):   # an dieser Längsseite steht das Haus: drei Wände
+        profil = lambda p: f.create_entity("IfcArbitraryClosedProfileDef", "AREA", None, self._punkte(p))  # noqa: E731
+        if k["art"] == "ring" and k.get("first"):   # Dachgeschoss: zwei Giebelwände bis zum First, dazwischen der Drempel
+            h, s = k["h"], k["h"] + k["first"]
+            giebel = [(-y, 0), (y, 0), (y, h), (0, s), (-y, h)] if h > 0 else [(-y, 0), (y, 0), (0, s)]
+            lage[2, 3] = k["z"]
+            drempel = [self._zug(profil([(-x + d, a), (x - d, a), (x - d, a + d), (-x + d, a + d)]), h) for a in (-y, y - d)] if h > 0 else []
+            self._setzen(e, [self._zug(profil(giebel), d, (a, 0.0, 0.0), quer=True) for a in (-x, x - d)] + drempel, lage)
+        elif k["art"] == "ring" and k.get("offen"):   # an dieser Längsseite steht das Haus: drei Wände
             s = 1 if k["offen"] == "vorn" else -1
             u = [(-x, -y * s), (-x + d, -y * s), (-x + d, (y - d) * s), (x - d, (y - d) * s), (x - d, -y * s), (x, -y * s), (x, y * s), (-x, y * s)]
             lage[2, 3] = k["z"]

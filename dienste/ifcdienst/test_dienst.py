@@ -288,13 +288,14 @@ def ausgabe_pruefen() -> None:
                            {**leer, "id": u(), "name": "Decke", "art": "decke", "artTitel": "Decke", "geschoss": eg, "menge": 96.0, "form": {"art": "decke", "x": 12.0, "y": 8.0, "z": 2.9, "h": 0, "d": 0.2}},
                            {**leer, "id": u(), "name": "Dach", "art": "dach", "artTitel": "Dach", "geschoss": eg, "menge": 125.0, "form": {"art": "dach", "x": 12.0, "y": 8.0, "z": 2.9, "h": 0, "d": 0.25, "first": 3.3}},
                            *({**leer, "id": u(), "name": f"Anbau {wo}", "art": "aussenwand", "artTitel": "Außenwand", "lage": "aussen", "geschoss": eg, "menge": 30.0, "form": {"art": "ring", "x": 6.0, "y": 4.0, "z": 0.0, "h": 2.7, "d": 0.3, "dx": 1.0, "dy": dy, "offen": wo}} for wo, dy in (("vorn", 6.0), ("hinten", -6.0))),
+                           *({**leer, "id": u(), "name": f"Giebel {h}", "art": "aussenwand", "artTitel": "Außenwand", "lage": "aussen", "geschoss": eg, "menge": 40.0, "form": {"art": "ring", "x": 12.0, "y": 8.0, "z": 2.9, "h": h, "d": 0.3, "first": 4.0}} for h in (1.0, 0.0)),
                            {**leer, "id": u(), "name": "Wärmepumpe", "art": "heizung", "artTitel": "Heizung", "geschoss": "", "menge": 1, "einheit": "stk"}]}
     f, fehler, d, n = oeffnen(holen(modell))
     assert not fehler, fehler[:5]
     assert f.schema == "IFC4" and [(g["name"], g["ebene"]) for g in d["geschosse"]] == [("Erdgeschoss", 0)] and [(r["nummer"], r["name"], r["flaeche"], r["umfang"]) for r in d["raeume"]] == [("0.01", "Bad", 8.5, 12.0)], d
     w = next(b for b in d["bauteile"] if b["art"] == "aussenwand")
     assert w["menge"] == 101.4 and w["lage"] == "aussen" and w["tragend"] is True and w["schichten"] == [{"material": "Kalksandstein", "dicke": 17.5}, {"material": "Mineralwolle", "dicke": 16.0}], w
-    assert sorted((b["art"], b["menge"]) for b in d["bauteile"]) == [("aussenwand", 30.0), ("aussenwand", 30.0), ("aussenwand", 101.4), ("dach", 125.0), ("decke", 96.0)] and "IfcBuildingElementPart" not in d["uebersprungen"], (d["bauteile"], d["uebersprungen"])
+    assert sorted((b["art"], b["menge"]) for b in d["bauteile"]) == [("aussenwand", 30.0), ("aussenwand", 30.0), ("aussenwand", 40.0), ("aussenwand", 40.0), ("aussenwand", 101.4), ("dach", 125.0), ("decke", 96.0)] and "IfcBuildingElementPart" not in d["uebersprungen"], (d["bauteile"], d["uebersprungen"])
     wand = f.by_type("IfcWall")[0]
     ps, teile = el.get_psets(wand), el.get_parts(wand)
     assert ps["Pset_WallCommon"]["Status"] == ["NEW"] and ps["Bauportal"]["Aufbau"] == "KS mit WDVS" and ps["Bauportal_Herkunft"]["Menge"].startswith("C – ") and ps["Bauportal"]["Körper"].startswith("angenommen"), ps
@@ -307,8 +308,16 @@ def ausgabe_pruefen() -> None:
         assert (min(v[0::3]), max(v[0::3]), min(v[1::3]), max(v[1::3])) == (-200, 400, y0, y1), (name, v)
         am_haus = [x for x, y in zip(v[0::3], v[1::3]) if y == (y0 if name == "Anbau vorn" else y1)]
         assert am_haus and all(x <= -170 or x >= 370 for x in am_haus), (name, "dort ist keine Wand, nur die Enden der beiden anderen", am_haus)
+    v = next(e["v"] for e in n["elemente"] if e["k"] == k["Außenwand Erdgeschoss"])
+    assert (min(v[2::3]), max(v[2::3])) == (0, 270), v
+    # ein Dachgeschoss im Dach: die Giebel bis zum First, dazwischen der Drempel (oder keiner)
+    for h in (1.0, 0.0):
+        v = next(e["v"] for e in n["elemente"] if e["k"] == k[f"Giebel {h}"])
+        assert (min(v[0::3]), max(v[0::3]), min(v[1::3]), max(v[1::3]), min(v[2::3]), max(v[2::3])) == (-600, 600, -400, 400, 290, 290 + h * 100 + 400), (h, v)
+        spitze = {(x, y) for x, y, z in zip(v[0::3], v[1::3], v[2::3]) if z == max(v[2::3])}
+        assert spitze == {(-600, 0), (-570, 0), (570, 0), (600, 0)}, spitze
     lage = {e["t"]: (min(e["v"][2::3]), max(e["v"][2::3])) for e in n["elemente"] if e["v"]}
-    assert lage["w"] == (0, 270) and lage["s"] == (270, 290) and lage["r"][0] == 290 and lage["r"][1] > 620, lage
+    assert lage["s"] == (270, 290) and lage["r"][0] == 290 and lage["r"][1] > 620, lage
     assert holen(modell)[:20] and {e.GlobalId for e in oeffnen(holen(modell))[0].by_type("IfcElement")} == {e.GlobalId for e in f.by_type("IfcElement")}   # dieselben Kennungen bei jeder Ausgabe
 
     # in den Plan geschrieben: Die Datei bleibt, wie sie ist, und bekommt Zustand, Aufbau und Herkunft dazu
