@@ -74,122 +74,126 @@
     {
       "id": "positionen",
       "titel": "Positionsdatenbank",
-      "beschreibung": "70928 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
-      "version": 9,
-      "stand": "2026-11",
+      "beschreibung": "70929 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
+      "version": 10,
+      "stand": "2026-12",
       "quelle": "Positionsdatenbank des bisherigen Bauportals (eigene Texte und Kalkulation, Preisstand 2026-11, Baupreisindex 141,7)",
       "teile": [
         {
           "datei": "positionen/positionen-1-01.json",
-          "sha256": "9ba50475dc0135633c0930057de055d26316818385c3d682e4daabbfef2f6d01"
+          "sha256": "2084675d8060b0b99825f1c949fd5614f350efb19d993f5592b99098c751019a"
         },
         {
           "datei": "positionen/positionen-1-02.json",
-          "sha256": "1feda1757c9246f1ac49c4f85f3affd5b5da3a1864d11c0ea7a88679da7c5f01"
+          "sha256": "a48aa22ed92ffe86f0989fbb7ae409c98cc262c4e1eb96826dfa5788be51b46c"
         },
         {
           "datei": "positionen/positionen-1-03.json",
-          "sha256": "19ad48b1890b8a89080a1a53464a37d376b2cfc9ce14f68195a35446584f2b81"
+          "sha256": "7c4d0aee8aca40a24e7dd81d1c4f05b83743641a2830025bf81c2642cffa6aa3"
         },
         {
           "datei": "positionen/positionen-1-04.json",
-          "sha256": "d24c7d5b3362899f88700b76d2974648f373ddf1ef39346e693144fb56edb61b"
+          "sha256": "8e7d4c63203a58d79d0567361fe89769d7038c0840c3ce68dac3a18bf2e6561f"
         },
         {
           "datei": "positionen/positionen-1-05.json",
-          "sha256": "f56db3df7f1084945d78a2a25dfba467459c66082ba0fb07bdb71c1023496738"
+          "sha256": "2726236eedd5c34447048202a81444e870d39a1a8a8f8a51d324cfbb462be141"
         },
         {
           "datei": "positionen/positionen-1-06.json",
-          "sha256": "ca89338d07b4a388469213af0d542e598433166823828ef58d081e85a93d8b60"
+          "sha256": "1ed8b0d04361b33c6836bd7a83492127fff9f14edffdd0d15ba266180a1a85e0"
         },
         {
           "datei": "positionen/positionen-1-07.json",
-          "sha256": "4adbcda5d829dba260a41ab36f12bcc8d7c1383c664f2f1a90454eccde93b8bb"
+          "sha256": "bae3a3a3e4b106d935f82ed2eddce18edf6de537706e87de88dddcce6e70eb41"
         },
         {
           "datei": "positionen/positionen-1-08.json",
-          "sha256": "b24260f34f95e751ce1fe45cca9a7cd29cfa296e5318183f9fdc7d551ac74d83"
+          "sha256": "2fbbab55a82abd331d264602a3c4ff260b316c475fc7e8b84ea3b4df42851a12"
         },
         {
           "datei": "positionen/positionen-1-09.json",
-          "sha256": "ceba1e94ee73f65809c10fedf37ff61f1426045dbab8242e4256bf2762118abe"
+          "sha256": "d87ea79f26a464abf6e9c715df6cddb634608d1adaaffdf41c72803cb727a8e6"
         },
         {
           "datei": "positionen/positionen-1-10.json",
-          "sha256": "d621ddda5d6a98f7964612d5526510457cc492c38a0c649090969f9ac52932ff"
+          "sha256": "b71d3140c4b14bca043289b128e5058aa8e491260bfd410c0ed676fbeed7fedf"
         },
         {
           "datei": "positionen/positionen-1-11.json",
-          "sha256": "a64ec5e8e53beaaff60b47835e0be65675876de4c55dcc5954e24e4eb11033a0"
+          "sha256": "c6e3aa603b179144b43380e9d3537aabcec7c77578bcf4b1d3809d29f9fe2d05"
         },
         {
           "datei": "positionen/positionen-1-12.json",
-          "sha256": "212336451cdbbcc370f64d12671f0ff93ea815a046611fec1bbf60d4ffd3c0f7"
+          "sha256": "9856b6af664ed62ff4b422b0bfa2e55abe96a0f322a31a486ae80476d15453a3"
         },
         {
           "datei": "positionen/positionen-1-13.json",
-          "sha256": "9da26c909679d619e3f65bb79ea3487f8fb28462fbe20279d5368b6c6c2a008a"
+          "sha256": "571623458167566b512a399ac5dc44f26e7dc85d51a27421d8b2306ab6d70dcc"
         },
         {
           "datei": "positionen/positionen-1-14.json",
-          "sha256": "17022f9dc2341e6d0c41aa377e8c5c5fd1afd0158bb3620b053bcfc4b2430a99"
+          "sha256": "538f6be8e8a2d20bfd6b3201de3dd99e25b53f19384c411b6a258c6c072c4d7e"
         },
         {
           "datei": "positionen/positionen-1-15.json",
-          "sha256": "95820b48b8f25bcabe3562866fe02542613db4e07ccd7a3e08d3a15a6e53490a"
+          "sha256": "239c673c39a3134c7eea828b4ce5b4b08404825ba90e943f44279063008dc759"
         },
         {
           "datei": "positionen/positionen-1-16.json",
-          "sha256": "008c9e566377eac5dc9000d58aaee269ca3d7761b2ba08371fcebfa2249f43f1"
+          "sha256": "028108f8abe83214c70bd25871ffbbfad43c9eb8d02b690b6e7dd8a9db12fd00"
         },
         {
           "datei": "positionen/positionen-1-17.json",
-          "sha256": "942fc193b83643b134504c4e53f4b70143ff2bf4b6aaa04c111cfcfe88d1742a"
+          "sha256": "b3966ee3842ff2ff78e98438c5c19bae22f7bd80e201eef002f19e6198a890ff"
         },
         {
           "datei": "positionen/positionen-1-18.json",
-          "sha256": "20232d732ad7f44c99a75a80e3e3a2d0e904aa9b5cfcabffb269e722a2a901b3"
+          "sha256": "c1d1e9e480f7482860b2e1e2c25ca0b05d1f291deae9a7f4a99004a31fef4554"
         },
         {
           "datei": "positionen/positionen-1-19.json",
-          "sha256": "d78a453ab63b4d7956527f0f94f628bc66a4c53e1adfb64f295101d5989437d0"
+          "sha256": "0a85de9e7bb9811da3b4a79fe9839f32d1d59b5b842b019f6f545c5c2d18faa2"
         },
         {
           "datei": "positionen/positionen-1-20.json",
-          "sha256": "018b585d5e015fecb7063d455f52c5b1d11836796f057a701ee3d17651684523"
+          "sha256": "32724f22af6cd65d3b20c879101bae07563d51c23f3356891e3131fb2fa765fb"
         },
         {
           "datei": "positionen/positionen-1-21.json",
-          "sha256": "d275ec1b963abe5acdbceab6f97fd281f8551713f3a6ae7e31b4ef9fa3fdeb7a"
+          "sha256": "2280d5c8b770da7276ec871a168cbef96c63f7825ed5aca001d79ffccba609cf"
         },
         {
           "datei": "positionen/positionen-1-22.json",
-          "sha256": "ad85afa16f77e05d8a80ca3ce2feb6c459b8a734fedfdb5384b6ec2dd43f34e1"
+          "sha256": "b409fa4ad14457cd63ff4c5825570daed0745810b255316311b99a18f3a958cc"
         },
         {
           "datei": "positionen/positionen-1-23.json",
-          "sha256": "e69f10aa41e18fdf1923ce4206ca06521b1acad93b1f4e3b6899bc9ad2baf451"
+          "sha256": "a8f377e64ee2da356e23fe8aba096aaade1d853726f5424c4e9e7eda437a83ee"
         },
         {
           "datei": "positionen/positionen-1-24.json",
-          "sha256": "684de9ec6efc1027fd061390822719d54494bb89300647eb0a6fc75753e3728a"
+          "sha256": "2c7f0557e9af202154ff314bc8a641773b12fb02b596839ad7db74b4a7aca5e5"
         },
         {
           "datei": "positionen/positionen-1-25.json",
-          "sha256": "9da49f42a43bdc1ff271c7fccaae1b7b3d28373a8f4644c7857791487833f7ee"
+          "sha256": "413d3097cf2e8d9c2c3e5c869a25a5ec5cb87a9e3032a8cb5e75104e1de0f467"
         },
         {
           "datei": "positionen/positionen-1-26.json",
-          "sha256": "2bd06763319f4f00bf928525aa99a0db18950ed8b33a884a91b4828504fd784b"
+          "sha256": "bb51a9f35713d61b9e773a2b0777f2d6aa7172cc98c3523f1a3225cd7f5e58ea"
         },
         {
           "datei": "positionen/positionen-1-27.json",
-          "sha256": "929eb026d21ab64cdf02e75f4f73038dee8df9a4b5785379a490f4d786f0d86b"
+          "sha256": "d79766c1ab122d47af8d05fb0dac0679a2b49a5711a29a27008da2427e69f54f"
         },
         {
           "datei": "positionen/positionen-1-28.json",
-          "sha256": "4921766f451ac412f4f6e413661e6e2a414bc0f034155d1848a2bedcd83ce531"
+          "sha256": "eb473c2f9834081fa985407a58e97457663be74058934f1e3351d189e97a99ff"
+        },
+        {
+          "datei": "positionen/positionen-1-29.json",
+          "sha256": "845801138b3e712fd2e45605f0b9d9d916b650773e7d215fb1eae4e5a0407f2f"
         }
       ]
     },
@@ -216,12 +220,12 @@
     {
       "id": "bestandsaufbauten",
       "titel": "Bestandsaufbauten nach Baualter",
-      "beschreibung": "6 Bauarten der Außenwand mit ihren Schichten und Varianten je Bauzeit (Baustoff, Dicke, amtlicher Pauschalwert), Fenster je Verglasung (Rahmen, amtlicher U-Wert), Decke über dem Keller und Boden gegen Erdreich (amtlicher Pauschalwert) – daraus rechnet das Gebäudewissen den Bestand. Dach und oberste Decke folgen. Dazu vier Regeln, wann beim Rückbau mit einem Schadstoff zu rechnen ist (HBCD, Asbest, alte Mineralwolle, PAK).",
-      "version": 3,
+      "beschreibung": "6 Bauarten der Außenwand mit ihren Schichten und Varianten je Bauzeit (Baustoff, Dicke, amtlicher Pauschalwert), Fenster je Verglasung (Rahmen, amtlicher U-Wert), Decke über dem Keller und Boden gegen Erdreich (amtlicher Pauschalwert) – daraus rechnet das Gebäudewissen den Bestand. Seit Fassung 4 auch das geneigte Dach und die oberste Geschossdecke ohne Dämmung (Aufbau aus der IWU-Typologie, amtlicher Pauschalwert). Dazu vier Regeln, wann beim Rückbau mit einem Schadstoff zu rechnen ist (HBCD, Asbest, alte Mineralwolle, PAK).",
+      "version": 4,
       "stand": "2026-12",
-      "quelle": "Bekanntmachung Datenaufnahme Wohngebäudebestand 8.10.2020, Tabelle 2 und 3 (amtliche Pauschalwerte); IWU, Deutsche Wohngebäudetypologie 2015 (Beispielgebäude, Bauweisen je Baualtersklasse); Baustoffwerte aus dem Katalog „Baustoffe (Wärmeschutz)“. Schadstoffe: LfU Bayern, Schadstoffratgeber Gebäuderückbau; TRGS 521; Gefahrstoffverordnung in der Fassung vom 5.12.2024. Zusammenstellung GK3, 24.12.2026 – die Varianten einer Bauzeit ohne Häufigkeit, die Dicken als übliche Maße.",
-      "datei": "bestandsaufbauten/bestandsaufbauten-3.json",
-      "sha256": "1023cbedaca825990396936487bd9fb50628181cd7c10146f4198414bf0db1e3"
+      "quelle": "Bekanntmachung Datenaufnahme Wohngebäudebestand 8.10.2020, Tabelle 2 und 3 (amtliche Pauschalwerte); IWU, Deutsche Wohngebäudetypologie 2015 (Beispielgebäude, Bauweisen je Baualtersklasse); Baustoffwerte aus dem Katalog „Baustoffe (Wärmeschutz)“. Schadstoffe: LfU Bayern, Schadstoffratgeber Gebäuderückbau; TRGS 521; Gefahrstoffverordnung in der Fassung vom 5.12.2024. Zusammenstellung GK3, 25.12.2026 – die Varianten einer Bauzeit ohne Häufigkeit, die Dicken als übliche Maße.",
+      "datei": "bestandsaufbauten/bestandsaufbauten-4.json",
+      "sha256": "243756dce41f04425032798a28335f85a030f69db9156feee76e12fdec913a2d"
     },
     {
       "id": "baualtersklassen",
