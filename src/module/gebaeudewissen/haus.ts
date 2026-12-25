@@ -23,7 +23,7 @@ import { schadstoffregelnAus, type Befunde, type Verdachtsregel } from './schads
 import type { Preisstreuung } from './preisstreuung';
 import { BAUSTOFF, waermeleitstufe } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
-import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, ortElement, type Element, type Katalog, type Preis, type Zielort } from './wand';
+import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, KERNDAEMMUNG, ortElement, type Element, type Katalog, type Preis, type Zielort } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
 import { alsNeubau, imHaus, type Anbau } from './anbau';
 import { innenElemente, ortsziele, type Huellteil, type Innenstand, type Ortsziel } from './innen';
@@ -62,7 +62,7 @@ export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorla
 
 /** Alle Positionsnummern, die die Rechnung braucht – die festen und die, die die Vorlagen nennen. */
 export const positionsnummern = (vorlagen: Vorlagen | null): string[] => {
-  return [...new Set([GERUEST, BANK_SCHMAL, BANK_BREIT, ...Object.entries(vorlagen ?? {}).flatMap(([name, v]) => (name === 'bau' ? Object.values(v as Record<string, Neuvorlage>).map((x) => x.daten) : istAnlage(name) ? Object.values(v as Record<string, VorlageDaten>) : [v as VorlageDaten])).flatMap((v) => alleCodes(v)),
+  return [...new Set([GERUEST, KERNDAEMMUNG, BANK_SCHMAL, BANK_BREIT, ...Object.entries(vorlagen ?? {}).flatMap(([name, v]) => (name === 'bau' ? Object.values(v as Record<string, Neuvorlage>).map((x) => x.daten) : istAnlage(name) ? Object.values(v as Record<string, VorlageDaten>) : [v as VorlageDaten])).flatMap((v) => alleCodes(v)),
     ...Object.values(OGD), ...Object.values(DACH_INNEN), ...Object.values(DACH_AUSSEN)])];
 };
 /** Ab Fassung 2 des Bauteil-Baukastens sagt jede Rückbau-Variante, welche Schichten sie abdeckt – ohne das findet der Rückbau seine Variante nicht. */

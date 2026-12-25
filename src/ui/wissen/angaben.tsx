@@ -13,6 +13,7 @@ const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFrac
 // Der Bestand der Außenwand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“ (je Bauart ein Eintrag), die Rechenwerte der
 // Baustoffe aus dem Katalog „Baustoffe (Wärmeschutz)“.
 const MAUERMASSE = [24, 30, 36.5, 49];   // übliche Wanddicken zum Anklicken, neben denen des Katalogs
+const LUFT = [4, 5, 6, 7, 8, 10];
 const DREMPEL = [0, 0.3, 0.5, 0.8, 1, 1.25, 1.5, 1.8];
 export function Angaben({ w }: { w: WissenRechnung }) {
   const { gebaeude, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, setze, setLandFenster, landZeilen, landWert, groesseAus, landEntfernen, vorOrt, bestand, haeufigkeiten, haeuser, elemente, ausPlan, mitFenster, rahmen, dachOben, daecher, keller, kellerFrage, decken, anlagen, wohnhaus, geschaetzt } = w;
@@ -48,6 +49,11 @@ export function Angaben({ w }: { w: WissenRechnung }) {
               </Show>
             </>);
           }}</For>
+          {/* wonach eine Kerndämmung fragt: wie breit der Zwischenraum ist und ob er trocken ist – festgestellt beim Blick durch ein Bohrloch */}
+          <Show when={bauart() === 'zweischalig' && gedaemmt() !== 'ja'}>
+            <Wahl titel={NAME.luftschicht_cm!} werte={[['', 'unbekannt'], ['3', 'unter 4 cm'], ...LUFT.map((d): [string, string] => [String(d), `${d} cm`])]} wert={String(Number(eigene('luftschicht_cm')?.werte.zahl) || '')} onWert={(x) => vorOrt('luftschicht_cm', 'Luftschicht setzen', 'cm')(x === '' ? '' : Number(x))} />
+            <Wahl titel={NAME.schalen_trocken!} werte={[['', 'unbekannt'], ['ja', 'ja'], ['nein', 'nein, feucht']]} wert={wort('schalen_trocken')} onWert={vorOrt('schalen_trocken', 'Feuchte im Mauerwerk setzen')} />
+          </Show>
           <Wahl titel="Außenwand schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={gedaemmt()} onWert={vorOrt('gedaemmt', 'Dämmung im Bestand setzen')} />
           <Show when={mitFenster()}>
             <Wahl titel="Fenster heute: Verglasung" werte={[['', 'unbekannt'], ...Object.keys(bestand()?.fenster ?? {}).map((v): [string, string] => [v, WERT[v] ?? v])]} wert={wort('verglasung')} onWert={vorOrt('verglasung', 'Verglasung der Fenster setzen')} />

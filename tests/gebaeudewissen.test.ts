@@ -11,7 +11,7 @@ import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEige
 import { preisstreuungAus, spanneAmMarkt } from '../src/module/gebaeudewissen/preisstreuung';
 import streuung from './daten/preisstreuung.json' with { type: 'json' };
 import { dach } from '../src/module/gebaeudewissen/dach';
-import { durchstich, merker, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
+import { durchstich, KERNDAEMMUNG, merker, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
 import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
 import { BAUSTOFF, waermeleitstufe } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
@@ -592,6 +592,22 @@ test('Rechenwerte (Punkt 13): Der Dämmwert einer neuen Dämmung kommt aus dem W
   // nennt die Position keine Wärmeleitstufe, wird nicht mit einer angenommenen gerechnet: Es steht als Lücke da
   const ohne = rechne(haus, grund, { ...k, preis: (code) => { const p = k.preis(code); if (!p) return p; const { lambda: _weg, ...rest } = p; return rest; } });
   assert.ok(ohne.kosten == null && ohne.luecken.some((l) => /WDVS, 16 cm.*keine Wärmeleitstufe/.test(l)), ohne.luecken.join('; '));
+});
+
+test('Kerndämmung: Die Luftschicht wird ausgeblasen – ohne Rückbau und ohne Fensterbänke, mit Gerüst; zu schmal, feucht oder einschalig bleibt die Wand', () => {
+  const k0 = katalogFuer('1958–1968'), k = { ...k0, preis: (code: string) => (code === KERNDAEMMUNG ? { code, kurz: 'Kerndämmung einblasen, WLS 035', einheit: 'm2', von: 25, mittel: 40, bis: 65, lambda: 0.035 } : k0.preis(code)) };
+  const lauf = (mehr: Aussage[], bauart = 'zweischalig', cm = 0) => rechne(haus, [...wandmasse, belegt('b', 'h', 'bauart', bauart), belegt('g', 'h', 'gedaemmt', 'nein'), belegt('dc', 'h', 'daemmung_cm', 0), belegt('z', 'h', 'daemmung_cm', cm, 'ziel'), ...mehr], k, {}, 'waerme');
+  const ja = belegt('kd', 'h', 'kerndaemmung', 'ja', 'ziel'), mit = lauf([ja]), codes = (d: typeof mit) => d.lv.amBauteil.map((p) => p.code);
+  const kern = mit.lv.amBauteil.find((p) => p.code === KERNDAEMMUNG)!;
+  assert.ok(Math.abs(kern.menge - mit.wahrscheinlichste!.flaeche) < 0.01); assert.equal(codes(mit).length, 2, codes(mit).join()); // Kerndämmung und Gerüst
+  assert.equal(mit.wahrscheinlichste!.schritte[1]!.name, 'Luftschicht ausblasen');
+  // aus der Luftschicht (6 cm) werden 6 cm Dämmung; nachgemessene 8 cm gehen vor
+  assert.ok(mit.uZiel!.mitte < 0.55 && mit.uBestand!.mitte > 1, `${mit.uBestand!.mitte} → ${mit.uZiel!.mitte}`);
+  const breit = lauf([ja, belegt('lu', 'h', 'luftschicht_cm', 8)]);
+  assert.ok(Math.abs(1 / breit.uZiel!.mitte - 1 / mit.uZiel!.mitte - 0.02 / 0.035) < 1e-6);
+  // beides zusammen: außen ein WDVS, dazwischen ausgeblasen
+  assert.ok(lauf([ja], 'zweischalig', 16).uZiel!.mitte < lauf([], 'zweischalig', 16).uZiel!.mitte);
+  for (const nicht of [lauf([ja, belegt('lu', 'h', 'luftschicht_cm', 3)]), lauf([ja, belegt('tr', 'h', 'schalen_trocken', 'nein')]), lauf([ja], 'einschalig')]) { assert.deepEqual(codes(nicht), []); assert.equal(nicht.kosten!.mitte, 0); }
 });
 
 test('Durchstich mit Katalog: Fachwerk rechnet mit dem amtlichen Pauschalwert; was der Katalog für eine Bauart nicht kennt, wird als Lücke gemeldet', () => {

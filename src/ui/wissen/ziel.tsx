@@ -3,7 +3,7 @@ import { For, Show } from 'solid-js';
 import { fensterWahlen } from '../../module/gebaeudewissen/fenster';
 import { kellerWahlen } from '../../module/gebaeudewissen/unten';
 import { anlagenWahlen } from '../../module/gebaeudewissen/technik';
-import { OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
+import { KERNDAEMMUNG, LUFT_MIN, OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
 import { Wahl } from '../fensterbau';
 import { GIEBEL } from '../../module/gebaeudewissen/haus';
 import { WERT } from '../../module/gebaeudewissen/namen';
@@ -14,12 +14,19 @@ import type { WissenRechnung } from './rechnung';
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 export function Ziel({ w }: { w: WissenRechnung }) {
   const { eigene, ziel, setze, preise, staerken, katalog, elemente, mitFenster, dachOben, dachform, daecher, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage } = w;
+  const kern = () => eigene('kerndaemmung', 'ziel')?.werte.wort === 'ja', luft = () => Number(eigene('luftschicht_cm')?.werte.zahl) || 0;
+  const kernNicht = () => (luft() > 0 && luft() < LUFT_MIN ? `Die Luftschicht ist schmaler als ${LUFT_MIN} cm – das lässt sich nicht ausblasen, die Wand bleibt in der Rechnung, wie sie ist.` : w.wort('schalen_trocken') === 'nein' ? 'Das Mauerwerk ist feucht – erst trocknen, dann ausblasen. Bis dahin bleibt die Wand in der Rechnung, wie sie ist.' : '');
   return <>
         <Innen w={w} />
         <section class="gw-kasten"><h4>Am Haus: Hülle und Anlagen</h4>
           <Wahl titel="Neue Dämmung (EPS 032)" werte={staerken().map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={(w) => setze('daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Dämmung wählen' })} />
+          {/* zweiter Weg neben dem WDVS (Entscheidung von Matthias, 25.12.2026): nur an einer zweischaligen Wand mit Luftschicht */}
+          <Show when={kern() || (preise()?.je.has(KERNDAEMMUNG) && ['', 'zweischalig'].includes(w.bauart()) && w.gedaemmt() !== 'ja' && !kernNicht())}>
+            <Wahl titel="Luftschicht ausblasen (Kerndämmung)" werte={[['', 'nein'], ['ja', 'ja']]} wert={kern() ? 'ja' : ''} onWert={(x) => setze('kerndaemmung', x, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Kerndämmung wählen' })} />
+            <Show when={kern() && (kernNicht() || w.bauart() !== 'zweischalig')}><p class="still-text klein-text">{kernNicht() || (w.bauart() ? 'Die Wand ist nicht zweischalig – hier gibt es nichts auszublasen.' : 'Das geht nur, wenn die Wand zweischalig ist. Solange die Bauart offen ist, rechnet das Ergebnis beide Möglichkeiten.')}</p></Show>
+          </Show>
           {/* gefragt je Haus (Entscheidung von Matthias, 25.12.2026): Der Giebel über einem kalten Dachraum gehört nicht zur warmen Hülle */}
-          <Show when={Number(ziel()) > 0 && elemente().some((e) => e.ungeheizt)}>
+          <Show when={(Number(ziel()) > 0 || kern()) && elemente().some((e) => e.ungeheizt)}>
             <Wahl titel="Giebel am kalten Dachraum mitdämmen" werte={[['', 'noch offen – mitgerechnet'], ['ja', 'ja'], ['nein', 'nein']]} wert={String(eigene(GIEBEL, 'ziel')?.werte.wort ?? '')}
               onWert={(w) => setze(GIEBEL, w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Giebel wählen' })} />
           </Show>
