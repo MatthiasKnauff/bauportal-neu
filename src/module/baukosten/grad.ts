@@ -3,7 +3,8 @@
 // Quelle, solange die Richtlinie selbst nicht vorliegt: Endbericht „BIM-Kostenplanung“ im Auftrag des BBSR (2023), Tabelle 2 und S. 35–37. Eine
 // feste Liste, welche Merkmale je Grad vorliegen müssen, gibt es danach nicht – die Zuordnung unten ist die eigene des Bauportals.
 // Reine Rechnung ohne Datenbank.
-import type { Kostenzeile } from './rechnen';
+import type { Genauigkeit, Kostenzeile } from './rechnen';
+import { STUFEN } from './beipackzettel';
 
 export const GRAD_QUELLE = 'Grade nach VDI 2552 Blatt 3, gelesen im Endbericht „BIM-Kostenplanung“ (BBSR 2023, Tabelle 2); was dafür im Modell stehen muss, hat das Bauportal selbst zugeordnet';
 /** Wovon die Mengen eines Grads kommen (Tabelle 2 des Berichts). FGK 500 (erstellte Mengen) gehört zur Kostenfeststellung: Die kommt aus den Rechnungen, nicht aus dem Modell. */
@@ -27,4 +28,19 @@ export function gradVon(stufe: string, haus: { nutzflaeche: number; bgf: number 
   };
   const stufen = [100, 200, 300, 400], erste = stufen.findIndex((g) => luecken[g]!.length), grad = erste < 0 ? 400 : erste === 0 ? 0 : stufen[erste - 1]!, braucht = BRAUCHT[stufe] ?? null;
   return { grad, braucht, reicht: braucht == null || grad >= braucht, fehlt: braucht == null ? [] : stufen.filter((g) => g <= braucht).flatMap((g) => luecken[g]!) };
+}
+/** Ist die Menge gemessen, dokumentiert oder aus einem Plan? */
+export const istBelegt = (stufe: unknown): boolean => stufe === 'A' || stufe === 'B';
+
+/** Der Name einer Stufe im Satz: „für die Kostenberechnung“, „des Kostenrahmens“. */
+export function stufeImSatz(wert: string): { fuer: string; ziel: string } {
+  const t = STUFEN.find((x) => x.wert === wert)?.titel ?? 'Stufe';
+  return /(ung|Stufe)$/.test(t) ? { fuer: `die ${t}`, ziel: `der ${t}` } : { fuer: `den ${t}`, ziel: `des ${t}s` };
+}
+const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
+/** Wie das Band der Genauigkeit zu lesen ist. Es rechnet mit den Mengen, die dastehen – reichen die für die Stufe noch nicht, sagt „im Ziel“ das Falsche
+ *  (25.12.2026: ein nur aus Flächen geschätztes Haus stand grün „im Ziel der Kostenberechnung“). Ohne Grad (Excel-Liste): nur das Band. */
+export function urteilVon(ampel: Genauigkeit['ampel'], stufe: string, grad: Grad | null): { text: string; kurz: string; klasse: string } {
+  const [kurz, klasse] = BAND[ampel], n = stufeImSatz(stufe);
+  return grad && !grad.reicht ? { text: `mit den Mengen, die dastehen – für ${n.fuer} reichen sie noch nicht`, kurz: 'Mengen reichen noch nicht', klasse: klasse === 'gut' ? 'warn' : klasse } : { text: `${kurz} ${n.ziel}`, kurz, klasse };
 }

@@ -6,6 +6,7 @@ import type { Werte } from '../../kern/modell';
 import { STUFEN } from './beipackzettel';
 import { ansaetzeAus, ZIEL_QUELLE, einstellungen, kostenzeilen, rechnen, standLesen, type Ergebnis } from './rechnen';
 import { euro0, prozentText as pz } from '../../kern/werttext';
+import { GRADE, gradVon, istBelegt, stufeImSatz } from './grad';
 
 const zahl = (v: number, n = 2) => v.toLocaleString('de-DE', { maximumFractionDigits: n });
 
@@ -43,12 +44,14 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   'baukosten.genauigkeit': {
     braucht,
     tabellen: (hole, e): DruckTabelle[] => {
-      const g = ergebnis(hole, e).genau; if (!g) return [];
+      const c = ergebnis(hole, e), g = c.genau; if (!g) return [];
+      // was die Mengen hergeben, steht auch auf dem Papier – aus dem festgehaltenen Stand; ohne Angabe, woher sie kommen (Excel-Liste, Stände von früher), steht nichts da
+      const m = c.zeilen.some((z) => z.stufe) ? gradVon(String(einstellungen(e.werte).stufe), { nutzflaeche: 0, bgf: 0 }, c.zeilen, (z) => istBelegt(z.stufe)) : null;
       return [{ spalten: [{ titel: '' }, { titel: '', rechts: true }], zeilen: [
         { zellen: ['Band (90 % Wahrscheinlichkeit)', `${euro0(g.unten)} – ${euro0(g.oben)}`] }, { zellen: ['Abweichung', `−${pz(g.minus)} / +${pz(g.plus)}`] },
         { zellen: ['Ziel der Stufe', `±${g.ziel[0]}–${g.ziel[1]} %`] }, { zellen: ['Preise (Spannen der Positionen)', `±${pz(g.teile.preise)}`] },
         { zellen: ['Markt, Index, Region', `±${pz(g.teile.markt)}`] }, { zellen: ['Mengen (nach Herkunft)', `±${pz(g.teile.mengen)}`] },
-        ...(g.offen ? [{ zellen: ['ohne Preis (offen)', String(g.offen)] }] : []), { zellen: [`Ziel: ${ZIEL_QUELLE}`, ''] }] }];
+        ...(g.offen ? [{ zellen: ['ohne Preis (offen)', String(g.offen)] }] : []), ...(m ? [{ zellen: ['Mengen des Modells', `FGK ${m.grad} – ${GRADE[m.grad]}`] }, ...(m.reicht ? [] : [{ zellen: [`Für ${stufeImSatz(String(einstellungen(e.werte).stufe)).fuer} reichen die Mengen noch nicht: ${m.fehlt.join(', ')}`, ''] }])] : []), { zellen: [`Ziel: ${ZIEL_QUELLE}`, ''] }] }];
     },
   },
   'baukosten.bauteile': {

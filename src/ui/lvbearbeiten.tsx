@@ -609,7 +609,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     if (herkunftLesen(werte.herkunft)?.art !== 'netz') void schaetzenFuer(ids);   // markierter Text: ohne Herkunft, auch er bekommt einen Schätzpreis
   };
   const schaetzpreise = async () => {
-    const ohne = zeilen().filter((z) => !z.titel).map((z) => nachId(z.id)).filter((q): q is Zeile => !!q && ohnePreis(q));
+    const ohne = zeilen().map((z) => nachId(z.id)).filter((q): q is Zeile => !!q && ohnePreis(q));
     if (!ohne.length) { hinweis('Alle Positionen dieses LV haben schon einen Preis.'); return; }
     const r = await schaetzpreiseSuchen(ohne);
     if (r.gesetzt.length) schaetzSetzen(r.gesetzt);
@@ -853,8 +853,14 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     </div>
   );
   // ein anderes LV anklicken: rechts sein Überblick – auch wenn vorher die Projektzeile gewählt war (Fehler 07.12.2026)
+  // es bleibt dabei an seiner Stelle: Das bisher offene LV klappt darüber zu, seine Zeilen fehlen dann – um sie rollt die Liste mit (25.12.2026)
+  const lvOeffnen = (id: string) => {
+    const lage = (wahl: string) => flaeche.querySelector(wahl)?.getBoundingClientRect().top ?? 0, vorher = lage(`.lvt-lv[data-lv="${id}"]`);
+    wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(false); lvWaehlen(p.m, id); setLvZu(false);
+    flaeche.scrollTop += lage('.lvt-lv.offen') - vorher;
+  };
   const LvOrdner = (l: Zeile) => (
-    <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" lv={l.id} markiert={l.id} klick={(e) => { if (lvMarkierung.klick(e, l.id, lvs().map((x) => x.id), lv()?.id)) return; wahl.setMarkiert(null); setLvZeiger(null); setProjektKarte(false); lvWaehlen(p.m, l.id); setLvZu(false); }}
+    <OrdnerZeile ebene={1} offen={false} klasse="lvt-lv" lv={l.id} markiert={l.id} klick={(e) => { if (lvMarkierung.klick(e, l.id, lvs().map((x) => x.id), lv()?.id)) return; lvOeffnen(l.id); }}
       text={<><b>{lvTitel(l)}</b><span class="lvt-still">{lvHinweis(l)}</span></>} summe={(s) => summeText(s, positionenDes(l.id, mitNt(l)))} />
   );
   // ---------- Rechte Spalte (wie bisher): Gliederungspunkt NT · ⇤ · ⇥ · Löschen; Position Eigenschaften · ¶ · Löschen ----------

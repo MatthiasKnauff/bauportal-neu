@@ -76,7 +76,9 @@ function teilVon(p: E, q: Planquelle): string {
   return q.teile[teil] ? teil : HAUS;
 }
 
-interface Menge { stunden: number; quellen: Map<string, Stundenquelle>; ab: boolean; auf: boolean; dicken: Map<string, number> }
+interface Menge { stunden: number; quellen: Map<string, Stundenquelle>; ab: boolean; auf: boolean; dicken: Set<string> }
+/** Die Dicke im Wortlaut einer Position („WDVS EPS 032, 16 cm“) – nicht ihre anderen Maße („Brandriegel …, Höhe 20 cm“, „bis 16 × 24 cm“). */
+const DICKE = /(?<!(?:Höhe|Breite|Tiefe|Länge|bis|×) )\b(\d+(?:,\d)?) cm(?! ×)/;
 /** Die Stunden je Arbeit und Gebäudeteil. */
 function stundenJeArbeit(q: Planquelle): { je: Map<string, Map<string, Menge>>; ohneZeit: E[] } {
   const je = new Map<string, Map<string, Menge>>(), ohneZeit: E[] = [], schichten = new Map<string, E[]>();
@@ -88,12 +90,12 @@ function stundenJeArbeit(q: Planquelle): { je: Map<string, Map<string, Menge>>; 
     for (const [code, faktor] of a ? [...teileLesen(a.werte.teile), ...(schichten.get(a.id) ?? []).flatMap((s) => teileLesen(s.werte.teile))] : []) {
       const w = q.positionen[code], h = menge * faktor * (Number(w?.stunden) || 0); if (!(h > 0)) continue;
       summe += h;
-      const k = arbeitVon(t(w, 'gruppe') || code, kg, ort), dicke = /(\d+(?:,\d)?) cm/.exec(t(w, 'kurz'))?.[1];
+      const k = arbeitVon(t(w, 'gruppe') || code, kg, ort), dicke = DICKE.exec(t(w, 'kurz'))?.[1];
       // ein Gerüst wird gestellt und wieder abgebaut: zwei Drittel und ein Drittel des Zeitansatzes (Annahme, wie im Assistenten)
       for (const [arbeit, anteil] of k === 'geruest' ? [['geruest', 2 / 3], ['geruest_ab', 1 / 3]] as const : [[k, 1]] as const) {
-        const T = je.get(arbeit) ?? je.set(arbeit, new Map()).get(arbeit)!, m = T.get(teil) ?? T.set(teil, { stunden: 0, quellen: new Map(), ab: false, auf: false, dicken: new Map() }).get(teil)!;
+        const T = je.get(arbeit) ?? je.set(arbeit, new Map()).get(arbeit)!, m = T.get(teil) ?? T.set(teil, { stunden: 0, quellen: new Map(), ab: false, auf: false, dicken: new Set() }).get(teil)!;
         m.stunden += h * anteil; if (ort) m.ab = true; else m.auf = true;
-        if (dicke && !ort) m.dicken.set(dicke, (m.dicken.get(dicke) ?? 0) + h);
+        if (dicke && !ort) m.dicken.add(dicke);
         const x = m.quellen.get(p.id) ?? m.quellen.set(p.id, { id: p.id, name: t(p.werte, 'name'), menge, einheit: EINHEIT[t(p.werte, 'einheit') || 'm2'] ?? t(p.werte, 'einheit'), stunden: 0 }).get(p.id)!;
         x.stunden += h * anteil;
       }
@@ -182,7 +184,7 @@ export function planAusModell(q: Planquelle, dazu: Dazu, leute: (kennung: string
 
 /** Der Name eines Balkens: bei Fenstern, ob die alten mit ausgebaut werden, bei einer Dämmung ihre Dicke – wenn es nur eine ist. */
 function nameVon(k: string, M: Menge[]): string {
-  const a = ARBEITEN[k]!, dicken = [...new Set(M.flatMap((m) => [...m.dicken.keys()]))];
+  const a = ARBEITEN[k]!, dicken = [...new Set(M.flatMap((m) => [...m.dicken]))];
   if (k === 'fenster' && M.some((m) => m.ab)) return M.some((m) => m.auf) ? 'Fenster ausbauen und einbauen' : 'Fenster ausbauen';
   return a.dicke && dicken.length === 1 ? `${a.name}, ${dicken[0]} cm` : a.name;
 }

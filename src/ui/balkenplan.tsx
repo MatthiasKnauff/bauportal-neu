@@ -974,7 +974,7 @@ export function Balkenplan(p: Mitte) {
           <Zeichen name="groesser" groesse={14} /></label>
       </div>
       <Show when={drucken()}><PlanDrucken plan={plan()} projekt={z().projekt} version={z().version} detail={gruppenIds().length ? detailJetzt() : 'fein'} markiert={gewaehlt()} onZu={() => setDrucken(false)} /></Show>
-      <Show when={!vorgaenge().length}><p class="still-text bzp-leer">Noch keine Leistungen. Mit „✦ Assistent“ entsteht ein Plan aus dem Gebäudemodell – oder unten in „+ Neue Leistung“ tippen: Dauer „5“, „2w“; Vorgänger „3;4AA+2t“.</p></Show>
+      <Show when={!vorgaenge().length}><p class="still-text bzp-leer">Noch keine Leistungen. Mit „Gebäudemodell“ oben entsteht ein Plan aus dem Gebäudemodell – oder unten in „+ Neue Leistung“ tippen: Dauer „5“, „2w“; Vorgänger „3;4AA+2t“.</p></Show>
       <Show when={satz()}><PlanSatz vorgaenge={vorgaenge()} links={links()} plan={plan()} probe={probe} zu={zu()} neu={neueKennung} onAusfuehren={(b, t) => tun(b, t)} onZu={() => setSatz(false)} /></Show>
       <Show when={darstellung()}><DarstellungFenster beschriftung={beschriftung()} onBeschriftung={setBeschriftung} pfeile={pfeile()} onPfeile={setPfeile}
         gruppenDauer={gruppenDauer()} onGruppenDauer={setGruppenDauer} zeilen={zeilenArt()} onZeilen={setZeilenArt} loeschFragen={loeschFragen()} onLoeschFragen={setLoeschFragen}

@@ -1,8 +1,9 @@
 // Fertigstellungsgrad der Kosten (24.12.2026): Was das Modell an Mengen hergibt, und ob es für die Stufe reicht.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradVon } from '../src/module/baukosten/grad';
-import type { Kostenzeile } from '../src/module/baukosten/rechnen';
+import { gradVon, istBelegt, stufeImSatz, urteilVon } from '../src/module/baukosten/grad';
+import { DRUCKQUELLEN } from '../src/module/baukosten/druck';
+import { modellZeilen, standGeaendert, type Kostenzeile } from '../src/module/baukosten/rechnen';
 
 const z = (menge: number, epModell: number | null = 100): Kostenzeile => ({ schluessel: String(menge), art: 'aussenwand', kg: '331', aufbau: '', element: '', name: '', einheit: 'm²', menge, ep: epModell, epVon: null, epBis: null, quelle: 'ifc', epModell, handEp: false, betrag: 0 });
 test('Fertigstellungsgrad: Flächen, Baukörper, Bauteile, belegte Bauteile mit Positionen – und was bis zur gewählten Stufe fehlt', () => {
@@ -18,4 +19,19 @@ test('Fertigstellungsgrad: Flächen, Baukörper, Bauteile, belegte Bauteile mit 
   assert.deepEqual(gradVon('berechnung', leer, [{ ...z(20), quelle: 'wissen' }], nein), { grad: 200, braucht: 300, reicht: false, fehlt: ['1 Menge nur aus Flächen geschätzt – ein Plan fehlt'] }); assert.equal(gradVon('berechnung', leer, [{ ...z(20), quelle: 'wissen' }], ja).grad, 400);
   assert.deepEqual(gradVon('anschlag', leer, [z(20)], ja), { grad: 400, braucht: 400, reicht: true, fehlt: [] });
   assert.deepEqual(gradVon('feststellung', leer, [z(20)], ja), { grad: 400, braucht: null, reicht: true, fehlt: [] });
+});
+
+test('Das Band der Genauigkeit: „im Ziel“ steht nur da, wenn die Mengen für die Stufe reichen (25.12.2026)', () => {
+  const geschaetzt = { ...z(20), quelle: 'wissen' as const, stufe: 'C' }, ausPlan = { ...geschaetzt, stufe: 'B' }, grad = (stufe: string, x: Kostenzeile) => gradVon(stufe, { nutzflaeche: 0, bgf: 0 }, [x], (y) => istBelegt(y.stufe));
+  assert.deepEqual(urteilVon('gruen', 'berechnung', grad('berechnung', geschaetzt)), { text: 'mit den Mengen, die dastehen – für die Kostenberechnung reichen sie noch nicht', kurz: 'Mengen reichen noch nicht', klasse: 'warn' });
+  assert.equal(urteilVon('rot', 'berechnung', grad('berechnung', geschaetzt)).klasse, 'gefahr');
+  assert.deepEqual(urteilVon('gruen', 'schaetzung', grad('schaetzung', geschaetzt)), { text: 'im Ziel der Kostenschätzung', kurz: 'im Ziel', klasse: 'gut' });
+  assert.equal(urteilVon('gruen', 'berechnung', grad('berechnung', ausPlan)).text, 'im Ziel der Kostenberechnung'); assert.equal(urteilVon('gelb', 'rahmen', null).text, 'am Rand des Ziels des Kostenrahmens');
+  assert.equal(stufeImSatz('anschlag').fuer, 'den Kostenanschlag'); assert.equal(stufeImSatz('feststellung').ziel, 'der Kostenfeststellung');
+});
+test('Kostenstand: Die Belegstufe der Menge steht mit im Stand; ändert nur sie sich, gilt das Modell nicht als geändert – und der Ausdruck sagt, wofür die Mengen reichen', () => {
+  const wand = { id: 'w', werte: { name: 'Außenwand', menge: 100, einheit: 'm2', aufbau: 'a', kennung: 'gw:wand:ziel' } }, zeilen = (stufe: string | null) => modellZeilen([wand], { a: { id: 'a', werte: { name: 'WDVS', teile: JSON.stringify([['P', 1]]) } } }, [], {}, { P: { ep_von: 90, ep_mittel: 100, ep_bis: 110 } }, () => 1, () => stufe);
+  assert.equal(zeilen('C')[0]!.stufe, 'C'); assert.ok(!('stufe' in zeilen(null)[0]!)); assert.equal(standGeaendert(zeilen('C'), zeilen('B')), false); assert.equal(standGeaendert(zeilen(null), zeilen('C')), false, 'ein Stand von früher kennt sie nicht');
+  const druck = (stufe: string | null) => DRUCKQUELLEN['baukosten.genauigkeit']!.tabellen!(() => [], { id: 'k', werte: { version: 'v', stufe: 'berechnung', stand: JSON.stringify(zeilen(stufe)) } } as never)[0]!.zeilen.map((x) => x.zellen.join(' ')).join('\n');
+  assert.match(druck('C'), /FGK 200 – Baukörper[^\n]*\nFür die Kostenberechnung reichen die Mengen noch nicht: 1 Menge nur aus Flächen geschätzt – ein Plan fehlt/); assert.match(druck('B'), /FGK 400/); assert.doesNotMatch(druck('B'), /reichen/); assert.doesNotMatch(druck(null), /FGK/);
 });

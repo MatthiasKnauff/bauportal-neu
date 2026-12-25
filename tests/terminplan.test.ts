@@ -12,17 +12,17 @@ import { alsGefuehrt, leuteSetzen, planEntfallen, planFolgen, planGesehen, planV
 type E = { id: string; werte: Werte };
 const KATALOG: { werte: Werte }[] = (JSON.parse(readFileSync(new URL('./daten/leistungen.json', import.meta.url), 'utf8')).eintraege as { schluessel: string; werte: Werte }[]).map((e) => ({ werte: { ...e.werte, kennung: e.schluessel } }));
 /** Nummer, Gruppe der Positionsdatenbank, Kurztext, Stunden je Einheit */
-const POS: Record<string, Werte> = Object.fromEntries(([['PUTZ', '023.02.010', 'Innenputz', 0.4], ['EST', '025.02.010', 'Zementestrich', 0.2], ['FLI', '024.02.010', 'Bodenfliesen', 1], ['MAL', '034.02.010', 'Dispersionsanstrich', 0.1], ['D16', '023.04.010', 'WDVS EPS 032, 16 cm', 0.8], ['D20', '023.04.020', 'WDVS EPS 032, 20 cm', 1],
+const POS: Record<string, Werte> = Object.fromEntries(([['PUTZ', '023.02.010', 'Innenputz', 0.4], ['EST', '025.02.010', 'Zementestrich', 0.2], ['FLI', '024.02.010', 'Bodenfliesen', 1], ['MAL', '034.02.010', 'Dispersionsanstrich', 0.1], ['D16', '023.04.010', 'WDVS EPS 032, 16 cm', 0.8], ['D20', '023.04.020', 'WDVS EPS 032, 20 cm', 1], ['RIE', '023.04.040', 'Brandriegel Mineralwolle im EPS-WDVS, Höhe 20 cm', 0.1],
   ['GER', '001.01.010', 'Fassadengerüst', 0.15], ['OHNE', '027.05.010', 'ohne Zeitansatz', 0]] as [string, string, string, number][]).map(([code, gruppe, kurz, stunden]) => [code, { code, gruppe, kurz, stunden }]));
 const ANBAU = '11111111-1111-4111-8111-111111111111';
 /** Ein kleines Haus: Räume mit Putz, Estrich, Fliesen, Anstrich; auf Wunsch gedämmt, mit Anbau. */
-function modell(o: { daemmung?: string | null; anbau?: boolean; ohneFliesen?: boolean; putz?: number } = {}): Modellzeilen {
+function modell(o: { daemmung?: string | null; anbau?: boolean; ohneFliesen?: boolean; putz?: number; riegel?: boolean } = {}): Modellzeilen {
   const aufbauten: E[] = [], bauteile: E[] = [], b = (id: string, name: string, kg: string, art: string, menge: number, codes: string[], teil?: string) => {
     aufbauten.push({ id: `a-${id}`, werte: { name, vorlage: `${kg}.01`, teile: JSON.stringify(codes.map((c) => [c, 1])) } });
     bauteile.push({ id, werte: { name, art, menge, einheit: 'm2', aufbau: `a-${id}`, zustand: 'neu', kennung: teil ? `gw:neu.${id}@${teil}:ziel` : '', geschoss: 'eg' } }); };
   b('wand', 'Innenwände putzen', '345', 'sonstiges', o.putz ?? 200, ['PUTZ']); b('anstrich', 'Anstrich', '345', 'sonstiges', 300, ['MAL']); b('estrich', 'Estrich', '353', 'sonstiges', 100, ['EST']);
   if (!o.ohneFliesen) b('fliesen', 'Fliesen', '353', 'sonstiges', 20, ['FLI']);
-  if (o.daemmung !== null) { b('daemm', 'Außenwand dämmen', '335', 'aussenwand', 100, [o.daemmung ?? 'D16']); b('ger', 'Gerüst', '392', 'sonstiges', 200, ['GER']); }
+  if (o.daemmung !== null) { b('daemm', 'Außenwand dämmen', '335', 'aussenwand', 100, [o.daemmung ?? 'D16', ...(o.riegel ? ['RIE'] : [])]); b('ger', 'Gerüst', '392', 'sonstiges', 200, ['GER']); }
   if (o.anbau) { b('awand', 'Innenputz Anbau', '345', 'sonstiges', 50, ['PUTZ'], ANBAU); b('aestrich', 'Estrich Anbau', '353', 'sonstiges', 40, ['EST'], ANBAU); }
   b('nichts', 'Schließanlage', '344', 'sonstiges', 1, ['OHNE']);
   return { bauteile, leistungen: [], geschosse: [{ id: 'eg', werte: { name: 'EG' } }], raeume: [], aufbauten, schichten: [], teile: o.anbau ? [{ id: ANBAU, werte: { name: 'Anbau' } }] : [], kgs: [] };
@@ -50,6 +50,8 @@ test('Terminplan: Die Reihenfolge folgt dem Leistungskatalog – Putz, Estrich, 
   assert.ok(von('wdvs') >= bis('geruest')); assert.ok(von('geruest_ab') >= bis('wdvs')); assert.ok(von('reinig') >= bis('fliesen'));
   assert.equal(von('be'), 0); assert.ok(s.verbindungen.every((v) => v.grund.length > 5));
   assert.equal(balken(s, 'wdvs').name, 'Fassade dämmen und putzen, 16 cm');
+  // die Höhe des Brandriegels ist nicht die Dicke der Dämmung (25.12.2026: Mit 16 cm Dämmung fehlte die Dicke, weil der Riegel 20 cm hoch ist)
+  assert.equal(balken(plan({ riegel: true }), 'wdvs').name, 'Fassade dämmen und putzen, 16 cm'); assert.equal(balken(plan({ riegel: true, daemmung: 'D20' }), 'wdvs').name, 'Fassade dämmen und putzen, 20 cm');
   assert.equal(new Set(s.vorgaenge.map((x) => x.kennung)).size, s.vorgaenge.length);
 });
 test('Terminplan: Trocknung, Reinigung und Abnahme kommen aus dem Katalog dazu, einzeln abschaltbar; Planung nur, wenn jemand sie einschaltet', () => {

@@ -31,7 +31,7 @@ import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
 import { druckOeffnen } from './druck';
 import { KostenPruefung } from './kostenpruefung';
-import { GRADE, GRAD_QUELLE, gradVon } from '../module/baukosten/grad';
+import { GRADE, GRAD_QUELLE, gradVon, istBelegt, stufeImSatz, urteilVon } from '../module/baukosten/grad';
 import { freigeben } from './freigaben';
 import { kostenTabelle } from '../module/baukosten/excel';
 import { xlsxSchreiben } from '../kern/xlsx';
@@ -48,15 +48,13 @@ import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
 import { mengeZeigen, mengenstufe } from './gebaeudeeingabe';
 
-const BAND = { gruen: ['im Ziel', 'gut'], gelb: ['am Rand des Ziels', 'warn'], rot: ['außerhalb des Ziels', 'gefahr'] } as const;
-
 /** Kostenstand für die Bauherr:in (Partnerportal): Kostengruppen 1. Ebene wie bisher, dazu Unvorhergesehenes, Baunebenkosten und die Summen. */
 function kostenFreigeben(d: ReturnType<typeof datenVon>) {
-  const c = d.ergebnis(), g = c.genau, stufe = STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? 'Kosten';
+  const c = d.ergebnis(), g = c.genau, m = d.grad(), stufe = STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? 'Kosten';
   const zeilen: [string, string][] = [['300 Bauwerk – Baukonstruktionen', euro0(c.kg300)], ['400 Bauwerk – Technische Anlagen', euro0(c.kg400)],
     ...(c.extra ? [['weitere Kostengruppen', euro0(c.extra)] as [string, string]] : []), ['Unvorhergesehenes', euro0(c.risiko)], ['700 Baunebenkosten', euro0(c.nk)],
     ['Summe netto', euro0(c.total)], ['Umsatzsteuer', euro0(c.mwst)], ['Summe brutto', euro0(c.brutto)]];
-  const text = `${stufe}, Stand ${new Date().toLocaleDateString('de-DE')}.${g ? ` Genauigkeit etwa −${pz(g.minus)} / +${pz(g.plus)}.` : ''}`;
+  const text = `${stufe}, Stand ${new Date().toLocaleDateString('de-DE')}.${m && !m.reicht ? ` Vorläufig: Für ${stufeImSatz(String(d.e().stufe)).fuer} reichen die Mengen noch nicht (${m.fehlt.join(', ')}).` : g ? ` Genauigkeit etwa −${pz(g.minus)} / +${pz(g.plus)}.` : ''}`;
   freigeben({ projekt: d.projekt(), inhalt: 'kosten', titel: `Kostenstand ${stufe}`, stand: () => ({ titel: `${stufe} – ${verweisname('projekt', d.projekt())}`, text, zeilen }) });
 }
 
@@ -80,7 +78,7 @@ export function datenVon(projekt: () => string, version: () => string) {
     const b = modellPosten(projekt()), a = sicht.aufbau ?? {}, s = lebende('aufbau_schicht');
     const ids = new Set(b.map((x) => String(x.werte.aufbau ?? '')));
     const codes = [...Object.values(a).filter((x) => x && ids.has(x.id)).flatMap((x) => teileLesen(x!.werte.teile)), ...s.filter((x) => ids.has(String(x.werte.aufbau))).flatMap((x) => teileLesen(x.werte.teile))].map((t) => t[0]);
-    return { zeilen: modellZeilen(b, a, s, sicht.kostengruppe ?? {}, positionenZu(codes), (w) => faktorVon(w, projekt())), fertig: positionenGeholt(codes) };
+    return { zeilen: modellZeilen(b, a, s, sicht.kostengruppe ?? {}, positionenZu(codes), (w) => faktorVon(w, projekt()), (x) => mengenstufe(x as Zeile)), fertig: positionenGeholt(codes) };
   });
   const modellJetzt = () => modellJetzt_().zeilen;
   const stand = createMemo(() => standLesen(ke()?.werte.stand));
@@ -123,7 +121,7 @@ export function datenVon(projekt: () => string, version: () => string) {
     let w: number | null;
     try { w = pruefeWerte(modell('bauteil'), { menge: eingabe }, false).menge as number | null; } catch (e) { if (e instanceof Eingabefehler) return hinweis(e.felder.menge!, { art: 'fehler' }); throw e; }
     const neu = w ?? (b ? null : z.art === 'excel' ? 1 : 0);
-    const imStand = k && st && neu != null ? [{ objekt: 'kostenermittlung', art: 'aendern' as const, objektId: k.id, werte: { stand: JSON.stringify(st.map((x) => (x.schluessel === z.schluessel ? { ...x, menge: neu } : x))) } }] : [];
+    const imStand = k && st && neu != null ? [{ objekt: 'kostenermittlung', art: 'aendern' as const, objektId: k.id, werte: { stand: JSON.stringify(st.map((x) => (x.schluessel === z.schluessel ? { ...x, menge: neu, stufe: undefined } : x))) } }] : [];
     ausfuehrenMehrere([...(b ? [{ objekt: b.objekt, art: 'aendern' as const, objektId: b.zeile.id, werte: { menge: w } }] : []), ...imStand], titel);
   };
   /** Beträge der Excel-Liste ändern (wie bisher direkt in der Liste): Zeilen des Stands, ggf. die Hinweise; ein Ansatz entfernter Zeilen geht mit. */
@@ -136,7 +134,10 @@ export function datenVon(projekt: () => string, version: () => string) {
   /** Vorschlag eines Befunds annehmen (441 → 444): die Beträge wandern, der Befund ist erledigt. */
   const vorschlag = (b: Befund) => excelAendern(`${b.kg} → ${b.nach}`, (zs) => zs.map((x) => (x.kg === b.kg ? { ...x, kg: b.nach! } : x)),
     (m) => ({ ...m, befunde: m.befunde.filter((x) => x.kg !== b.kg || x.art !== b.art) }));
-  return { projekt, version, ke, e, ergebnis, eintragen, preis, baustein, mengeAenderbar, menge, uebernehmen, geaendert, excel, excelAendern, vorschlag, schreiben: () => darf('kostenermittlung', 'schreiben') };
+  /** Fertigstellungsgrad der Mengen (module/baukosten/grad.ts): was das Gebäudemodell hergibt, und ob es für die Stufe reicht. Eine Excel-Liste hat keine Bauteile: null. */
+  const grad = createMemo(() => { if (excel()) return null; const haus = lebendeMit('gebaeude', 'version', modellVersion(projekt())?.id);
+    return gradVon(String(e().stufe), { bgf: haus.reduce((s, x) => s + bgfVon(x).m2, 0), nutzflaeche: haus.reduce((s, x) => s + (Number(x.werte.wohnflaeche) || 0), 0) }, ergebnis().zeilen, (z) => { const b = baustein(z); return istBelegt(b ? mengenstufe(b.zeile) : z.stufe); }); });
+  return { projekt, version, ke, e, ergebnis, grad, eintragen, preis, baustein, mengeAenderbar, menge, uebernehmen, geaendert, excel, excelAendern, vorschlag, schreiben: () => darf('kostenermittlung', 'schreiben') };
 }
 type Daten = ReturnType<typeof daten>;
 const feld = (name: string) => modell('kostenermittlung').felder.find((f) => f.name === name)!;
@@ -168,17 +169,14 @@ function Kosten(p: { d: Daten }) {
   );
 }
 
-/** Fertigstellungsgrad der Mengen (module/baukosten/grad.ts): was das Gebäudemodell hergibt, und ob es für die Stufe reicht. Eine Excel-Liste hat keine Bauteile. */
+/** Unter dem Band: welchen Grad die Mengen des Modells erreichen, und was für die Stufe fehlt. */
 function Fertigstellung(p: { d: Daten }) {
-  const g = () => { const haus = lebendeMit('gebaeude', 'version', modellVersion(p.d.projekt())?.id);
-    return gradVon(String(p.d.e().stufe), { bgf: haus.reduce((s, x) => s + bgfVon(x).m2, 0), nutzflaeche: haus.reduce((s, x) => s + (Number(x.werte.wohnflaeche) || 0), 0) }, p.d.ergebnis().zeilen,
-      (z) => { const b = p.d.baustein(z)?.zeile.beleg?.menge; return ['A', 'B'].includes(String((b && sicht.beleg?.[b]?.werte.stufe) ?? '')); }); };
-  const stufe = () => STUFEN.find((t) => t.wert === p.d.e().stufe)?.titel ?? '';
+  const fuer = () => stufeImSatz(String(p.d.e().stufe)).fuer;
   // Neubau im Assistenten: Aufbauten, die noch nicht entschieden sind – das Band oben kennt nur den gezeigten Weg
   const offen = () => lebendeMit('aufbau', 'version', modellVersion(p.d.projekt())?.id).filter((x) => moeglichLesen(x.werte.moeglich)?.entscheidung).length;
-  return <Show when={!p.d.excel()}><p class="kos-grad" title={GRAD_QUELLE}><b class={`kos-ampel ${g().reicht ? 'gut' : 'warn'}`}>{g().grad ? `FGK ${g().grad}` : 'FGK –'}</b> Mengen des Modells: {GRADE[g().grad]}
-    {g().braucht == null ? '' : g().reicht ? ` – reicht für die ${stufe()}` : ` – die ${stufe()} braucht FGK ${g().braucht}: ${g().fehlt.join(', ')}`}.</p>
-    <Show when={offen()}><p class="kos-grad"><b class="kos-ampel warn">{offen()} {offen() === 1 ? 'Aufbau ist' : 'Aufbauten sind'} noch nicht entschieden.</b> Gerechnet ist der gezeigte Weg; die Spanne über alle steht im Assistenten. <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Entscheidungen öffnen</button></p></Show></Show>;
+  return <Show when={p.d.grad()}>{(g) => <><p class="kos-grad" title={GRAD_QUELLE}><b class={`kos-ampel ${g().reicht ? 'gut' : 'warn'}`}>{g().grad ? `FGK ${g().grad}` : 'FGK –'}</b> Mengen des Modells: {GRADE[g().grad]}
+    {g().braucht == null ? '' : g().reicht ? ` – reicht für ${fuer()}` : ` – für ${fuer()} braucht es FGK ${g().braucht}: ${g().fehlt.join(', ')}`}.</p>
+    <Show when={offen()}><p class="kos-grad"><b class="kos-ampel warn">{offen()} {offen() === 1 ? 'Aufbau ist' : 'Aufbauten sind'} noch nicht entschieden.</b> Gerechnet ist der gezeigte Weg; die Spanne über alle steht im Assistenten. <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Entscheidungen öffnen</button></p></Show></>}</Show>;
 }
 
 function Genauigkeit(p: { d: Daten }) {
@@ -186,15 +184,15 @@ function Genauigkeit(p: { d: Daten }) {
     const s = () => p.d.ergebnis().bauwerk + p.d.ergebnis().extra;
     const min = () => Math.min(g().unten, s() * (1 - g().ziel[1] / 100)), max = () => Math.max(g().oben, s() * (1 + g().ziel[1] / 100));
     const x = (v: number) => `${(((v - min()) / (max() - min() || 1)) * 100).toFixed(1)}%`;
-    const stufe = () => STUFEN.find((t) => t.wert === p.d.e().stufe)?.titel ?? '';
+    const urteil = () => urteilVon(g().ampel, String(p.d.e().stufe), p.d.grad());
     return <>
       <div class="kos-band" role="img" aria-label={`Band von ${euro0(g().unten)} bis ${euro0(g().oben)}`}>
         <div class="kos-ziel" style={{ left: x(s() * (1 - g().ziel[0] / 100)), right: `calc(100% - ${x(s() * (1 + g().ziel[0] / 100))})` }} />
-        <div class={`kos-spanne ${BAND[g().ampel][1]}`} style={{ left: x(g().unten), right: `calc(100% - ${x(g().oben)})` }} />
+        <div class={`kos-spanne ${urteil().klasse}`} style={{ left: x(g().unten), right: `calc(100% - ${x(g().oben)})` }} />
         <div class="kos-mitte" style={{ left: x(s()) }} />
       </div>
       <div class="kos-bandzahlen"><span>{euro0(g().unten)}</span><b>{euro0(s())}</b><span>{euro0(g().oben)}</span></div>
-      <p><b class={`kos-ampel ${BAND[g().ampel][1]}`}>−{pz(g().minus)} / +{pz(g().plus)}</b> · {BAND[g().ampel][0]} der {stufe()} (Ziel ±{g().ziel[0]}–{g().ziel[1]} %)</p>
+      <p><b class={`kos-ampel ${urteil().klasse}`}>−{pz(g().minus)} / +{pz(g().plus)}</b> · {urteil().text} (Ziel ±{g().ziel[0]}–{g().ziel[1]} %)</p>
       <table class="kos-summen klein"><tbody>
         <tr><td>Preise (Spannen der Positionen)</td><td class="z">±{pz(g().teile.preise)}</td></tr>
         <tr><td>Markt, Index, Region (trifft alle gleich)</td><td class="z">±{pz(g().teile.markt)}</td></tr>
@@ -525,7 +523,7 @@ export function BaukostenHandy() {
         <Show when={handyBereich() === 'summe'}>
           <div class="mv-kz">
             <div><small>Summe brutto</small><b>{euro0(c().brutto)}</b><span>netto {euro0(c().total)}</span></div>
-            <Show when={c().genau}>{(g) => <div><small>Genauigkeit</small><b class={`kos-ampel ${BAND[g().ampel][1]}`}>±{pz(Math.max(g().minus, g().plus))}</b><span>{BAND[g().ampel][0]}</span></div>}</Show>
+            <Show when={c().genau}>{(g) => { const u = () => urteilVon(g().ampel, String(d.e().stufe), d.grad()); return <div><small>Genauigkeit</small><b class={`kos-ampel ${u().klasse}`}>±{pz(Math.max(g().minus, g().plus))}</b><span>{u().kurz}</span></div>; }}</Show>
           </div>
           <div class="mv-karte">
             <span class="mv-zeile"><span>Bauwerk KG 300 + 400</span>{euro0(c().bauwerk)}</span>

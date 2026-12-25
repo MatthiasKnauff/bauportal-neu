@@ -33,6 +33,8 @@ export const einstellungen = (w: Werte | undefined): Einstellungen => {
 export interface Basiszeile {
   schluessel: string; art: string; kg: string; aufbau: string; element: string; name: string; einheit: string; menge: number;
   ep: number | null; epVon: number | null; epBis: number | null; quelle: 'ifc' | 'hand' | 'wissen';
+  /** Belegstufe der Menge (A bis D), als der Stand festgehalten wurde – fehlt, wo niemand sagt, woher die Menge kommt */
+  stufe?: string;
 }
 export interface Kostenzeile extends Basiszeile { epModell: number | null; handEp: boolean; betrag: number }
 /** Was die Baukosten zu einer Zeile selbst halten: den Preis von Hand. Die Menge steht im Gebäudemodell, mit ihrem Beleg (Plan-Dokument, Punkt 4). */
@@ -45,15 +47,16 @@ const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³
 /** Zeilen aus dem Gebäudemodell wie bisher: je Bauteil eine – Menge, Preis seines Aufbaus je Einheit (Σ Faktor × Preis der Positionen
  *  der Schichten und der immer enthaltenen, auf heute umgerechnet; Spanne von–bis). Ohne Aufbau oder ohne Positionen: ohne Preis. Bauteile im Bestand: keine Zeile. */
 export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefined>, schichten: E[], kgs: Record<string, E | undefined>,
-  positionen: Record<string, Werte | undefined>, faktor: (w: Werte) => number): Basiszeile[] {
+  positionen: Record<string, Werte | undefined>, faktor: (w: Werte) => number, stufeVon?: (b: E) => string | null): Basiszeile[] {
   const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
   return bauteile.filter((b) => b.werte.zustand !== 'bestand').map((b) => {   // Bestand kostet nichts (Zustand am Bauteil)
     const a = aufbauten[String(b.werte.aufbau ?? '')], pr0 = a ? aufbauPreis(a, schichten, positionen, faktor) : null;
     const zu = 1 + (Number(b.werte.zuschlag) || 0) / 100, pr = pr0 && { ...pr0, von: pr0.von * zu, mittel: pr0.mittel * zu, bis: pr0.bis * zu };   // Preiszuschlag am Bauteil (z. B. Denkmal)
+    const stufe = stufeVon?.(b);
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
       name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: zahlOderNull(b.werte.menge) ?? 0,
       ep: pr && pr.mittel > 0 ? rund2(pr.mittel) : null, epVon: pr && pr.von > 0 ? rund2(pr.von) : null, epBis: pr && pr.bis > 0 ? rund2(pr.bis) : null,
-      quelle: t(b.werte, 'kennung').startsWith(GW) ? 'wissen' : t(b.werte, 'kennung') ? 'ifc' : 'hand' };
+      quelle: t(b.werte, 'kennung').startsWith(GW) ? 'wissen' : t(b.werte, 'kennung') ? 'ifc' : 'hand', ...(stufe ? { stufe } : {}) };
   });
 }
 
@@ -84,9 +87,9 @@ export function standLesen(json: unknown): Basiszeile[] | null {
   if (json == null || json === '') return null;
   const z = jsonAus<unknown>(json, null); return Array.isArray(z) ? (z as Basiszeile[]) : null;
 }
-/** Weicht das Modell vom festgehaltenen Stand ab (Bauteile, Mengen, Aufbauten, Preise)? */
+/** Weicht das Modell vom festgehaltenen Stand ab (Bauteile, Mengen, Aufbauten, Preise)? Ändert sich nur, wie sicher eine Menge ist, zählt das nicht als Änderung (wie im LV). */
 export const standGeaendert = (stand: Basiszeile[], modell: Basiszeile[]): boolean => {
-  const sortiert = (z: Basiszeile[]) => JSON.stringify([...z].sort((a, b) => a.schluessel.localeCompare(b.schluessel)));   // die Reihenfolge der Bauteile zählt nicht
+  const sortiert = (z: Basiszeile[]) => JSON.stringify([...z].sort((a, b) => a.schluessel.localeCompare(b.schluessel)).map((x) => ({ ...x, stufe: undefined })));   // die Reihenfolge der Bauteile zählt nicht
   return sortiert(stand) !== sortiert(modell);
 };
 

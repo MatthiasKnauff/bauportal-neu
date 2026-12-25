@@ -41,7 +41,7 @@ export function BauzeitWidget(p: { projekt: string; onApp: (modul: string, ansic
   });
   return (
     <button type="button" class="sw-inhalt" onClick={() => p.onApp('bauzeitenplan')} title="Bauzeitenplan öffnen">
-      <Show when={plan()} fallback={<span class="still-text">Für dieses Projekt gibt es noch keinen Bauzeitenplan – mit dem Assistenten in einer Minute angelegt.</span>}>{(pl) => (
+      <Show when={plan()} fallback={<span class="still-text">Für dieses Projekt gibt es noch keinen Bauzeitenplan – im Bauzeitenplan entsteht er aus dem Gebäudemodell.</span>}>{(pl) => (
         <>
           <span class="still-text klein-text">{kurz(pl().von)} – {kurz(pl().bis)} · <i class="bz-l verzug" /> im Verzug <i class="bz-l fertig" /> fertig</span>
           <For each={pl().zeilen} fallback={<span class="still-text">In diesen drei Wochen ist nichts geplant.</span>}>{(z) => (
