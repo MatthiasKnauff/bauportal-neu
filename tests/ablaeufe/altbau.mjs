@@ -34,6 +34,5 @@ await wahl('Mauerwerk zwischen den Schalen trocken?', 'nein, feucht'); t = await
 await wahl('Dach dämmen', 'von innen, 16 cm zwischen den Sparren'); t = await text(); ok(/Rückbau „Ausmauerung mit Bims“ im Dach: Der Katalog hat dafür keine eigene Position/.test(t), 'Dach von innen: Dass der Rückbau der Ausmauerung fehlt, steht als Lücke da');
 await senden([{ objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { dach_oben: 'kalt' } }]); await a.waitForTimeout(3500); t = await text(); s = await S();
 ok(/Oberste Geschossdecke im Bestand: Holzbalkendecke mit Einschub/.test(auf('gw:decke_oben:bestand')?.werte.name ?? '') && auf('gw:decke_oben:bestand').werte.u_wert <= 0.8, `kaltes Dach: Die oberste Decke hat einen Aufbau mit U-Wert (${auf('gw:decke_oben:bestand')?.werte.name}, ${auf('gw:decke_oben:bestand')?.werte.u_wert})`);
-console.log((await a.locator('.gw .fb-zeile').filter({ hasText: 'Bauart der obersten' }).innerText()));
 await wahl('Bauart der obersten Geschossdecke', 'Stahlbeton'); await wahl('Oberste Geschossdecke schon gedämmt?', 'nein'); t = await text(); ok(/Oberste Decke heute 2,10/.test(t), 'als Stahlbeton festgestellt: 2,1 W/m²K');
 ok(fehler.length === 0, 'keine Fehler in der Seite ' + fehler.join(' | ')); await br.close();
