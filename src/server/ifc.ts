@@ -162,10 +162,11 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
 
     // ---------- Bausteine als Gegenstand; was über sie gesagt wird, sammelt `sagen` ----------
     const neuGesagt = new Map<string, Set<string>>();   // Objekt → Bausteine, über die diese Datei etwas Neues sagt
-    const merke = (objekt: string, id: string) => (neuGesagt.get(objekt) ?? neuGesagt.set(objekt, new Set()).get(objekt)!).add(id);
+    const anders = new Set<string>();   // … und davon die, an denen sich dadurch etwas ändert
+    const merke = (objekt: string, id: string, aendert: boolean) => { (neuGesagt.get(objekt) ?? neuGesagt.set(objekt, new Set()).get(objekt)!).add(id); if (aendert) anders.add(id); };
     const kopf = () => ({ id: randomUUID(), herkunft: 'ifc', gesehen: 0 });
     /** Die Werte der errechneten Felder eines Bausteins als Aussagen und Beziehungen – nur, was der bisherige Stand nicht schon so sagt. */
-    const sagen = (objekt: string, id: string, werte: Werte) => {
+    const sagen = (objekt: string, id: string, werte: Werte, bisher?: Record<string, unknown>) => {
       const m = register.modell(objekt)!;
       for (const f of m.felder) {
         const w = werte[f.name];
@@ -182,15 +183,17 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
           if (alt?.beleg === beleg) liste.push({ ...kopf(), objekt: 'angabe', art: 'aendern', objektId: alt.id, werte: 'zahl' in wert ? { zahl: wert.zahl, wort: '' } : { wort: wert.wort, zahl: null } } as Befehl);
           else liste.push({ ...kopf(), objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, traeger: id, traeger_art: objekt, eigenschaft: f.name, ...wert, zustand: wie.zustand, beleg } } as Befehl);
         }
-        merke(objekt, id);
+        // das Feld zeigt, was heute geplant gilt (auch vom Bestand übernommen): Sagt die Planung dasselbe, ändert sich nichts
+        const b = bisher?.[f.name];
+        merke(objekt, id, b == null || b === '' || (typeof w === 'number' ? Number(b) !== w : String(b) !== String(w)));
       }
     };
     /** „gibt es“ (Entscheidung 7): Was die Datei zeigt, gibt es in ihrem Zustand; was sie als ganzes Gebäude nicht mehr zeigt, geplant nicht. */
-    const sagGibtEs = (objekt: string, id: string, wort: 'ja' | 'nein') => {
+    const sagGibtEs = (objekt: string, id: string, wort: 'ja' | 'nein', bisher?: Record<string, unknown>) => {
       const alt = neuester(gesagtA.filter((z) => z.traeger === id && z.eigenschaft === GIBT_ES && z.zustand === wie.zustand));
       if ((alt?.wort ?? '') === wort) return;
       liste.push({ ...kopf(), objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, traeger: id, traeger_art: objekt, eigenschaft: GIBT_ES, wort, zustand: wie.zustand, beleg } } as Befehl);
-      merke(objekt, id);
+      merke(objekt, id, wort === 'nein' || !bisher || bisher.zustand === 'abbruch');
     };
     /** Abgleich der Bausteine einer Art: der Gegenstand über den gemeinsamen Abgleich, das Gesagte als Aussagen. Was im neuen Stand derselben
      *  Datei fehlt, wird entfernt (zurückholbar); was aus einer anderen Datei oder von Hand stammt, bleibt. */
@@ -200,10 +203,12 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       const vorher = (await c.query(`select id, kennung from ${tabelle(objekt)} where version = $1 and not geloescht and kennung <> ''`, [version])).rows as Zeile[];
       const dieser = new Set(vorher.filter((z) => vomStand.has(z.id)).map((z) => String(z.kennung)));
       const alle = await abgleichen(objekt, eintraege.map((e) => ({ kennung: e.kennung, werte: () => Object.fromEntries(Object.entries(voll.get(e.kennung)!()).filter(([k]) => !errechnet.has(k))) })), (k) => dieser.has(k) || k.startsWith(ASSISTENT), ersatz);   // was der bisherige Assistent geschätzt hat, ersetzt der Plan wie bisher
-      for (const e of eintraege) { const id = ort[objekt]!.get(e.kennung)!; sagen(objekt, id, voll.get(e.kennung)!()); if (MIT_GIBT_ES.has(objekt)) sagGibtEs(objekt, id, 'ja'); }
-      // ein Baustein, den es schon gab und über den nur Neues gesagt wird, zählt als geändert
+      const zeile = new Map(alle.map((x) => [String(x.id), x as Record<string, unknown>]));
+      for (const e of eintraege) { const id = ort[objekt]!.get(e.kennung)!; sagen(objekt, id, voll.get(e.kennung)!(), zeile.get(id)); if (MIT_GIBT_ES.has(objekt)) sagGibtEs(objekt, id, 'ja', zeile.get(id)); }
+      // Ein Baustein, den es schon gab und über den Neues gesagt wird, zählt als geändert – sagt die Planung nur, was heute schon gilt, als „gilt auch
+      // geplant“ (Entscheidung von Matthias, 25.12.2026, abends)
       const geaendert = new Set(liste.filter((b) => b.objekt === objekt && b.art !== 'loeschen').map((b) => b.objektId));
-      for (const id of neuGesagt.get(objekt) ?? []) if (!geaendert.has(id) && alle.some((x) => x.id === id && !x.geloescht)) { je[objekt]!.unveraendert--; je[objekt]!.geaendert++; }
+      for (const id of neuGesagt.get(objekt) ?? []) if (!geaendert.has(id) && alle.some((x) => x.id === id && !x.geloescht)) { const z = je[objekt]!; z.unveraendert--; if (wie.zustand === 'ziel' && !anders.has(id)) z.auch = (z.auch ?? 0) + 1; else z.geaendert++; }
       return alle;
     };
 

@@ -90,9 +90,8 @@ services:
       TZ: Europe/Berlin
 
   db:
-    # Testserver: PostgreSQL 18 mit PostGIS (Entscheidung 22.12.2026, für das Gebäudewissen) – gleiche Hauptversion und gleiche Basis (Alpine) wie
-    # das bisherige Image, der Datenbestand passt unverändert. Produktion bleibt beim bisherigen Image, bis Matthias sie freigibt
-    # (.github/scripts/deploy-branch.sh setzt das Image je Server).
+    # PostgreSQL 18 mit PostGIS auf beiden Servern (Entscheidungen von Matthias, 22.12.2026 und 25.12.2026) – gleiche Hauptversion und gleiche Basis
+    # (Alpine) wie das frühere Image (.github/scripts/deploy-branch.sh setzt es je Server).
     image: __DB_IMAGE__
     container_name: ${INSTANZ:-__NAME__}-db
     restart: unless-stopped

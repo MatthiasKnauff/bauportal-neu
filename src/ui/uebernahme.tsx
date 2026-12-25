@@ -110,11 +110,12 @@ export function Uebernahmefenster() {
           if (l.art === 'liest') return <p class="still-text">{x.wartetext}</p>;
           if (l.art === 'uebernimmt') return <p class="still-text">Die Änderungen werden übernommen …</p>;
           if (l.art === 'fehler') return <p class="feld-fehler" role="alert">{l.text}</p>;
+          const auch = Object.values(l.v.je).some((z) => z.auch);
           return (<>
             <p class="still-text">Das würde sich ändern. Noch ist nichts übernommen.</p>
             <table ref={spaltenZiehbar('uebernahme.vorschau')} class="matrix vorschau-tabelle">
-              <thead><tr><th>Bereich</th><th>neu</th><th>geändert</th><th>entfällt</th><th>unverändert</th></tr></thead>
-              <tbody><For each={Object.entries(l.v.je)}>{([o, z]) => <tr><th scope="row">{modell(o)?.titelMehrzahl ?? o}</th><td>{z.neu}</td><td>{z.geaendert}</td><td>{z.entfernt}</td><td>{z.unveraendert}</td></tr>}</For></tbody>
+              <thead><tr><th>Bereich</th><th>neu</th><th>geändert</th><Show when={auch}><th title="Steht so schon im Bestand und gilt nach diesem Plan auch im geplanten Zustand">gilt auch geplant</th></Show><th>entfällt</th><th>unverändert</th></tr></thead>
+              <tbody><For each={Object.entries(l.v.je)}>{([o, z]) => <tr><th scope="row">{modell(o)?.titelMehrzahl ?? o}</th><td>{z.neu}</td><td>{z.geaendert}</td><Show when={auch}><td>{z.auch ?? 0}</td></Show><td>{z.entfernt}</td><td>{z.unveraendert}</td></tr>}</For></tbody>
             </table>
             <ul class="vorschau-hinweise"><For each={l.v.hinweise}>{(h) => <li>{h}</li>}</For></ul>
           </>);
