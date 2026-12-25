@@ -12,8 +12,8 @@ import type { IfcModell } from '../module/gebaeudemodell/ifcausgabe';
 import { alsBenutzer, type Db } from './db';
 import { netzDatei } from './netz';
 import { Ablehnung } from './protokoll';
+import { IFC_BELEG } from '../module/gebaeudewissen/planhaus';
 
-export const IFC_BELEG = 'ifc:';
 const planDatei = (pruefsumme: string) => path.join(process.env.DATEN_PFAD ?? '/data', 'ifc', `${pruefsumme}.ifc.gz`);
 const istDa = (pfad: string) => access(pfad).then(() => true, () => false);
 

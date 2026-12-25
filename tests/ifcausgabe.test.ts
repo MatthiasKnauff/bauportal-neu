@@ -70,3 +70,12 @@ test('IFC-Ausgabe: Räume mit ihren Flächen, Wohnungen als Zonen, Herkunft je M
   assert.deepEqual(m.wohnungen, [{ id: 'w1', name: 'Wohnung 1', raeume: ['r1'] }]); assert.deepEqual(m.gebaeude.map((g) => g.name), ['Wohnhaus']);
   assert.deepEqual([...staendeVon('b3', [{ id: 'b3', werte: { loest_ab: 'b2' } }, { id: 'b2', werte: { loest_ab: 'b1' } }, { id: 'b1', werte: {} }])], ['b3', 'b2', 'b1']);
 });
+
+test('IFC ausgeben: Zur Wahl steht je Datei der neueste Stand, der in dieser Version eingelesen ist (25.12.2026) – der Beleg gehört dem Projekt', async () => {
+  const { plaeneVon } = await import('../src/module/gebaeudemodell/ifcausgabe');
+  const beleg = (id: string, loest_ab?: string) => ({ id, werte: { quelle: `${id}.ifc`, datum: '2026-12-25', kennung: `ifc:${id}`, ...(loest_ab ? { loest_ab } : {}) } }), sagt = (b: string, zustand = 'bestand') => ({ werte: { beleg: b, zustand } });
+  const belege = [beleg('haus'), beleg('haus2', 'haus'), beleg('fremd', 'haus2'), beleg('anbau')];
+  // „fremd“ löst „haus2“ ab, ist aber nur in einer anderen Version eingelesen: Hier ist „haus2“ der neueste Stand
+  assert.deepEqual(plaeneVon(belege, [sagt('haus'), sagt('haus2'), sagt('anbau', 'ziel')]).map((x) => [x.id, x.quelle, x.zustand]), [['haus2', 'haus2.ifc', 'bestand'], ['anbau', 'anbau.ifc', 'ziel']]);
+  assert.deepEqual(plaeneVon(belege, [sagt('haus')]).map((x) => x.id), ['haus']); assert.deepEqual(plaeneVon(belege, []), []);
+});

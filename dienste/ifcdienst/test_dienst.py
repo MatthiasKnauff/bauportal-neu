@@ -10,6 +10,7 @@ import ifcopenshell.api  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 import dienst  # noqa: E402
+import ganzhaus  # noqa: E402
 
 run = ifcopenshell.api.run
 
@@ -212,6 +213,21 @@ def dach_pruefen() -> None:
     assert [teile["Außenwände Dachgeschoss"][x] for x in ("art", "menge")] == ["aussenwand", 32.0], teile
 
 
+def haus_pruefen() -> None:
+    """Ein ganzes Haus (ganzhaus.py): Je Geschoss steht, was seine Außenwände umschließen, je Dachfläche ihre Neigung und wohin sie fällt; Räume ohne Mengen in der Datei
+    bekommen Umfang und Höhe aus ihrem Körper."""
+    with tempfile.TemporaryDirectory() as ordner:
+        pfad = os.path.join(ordner, "ganzhaus.ifc")
+        ganzhaus.schreiben(pfad)
+        d = dienst.auswerten(pfad)
+    assert [(g["name"], g["ebene"], g["flaeche"]) for g in d["geschosse"]] == [("KG", -1, 89.25), ("EG", 0, 89.25), ("OG", 1, 89.25), ("DG", 2, None)], d["geschosse"]
+    dach = sorted((b["name"], b["neigung"], b["richtung"]) for b in d["bauteile"] if b["art"] == "dach")
+    assert dach == [("Dachfläche Nord", 35.0, 90.0), ("Dachfläche Süd", 35.0, 270.0)], dach
+    kueche = next(x for x in d["raeume"] if x["nummer"] == "0.03")
+    assert (kueche["flaeche"], kueche["umfang"], kueche["hoehe"]) == (11.09, 13.37, 2.6), kueche   # 3,055 × 3,63 m, 2,60 m hoch
+    assert not [x for x in d["raeume"] if x["geschoss"] == d["geschosse"][3]["kennung"]], "unter dem Dach zeigt der Plan keine Räume"
+
+
 def ebenen_pruefen() -> None:
     """Die Ebene kommt aus dem Namen, wo er sie eindeutig nennt (24.12.2026: eine Datei nur mit dem „2. OG“ galt als Erdgeschoss)."""
     aus = [dienst._ebene_aus_name(n) for n in ("EG", "Erdgeschoß", "2. OG", "OG 1", "3.Obergeschoss", "KG", "Keller", "2. UG", "1. Kellergeschoss", "Obergeschoss", "DG", "Ebene 3", "0. OG", "", None)]
@@ -370,6 +386,7 @@ def main() -> None:
     brutto_pruefen()
     ebenen_pruefen()
     dach_pruefen()
+    haus_pruefen()
     with tempfile.TemporaryDirectory() as ordner:
         pfad = f"{ordner}/test.ifc"
         testdatei(pfad)
@@ -381,6 +398,7 @@ def main() -> None:
             raumdatei(f"{sys.argv[1]}/raeume.ifc")
             dachdatei(f"{sys.argv[1]}/dachhaus.ifc", schichten=(("Betondachstein", 50.0), ("Unterspannbahn", 1.0), ("Mineralwolle zwischen den Sparren", 120.0), ("Gipskarton", 12.5)))
             raumdatei(f"{sys.argv[1]}/raeume-teil.ifc", mit_raum=True)
+            ganzhaus.schreiben(f"{sys.argv[1]}/ganzhaus.ifc")
         c = TestClient(dienst.app)
         assert c.post("/auswerten", content=open(pfad, "rb").read()).status_code == 403
         r = c.post("/auswerten", content=open(pfad, "rb").read(), headers={"X-Schluessel": "test"})
@@ -442,6 +460,11 @@ def main() -> None:
         n = json.loads(gzip.decompress(c.post("/netz", content=inhalt, headers={"X-Schluessel": "test"}).content))
         assert sorted(x["k"] for x in n["flaechen"]) == sorted(x["kennung"] for x in R), (n["flaechen"], R)
         assert all(len(x["u"]) >= 4 and x["g"] for x in n["flaechen"]), n["flaechen"]
+        # Ein Raum im Plan ohne Mengen: Fläche, Umfang und Höhe aus seinem Körper
+        raumdatei(rd, mit_raum=True)
+        with open(rd, "rb") as datei:
+            k = next(x for x in c.post("/auswerten", content=datei.read(), headers={"X-Schluessel": "test"}).json()["raeume"] if x["name"] == "Küche")
+        assert (k["flaeche"], k["umfang"], k["hoehe"]) == (11.88, 14.2, 2.5), k
         print("IFC-Dienst: alle Prüfungen bestanden")
 
 

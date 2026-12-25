@@ -30,7 +30,7 @@ export function Haus({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
     const flaeche = b.reduce((s, x) => s + x.flaeche, 0), was = z.eig.flatMap((x) => zu(x) ?? []), anlage = !z.arten.some((x) => ['aussenwand', 'fenster', 'dach', 'decke_oben', 'kellerdecke', 'boden'].includes(x));
     return [{ titel: z.titel, teile: b.map((x) => x.name), menge: anlage ? '' : `${flaeche.toLocaleString('de-DE', { maximumFractionDigits: 0 })} m²`, was }]; });
   return <section class="gw-kasten"><h4>Das Haus steht – so weit es sich sagen lässt</h4>
-    <p class="still-text klein-text">Größe und Kubatur folgen aus deinen Angaben, die Bauteile aus dem, was {zeit() ? `bei Baujahr ${baujahr()}` : 'damals'} üblich war. Grau heißt angenommen. Gerechnet wird nicht nur ein Haus, sondern jedes, das nach diesen Angaben möglich ist.</p>
+    <p class="still-text klein-text">{w.ausPlan() ? 'Größe und Kubatur kommen aus dem Plan; was er nicht zeigt, folgt aus deinen Angaben und dem, was' : 'Größe und Kubatur folgen aus deinen Angaben, die Bauteile aus dem, was'} {zeit() ? `bei Baujahr ${baujahr()}` : 'damals'} üblich war. Grau heißt angenommen. Gerechnet wird nicht nur ein Haus, sondern jedes, das nach diesen Angaben möglich ist.</p>
     <table class="tabelle nr-tabelle as-haus as-karten"><colgroup><col style={{ width: '24%' }} /><col style={{ width: '14%' }} /><col /></colgroup>
       <thead><tr><th scope="col"><span>Bauteil</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Was es ist</span></th></tr></thead>
       <tbody><For each={zeilen()}>{(z) => <tr><td title={z.teile.join('\n')}>{z.titel}</td><td class="zahl">{z.menge}</td>

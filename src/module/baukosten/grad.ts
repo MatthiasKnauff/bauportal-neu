@@ -18,8 +18,8 @@ export function gradVon(stufe: string, haus: { nutzflaeche: number; bgf: number 
   const n = (l: unknown[], ein: string, viele: string) => (l.length ? [`${l.length} ${l.length === 1 ? ein : viele}`] : []);
   const ohneMenge = zeilen.filter((z) => !(z.menge > 0)), ohneAufbau = zeilen.filter((z) => z.epModell == null), geschaetzt = zeilen.filter((z) => z.menge > 0 && !belegt(z)),
     // „Bauteile mit ihrer voraussichtlichen Geometrie“ – eine Rechnung nur aus Flächen reicht für FGK 300 nicht (Bericht, S. 35–37): Was der Assistent aus der
-    // Wohn- oder Grundfläche schätzt, ist eine solche, bis ein Plan oder ein Aufmaß die Größe zeigt
-    ausFlaechen = geschaetzt.filter((z) => z.quelle === 'wissen');
+    // Wohn- oder Grundfläche schätzt, ist eine solche, bis ein Plan oder ein Aufmaß die Größe zeigt. Eine Anlage zählt nach Stück: Ihre Menge kommt aus keiner Fläche
+    ausFlaechen = geschaetzt.filter((z) => z.quelle === 'wissen' && ['m', 'm²', 'm³'].includes(z.einheit));
   const luecken: Record<number, string[]> = {
     100: haus.nutzflaeche > 0 || haus.bgf > 0 || zeilen.length ? [] : ['Wohn- oder Nutzfläche'],
     200: haus.bgf > 0 || zeilen.length ? [] : ['Brutto-Grundfläche'],

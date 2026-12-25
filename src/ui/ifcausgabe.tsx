@@ -4,8 +4,9 @@
 import { For, Show, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Zustand } from '../module/gebaeudewissen/aussagen';
+import { IFC_BELEG } from '../module/gebaeudewissen/planhaus';
 import { flaechenVon } from '../module/gebaeudewissen/raumansicht';
-import { ifcModell, staendeVon, type IfcQuelle } from '../module/gebaeudemodell/ifcausgabe';
+import { ifcModell, plaeneVon, staendeVon, type IfcQuelle } from '../module/gebaeudemodell/ifcausgabe';
 import { uWertVon } from './aufbauwert';
 import { Dialog } from './baukasten/dialog';
 import { alleAussagen } from './gebaeudeeingabe';
@@ -17,13 +18,10 @@ import { fehlerMelden, hinweis } from './unterbau/meldungen';
 const [offen, setOffen] = createSignal<{ projekt: string; version: string } | null>(null);
 export const ifcAusgeben = (projekt: string, version: string): void => { setOffen({ projekt, version }); };
 
-/** Die eingelesenen Pläne einer Version (je Datei der neueste Stand) mit dem Zustand, für den sie gelesen wurden. */
+/** Die eingelesenen Pläne einer Version (je Datei der neueste Stand, der in dieser Version eingelesen ist) mit dem Zustand, für den sie gelesen wurden. */
 function plaene(projekt: string, version: string): { id: string; quelle: string; datum: string; zustand: string }[] {
-  const belege = lebende('beleg').filter((b) => b.werte.projekt === projekt && String(b.werte.kennung ?? '').startsWith('ifc:')), alt = new Set(belege.map((b) => b.werte.loest_ab).filter(Boolean));
-  return belege.filter((b) => !alt.has(b.id)).flatMap((b) => {
-    const kette = staendeVon(b.id, belege), z = lebendeMit('beziehung', 'version', version).find((x) => kette.has(String(x.werte.beleg)));
-    return z ? [{ id: b.id, quelle: String(b.werte.quelle ?? ''), datum: String(b.werte.datum ?? ''), zustand: String(z.werte.zustand ?? '') }] : [];
-  });
+  const hier = [...lebendeMit('beziehung', 'version', version), ...lebendeMit('angabe', 'version', version)], belege = lebende('beleg').filter((b) => b.werte.projekt === projekt && String(b.werte.kennung ?? '').startsWith(IFC_BELEG));
+  return plaeneVon(belege, hier);
 }
 function quelle(projekt: string, version: string, z: Zustand, plan: string | null): IfcQuelle {
   return {

@@ -895,6 +895,12 @@ test('Eine Wand aus dem Plan behält im geplanten Zustand ihre eigenen Schichten
     const stellen = normal[0]!.stellen!.filter((x) => x.includes('.')).map((x) => x.split('.')[1]); assert.deepEqual([...new Set(stellen)].sort(), ['gw:wand:ziel', 'gw:wand:ziel>A1', 'gw:wand:ziel>A2'].map((x) => `${nr(x)}-1-x`).sort());
     // zwei Wände mit verschiedenem Aufbau im Plan, keine ohne: der Name lässt das Verschiedene weg
     const zwei = bauteileInsLv(posten.filter((x) => !String(x.werte.kennung).endsWith('p4')), Object.fromEntries(soll.aufbauten.map((x) => [x.kennung, { id: x.kennung, werte: { ...x.werte, kennung: x.kennung } }])), [], {}); assert.ok(zwei.some((x) => x.kurztext === String(je.get('gw:wand:ziel')!.werte.name) && x.menge === 30), JSON.stringify(zwei.map((x) => x.kurztext))); }
+  // der angenommene Aufbau des Bestands: Es gibt ihn, solange eine Wand ihn hat – haben alle Wände aus dem Plan eigene Schichten, entfällt er; was bleibt, steht als Bestand da
+  { const alleWaende = [...new Set(d.bauteile.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand').map((b) => b.element))], mitStufe = { ...stoffquelle(k), stufe: (b: string) => (b === 'ifc' ? 'B' as const : undefined) };
+    const alle = sollAus('h', d.bauteile, mitStufe, new Map(alleWaende.map((w, i) => [w, [teil(`q${i}`, { aufbau: 'A1', schichten: dick })]])), d.bestand);
+    assert.ok(alleWaende.length > 1 && je.get('gw:wand:bestand')!.werte.zustand === 'bestand' && !alle.aufbauten.some((x) => x.kennung === 'gw:wand:bestand'));
+    // das Gerüst: Seine Fläche trägt einen Beleg nur, wenn Wände und Fenster ihn tragen – hier kennt niemand die Fenster
+    assert.deepEqual(alle.leistungen.filter((l) => l.kennung === 'gw:geruest').map((l) => l.belege?.menge ?? null), [null]); }
   // geht vorher eine alte Dämmung ab, die der Plan nicht zeigt, gilt der Aufbau für das ganze Haus
   const ab = rech(belegt('ge', 'h', 'gedaemmt', 'ja'), belegt('gd', 'h', 'daemmung_cm', 6)).soll; assert.deepEqual([...new Set(ab.bauteile.filter((b) => /^gw:w0:ziel/.test(b.kennung)).map((b) => b.aufbau))], ['gw:wand:ziel']);
   // … zeigt er sie, geht sie mit ihrem Putz, die Wand dahinter bleibt, wie der Plan sie zeigt
@@ -923,6 +929,10 @@ test('Dach und Dachgeschoss aus dem Plan (24.12.2026): geneigte Dachfläche, Gie
   const ohne = rech(haus()), mit = rech(haus(plan)), dachbild = (d: typeof mit) => d.bauteile.find((x) => x.art === 'dach')!;
   assert.equal(haus(plan).elemente.filter((e) => e.art === 'dachwand').length, 1);
   assert.deepEqual([dachbild(mit).flaeche, mit.bauteile.find((x) => x.art === 'dachwand')!.flaeche], [120, 45]);
+  // Fenster im Plan (25.12.2026): Die Fensterbänke sind so lang, wie die Fenster breit sind – kennt der Plan die Breiten nicht, aus der Fläche bei 1,30 m Höhe
+  { const f = (id: string, laenge: number | null) => ({ id, werte: { art: 'fenster', geschoss: 'eg', name: id, zustand: 'bestand', einheit: 'stk', menge: 1, laenge, hoehe: 1.4 } as Werte, beleg: { menge: 'ifc', laenge: 'ifc' } });
+    const bank = (...fenster: ReturnType<typeof f>[]) => haus(planmasse([...teile, ...fenster], geschosse, new Set(['ifc']))).aussagen.filter((x) => x.element === 'wand.geschoss:0' && x.eigenschaft === 'fensterbank_m' && x.beleg === 'ifc').map((x) => [x.wert, x.stufe, /Summe der Fensterbreiten$/.test(x.quelle)]);
+    assert.deepEqual([bank(f('f1', 1.2), f('f2', 2)), bank(f('f1', 1.2), f('f2', null))], [[[3.2, 'B', true]], []]); }
   const frei = (d: typeof mit) => d.offen.map((o) => o.name.split('.').at(-1));
   // ohne Plan hängt die Wand des Dachgeschosses an den Nachbarhäusern (Flächenschätzverfahren), nach dem Drempel fragt dabei niemand; die Fläche des Dachs ist nur angenommen
   assert.ok(frei(ohne).includes('nachbarn') && ![...frei(ohne), ...frei(mit)].includes('drempel_m'));
@@ -1371,6 +1381,8 @@ test('Fenster: Bestand aus Verglasung und Rahmen mit amtlichem U-Wert, Tausch un
   assert.deepEqual(soll.leistungen.filter((l) => l.kennung.startsWith('gw:f.w0')).map((l) => [l.kennung, l.kg, l.werte.art, l.werte.menge, l.bauteil]), [['gw:f.w0:herstellen', '334', 'herstellen', 6, 'gw:f.w0:ziel'], ['gw:f.w0:rueckbau', '394', 'rueckbau', 6, 'gw:f.w0:bestand']]);
   assert.ok(Math.abs(kostenDerZeilen(soll, k, neu) - neu.wahrscheinlichste!.kosten.mittel) < 0.5, 'die Zeilen kosten, was die Rechnung sagt');
   const heute = soll.aufbauten.find((x) => x.kennung === 'gw:fenster:bestand')!, m = moeglichLesen(heute.werte.moeglich)!;
+  // alle Fenster werden ersetzt: Ihr Aufbau im Bestand entfällt geplant – ohne Tausch bleibt er
+  assert.deepEqual([heute.werte.zustand, sollAus('h', ohne.bauteile, stoffquelle(k), new Map(), ohne.bestand).aufbauten.find((x) => x.kennung === 'gw:fenster:bestand')!.werte.zustand], ['abbruch', 'bestand']);
   assert.ok(m.wahl.length === 2 && m.u && !m.dicke);
   assert.match(String(soll.aufbauten.find((x) => x.kennung === 'gw:fenster:ziel')!.werte.name), /Fenster geplant: Kunststofffenster Uw 0,95/);
   // der U-Wert steht am Aufbau (amtlich bzw. wie die Vorlage ihn nennt) – der Wärmeschutz liest ihn dort

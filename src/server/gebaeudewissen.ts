@@ -199,7 +199,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     // die Bauteile: Sie brauchen die Kataloge – die Geschosse oben folgen allein aus den Angaben
     const d = katalog ? durchstich(haus.elemente, haus.aussagen, katalog, {}, 'kosten', VARIANTEN) : null;
     if (!d?.wahrscheinlichste || !katalog) continue;   // lässt sich gerade nicht rechnen: Was da ist, bleibt stehen
-    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null }, haus.planTeile, d.bestand, haus.flaechenBeleg);
+    const soll = sollAus(id, d.bauteile, { baustoffId: (kennung) => kataloge!.baustoffId.get(kennung) ?? null, lambda: (stoff) => katalog.stoffe[stoff]?.lambda ?? null, stufe: (b) => belege.get(b)?.stufe }, haus.planTeile, d.bestand, haus.flaechenBeleg);
     // … und die geführten Bauteile stehen in ihrem Geschoss (die neben einem Bauteil aus dem Plan in dessen)
     const ebeneJe = new Map(haus.elemente.map((e) => [e.id, e.ebene]));
     for (const x of geometrie(id, haus, planJetzt?.decken)) { if (x.ebene != null) ebeneJe.set(`decke.${x.ebene}`, x.ebene); soll.bauteile.push(x); }

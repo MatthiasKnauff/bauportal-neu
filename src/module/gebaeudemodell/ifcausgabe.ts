@@ -133,6 +133,13 @@ export function ifcModell(q: IfcQuelle, z: Zustand): IfcModell {
 }
 /** Dicke des angenommenen Körpers in cm, wenn kein Aufbau sie nennt – nur für das Bild, keine Aussage über das Bauteil. */
 const ANGENOMMENE_DICKE: Record<string, number> = { aussenwand: 36.5, decke: 20, bodenplatte: 25, dach: 25 };
+/** Die eingelesenen Pläne einer Version: je Datei ihr neuester Stand, von dem es in dieser Version etwas gibt – mit dem Zustand, für den sie gelesen wurde.
+ *  Der Beleg gehört dem Projekt: Ein Stand, der nur in einer anderen Version eingelesen ist, zählt hier nicht. `gesagt`: die Beziehungen und Aussagen der Version. */
+export function plaeneVon(belege: { id: string; werte: Werte }[], gesagt: { werte: Werte }[]): { id: string; quelle: string; datum: string; zustand: string }[] {
+  const zustandVon = new Map<string, string>(); for (const z of gesagt) { const b = text(z.werte.beleg); if (b && !zustandVon.has(b)) zustandVon.set(b, text(z.werte.zustand)); }
+  const da = belege.filter((b) => zustandVon.has(b.id)), alt = new Set(da.flatMap((b) => [...staendeVon(b.id, belege)].filter((x) => x !== b.id)));
+  return da.filter((b) => !alt.has(b.id)).map((b) => ({ id: b.id, quelle: text(b.werte.quelle), datum: text(b.werte.datum), zustand: zustandVon.get(b.id) ?? '' }));
+}
 /** Die Belege einer Datei und ihrer älteren Stände („löst ab“). */
 export function staendeVon(beleg: string | null, belege: { id: string; werte: Werte }[]): Set<string> {
   if (!beleg) return LEER;

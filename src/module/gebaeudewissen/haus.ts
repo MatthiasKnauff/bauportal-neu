@@ -28,6 +28,7 @@ import type { PlanTeil, Planmasse } from './plan';
 import { alsNeubau, imHaus, type Anbau } from './anbau';
 import { innenElemente, ortsziele, type Huellteil, type Innenstand, type Ortsziel } from './innen';
 import { ALS_ANGABE, NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, entschiedenAus, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, passende, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
+import { HAUSMASS } from './hausmass';
 import { NICHTS_IM_PLAN, dachHuelleLesen, huelleLesen, type Gelesen } from './planwand';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
@@ -158,14 +159,13 @@ export function gebaeudeMitAussagen(g: Werte, zeilen: { id: string; werte: Werte
   const unten = gilt('unter_eg'), aus: Werte = { ...g };
   for (const eig of ['dach_oben', 'dachform', 'nachbarn'] as const) { const w = gilt(eig); if (w != null) aus[eig] = String(w); }
   for (const [feld, { teil, wege }] of Object.entries(ALS_ANGABE)) { const w = gilt(feld) ?? wege[String(gilt(neuEigenschaft(teil)))]; if (w != null) aus[feld] = String(w); }
-  if (unten === 'kein_keller') aus.keller = 'ohne'; else if (unten != null && (!g.keller || g.keller === 'ohne')) aus.keller = 'vorhanden';
+  const volle = Number(gilt('geschosszahl')); if (volle > 0) aus.geschosszahl = volle;
+  if (unten === 'kein_keller') aus.keller = 'ohne'; else if ((unten != null || gilt('keller_da') === 'ja') && (!g.keller || g.keller === 'ohne')) aus.keller = 'vorhanden';
   return aus;
 }
 
-/** Die Maße des ganzen Hauses, die jemand gesagt hat – aus dem 3D-Gebäudemodell des Landes (kern/landeshaus.ts): der Umriss, die freie Außenwand bis zur
- *  Traufe und darüber (Giebel), die Dachfläche. Sie stehen als Aussagen am Gebäude; auf Geschosse und Bauteile verteilt sie die Rechnung. */
 export const LANDESMODELL = 'landesmodell';   // Kennung des Belegs: 3D-Gebäudemodell des Landes
-export const HAUSMASS = { grund: 'haus_grundflaeche_m2', fassade: 'haus_fassade_m2', giebel: 'haus_giebel_m2', dach: 'haus_dachflaeche_m2' } as const;
+export { HAUSMASS };
 
 /** Was die Rechnung vom Gebäude vorab braucht: die Schätzung der Größe, je oberirdischem Geschoss eine Wand, das Dach, Bauzeit und Landesteil.
  *  `eigen`: die Aussagen, die jemand gesagt hat (ohne Annahmen); `fall`: was für einen von mehreren möglichen Fällen angenommen wird (faelleAus). null: Die
@@ -175,6 +175,8 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   const neu = istNeubau(g);
   if (neu) g = { ...g, wohnflaeche: programmFlaeche(programmLesen(g.programm)), grundflaeche: null, bgf: null };
   const { eigene, wort, zeit, region } = gespeichertes(eigen, neu ? 'ziel' : 'bestand');
+  // wie viele volle Geschosse: hier gesagt (ein Plan zeigt sie, planhaus.ts) – sonst die Angabe am Gebäude
+  const volle = Number(eigene('geschosszahl')?.werte.zahl); if (volle > 0) g = { ...g, geschosszahl: volle };
   // was über dem obersten Geschoss liegt und welche Form das Dach hat: hier gesagt – sonst die Angabe am Gebäude
   const dachGesagt = wort('dach_oben') || String(g.dach_oben ?? ''), dachOben = dachGesagt || fall.dach_oben || '', form = wort('dachform') || String(g.dachform ?? '') || ((neu || !dachGesagt) && dachOben && !['nichts', 'staffel'].includes(dachOben) ? 'sattel' : ''), steildach = ['sattel', 'walm', 'pult'].includes(form);
   // … und wie groß das Haus ist: Die Grundfläche kann auch hier gesagt sein (aus dem 3D-Gebäudemodell des Landes)
@@ -299,9 +301,9 @@ export function faelleAus(g: Werte, eigen: { id: string; werte: Werte }[], unten
   // ein Neubau: Dach und Keller sind zu entscheiden – bis dahin jeder Weg gleich, es gibt keine Häufigkeiten
   if (neu) return mal([{ wahl: {}, gewicht: 1, quelle: QUELLE_NEUBAU }], { dach_oben: wort('dach_oben') || g.dach_oben || form === 'flach' ? [] : [['ausgebaut', 1], ['kalt', 1], ['nichts', 1]], unter_eg: wort('unter_eg') || g.keller ? [] : [['kein_keller', 1], ['keller_kalt', 1]] });
   if (!zeit || !h.length || !['efh', 'mfh'].includes(String(g.nutzung ?? ''))) return einer;
-  const art = g.nutzung as Hausart, d = beheizung(h, 'dachgeschoss', zeit.jahr, art), k = beheizung(h, 'keller', zeit.jahr, art), mitKeller = ['wu', 'gemauert', 'fertig'].includes(String(g.keller));
+  const art = g.nutzung as Hausart, d = beheizung(h, 'dachgeschoss', zeit.jahr, art), k = beheizung(h, 'keller', zeit.jahr, art), mitKeller = ['wu', 'gemauert', 'fertig'].includes(String(g.keller)) || wort('keller_da') === 'ja';
   const oben: [string, number][] = wort('dach_oben') || g.dach_oben || form === 'flach' ? [] : [['kalt', d.unbeheizt ?? 0], ['ausgebaut', (d.teilbeheizt ?? 0) + (d.vollbeheizt ?? 0)]];
-  const unter: [string, number][] = !unten || wort('unter_eg') || g.keller === 'ohne' || (mitKeller && g.kellernutzung) ? [] : [['keller_kalt', k.unbeheizt ?? 0], ['keller_warm', (k.teilbeheizt ?? 0) + (k.vollbeheizt ?? 0)], ...(mitKeller ? [] : [['kein_keller', k.ohne ?? 0] as [string, number]])];
+  const unter: [string, number][] = !unten || wort('unter_eg') || g.keller === 'ohne' || (mitKeller && g.keller && g.kellernutzung) ? [] : [['keller_kalt', k.unbeheizt ?? 0], ['keller_warm', (k.teilbeheizt ?? 0) + (k.vollbeheizt ?? 0)], ...(mitKeller ? [] : [['kein_keller', k.ohne ?? 0] as [string, number]])];
   return mal(einer, { dach_oben: oben, unter_eg: unter }).sort((x, y) => y.gewicht - x.gewicht);
 }
 
@@ -349,7 +351,7 @@ function gespeicherte(gruppen: Annahmen[], zeilen: { id: string; werte: Werte }[
 
 /** Was die Bibliotheken für dieses Haus sagen würden, wäre nur bekannt, wann, wo und wie es grob gebaut ist – auch zu dem, was inzwischen
  *  festgestellt ist (Neigung, Drempel): das Angenommene der Prüffälle (pruefung.ts). */
-const RAHMEN = ['nachbarn', 'baujahr', 'landesteil', 'dach_oben', 'dachform', 'unter_eg'];
+const RAHMEN = ['geschosszahl', 'keller_da', 'nachbarn', 'baujahr', 'landesteil', 'dach_oben', 'dachform', 'unter_eg'];
 export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten): Aussage[] =>
   annahmenAus(g, huelle, eigen.filter((z) => RAHMEN.includes(String(z.werte.eigenschaft))), bibliothek, h).flatMap((x) => x.aussagen);
 
@@ -388,7 +390,9 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   for (const w of waende) {
     flaecheAus(w.id, w.plan?.waende, w.netto);
     const f = w.plan?.fenster, fb = w.plan?.fensterBeleg;
-    if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), belegt(w.id, 'fensterbank_m', runde(f / 1.3), fb, ': Fensterfläche ÷ 1,30 m Höhe'));
+    // die Fensterbänke: so lang wie die Fenster breit sind – kennt der Plan die Breiten nicht, aus der Fläche bei 1,30 m Höhe (eigener Richtwert)
+    const breiten = (w.plan?.fensterTeile ?? []).map((x) => Number(x.ort.laenge) || 0), gemessen = breiten.length > 0 && breiten.every((x) => x > 0);
+    if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), gemessen ? belegt(w.id, 'fensterbank_m', runde(breiten.reduce((s, x) => s + x, 0)), fb, ': Summe der Fensterbreiten') : belegt(w.id, 'fensterbank_m', runde(f / 1.3), fb, ': Fensterfläche ÷ 1,30 m Höhe'));
   }
   if (geneigt || ausbau) { flaecheAus('dach', plan?.dach, dachflaeche); const t = planTeile.get('dach');   // steht es über, wird mehr gedeckt als gedämmt
     if (t?.some((x) => x.gedeckt)) { const beleg = schwaechster(t.map((x) => x.beleg), (id) => belege.get(id)?.stufe)!; ausPlan.push(belegt('dach', GEDECKT, cm2(t.reduce((m, x) => m + (x.gedeckt ?? x.flaeche), 0)), beleg)); } }

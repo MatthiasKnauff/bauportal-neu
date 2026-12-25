@@ -188,6 +188,20 @@ def _dachflaeche(k, haus=None) -> float:
     return float(summe)
 
 
+def _dachrichtung(k) -> tuple[float, float | None]:
+    """Neigung einer Dachfläche in Grad und wohin sie fällt (Grad, gegen den Uhrzeigersinn ab der x-Achse; None, wenn sie flach ist) – nach ihrer größten Seite."""
+    _, _, v, d = k
+    je: dict = {}
+    for t, n in zip(d, _normalen_aller(k)):
+        if n[2] > 0.01:
+            je.setdefault(tuple(np.round(n, 2)), []).append((t, n))
+    if not je:
+        return 0.0, None
+    n = max(je.values(), key=lambda teile: _von_oben(v, [t for t, _ in teile]).area)[0][1]
+    neigung = float(np.degrees(np.arccos(min(1.0, n[2]))))
+    return round(neigung, 1), round(float(np.degrees(np.arctan2(n[1], n[0]))) % 360, 1) if neigung > 5 else None
+
+
 def _flaeche_aus_koerper(e, art: str, koerper: dict) -> float | None:
     """Wie _flaeche_aus_geometrie, aber aus dem schon berechneten Körper (Weltkoordinaten) – ohne die Geometrie ein zweites Mal
     zu rechnen (das kostete bei Plänen ohne Mengenangaben fast so viel wie das ganze Einlesen). Wand: Seitenfläche in Richtung
@@ -304,6 +318,15 @@ def _aussenwaende(waende: list, koerper: dict, zelle: float = 0.1) -> set:
 
 
 HINDERNIS = ("IfcWall", "IfcCurtainWall", "IfcColumn", "IfcDoor", "IfcWindow")   # trennen Räume (Körper ohne Öffnungen – der Sturz schließt die Tür)
+
+
+def _raummasse(k) -> tuple[float | None, float | None]:
+    """Umfang und lichte Höhe eines Raumkörpers in m. Die Höhe nur, wenn Grundfläche × Höhe sein Volumen ergibt – sonst ist er nicht überall gleich hoch."""
+    g = _grundflaeche(k)
+    if g is None or not g.area > 0:
+        return None, None
+    hoehe, volumen = float(k[2][:, 2].max() - k[2][:, 2].min()), _volumen_aus_koerper(k) or 0.0
+    return float(g.buffer(-0.001).length), hoehe if hoehe > 0 and abs(g.area * hoehe - volumen) <= 0.02 * volumen else None
 
 
 def _grundflaeche(k):
@@ -521,6 +544,9 @@ def auswerten(pfad: str) -> dict:
             raum_gerechnet += 1 if fl else 0
         h = _menge(r, ("FinishCeilingHeight", "Height", "NetHeight"))
         u = _menge(r, ("NetPerimeter", "GrossPerimeter", "Perimeter"))
+        if not u or not h:   # Umfang und Höhe wie die Fläche aus dem Raumkörper – die Höhe nur, wenn er überall gleich hoch ist (keine Schräge)
+            um, ho = _raummasse(koerper.get(r.id()))
+            u, h = u or (um / laenge if um else None), h or (ho / laenge if ho else None)
         raeume.append({"umfang": round(u * laenge, 2) if u else None, "kennung": r.GlobalId, "nummer": r.Name or "", "name": r.LongName or r.Name or "Raum",
                        "nutzung": str(_aus_psets(r, ("Reference", "OccupancyType", "Category")) or ""),
                        "flaeche": round(fl * flaeche, 2) if fl else None, "hoehe": round(h * laenge, 3) if h else None,
@@ -633,6 +659,17 @@ def auswerten(pfad: str) -> dict:
             aussenwaende.append(e.id())
     # Dachflächen ohne Überstand (Entscheidung 24.12.2026: Deckung mit Überstand, Dämmung ohne): der Teil über dem Umriss der Außenwände
     haus = _hausumriss(aussenwaende, koerper) if dachteile else None
+    for b, k in dachteile:
+        b["neigung"], b["richtung"] = _dachrichtung(k)
+    # die Fläche eines Geschosses, außen gemessen: was seine Außenwände umschließen
+    je_geschoss: dict = {}
+    for w in aussenwaende:
+        ort = el.get_container(f.by_id(w))
+        if ort is not None:
+            je_geschoss.setdefault(ort.GlobalId, []).append(w)
+    for g in geschosse:
+        umriss = _hausumriss(je_geschoss.get(g["kennung"], []), koerper)
+        g["flaeche"] = round(float(umriss.area), 2) if umriss is not None else None
     for b, k in dachteile if haus is not None else []:
         ganz = _dachflaeche(k)
         anteil = _dachflaeche(k, haus) / ganz if ganz else 1.0

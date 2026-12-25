@@ -35,3 +35,9 @@ test('Kostenstand: Die Belegstufe der Menge steht mit im Stand; ändert nur sie 
   const druck = (stufe: string | null) => DRUCKQUELLEN['baukosten.genauigkeit']!.tabellen!(() => [], { id: 'k', werte: { version: 'v', stufe: 'berechnung', stand: JSON.stringify(zeilen(stufe)) } } as never)[0]!.zeilen.map((x) => x.zellen.join(' ')).join('\n');
   assert.match(druck('C'), /FGK 200 – Baukörper[^\n]*\nFür die Kostenberechnung reichen die Mengen noch nicht: 1 Menge nur aus Flächen geschätzt – ein Plan fehlt/); assert.match(druck('B'), /FGK 400/); assert.doesNotMatch(druck('B'), /reichen/); assert.doesNotMatch(druck(null), /FGK/);
 });
+
+test('Fertigstellungsgrad: eine Anlage zählt nach Stück – ihre Menge ist nie „nur aus Flächen geschätzt“ (25.12.2026)', () => {
+  const nein = () => false, leer = { nutzflaeche: 0, bgf: 0 };
+  const zeile = (einheit: string): Kostenzeile => ({ ...z(1), einheit, quelle: 'wissen' });
+  assert.equal(gradVon('berechnung', leer, [z(20), zeile('St')], nein).grad, 300); assert.equal(gradVon('berechnung', leer, [z(20), zeile('m²')], nein).grad, 200);
+});

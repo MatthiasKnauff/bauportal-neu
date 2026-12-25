@@ -14,6 +14,8 @@ import type { Werte } from '../kern/modell';
 import { codeAusText, kombis } from '../module/kataloge/allplan';
 import { ohneRaumLesen } from '../module/gebaeudemodell/grundriss';
 import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { IFC_BELEG, hausLesen } from '../module/gebaeudewissen/planhaus';
+import { NAME, wertText } from '../module/gebaeudewissen/namen';
 import { endeVon, gehoertZumFeld, istBeziehungsfeld } from '../module/gebaeudewissen/darstellung';
 import { MIT_GIBT_ES, alsWert } from '../module/gebaeudewissen/eingabe';
 import { GIBT_ES } from '../module/gebaeudewissen/aussagen';
@@ -22,13 +24,13 @@ import { familieZu, optionFuer, schichtFamilien } from '../module/kataloge/schic
 import { createHash, randomUUID } from 'node:crypto';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Benutzer } from './anmeldung';
-import { IFC_BELEG, planAblegen } from './ifcausgabe';
+import { planAblegen } from './ifcausgabe';
 import { netzDa, netzRechnen, netzSpeichern } from './netz';
 
 interface Gelesen {
   schema: string;
   gebaeude: { kennung: string; name: string }[];
-  geschosse: { kennung: string; name: string; ebene: number; hoehe: number | null; gebaeude: string | null }[];
+  geschosse: { kennung: string; name: string; ebene: number; hoehe: number | null; /** was seine Außenwände umschließen, m² */ flaeche?: number | null; gebaeude: string | null }[];
   raeume: { kennung: string; nummer: string; name: string; nutzung: string; flaeche: number | null; hoehe: number | null; umfang?: number | null; geschoss: string | null; punkt?: [number, number] }[];
   bauteile: { kennung: string; art: string; name: string; geschoss: string | null; lage: string; menge: number | null; einheit: string; abmessung: string; breite?: number | null; hoehe?: number | null; /** Dachfläche über dem Umriss der Außenwände, ohne Überstand – fehlt, wenn das Dach nicht übersteht */ ohne_ueberstand?: number; schichten?: Schicht[]; gewerk?: string; tragend?: boolean | null; wand?: string | null; bruestung?: number | null; raum?: string | null }[];
   uebersprungen: Record<string, number>;
@@ -104,8 +106,9 @@ function kette(belege: Zeile[], von: string | null): string[] {
   for (let b = von; b && !aus.includes(b); b = (belege.find((x) => x.id === b)?.loest_ab as string | null) ?? null) aus.push(b);
   return aus;
 }
-/** Die Dateien, die im Projekt schon eingelesen sind (je Datei ihr neuester Stand) – und wie viel von dem, was diese Datei zeigt, schon an
- *  ihnen hängt: der Vorschlag für „neuer Stand von …“. */
+/** Die Dateien, die in dieser Version schon eingelesen sind (je Datei ihr neuester Stand) – und wie viel von dem, was diese Datei zeigt, schon an
+ *  ihnen hängt: der Vorschlag für „neuer Stand von …“. Eine Datei, die nur in einer anderen Version des Projekts eingelesen wurde, steht nicht zur Wahl: Hier gibt es
+ *  nichts von ihr, das ein neuer Stand ablösen könnte (25.12.2026 – der Beleg gehört dem Projekt, „löst ab“ hätte sonst auch dort gegolten). */
 export async function staendeZu(db: Db, wer: Benutzer, projekt: string, version: string, d: Gelesen, pruefsumme: string): Promise<{ bekannt: boolean; staende: { beleg: string; quelle: string; datum: string; anteil: number; zustand: string; /** das Gebäude, von dem die Datei gesagt hat – ein neuer Stand gehört dazu */ gebaeude: string }[]; /** leer: Es ist klar, zu welchem Gebäude die Datei gehört */ gebaeude: { id: string; name: string }[]; gehoertZu: string }> {
   return alsBenutzer(db, wer, async (c) => {
     const belege = (await c.query('select * from o_beleg where projekt = $1 and not geloescht and kennung like $2', [projekt, IFC_BELEG + '%'])).rows as Zeile[];
@@ -114,11 +117,13 @@ export async function staendeZu(db: Db, wer: Benutzer, projekt: string, version:
     const aus = [];
     for (const b of belege.filter((x) => !abgeloest.has(x.id))) {
       const k = kette(belege, b.id);
+      const zustandHier = (await c.query('select zustand from (select zustand, version from o_angabe where beleg = any($1) and not geloescht union all select zustand, version from o_beziehung where beleg = any($1) and not geloescht) t where version = $2 limit 1', [k, version])).rows[0] as { zustand: string } | undefined;
+      if (!zustandHier) continue;
       const n = kennungen.length ? Number((await c.query(`select count(distinct t.kennung) as n from (select kennung, id from o_geschoss where version = $1 union all select kennung, id from o_raum where version = $1 union all select kennung, id from o_bauteil where version = $1) t
         where t.kennung = any($2) and (exists (select 1 from o_angabe a where a.traeger = t.id and a.beleg = any($3) and not a.geloescht) or exists (select 1 from o_beziehung z where z.von = t.id and z.beleg = any($3) and not z.geloescht))`, [version, kennungen, k])).rows[0].n) : 0;
       // für welchen Zustand die Datei eingelesen wurde – ein neuer Stand wird nur für denselben Zustand vorgeschlagen (eine Planung ist nicht der
       // neue Stand des Bestandsplans, auch wenn die Kennungen dieselben sind)
-      const zustand = String((await c.query('select zustand from (select zustand from o_angabe where beleg = any($1) and not geloescht union all select zustand from o_beziehung where beleg = any($1) and not geloescht) t limit 1', [k])).rows[0]?.zustand ?? '');
+      const zustand = String(zustandHier.zustand ?? '');
       const haeuser = (await c.query(`select distinct t.gebaeude as id from o_geschoss t join o_gebaeude g on g.id = t.gebaeude and not g.geloescht where t.version = $1 and not t.geloescht
         and (exists (select 1 from o_angabe a where a.traeger = t.id and a.beleg = any($2) and not a.geloescht) or exists (select 1 from o_beziehung z where z.von = t.id and z.beleg = any($2) and not z.geloescht))`, [version, k])).rows as { id: string }[];
       aus.push({ gebaeude: haeuser.length === 1 ? haeuser[0]!.id : '', zustand, beleg: b.id, quelle: String(b.quelle ?? ''), datum: b.datum ? String(b.datum instanceof Date ? b.datum.toISOString().slice(0, 10) : b.datum) : '', anteil: kennungen.length ? n / kennungen.length : 0 });
@@ -212,7 +217,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     if (gewaehlt) ort.gebaeude!.set(gebaeude[0]!.kennung, String(gewaehlt.id));
     const erstes = ort.gebaeude!.get(gebaeude[0]!.kennung)!;
     // Ein geschätztes Geschoss derselben Ebene wird zum Geschoss aus dem Plan.
-    const geschosseVorher = await bausteine('geschoss', d.geschosse.map((g) => ({ kennung: g.kennung, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, gebaeude: (g.gebaeude && ort.gebaeude!.get(g.gebaeude)) || erstes } })),
+    const geschosseVorher = await bausteine('geschoss', d.geschosse.map((g) => ({ kennung: g.kennung, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, flaeche: g.flaeche ?? null, gebaeude: (g.gebaeude && ort.gebaeude!.get(g.gebaeude)) || erstes } })),
       (e, vorhanden) => vorhanden.find((x) => (String(x.kennung).startsWith(ASSISTENT) || istGefuehrt(x.kennung)) && (!x.gebaeude || [...ort.gebaeude!.values()].includes(String(x.gebaeude))) && Number(x.ebene) === Number((d.geschosse.find((g) => g.kennung === e.kennung) ?? {}).ebene)));
     // Aus den Wänden ermittelte Flächen, die im Grundriss „kein Raum“ oder „Schacht“ sind, bleiben weg
     const ohneRaum = new Set(geschosseVorher.flatMap((g) => ohneRaumLesen(g.ohne_raum).map((x) => x.k)));
@@ -237,6 +242,14 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
         ...(b.art === 'fenster' || b.art === 'tuer' ? { laenge: b.breite ?? null, hoehe: b.hoehe ?? null, bruestung: b.bruestung ?? null, raum: (b.raum && ort.raum!.get(b.raum)) || null } : {}),
       }) };
     }));
+    // Zeigt die Datei das ganze Haus, wie es heute dasteht, sagt sie auch etwas über das Haus: Geschosse, Grundfläche, Dach, Keller (planhaus.ts) – als Aussagen am Gebäude
+    const vomHaus = wie.umfang === 'ganz' && wie.zustand === 'bestand' && gebaeude.length === 1 ? Object.entries(hausLesen(d)) : [];
+    for (const [eigenschaft, w] of vomHaus) {
+      const alt = neuester(gesagtA.filter((z) => z.gebaeude === erstes && !z.traeger && z.eigenschaft === eigenschaft && z.zustand === wie.zustand)), wert = typeof w === 'number' ? { zahl: w, wort: '' } : { wort: String(w), zahl: null };
+      if (alt && (typeof w === 'number' ? Number(alt.zahl) === w : alt.wort === w)) continue;
+      if (alt?.beleg === beleg) liste.push({ ...kopf(), objekt: 'angabe', art: 'aendern', objektId: alt.id, werte: wert } as Befehl);
+      else liste.push({ ...kopf(), objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, gebaeude: erstes, eigenschaft, ...wert, zustand: wie.zustand, beleg } } as Befehl);
+    }
     // Die Datei zeigt das ganze Gebäude im geplanten Zustand: Was es im Bestand gibt und hier fehlt, wird abgebrochen (Entscheidung 3) –
     // gesagt als Aussage dieser Datei für den geplanten Zustand. Was das Programm selbst führt, bleibt außen vor.
     let abbruch = 0;
@@ -264,6 +277,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       abbruch > 0 && `${abbruch} Bauteile des Bestands stehen nicht im Plan – sie gelten im geplanten Zustand als Abbruch.`,
       ersetzt && `${ersetzt} geschätzte Bauteile aus dem früheren Assistenten werden durch die Bauteile aus dem Plan ersetzt.`,
       ab.eintraege.length && `${ab.von.size} Bauteile teilen sich ${ab.eintraege.length} Aufbauten (gleiche Schichtfolge = ein Aufbau). Die Wärmeleitfähigkeit λ der Schichten steht nicht im Plan – sie lässt sich unter Aufbauten eintragen.`,
+      vomHaus.length > 0 && `Zum Haus sagt der Plan – ${vomHaus.map(([e, w]) => `${NAME[e] ?? e}: ${wertText(e, w)}`).join(' · ')}.`,
       'Übernommen wird nur, was im Plan steht – ohne Baugrube, Gerüst und Technik.',
       d.bauteile.some((b) => b.wand) && `${d.bauteile.filter((b) => b.wand).length} Fenster und Türen kennen ihre Wand. Wandflächen sind ohne Öffnungen gerechnet.`,
       d.flaechen_aus_geometrie && `Bei ${d.flaechen_aus_geometrie} Bauteilen oder Räumen stand keine Menge in der Datei – die Fläche ist aus der Geometrie gerechnet.`,
@@ -272,7 +286,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       ohneGeschoss && `${ohneGeschoss} Räume ohne Geschoss im Plan wurden ausgelassen.`,
       Object.keys(d.uebersprungen).length && `Nicht ins Modell übernommen: ${Object.entries(d.uebersprungen).map(([k, n]) => `${n} × ${k.replace(/^Ifc/, '')}`).join(', ')}.`,
       `Jeder Wert aus der Datei trägt ihren Beleg (Stufe B, aus Plänen übernommen). Was von Hand mit einem besseren Beleg eingetragen ist, gilt weiter. Format der Datei: ${d.schema}.`,
-    ].filter((x): x is string => typeof x === 'string');
+    ].filter((x): x is string => typeof x === 'string' && x !== '');
     return { je, hinweise, ohneGeschoss, befehle: liste.length, liste };
   });
 }
