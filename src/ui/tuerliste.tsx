@@ -49,7 +49,7 @@ const stueckAusFlaeche = (b: Zeile): number | null => { const m = masseVon(b); r
 
 /** Vorschlag aus dem Gebäudemodell (Entscheidung 08.12.2026): Türen bzw. Fenster der gewählten Version, die noch nicht in der Liste
  *  stehen – zum Abhaken in einem Fenster, übernommen wird erst mit „Übernehmen“. */
-interface ModellZeile { bauteil: string; name: string; werte: Zeile['werte']; hinweis: string }
+interface ModellZeile { bauteil: string; name: string; werte: Zeile['werte']; hinweis: string; /** steht heute da und bleibt – wird nicht ausgeschrieben, solange es daneben Neues gibt */ bleibt: boolean }
 const [vorschlag, setVorschlag] = createSignal<{ projekt: string; liste?: string; g: Gattung; zeilen: ModellZeile[] } | null>(null);
 export function ausDemModell(projekt: string, listeGewaehlt: string | undefined, g: Gattung): void {
   const alle = bauteileNachher(lvVersion(projekt)?.id).filter((b) => b.werte.art === (g === 'fenster' ? 'fenster' : 'tuer'));
@@ -65,14 +65,16 @@ export function ausDemModell(projekt: string, listeGewaehlt: string | undefined,
     const fenster = b.werte.art === 'fenster', aussen = b.werte.lage === 'aussen', m = masseVon(b);
     // Türen: Normmaß nach DIN 18101 aus dem Rohbaumaß des Modells als Hinweis (Innentüren)
     const n = !fenster && !aussen && m.b && m.h ? normmass(m.b, m.h) : null;
-    return { bauteil: b.id, name: String(b.werte.name ?? ''), hinweis: n ? (n.passt ? `Normmaß ${n.brm.b} × ${n.brm.h}` : `Sondermaß (nächstes Normmaß ${n.brm.b} × ${n.brm.h})`) : '',
+    return { bauteil: b.id, name: String(b.werte.name ?? ''), bleibt: b.werte.zustand === 'bestand', hinweis: n ? (n.passt ? `Normmaß ${n.brm.b} × ${n.brm.h}` : `Sondermaß (nächstes Normmaß ${n.brm.b} × ${n.brm.h})`) : '',
       werte: { projekt, bauteil: b.id, geschoss: geschoss(b.werte.geschoss), anzahl: (b.werte.einheit === 'm2' ? stueckAusFlaeche(b) : Number(b.werte.menge ?? 1)) || 1, art: fenster ? 'Fenster' : aussen ? 'Außentür' : 'Innentür', ...m } };
   }) });
 }
 /** Das Fenster dazu: alle vorgeschlagen (angehakt), abwählen, was nicht in die Liste soll. */
 function ModellVorschlag(p: { v: NonNullable<ReturnType<typeof vorschlag>>; zu: () => void }) {
   const n = NAME[p.v.g];
-  const [gewaehlt, setGewaehlt] = createSignal(new Set(p.v.zeilen.map((z) => z.bauteil)));
+  // was heute dasteht und bleibt, ist nur dann vorgewählt, wenn die Liste sonst nichts Neues hätte (eine Liste des Bestands)
+  const neue = p.v.zeilen.filter((z) => !z.bleibt), bleiben = p.v.zeilen.length - neue.length;
+  const [gewaehlt, setGewaehlt] = createSignal(new Set((neue.length ? neue : p.v.zeilen).map((z) => z.bauteil)));
   const um = (id: string) => { const s = new Set(gewaehlt()); if (s.has(id)) s.delete(id); else s.add(id); setGewaehlt(s); };
   const mass = (w: Zeile['werte']) => (w.b && w.h ? `${String(w.b).replace('.', ',')} × ${String(w.h).replace('.', ',')} m` : '–');
   const uebernehmen = () => {
@@ -91,11 +93,11 @@ function ModellVorschlag(p: { v: NonNullable<ReturnType<typeof vorschlag>>; zu: 
   return (
     <Dialog titel={`${n.eintraege} aus dem Gebäudemodell`} breit onAbbrechen={p.zu}
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.zu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!gewaehlt().size} onClick={uebernehmen}>{gewaehlt().size} übernehmen</button></>}>
-      <p class="still-text">Vorschlag aus dem Gebäudemodell: {p.v.zeilen.length} {n.eintraege}, die noch nicht in der Liste stehen. Abwählen, was nicht übernommen werden soll – Art, Maße und Ausführung lassen sich danach in der Liste ändern.</p>
+      <p class="still-text">Vorschlag aus dem Gebäudemodell: {p.v.zeilen.length} {n.eintraege}, die noch nicht in der Liste stehen. Abwählen, was nicht übernommen werden soll – Art, Maße und Ausführung lassen sich danach in der Liste ändern.{neue.length && bleiben ? ` ${bleiben} davon ${bleiben === 1 ? 'steht' : 'stehen'} heute da und ${bleiben === 1 ? 'bleibt' : 'bleiben'}: Sie sind nicht angehakt.` : ''}</p>
       <div class="tl-raeume" role="group" aria-label={`${n.eintraege} des Gebäudemodells`}>
         <Haken zeile titel={<b>Alle</b>} wert={gewaehlt().size === p.v.zeilen.length} onWert={(an) => setGewaehlt(new Set(an ? p.v.zeilen.map((z) => z.bauteil) : []))} />
         <For each={p.v.zeilen}>{(z) => <Haken zeile wert={gewaehlt().has(z.bauteil)} onWert={() => um(z.bauteil)}
-          titel={<span><b>{z.name || String(z.werte.art)}</b> <span class="still-text">{[z.werte.geschoss, z.werte.art, mass(z.werte), Number(z.werte.anzahl) > 1 ? `${String(z.werte.anzahl)} Stück` : '', z.hinweis].filter(Boolean).join(' · ')}</span></span>} />}</For>
+          titel={<span><b>{z.name || String(z.werte.art)}</b> <span class="still-text">{[z.werte.geschoss, z.werte.art, mass(z.werte), Number(z.werte.anzahl) > 1 ? `${String(z.werte.anzahl)} Stück` : '', z.bleibt ? 'Bestand, bleibt' : '', z.hinweis].filter(Boolean).join(' · ')}</span></span>} />}</For>
       </div>
     </Dialog>
   );
