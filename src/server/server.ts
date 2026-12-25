@@ -56,6 +56,7 @@ import { LISTEN_NACHLAUF } from './fensterliste';
 import { LV_NACHLAUF } from './lvfolgen';
 import { PLAN_NACHLAUF } from './planfolgen';
 import { nachlaufEinrichten } from './nachlauf';
+import { WAERME_NACHLAUF } from './waermefolgen';
 import { modelleNachrechnen } from './nachrechnen';
 import { bauzeitenplanRouten, planEinlesenRouten } from './bauzeitenplan';
 import { kiRouten } from './ki';
@@ -188,7 +189,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     nachlauf.anstossen();
   });
   // hat sich am Gebäudemodell etwas geändert, ziehen die LVs nach (lvfolgen.ts)
-  const nachlauf = nachlaufEinrichten({ db, register, nachBefehlen: () => void verteilen(), fehler: (name, projekt, grund) => app.log.error({ nachlauf: name, projekt, grund }, 'Nachlauf') }, [LISTEN_NACHLAUF, LV_NACHLAUF, PLAN_NACHLAUF]);
+  const nachlauf = nachlaufEinrichten({ db, register, nachBefehlen: () => void verteilen(), fehler: (name, projekt, grund) => app.log.error({ nachlauf: name, projekt, grund }, 'Nachlauf') }, [LISTEN_NACHLAUF, LV_NACHLAUF, PLAN_NACHLAUF, WAERME_NACHLAUF]);
   const puls = setInterval(() => { for (const g of geraete) g.r.write(': puls\n\n'); }, 25000);
   app.addHook('onClose', async () => { clearInterval(puls); for (const g of geraete) g.r.end(); });
 

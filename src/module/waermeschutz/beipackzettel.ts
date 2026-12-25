@@ -16,6 +16,8 @@ const basis = [
   { name: 'version', titel: 'Nachweis', art: 'verweis' as const, ziel: 'version', pflicht: true },
 ];
 export const VORHABEN = [{ wert: 'aenderung', titel: 'Änderung bestehender Gebäude (§ 36 GModG)' }, { wert: 'erweiterung', titel: 'Erweiterung / Ausbau' }, { wert: 'neubau', titel: 'Neubau' }];
+/** Für welchen Zustand des Gebäudemodells der Nachweis rechnet (Plan-Dokument, Punkt 5). Leer: geplant. */
+export const WS_ZUSTAND = [{ wert: 'ziel', titel: 'Geplant' }, { wert: 'bestand', titel: 'Bestand heute' }];
 export const ZONEN = [{ wert: '19', titel: '≥ 19 °C (Wohnen, Büro)' }, { wert: '12', titel: '12 bis < 19 °C' }];
 
 /** Was nur diesen Nachweis betrifft – je Version ein Eintrag (angelegt beim ersten Eintragen; bis dahin gelten die Vorgaben). */
@@ -29,6 +31,7 @@ export const wsNachweis: ObjektModell = {
       optionen: [{ wert: '', titel: '–' }, ...['1', '2', '3', '4', '5'].map((w) => ({ wert: w, titel: w }))] },
     { name: 'baujahr', titel: 'Baujahr', art: 'zahl', kartenBreite: 2, gruppe: 'Grundlagen' },
     { name: 'zone', titel: 'Innentemperatur', art: 'auswahl', optionen: ZONEN, gruppe: 'Grundlagen' },
+    { name: 'zustand', titel: 'Zustand des Gebäudes', art: 'auswahl', alsListe: true, optionen: WS_ZUSTAND, gruppe: 'Grundlagen' },
     { name: 'antrag_datum', titel: 'Antragsdatum (leer: Einreichung des Bauantrags)', art: 'datum', kartenBreite: 3, gruppe: 'Grundlagen' },
     { name: 'flaeche_aw', titel: 'Außenwand gesamt in m² (10-%-Regel)', art: 'zahl', kartenBreite: 3, gruppe: 'Grundlagen' },
     { name: 'soll', titel: 'Anforderung', art: 'auswahl', alsListe: true, gruppe: 'Anforderung', optionen: SOLL.map((s) => ({ wert: s.wert, titel: s.titel })) },

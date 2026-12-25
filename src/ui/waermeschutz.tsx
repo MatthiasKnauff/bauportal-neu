@@ -8,7 +8,7 @@ import type { Wert, Werte } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
 import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
-import { AUFBAU_ART, fassung, ohneSchichten, sollVon, typVonArt } from '../module/waermeschutz/regeln';
+import { AUFBAU_ART, fassung, ohneSchichten, sollVon } from '../module/waermeschutz/regeln';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung, feldVon } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
@@ -23,22 +23,26 @@ import { karteOeffnen } from './unterbau/kartendialog';
 import { druckOeffnen } from './druck';
 import { appOeffnen } from './sprung';
 import { schichtenVon } from './aufbauwert';
-import { bauteileNachher, modellVersion } from './lvquelle';
+import { modellVersion } from './lvquelle';
+import { gueltigeVersion } from './projekt';
+import { GEGEN } from '../module/gebaeudemodell/wissenmodell';
+import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { huelleAus, huellflaeche, wsZustand } from '../module/waermeschutz/huelle';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { Waermeschutz3d } from './waermeschutz3d';
 
 const feld = feldVon;
 const KLASSE = ['gut', 'gut', 'warn', 'gefahr', 'gefahr'] as const;
 
-/** Alles, was die Ansichten eines Nachweises brauchen – je Projekt und Version. */
-export function wsDaten(projekt: () => string, version: () => string) {
+/** Alles, was die Ansichten eines Nachweises brauchen – je Projekt und Version. `versuch`: Dicken (je Schicht), mit denen nur gerechnet wird – nichts davon ist gespeichert. */
+export function wsDaten(projekt: () => string, version: () => string, versuch: () => Record<string, number> = () => ({})) {
   const nachweis = () => lebende('ws_nachweis').find((n) => n.werte.version === version()) as Zeile | undefined;
   const daten = (): Daten => ({
     bauteile: lebende('ws_bauteil').filter((b) => b.werte.version === version()),
-    schichten: (a) => lebendeMit('aufbau_schicht', 'aufbau', a).map((s) => s.werte),
+    schichten: (a) => lebendeMit('aufbau_schicht', 'aufbau', a).map((s) => { const v = versuch()[s.id]; return v == null ? s.werte : { ...s.werte, dicke: v }; }),
     baustoff: (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined),
-    modellFlaeche: (a0) => { const a = String(sicht.aufbau?.[a0]?.werte.ursprung || a0);   // Arbeitsstand: die Fläche der Bauteile des Modell-Aufbaus
-      const b = lebende('bauteil').filter((x) => x.werte.aufbau === a && String(x.werte.einheit ?? 'm2') === 'm2'); return b.length ? b.reduce((s, x) => s + (Number(x.werte.menge) || 0), 0) : null; },
+    // ein Arbeitsstand von früher: die Fläche der Bauteile des Aufbaus, aus dem er entstanden ist
+    modellFlaeche: (a0, kennung) => huellflaeche(lebendeMit('bauteil', 'aufbau', String(sicht.aufbau?.[a0]?.werte.ursprung || a0)), kennung, wsZustand(nachweis()?.werte)),
     aufbauName: (a) => String(sicht.aufbau?.[a]?.werte.name ?? ''),
     aufbauU: (a) => zahlOderNull(sicht.aufbau?.[a]?.werte.u_wert),
   });
@@ -70,6 +74,7 @@ function Grundlagen(p: Mitte) {
         <section class="kos-karte"><h3>Grundlagen</h3>
           <NFeld d={d} name="vorhaben" erbe={{ wert: 'aenderung', von: 'Vorgabe' }} />
           <NFeld d={d} name="nutzung" /><NFeld d={d} name="gebaeudeklasse" /><NFeld d={d} name="baujahr" />
+          <NFeld d={d} name="zustand" erbe={{ wert: 'ziel', von: 'Vorgabe' }} />
           <NFeld d={d} name="zone" erbe={{ wert: '19', von: 'Vorgabe' }} />
           <NFeld d={d} name="antrag_datum" erbe={d.eingereicht() ? { wert: d.eingereicht(), von: 'Bauantrag eingereicht' } : undefined} />
           <NFeld d={d} name="flaeche_aw" />
@@ -226,16 +231,10 @@ function KatalogSchichten(p: { k: Zeile }) {
         <td>{x.gefach_baustoff ? `${stoffName(x.gefach_baustoff)} ${de(Number(x.gefach_breite) || 0, 1)}/${de(Number(x.gefach_abstand) || 0, 1)} cm` : ''}</td></tr>}</For></tbody></table>;
 }
 
-// Arbeitsstand im Wärmeschutz (Wunsch 05.12.2026): Schichten ändern sich hier erst in einer Kopie des Aufbaus (Feld „ursprung“ – kein
-// Bauteil des Modells zeigt darauf, darum nicht in Kosten und LV; Liste und Auswahl im Modell lassen sie weg); ↩ gibt sie ins Gebäudemodell
-// zurück – dann rechnen Kosten und Ausschreibung damit.
+// Eine andere Dicke wird nur ausprobiert (Entscheidung von Matthias, 25.12.2026; Konzept: „Diese Module dürfen nicht unabhängig voneinander eigene Bauteilinformationen
+// anlegen“): Gerechnet wird sofort, gespeichert erst mit „Übernehmen“ – im Gebäudemodell, mit Beleg. Kopien des Aufbaus (Feld „ursprung“, Wunsch vom 05.12.2026) entstehen
+// nicht mehr; eine von früher lässt sich noch ins Gebäudemodell geben oder verwerfen.
 const BAUPHYSIK = ['material', 'dicke', 'baustoff', 'lambda', 'mu', 'sd', 'gefach_baustoff', 'gefach_breite', 'gefach_abstand', 'gefach_flucht'];
-function arbeitsstand(b: Zeile, a: Zeile) {
-  const id = neueKennung();   // in der Version des Modells (Versionen gehören zu ihrem Bereich) – Liste und Auswahl im Modell zeigen sie nicht (ursprung)
-  ausfuehrenMehrere([{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...a.werte, ursprung: a.id } },
-    ...schichtenVon(a.id).map((s) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...s.werte, aufbau: id } })),
-    { objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: id } }], `Schichten von „${String(a.werte.name ?? '')}“ im Wärmeschutz ändern`, true);   // Kopie mit ihren Werten – der Arbeitsstand ist noch nicht auf Aussagen umgestellt
-}
 /** ↩ (zurueck) bzw. verwerfen: das Bauteil zeigt wieder auf den Aufbau des Modells, die Kopie geht weg. */
 function arbeitsstandEnde(b: Zeile, k: Zeile, zurueck: boolean) {
   const ur = String(k.werte.ursprung), alt = schichtenVon(ur), neu = schichtenVon(k.id), befehle: Parameters<typeof ausfuehrenMehrere>[0] = [];
@@ -252,13 +251,37 @@ function arbeitsstandEnde(b: Zeile, k: Zeile, zurueck: boolean) {
   if (zurueck) hinweis('Ins Gebäudemodell übernommen – Kosten und Ausschreibung rechnen jetzt damit.');
 }
 
+/** Andere Dicken ausprobieren: Das Ergebnis der Karte rechnet sofort damit, gespeichert wird erst mit „Übernehmen“. Schließt man die Karte, ist der Versuch weg. */
+function Ausprobieren(p: { aufbau: Zeile; dicken: Record<string, number>; setze: (d: Record<string, number>) => void; vorher?: WsZeile; jetzt: WsZeile; schreiben: boolean }) {
+  const liste = () => schichtenVon(p.aufbau.id).filter((s) => Number(s.werte.dicke) > 0), geaendert = () => liste().filter((s) => p.dicken[s.id] != null);
+  const tippen = (s: Zeile, text: string) => { const n = Number(text.replace(',', '.')), { [s.id]: _, ...rest } = p.dicken; p.setze(!text.trim() || !(n > 0) || n > 200 || n === Number(s.werte.dicke) ? rest : { ...rest, [s.id]: n }); };
+  const [neu, setNeu] = createSignal(1);   // Verwerfen baut die Felder neu – mit den gespeicherten Dicken
+  const uebernehmen = () => { ausfuehrenMehrere(geaendert().map((s) => ({ objekt: 'aufbau_schicht', art: 'aendern' as const, objektId: s.id, werte: { dicke: p.dicken[s.id]! } })), `Dicke aus dem Wärmeschutz: „${String(p.aufbau.werte.name ?? '')}“`); p.setze({}); };
+  // was der Assistent führt, ändert man dort: Sonst stünde beim nächsten Rechnen wieder die Dicke aus den Angaben zum Gebäude da
+  const gefuehrt = () => istGefuehrt(p.aufbau.werte.kennung);
+  return (
+    <section class="ws-versuch" aria-label="Ausprobieren"><p class="feld-titel">Andere Dicke ausprobieren (cm)</p>
+      <Show when={neu()} keyed><div class="ws-versuch-liste"><For each={liste()}>{(s) => <label class="klein-text"><span>{String(s.werte.material || 'Schicht')}</span>
+        <input class="feld-eingabe" inputmode="decimal" value={de(Number(s.werte.dicke), 1).replace(/,0$/, '')} onInput={(e) => tippen(s, e.currentTarget.value)} /></label>}</For></div></Show>
+      <Show when={geaendert().length}>
+        <p>{geaendert().map((s) => `${String(s.werte.material || 'Schicht')} ${de(Number(s.werte.dicke), 1)} → ${de(p.dicken[s.id]!, 1)} cm`).join(', ')}: U = {de(p.vorher?.u, 3)} → <b>{de(p.jetzt.u, 3)}</b><br />
+          <span class="still-text klein-text">Nichts gespeichert – Kosten und Ausschreibung bleiben, bis du übernimmst.</span></p>
+        <p><button type="button" class="knopf klein" onClick={() => { p.setze({}); setNeu(neu() + 1); }}>Verwerfen</button>
+          <Show when={p.schreiben && !gefuehrt()}> <button type="button" class="knopf klein haupt" onClick={uebernehmen}>Ins Gebäudemodell übernehmen</button></Show></p>
+        <Show when={gefuehrt()}><p class="still-text klein-text">Diesen Aufbau führt der Assistent. Die Dämmung wählst du dort in Schritt 3. <button type="button" class="knopf klein still" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Zum Assistenten</button></p></Show>
+      </Show>
+    </section>
+  );
+}
+
 function BauteilBauphysik(p: { b: Zeile }) {
-  const d = wsDaten(() => String(p.b.werte.projekt ?? ''), () => String(p.b.werte.version ?? ''));
-  const z = () => d.zeilen().find((x) => x.id === p.b.id);
+  const [dicken, setDicken] = createSignal<Record<string, number>>({}), pr = () => String(p.b.werte.projekt ?? ''), ve = () => String(p.b.werte.version ?? '');
+  const d = wsDaten(pr, ve, dicken), ohneVersuch = wsDaten(pr, ve);
+  const z = () => d.zeilen().find((x) => x.id === p.b.id), vorher = () => ohneVersuch.zeilen().find((x) => x.id === p.b.id);
   const aufbau = () => (p.b.werte.aufbau ? sicht.aufbau?.[String(p.b.werte.aufbau)] : undefined);
   const schreiben = () => darf('aufbau_schicht', 'schreiben') && darf('aufbau', 'schreiben');
   // Schichtaufbau (Ergebnisleiste, Querschnitt): bearbeiten nur im Arbeitsstand – wie die Liste der Schichten
-  const schichten = () => { const a = aufbau(); return a && !a.geloescht ? schichtenVon(a.id) : []; };
+  const schichten = () => { const a = aufbau(); return a && !a.geloescht ? schichtenVon(a.id).map((x) => (dicken()[x.id] == null ? x : { ...x, werte: { ...x.werte, dicke: dicken()[x.id]! } })) : []; };
   const bearbeitbar = () => schreiben() && !!aufbau()?.werte.ursprung;
   const fest = () => ({ projekt: aufbau()?.werte.projekt ?? null, version: aufbau()?.werte.version ?? null, aufbau: aufbau()?.id ?? null });
   return (
@@ -273,12 +296,12 @@ function BauteilBauphysik(p: { b: Zeile }) {
               zusatz={(s) => <button type="button" class="knopf klein still" title="Gefach (Sparren, Ständer, Balken): zweiter Baustoff mit Breite und Abstand"
                 onClick={() => karteOeffnen({ objekt: 'aufbau_schicht', id: s.id, titel: `Gefach – ${String(s.werte.material || 'Schicht')}`, nurGruppen: ['Gefach'] })}>{s.werte.gefach_baustoff ? 'Gefach ✓' : 'Gefach …'}</button>} />
             <Show when={a().werte.ursprung} fallback={<p class="still-text klein-text">Der Aufbau „{String(a().werte.name ?? '')}“ kommt aus dem Gebäudemodell.
-                <Show when={schreiben()}> <button type="button" class="knopf klein" onClick={() => arbeitsstand(p.b, a())}>Schichten hier ändern</button></Show>
                 <Show when={darf('ws_katalog', 'schreiben')}> <button type="button" class="knopf klein still" onClick={() => inDenKatalog(p.b, a())}>In den Bauteilkatalog …</button></Show></p>}>
-              <p class="still-text klein-text">Arbeitsstand im Wärmeschutz – das Gebäudemodell (Kosten, Ausschreibung) ändert sich erst mit ↩.
+              <p class="still-text klein-text">Arbeitsstand von früher im Wärmeschutz – das Gebäudemodell (Kosten, Ausschreibung) ändert sich erst mit ↩.
                 <Show when={schreiben()}> <button type="button" class="knopf klein haupt" onClick={() => arbeitsstandEnde(p.b, a(), true)}>↩ Ins Gebäudemodell</button>
                   <button type="button" class="knopf klein still" onClick={() => arbeitsstandEnde(p.b, a(), false)}>Verwerfen</button></Show></p>
             </Show>
+            <Show when={!a().werte.ursprung}><Ausprobieren aufbau={a()} dicken={dicken()} setze={setDicken} vorher={vorher()} jetzt={x()} schreiben={schreiben()} /></Show>
           </>}
         </Show>
       </Show>
@@ -300,21 +323,23 @@ function BauteilBauphysik(p: { b: Zeile }) {
   );
 }
 
-// ---------- Aus dem Gebäudemodell ----------
-/** Für jeden Aufbau der Hüllbauteile (Außenwand, Dach, Bodenplatte oder Lage außen) ein Bauteil im Nachweis – was schon drin ist, bleibt. Fenster und
- *  Türen haben keine Schichten: Sie kommen mit, wenn ihr Aufbau einen U-Wert trägt. */
-export function ausDemModell(projekt: string, version: string, vorhanden: Zeile[], neubau: boolean) {
-  const da = new Set(vorhanden.map((b) => String(b.werte.aufbau ?? '')));
-  const huelle = bauteileNachher(modellVersion(projekt)?.id).filter((b) => b.werte.aufbau && (!['fenster', 'tuer'].includes(String(b.werte.art)) || zahlOderNull(sicht.aufbau?.[String(b.werte.aufbau)]?.werte.u_wert) != null) && (['aussenwand', 'dach', 'bodenplatte'].includes(String(b.werte.art)) || b.werte.lage === 'aussen'));
-  const dachform = lebende('gebaeude').find((g) => g.werte.projekt === projekt && g.werte.version === modellVersion(projekt)?.id)?.werte.dachform;
-  const neu: Werte[] = [], liste = [...vorhanden] as { werte: Werte }[];
-  for (const a of [...new Set(huelle.map((b) => String(b.werte.aufbau)))].filter((a) => !da.has(a))) {
-    const auf = sicht.aufbau?.[a]; if (!auf || auf.geloescht) continue;
-    const art = huelle.find((b) => b.werte.aufbau === a)!.werte.art, w = { ...neuesBauteil(liste, typVonArt(auf.werte.art || art, dachform), neubau), name: String(auf.werte.name ?? ''), aufbau: a, projekt, version };
-    neu.push(w); liste.push({ werte: w });
-  }
-  if (!neu.length) { hinweis(modellVersion(projekt) ? 'Alle Aufbauten der Hüllbauteile stehen schon im Nachweis.' : 'Für das Projekt gibt es noch kein Gebäudemodell.'); return; }
-  ausfuehrenMehrere(neu.map((w) => ({ objekt: 'ws_bauteil', art: 'anlegen' as const, objektId: neueKennung(), werte: w })), `${neu.length} ${neu.length === 1 ? 'Bauteil' : 'Bauteile'} aus dem Gebäudemodell`);
+// ---------- Die Hülle des Gebäudemodells ----------
+const AN_DECKE = ['dachraum', 'keller', 'aussenluft', 'unbeheizt', 'beheizt'];
+/** Über der Liste: für welchen Zustand gerechnet wird, was fehlt – und je Decke die Frage, was auf der anderen Seite liegt (Entscheidung von Matthias, 25.12.2026). */
+function HuelleBand(p: { projekt: string; version: string }) {
+  const nachweis = () => lebende('ws_nachweis').find((n) => n.werte.version === p.version)?.werte, v = () => gueltigeVersion(p.projekt, 'gebaeudemodell')?.id ?? '';
+  const huelle = createMemo(() => huelleAus({ bauteile: lebendeMit('bauteil', 'version', v()), ersetzt: lebendeMit('beziehung', 'version', v()).filter((x) => x.werte.art === 'ersetzt'), aufbau: (id) => sicht.aufbau?.[id],
+    schichten: (id) => lebendeMit('aufbau_schicht', 'aufbau', id).map((x) => x.werte), dachform: lebendeMit('gebaeude', 'version', v())[0]?.werte.dachform, zustand: wsZustand(nachweis()) }));
+  const antworten = (b: Zeile, w: string) => feldAendern(modell('bauteil'), b, feld('bauteil', 'grenzt_an'), w);
+  return (
+    <Show when={v()} fallback={<p class="kos-hinweis">Für das Projekt gibt es noch kein Gebäudemodell. Der Nachweis rechnet mit dessen Hülle. <button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Gebäude anlegen …</button></p>}>
+      <div class="ws-huelle">
+        <p class="still-text klein-text">Hülle des Gebäudemodells, {wsZustand(nachweis()) === 'ziel' ? 'geplanter Zustand' : 'Bestand heute'}{huelle().zeilen.some((x) => x.abgeleitet) ? '. Woran Außenwand, Dach, Fenster und Bodenplatte grenzen, ist abgeleitet, wo es im Gebäudemodell nicht steht' : ''}{huelle().ohneAufbau.length ? `. ${huelle().ohneAufbau.length} ${huelle().ohneAufbau.length === 1 ? 'Bauteil hat' : 'Bauteile haben'} noch keinen Aufbau und ${huelle().ohneAufbau.length === 1 ? 'fehlt' : 'fehlen'} hier` : ''}.</p>
+        <For each={huelle().fragen}>{(b) => <p class="kos-hinweis">„{String(b.werte.name ?? 'Decke')}“ – was liegt auf der anderen Seite?{' '}
+          <Show when={darf('bauteil', 'schreiben')}><For each={AN_DECKE}>{(w) => <><button type="button" class="knopf klein" onClick={() => antworten(b, w)}>{GEGEN.find((g) => g.wert === w)!.titel}</button>{' '}</>}</For></Show></p>}</For>
+      </div>
+    </Show>
+  );
 }
 
 // ---------- Abfolge und Menüleiste ----------
@@ -339,9 +364,8 @@ export const WAERMESCHUTZ_MITTE: Record<string, Anpassung> = {
     // rechts wie bisher der Reiter „3D“: das Gebäude nach dem Nachweis gefärbt, Klick wählt das Bauteil
     detailsReiter: (m) => { const d = ausMitte(m);
       return { reiter: [{ titel: '3D', inhalt: () => <Waermeschutz3d projekt={d.projekt()} zeilen={d.zeilen} gewaehlt={m.gewaehlt} onWahl={m.onWahl} /> }], wahl: rechts3d, onWahl: setRechts3d }; },
-    knoepfe: (zus) => [...wsKnoepfe(), ...(darf('ws_bauteil', 'schreiben') ? [{ titel: 'Aus dem Gebäudemodell', zeichen: 'gebaeude', gruppe: 'Modell',
-      tun: () => { const pr = String(zus.projekt ?? ''), v = String(zus.version ?? ''); ausDemModell(pr, v, lebendeMit('ws_bauteil', 'version', v),
-        grundlagen(lebende('ws_nachweis').find((n) => n.werte.version === v)?.werte).vorhaben === 'neubau'); } }] : [])],
+    // die Bauteile kommen aus dem Gebäudemodell (server/waermefolgen.ts) – eigene gibt es nicht mehr (Plan-Dokument, Punkt 5)
+    ohneNeu: true, oben: (z) => <HuelleBand projekt={String(z.projekt ?? '')} version={String(z.version ?? '')} />, knoepfe: wsKnoepfe,
   },
 };
 /** Karte eines Aufbaus im Bauteilkatalog des Büros: seine Schichten. */

@@ -1,4 +1,5 @@
 // Wärmeschutz: Regeln (Anlage 7, Soll, Stufen, Fassung), Rechenmodell aus den Aufbau-Schichten und der Nachweis je Bauteil.
+import { huelleAus, huellflaeche } from '../src/module/waermeschutz/huelle';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fassung, hoechstwert, massnahmen, rechenmodell, stufe, typVonArt } from '../src/module/waermeschutz/regeln';
@@ -63,4 +64,17 @@ test('Wärmeschutz: Dach am Gebäude mit Flachdach wird ein Flachdach, sonst Ste
   assert.equal(typVonArt('dach', 'flach'), 'flachdach');
   assert.equal(typVonArt('dach', 'sattel'), 'steildach');
   assert.equal(typVonArt('dach'), 'steildach');
+});
+
+test('Hülle des Gebäudemodells im Nachweis (Entscheidungen vom 25.12.2026): woran es grenzt, welche Maßnahme, was dazugehört', () => {
+  const S: Record<string, Werte[]> = { alt: [{ material: 'Ziegel', dicke: 36.5 }], wdvs: [{ material: 'EPS', dicke: 16 }, { material: 'Ziegel', dicke: 36.5 }], neu: [{ material: 'Porenbeton', dicke: 36.5 }], decke: [{ material: 'StB', dicke: 20 }] };
+  const b = (id: string, w: Werte) => ({ id, werte: { einheit: 'm2', menge: 10, ...w } as Werte }), bauteile = [b('w0', { art: 'aussenwand', aufbau: 'alt', zustand: 'bestand' }), b('w1', { art: 'aussenwand', aufbau: 'wdvs' }), b('g', { art: 'aussenwand', aufbau: 'wdvs', kennung: 'gw:wand.giebel:ziel' }),
+    b('w2', { art: 'aussenwand', aufbau: 'neu' }), b('w3', { art: 'aussenwand', aufbau: 'neu', grenzt_an: 'nachbar' }), b('i', { art: 'innenwand', aufbau: 'neu' }), b('d', { art: 'decke', aufbau: 'decke' }), b('k', { art: 'decke', aufbau: 'decke', grenzt_an: 'keller' }), b('bp', { art: 'bodenplatte' }), b('weg', { art: 'aussenwand', aufbau: 'alt', zustand: 'abbruch' })];
+  const huelle = (zustand: 'ziel' | 'bestand') => huelleAus({ bauteile, ersetzt: [{ werte: { von: 'w0', nach: 'w1' } }], aufbau: (id) => (S[id] ? { id, werte: { name: id } } : undefined), schichten: (id) => S[id] ?? [], zustand });
+  const h = huelle('ziel');
+  assert.deepEqual(h.zeilen.map((z) => [z.aufbau, z.typ, z.massnahme, z.an, z.abgeleitet, z.teile.join()]), [['wdvs', 'wand', '1b', 'aussenluft', true, 'w1'], ['neu', 'wand', '1a', 'aussenluft', true, 'w2'], ['decke', 'kellerdecke', '6a', 'keller', false, 'k']]);
+  assert.deepEqual([h.fragen.map((x) => x.id), h.ohneAufbau.map((x) => x.id)], [['d'], ['bp']]);
+  assert.deepEqual(huelle('bestand').zeilen.map((z) => [z.aufbau, z.massnahme, z.teile.join()]), [['alt', '', 'w0,weg']]);
+  // die Fläche zählt den Giebel am kalten Dachraum und die Wand zum Nachbarn nicht
+  assert.deepEqual([huellflaeche(bauteile.filter((x) => x.werte.aufbau === 'wdvs'), h.zeilen[0]!.kennung, 'ziel'), huellflaeche(bauteile.filter((x) => x.werte.aufbau === 'neu'), h.zeilen[1]!.kennung, 'ziel')], [10, 10]);
 });

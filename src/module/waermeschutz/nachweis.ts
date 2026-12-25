@@ -4,7 +4,8 @@ import { datumText, heuteIso } from '../../kern/datum';
 import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { berechne, type Bauteil, type Ergebnis, type Glaser } from './physik';
-import { VORHABEN, ZONEN } from './beipackzettel';
+import { VORHABEN, WS_ZUSTAND, ZONEN } from './beipackzettel';
+import { huellflaeche, wsZustand } from './huelle';
 import { TYPEN, fassung, fehlt, hoechstwert, massnahmen, ohneSchichten, rechenmodell, sollVon, stufe, type Massnahme } from './regeln';
 import { zahlOderNull } from '../../kern/werttext';
 
@@ -14,7 +15,7 @@ export interface Daten {
   bauteile: Eintrag[];                              // ws_bauteil des Nachweises
   schichten: (aufbau: string) => Werte[];           // aufbau_schicht eines Aufbaus
   baustoff: (id: unknown) => Werte | undefined;
-  modellFlaeche: (aufbau: string) => number | null; // Summe der Bauteile des Modells mit diesem Aufbau (m²)
+  modellFlaeche: (aufbau: string, kennung: unknown) => number | null; // Summe der Bauteile der Hülle mit diesem Aufbau (m²)
   aufbauName: (aufbau: string) => string;
   aufbauU: (aufbau: string) => number | null;       // der U-Wert, den der Aufbau im Modell trägt: Fenster, Tür – und wo die Schichten nicht alle bekannt sind (Kellerdecke, Boden im Bestand)
 }
@@ -38,7 +39,7 @@ export function zeilen(n: Werte | undefined, d: Daten): Zeile[] {
     const r = rechnet ? berechne(modell!) : null;
     const u = (ohne ? zahlOderNull(w.uw) : null) ?? (aufbau ? d.aufbauU(aufbau) : null) ?? (r ? r.u.u : null);
     const umax = hoechstwert({ typ, massnahme: String(w.massnahme ?? ''), zone: String(w.zone ?? '') }, g.soll, g.zone);
-    const eigen = zahlOderNull(w.flaeche), ausModell = eigen == null && !!aufbau ? d.modellFlaeche(aufbau) : null;
+    const eigen = zahlOderNull(w.flaeche), ausModell = eigen == null && !!aufbau ? d.modellFlaeche(aufbau, w.kennung) : null;
     return { id: b.id, kurz: String(w.kurz ?? ''), name: String(w.name || typTitel(typ)), typ, typTitel: typTitel(typ), massnahme: massnahmen(typ).find((m) => m.nr === w.massnahme),
       flaeche: eigen ?? ausModell, flaecheAusModell: eigen == null && ausModell != null, modell, fehlt: offen, r, u, umax,
       ok: u == null || umax == null ? null : Math.round(u * 100) / 100 <= umax + 1e-9, stufe: stufe(u, umax), aufbau };
@@ -64,7 +65,7 @@ function datenAus(hole: Hole, e: Eintrag): Daten {
     schichten: (a) => hole('aufbau_schicht', 'aufbau', a).map((s) => s.werte),
     baustoff: (id) => (id ? hole('baustoff', 'id', String(id))[0]?.werte : undefined),
     // Arbeitsstand (Kopie im Wärmeschutz): die Fläche der Bauteile des Modell-Aufbaus, von dem kopiert wurde – wie in der Karte (19.12.2026, vorher „–“ im Ausdruck)
-    modellFlaeche: (a0) => { const a = String(hole('aufbau', 'id', a0)[0]?.werte.ursprung || a0); const m = hole('bauteil', 'aufbau', a).filter((b) => String(b.werte.einheit ?? 'm2') === 'm2'); return m.length ? m.reduce((s, b) => s + (Number(b.werte.menge) || 0), 0) : null; },
+    modellFlaeche: (a0, kennung) => huellflaeche(hole('bauteil', 'aufbau', String(hole('aufbau', 'id', a0)[0]?.werte.ursprung || a0)), kennung, wsZustand(e.werte)),
     aufbauName: (a) => String(hole('aufbau', 'id', a)[0]?.werte.name ?? ''),
     aufbauU: (a) => zahlOderNull(hole('aufbau', 'id', a)[0]?.werte.u_wert),
   };
@@ -95,6 +96,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
         ...(e.werte.nutzung ? [{ zellen: ['Nutzung', String(e.werte.nutzung)] }] : []),
         ...(e.werte.gebaeudeklasse ? [{ zellen: ['Gebäudeklasse', String(e.werte.gebaeudeklasse)] }] : []),
         ...(e.werte.baujahr ? [{ zellen: ['Baujahr', String(e.werte.baujahr)] }] : []),
+        { zellen: ['Zustand', `${WS_ZUSTAND.find((x) => x.wert === wsZustand(e.werte))!.titel} (Gebäudemodell)`] },
         { zellen: ['Innentemperatur', ZONEN.find((x) => x.wert === g.zone)?.titel ?? ''] },
         { zellen: ['Rechtsgrundlage', fassungVon(hole, e).text] },
         { zellen: ['Anforderung', `${S.titel} – ${S.quelle} (Stand ${S.stand})`] },

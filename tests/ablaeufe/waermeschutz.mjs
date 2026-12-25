@@ -39,7 +39,8 @@ await a.screenshot({ path: '/tmp/pruef/ws-1.png' });
 
 // Bauteile aus dem Gebäudemodell
 await a.goto(B + '/?app=waermeschutz&ansicht=bauteile'); await a.waitForTimeout(1500);
-await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus dem Gebäudemodell' }).click(); await a.waitForTimeout(800);
+// der Nachweis folgt der Hülle des Gebäudemodells (Entscheidung vom 25.12.2026): Die Bauteile stehen da, ohne dass jemand etwas anklickt, eigene gibt es nicht
+ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: /Aus dem Gebäudemodell|^Bauteil/ }).count() === 0 && /Hülle des Gebäudemodells, geplanter Zustand/.test(await a.locator('.ws-huelle').innerText()), 'kein „Aus dem Gebäudemodell“ und kein eigenes Bauteil mehr – das Band nennt den Zustand');
 let S = await snap();
 const wb = S.ws_bauteil.filter((b) => !b.geloescht && b.werte.version === wv);
 ok(wb.length === 1 && wb[0].werte.aufbau === auf && wb[0].werte.typ === 'wand' && wb[0].werte.kurz === 'AW 1' && wb[0].werte.massnahme === '1a', `ein Bauteil je Aufbau dessen, was nachher dasteht: AW 1, Außenwand, Nr. 1a (${JSON.stringify(wb[0]?.werte)})`);
@@ -71,22 +72,22 @@ S = await snap();
 ok(S.ws_bauteil.find((b) => b.id === wb[0].id).werte.massnahme === '5a', 'Art Steildach: Maßnahme wird 5a');
 await bef([{ objekt: 'ws_bauteil', objektId: wb[0].id, werte: { typ: 'wand', massnahme: '1b' } }], 'aendern');
 await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 16 } }], 'aendern'); await a.waitForTimeout(800);
-// Arbeitsstand (Wunsch 05.12.2026): Schichten des Modells hier nur ansehen; „Schichten hier ändern“ macht eine Kopie – das Modell ändert sich erst mit ↩
+// Ausprobieren (Entscheidung vom 25.12.2026): gerechnet wird sofort, gespeichert erst mit „Übernehmen“ – ohne Kopie
 ok(await a.locator('.platz-rechts .unterliste input[readonly]').count() >= 3, 'Schichten des Gebäudemodells: im Wärmeschutz nur zum Ansehen');
-await a.locator('.platz-rechts').getByRole('button', { name: 'Schichten hier ändern' }).click(); await a.waitForTimeout(600);
-{ S = await snap(); const kopie = S.aufbau.find((x) => !x.geloescht && x.werte.ursprung === auf), wbx = S.ws_bauteil.find((b) => b.id === wb[0].id);
-  ok(kopie && wbx.werte.aufbau === kopie.id, 'Kopie des Aufbaus, das Bauteil im Nachweis zeigt darauf');
-  const k1 = S.aufbau_schicht.find((x) => !x.geloescht && x.werte.aufbau === kopie.id && x.werte.reihe === 1);
-  await bef([{ objekt: 'aufbau_schicht', objektId: k1.id, werte: { dicke: 10 } }], 'aendern'); await a.waitForTimeout(1000);
-  ok(/U = 0,310/.test(await rechts()) && (await snap()).aufbau_schicht.find((x) => x.id === s1.id).werte.dicke === 16, 'im Wärmeschutz gerechnet, das Gebäudemodell bleibt (16 cm)');
-  await a.locator('.platz-rechts').getByRole('button', { name: '↩ Ins Gebäudemodell' }).click(); await a.waitForTimeout(800);
-  S = await snap();
-  ok(S.aufbau_schicht.find((x) => x.id === s1.id).werte.dicke === 10 && S.ws_bauteil.find((b) => b.id === wb[0].id).werte.aufbau === auf && S.aufbau.find((x) => x.id === kopie.id).geloescht,
-    '↩: Dicke im Gebäudemodell, das Bauteil zeigt wieder auf den Aufbau des Modells, die Kopie ist weg'); }
+{ const vs = a.locator('.platz-rechts .ws-versuch'), feld = vs.getByLabel('Dämmung'), dicke = async () => (await snap()).aufbau_schicht.find((x) => x.id === s1.id).werte.dicke;
+  await feld.fill('10'); await a.waitForTimeout(500);
+  ok(/U = 0,310/.test(await rechts()) && /Dämmung 16,0 → 10,0 cm: U = 0,202 → 0,310/.test((await vs.innerText()).replace(/\s+/g, ' ')) && await dicke() === 16, 'ausprobiert: U 0,310, im Gebäudemodell bleiben 16 cm · ' + (await vs.innerText()).replace(/\s+/g, ' ').slice(0, 160)); await a.screenshot({ path: '/tmp/pruef/ws-versuch.png' });
+  await vs.getByRole('button', { name: 'Verwerfen' }).click(); await a.waitForTimeout(400); ok(/U = 0,202/.test(await rechts()) && await vs.getByLabel('Dämmung').inputValue() === '16', 'Verwerfen: wieder 16 cm');
+  await vs.getByLabel('Dämmung').fill('12,5'); await vs.getByRole('button', { name: 'Ins Gebäudemodell übernehmen' }).click(); await a.waitForTimeout(1200);
+  const T = await snap(), an = T.angabe.find((x) => !x.geloescht && x.werte.traeger === s1.id && x.werte.eigenschaft === 'dicke');
+  ok(await dicke() === 12.5 && an?.werte.beleg && !T.aufbau.some((x) => !x.geloescht && x.werte.ursprung), `übernommen: 12,5 cm im Gebäudemodell, als Aussage mit Beleg, keine Kopie (${await dicke()})`); }
 await bef([{ objekt: 'aufbau_schicht', objektId: s1.id, werte: { dicke: 16 } }], 'aendern'); await a.waitForTimeout(800);
 // Schichtaufbau (Vergleich mit dem alten Bauportal 17.12.2026): Ergebnisleiste mit „fehlt: x cm“, ＋ an der Fuge, innen ↔ außen – nur im Arbeitsstand
 ok(await a.locator('.platz-rechts .ws-leiste').count() === 1 && await a.locator('.platz-rechts .ws-plus').count() === 0, 'Ergebnisleiste da, Querschnitt ohne ＋ (Schichten des Modells)');
-await a.locator('.platz-rechts').getByRole('button', { name: 'Schichten hier ändern' }).click(); await a.waitForTimeout(800);
+// … ein Arbeitsstand von früher (Kopie) lässt sich weiter bearbeiten und verwerfen
+{ const k = crypto.randomUUID(), L = (await snap()).aufbau_schicht.filter((x) => !x.geloescht && x.werte.aufbau === auf);
+  await bef([{ objekt: 'aufbau', objektId: k, werte: { projekt: pr.id, version: gm, name: 'AW WDVS 16 cm', art: 'aussenwand', ursprung: auf } }]); await bef(L.map((x) => ({ objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: k, ...Object.fromEntries(['material', 'dicke', 'baustoff', 'reihe'].map((f) => [f, x.werte[f]])) } })));
+  await bef([{ objekt: 'ws_bauteil', objektId: wb[0].id, werte: { aufbau: k } }], 'aendern'); await a.waitForTimeout(1200); }
 { const zahl = async () => { const S = await snap(), k = S.aufbau.find((x) => !x.geloescht && x.werte.ursprung === auf); return { k, n: S.aufbau_schicht.filter((x) => !x.geloescht && x.werte.aufbau === k?.id).length }; };
   const vorher = await zahl();
   ok(await a.locator('.platz-rechts .ws-plus').count() === vorher.n + 1 && await a.locator('.platz-rechts .ws-fuge').count() === vorher.n, `Arbeitsstand: ${vorher.n + 1}× ＋ an den Fugen, ${vorher.n} Fugen zum Ziehen`);
@@ -155,7 +156,7 @@ if (seite?.ok()) { const t = await seite.text(); ok(/AW WDVS 16 cm/.test(t) && /
 await a.goto(B + '/?app=waermeschutz&ansicht=bauteile'); await a.waitForTimeout(1500);
 await a.locator('.platz-links [role="treeitem"]', { hasText: 'Außenwand' }).click({ button: 'right' }); await a.waitForTimeout(300);
 const km = await a.locator('.kontextmenue').innerText();
-ok(/Anzeigen/.test(km) && /Neu hier/.test(km) && /Alle hier wählen \(1\)/.test(km) && /Excel/.test(km), `Baum-Menü: Anzeigen, Neu hier, Alle hier wählen, Excel (${km.replace(/\s+/g, ' ')})`);
+ok(/Anzeigen/.test(km) && !/Neu hier/.test(km) && /Alle hier wählen \(1\)/.test(km) && /Excel/.test(km), `Baum-Menü: Anzeigen, Alle hier wählen, Excel (${km.replace(/\s+/g, ' ')})`);
 await a.locator('.kontextmenue').getByText('Alle hier wählen (1)').click(); await a.waitForTimeout(300);
 ok(await a.locator('.platz-mitte tbody tr:not([aria-hidden]) input[type=checkbox]:checked').count() === 1, 'Alle hier wählen: die Zeile ist gewählt');
 await a.locator('.platz-links [role="treeitem"]').first().click({ button: 'right' }); await a.waitForTimeout(300);
@@ -166,10 +167,18 @@ await a.keyboard.press('Escape');
   await bef([{ objekt: 'aufbau', objektId: fa, werte: { projekt: pr.id, version: gm, name: 'Kunststofffenster Uw 0,95', art: 'fenster', u_wert: 0.95 } },
     { objekt: 'bauteil', werte: { projekt: pr.id, version: gm, name: 'Fenster Küche', art: 'fenster', lage: 'aussen', menge: 2, einheit: 'm2', aufbau: fa } }]);
   await a.goto(B + '/?app=waermeschutz&ansicht=bauteile'); await a.waitForTimeout(1500);
-  await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Aus dem Gebäudemodell' }).click(); await a.waitForTimeout(1000);
   const f = (await snap()).ws_bauteil.find((b) => !b.geloescht && b.werte.aufbau === fa), zeile = a.locator('.platz-mitte tbody tr').filter({ hasText: 'Kunststofffenster Uw 0,95' });
   ok(f?.werte.typ === 'fenster' && f.werte.uw == null && /0,95/.test((await zeile.locator('td').allInnerTexts()).slice(2).join(' ')), 'Fenster kommt mit dem U-Wert seines Aufbaus in den Nachweis · ' + (await zeile.innerText().catch(() => 'keine Zeile')).replace(/\s+/g, ' '));
   await zeile.click(); await a.waitForTimeout(500);
   ok(/U-Wert 0,95 W\/\(m²K\) aus dem Gebäudemodell/.test(await a.locator('.platz-rechts').innerText()), 'die Karte sagt, woher der U-Wert kommt'); }
+// eine Decke: Niemand hat gesagt, was darüber liegt – gefragt wird hier, die Antwort steht im Gebäudemodell
+{ const da = crypto.randomUUID(), db = crypto.randomUUID();
+  await bef([{ objekt: 'aufbau', objektId: da, werte: { projekt: pr.id, version: gm, name: 'StB-Decke gedämmt', art: 'decke' } }]); await bef([{ objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: da, material: 'Dämmung', dicke: 20, baustoff: mw, reihe: 1 } }, { objekt: 'bauteil', objektId: db, werte: { projekt: pr.id, version: gm, name: 'Decke über OG', art: 'decke', menge: 90, einheit: 'm2', aufbau: da } }]);
+  await a.waitForTimeout(1500); const frage = a.locator('.ws-huelle').getByText(/Decke über OG.*andere/); ok(await frage.count() === 1 && !(await snap()).ws_bauteil.some((x) => !x.geloescht && x.werte.aufbau === da), 'Decke ohne Angabe: Das Band fragt, im Nachweis steht sie noch nicht');
+  await a.locator('.ws-huelle').getByRole('button', { name: 'unbeheizter Dachraum' }).click(); await a.waitForTimeout(2000);
+  const T = await snap(), w = T.ws_bauteil.find((x) => !x.geloescht && x.werte.aufbau === da), z = T.beziehung.find((x) => !x.geloescht && x.werte.von === db && x.werte.art === 'grenzt_an');
+  ok(w?.werte.typ === 'ogd' && w.werte.massnahme === '5a' && z?.werte.gegen === 'dachraum' && z.werte.beleg && await a.locator('.ws-huelle .kos-hinweis').count() === 0, `beantwortet: oberste Geschossdecke im Nachweis, „grenzt an“ mit Beleg im Gebäudemodell (${w?.werte.typ}, ${w?.werte.massnahme})`);
+  await a.screenshot({ path: '/tmp/pruef/ws-huelle.png' });
+  await bef([{ objekt: 'bauteil', objektId: db }], 'loeschen'); await a.waitForTimeout(1500); ok(!(await snap()).ws_bauteil.some((x) => !x.geloescht && x.werte.aufbau === da), 'das Bauteil ist weg: seine Zeile im Nachweis auch'); }
 ok(!fehler.length, `keine Fehler im Browser ${fehler.join(' | ')}`);
 await br.close();
