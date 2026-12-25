@@ -249,7 +249,7 @@ export const bauteil: ObjektModell = {
   ...basis, name: 'bauteil', titel: 'Bauteil', titelMehrzahl: 'Bauteile', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
-    { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Bauteil' },
+    { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Bauteil' },
     { name: 'art', errechnet: true, titel: 'Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Bauteil', optionen: BAUTEILARTEN },
     { name: 'geschoss', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 130, gruppe: 'Bauteil' },
     { name: 'lage', errechnet: true, titel: 'Lage', art: 'auswahl', inListe: true, breite: 100, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'offen' }, { wert: 'aussen', titel: 'außen' }, { wert: 'innen', titel: 'innen' }] },
@@ -258,11 +258,11 @@ export const bauteil: ObjektModell = {
     zustandFeld('Bauteil'),
     { name: 'tragend', errechnet: true, titel: 'Tragend', art: 'auswahl', gruppe: 'Bauteil', wenn: { art: WAENDE }, optionen: [{ wert: '', titel: 'offen' }, { wert: 'ja', titel: 'tragend' }, { wert: 'nein', titel: 'nicht tragend' }] },
     { name: 'wand', errechnet: { beziehung: 'sitzt_in' }, titel: 'sitzt in Wand', art: 'verweis', ziel: 'bauteil', gruppe: 'Bauteil', wenn: { art: ['fenster', 'tuer'] } },
-    { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276)', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 230, gruppe: 'Bauteil' },
+    { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276)', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 170, gruppe: 'Bauteil' },
     { name: 'gewerk', errechnet: true, spalte: true, titel: 'Gewerk', art: 'text', gruppe: 'Bauteil' },
     { name: 'menge', errechnet: true, titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Menge', einheit: 'einheit' },
     { name: 'einheit', errechnet: true, titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }, { wert: 'psch', titel: 'psch' }] },
-    { name: 'abmessung', errechnet: true, titel: 'Abmessung', art: 'text', inListe: true, breite: 140, gruppe: 'Menge' },
+    { name: 'abmessung', errechnet: true, titel: 'Abmessung', art: 'text', inListe: true, breite: 120, gruppe: 'Menge' },
     // Maße einzeln (Plan, Zielbild; BBSR 2023: Mengen je Leistung brauchen die Maße des Bauteils, nicht nur eine Menge): Länge (bei Fenstern und
     // Türen die Breite), Höhe, Dicke, Fläche mit und ohne Öffnungen, Volumen – jedes aus seiner Aussage
     { name: 'laenge', errechnet: true, titel: 'Länge / Breite in m', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 110 },
@@ -276,7 +276,7 @@ export const bauteil: ObjektModell = {
     // Entscheidung von Matthias zum Entwurf „Bad“, 23.12.2026 (C): Was im Raum steht oder hängt (Tür, Sanitärgegenstand, Steckdose, Heizkörper),
     // gehört zu seinem Raum – als Beziehung mit Beleg. Wände, Decken und Dach gehören zu keinem einzelnen Raum.
     { name: 'raum', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Raum', art: 'verweis', ziel: 'raum', breite: 160, gruppe: 'Bauteil', spalte: true, wenn: { art: ['fenster', 'tuer', 'treppe', 'stuetze', ...TECHNIK_ARTEN, 'sonstiges'] } },
-    { name: 'aufbau', errechnet: { beziehung: 'hat_aufbau' }, titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', nurWo: { ursprung: null }, inListe: true, breite: 240, gruppe: 'Aufbau' },
+    { name: 'aufbau', errechnet: { beziehung: 'hat_aufbau' }, titel: 'Aufbau', art: 'verweis', ziel: 'aufbau', nurWo: { ursprung: null }, inListe: true, breite: 220, gruppe: 'Aufbau' },
     // Preiszuschlag (21.12.2026, z. B. Denkmal +20 % auf Hülle und Fenster): die Kostenberechnung rechnet den Preis des Aufbaus × (1 + Zuschlag)
     { name: 'zuschlag', errechnet: true, titel: 'Preiszuschlag in %', art: 'zahl', breite: 90, gruppe: 'Aufbau' },
     { name: 'material', errechnet: true, spalte: true, titel: 'Material laut Plan', art: 'text', gruppe: 'Aufbau' },

@@ -113,7 +113,7 @@ interface Kante { von: number; nach: number; grund: string }
 const erste = (k: string, kat: Map<string, KatalogLeistung>): KatalogLeistung | undefined => kat.get(ARBEITEN[k]?.kat[0] ?? ARBEITEN[k]?.wie ?? k) ?? kat.get(k);
 
 /** Was auf was folgt: nach dem Katalog, über Leistungen hinweg, die es hier nicht gibt; dazu die eigenen Regeln. Eine Kante, die einen Kreis schlösse, entfällt – die Hauptleistung einer Arbeit geht vor. */
-function kantenAus(N: Knoten[], kat: Map<string, KatalogLeistung>): Kante[] {
+function kantenAus(N: Knoten[], kat: Map<string, KatalogLeistung>, ohne: string[]): Kante[] {
   const je = new Map<string, number[]>(); N.forEach((n, i) => (je.get(n.k) ?? je.set(n.k, []).get(n.k)!).push(i));
   const stellen = (id: string): number[] => [...new Set([...(je.get(arbeitZuKatalog.get(id) ?? id) ?? []), ...(je.get(id) ?? [])])];
   const aus: Kante[] = [], nach: number[][] = N.map(() => []), da = new Set<string>();
@@ -126,7 +126,7 @@ function kantenAus(N: Knoten[], kat: Map<string, KatalogLeistung>): Kante[] {
     if (da_.length) { for (const x of da_) verbinde(x, i, `Leistungskatalog: „${wer.name}“ folgt auf „${ARBEITEN[N[x]!.k]?.name ?? v?.name ?? id}“`); return; }
     if (v && !v.ohneBruecke) for (const w of v.vor) folge(i, w, wer, gesehen);
   };
-  for (const r of EIGENE_FOLGE) for (const k of r.nach) for (const i of je.get(k) ?? []) for (const x of wo(je.get(r.auf) ?? [], N[i]!)) verbinde(x, i, r.grund);
+  for (const r of EIGENE_FOLGE) if (!r.wahl || !ohne.includes(r.wahl)) for (const k of r.nach) for (const i of je.get(k) ?? []) for (const x of wo(je.get(r.auf) ?? [], N[i]!)) verbinde(x, i, r.grund);
   const glieder = N.map((n) => (ARBEITEN[n.k] ? [...ARBEITEN[n.k]!.kat.slice(0, 1), ...(ARBEITEN[n.k]!.auch ?? [])] : [n.k]).map((id) => kat.get(id)).filter((x): x is KatalogLeistung => !!x));
   for (const stufe of [0, 1]) glieder.forEach((G, i) => { for (const g of stufe ? G.slice(1) : G.slice(0, 1)) { const gesehen = new Set<string>([g.id]); for (const v of g.vor) folge(i, v, g, gesehen); } });
   // Der Abschluss (Endreinigung, Abnahme, Übergabe) kommt nach allem: Sein Vorgänger im Katalog kann hier fehlen oder früh fertig sein, während draußen
@@ -136,8 +136,8 @@ function kantenAus(N: Knoten[], kat: Map<string, KatalogLeistung>): Kante[] {
   return aus;
 }
 /** Wann was anfängt (Arbeitstage ab Baubeginn): Jedes Gewerk hat einen Trupp – seine Arbeiten laufen nacheinander, die zuerst mögliche zuerst. Was daraus folgt, kommt als Kante dazu. */
-function ablauf(N: Knoten[], kat: Map<string, KatalogLeistung>): { s: number[]; ende: number; K: Kante[] } {
-  const K = kantenAus(N, kat), ein = N.map((): Kante[] => []), s = N.map(() => -1), frei = new Map<string, { bis: number; wer: number }>(), offen = new Set(N.keys()); for (const k of K) ein[k.nach]!.push(k);
+function ablauf(N: Knoten[], kat: Map<string, KatalogLeistung>, ohne: string[]): { s: number[]; ende: number; K: Kante[] } {
+  const K = kantenAus(N, kat, ohne), ein = N.map((): Kante[] => []), s = N.map(() => -1), frei = new Map<string, { bis: number; wer: number }>(), offen = new Set(N.keys()); for (const k of K) ein[k.nach]!.push(k);
   while (offen.size) {
     const dran = [...offen].filter((i) => ein[i]!.every((k) => s[k.von]! >= 0)).map((i) => { const n = N[i]!, ab = Math.max(0, ...ein[i]!.map((k) => s[k.von]! + N[k.von]!.dauer)); return { i, ab: n.trupp ? Math.max(ab, frei.get(n.trupp)?.bis ?? 0) : ab }; })
       .sort((x, y) => x.ab - y.ab || N[x.i]!.reihe - N[y.i]!.reihe || x.i - y.i)[0]!;
@@ -163,14 +163,14 @@ export function planAusModell(q: Planquelle, dazu: Dazu, leute: (kennung: string
     const neu = (teile: string[]): Knoten => ({ k: l.id, teile, dauer: dauern(kennung(l.id, teile)) ?? l.dauer, trupp: l.wartezeit || l.meilenstein ? '' : l.gewerk, reihe: l.reihe });
     return l.wartezeit ? A.filter((n) => l.vor.some((v) => (arbeitZuKatalog.get(v) ?? v) === n.k)).map((n) => neu(n.teile)) : [neu(alle)]; })].filter((n) => !weg(kennung(n.k, n.teile)));
   // Haus und Anbau: Ein Trupp macht beides in einem Zug – zweimal kommt er nur, wenn dazwischen Zeit liegt und das Bauvorhaben sonst länger dauert
-  let A = [...je].flatMap(([k, T]) => (ARBEITEN[k]?.gemeinsam ? [arbeit(k, alle)] : [...T.keys()].map((x) => arbeit(k, [x])))).sort((x, y) => x.reihe - y.reihe), stand = ablauf(mitDazu(A), kat);
+  let A = [...je].flatMap(([k, T]) => (ARBEITEN[k]?.gemeinsam ? [arbeit(k, alle)] : [...T.keys()].map((x) => arbeit(k, [x])))).sort((x, y) => x.reihe - y.reihe), stand = ablauf(mitDazu(A), kat, dazu.aus);
   for (const k of new Set(A.map((a) => a.k))) for (;;) {
     const L = A.filter((a) => a.k === k); let besser: Knoten[] | undefined;
     for (let i = 0; i < L.length && !besser; i++) for (let j = i + 1; j < L.length && !besser; j++) { const [a1, a2] = [A.indexOf(L[i]!), A.indexOf(L[j]!)], amStueck = stand.s[a2] === stand.s[a1]! + L[i]!.dauer || stand.s[a1] === stand.s[a2]! + L[j]!.dauer;
-      const B = A.flatMap((a) => (a === L[i] ? [arbeit(k, [...L[i]!.teile, ...L[j]!.teile].sort())] : a === L[j] ? [] : [a])), neu = ablauf(mitDazu(B), kat); if (amStueck || neu.ende <= stand.ende) { besser = B; stand = neu; } }
+      const B = A.flatMap((a) => (a === L[i] ? [arbeit(k, [...L[i]!.teile, ...L[j]!.teile].sort())] : a === L[j] ? [] : [a])), neu = ablauf(mitDazu(B), kat, dazu.aus); if (amStueck || neu.ende <= stand.ende) { besser = B; stand = neu; } }
     if (!besser) break; A = besser;
   }
-  const N = mitDazu(A), { s, K, ende } = ablauf(N, kat);
+  const N = mitDazu(A), { s, K, ende } = ablauf(N, kat, dazu.aus);
   // was über andere Arbeiten ohnehin gilt, steht nicht noch einmal da
   const nach = N.map((): Set<number> => new Set()); for (const k of K) nach[k.von]!.add(k.nach);
   const umweg = (a: number, b: number): boolean => { const st = [...nach[a]!].filter((x) => x !== b), gesehen = new Set(st); while (st.length) { const x = st.pop()!; if (x === b) return true; for (const y of nach[x]!) if (!gesehen.has(y)) { gesehen.add(y); st.push(y); } } return false; };

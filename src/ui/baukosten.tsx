@@ -31,7 +31,7 @@ import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
 import { druckOeffnen } from './druck';
 import { KostenPruefung } from './kostenpruefung';
-import { GRADE, GRAD_QUELLE, gradVon, istBelegt, stufeImSatz, urteilVon } from '../module/baukosten/grad';
+import { GRADE, GRAD_QUELLE, gradVon, istBelegt, stufeImSatz, stufeNachGrad, urteilVon } from '../module/baukosten/grad';
 import { freigeben } from './freigaben';
 import { kostenTabelle } from '../module/baukosten/excel';
 import { xlsxSchreiben } from '../kern/xlsx';
@@ -175,7 +175,8 @@ function Fertigstellung(p: { d: Daten }) {
   // Neubau im Assistenten: Aufbauten, die noch nicht entschieden sind – das Band oben kennt nur den gezeigten Weg
   const offen = () => lebendeMit('aufbau', 'version', modellVersion(p.d.projekt())?.id).filter((x) => moeglichLesen(x.werte.moeglich)?.entscheidung).length;
   return <Show when={p.d.grad()}>{(g) => <><p class="kos-grad" title={GRAD_QUELLE}><b class={`kos-ampel ${g().reicht ? 'gut' : 'warn'}`}>{g().grad ? `FGK ${g().grad}` : 'FGK –'}</b> Mengen des Modells: {GRADE[g().grad]}
-    {g().braucht == null ? '' : g().reicht ? ` – reicht für ${fuer()}` : ` – für ${fuer()} braucht es FGK ${g().braucht}: ${g().fehlt.join(', ')}`}.</p>
+    {g().braucht == null ? '' : g().reicht ? ` – reicht für ${fuer()}` : ` – für ${fuer()} braucht es FGK ${g().braucht}: ${g().fehlt.join(', ')}`}.
+      <Show when={stufeNachGrad(String(p.d.e().stufe), g())}>{(v) => <> Dazu passt: <b>{STUFEN.find((t) => t.wert === v())?.titel}</b>. <Show when={p.d.schreiben()}><button type="button" class="verweis-knopf" onClick={() => p.d.eintragen('stufe', v())}>Stufe umstellen</button></Show></>}</Show></p>
     <Show when={offen()}><p class="kos-grad"><b class="kos-ampel warn">{offen()} {offen() === 1 ? 'Aufbau ist' : 'Aufbauten sind'} noch nicht entschieden.</b> Gerechnet ist der gezeigte Weg; die Spanne über alle steht im Assistenten. <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Entscheidungen öffnen</button></p></Show></>}</Show>;
 }
 

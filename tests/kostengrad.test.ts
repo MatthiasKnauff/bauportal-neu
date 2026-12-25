@@ -1,7 +1,7 @@
 // Fertigstellungsgrad der Kosten (24.12.2026): Was das Modell an Mengen hergibt, und ob es für die Stufe reicht.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { gradVon, istBelegt, stufeImSatz, urteilVon } from '../src/module/baukosten/grad';
+import { gradVon, istBelegt, stufeImSatz, urteilVon, stufeNachGrad } from '../src/module/baukosten/grad';
 import { DRUCKQUELLEN } from '../src/module/baukosten/druck';
 import { modellZeilen, standGeaendert, type Kostenzeile } from '../src/module/baukosten/rechnen';
 
@@ -40,4 +40,15 @@ test('Fertigstellungsgrad: eine Anlage zählt nach Stück – ihre Menge ist nie
   const nein = () => false, leer = { nutzflaeche: 0, bgf: 0 };
   const zeile = (einheit: string): Kostenzeile => ({ ...z(1), einheit, quelle: 'wissen' });
   assert.equal(gradVon('berechnung', leer, [z(20), zeile('St')], nein).grad, 300); assert.equal(gradVon('berechnung', leer, [z(20), zeile('m²')], nein).grad, 200);
+});
+
+test('Kostenstufe nach dem Grad der Mengen vorschlagen (Entscheidung 25.12.2026): die höchste, für die es reicht – Anschlag und Feststellung nie', () => {
+  const g = (grad: number) => ({ grad, braucht: null, reicht: true, fehlt: [] });
+  assert.equal(stufeNachGrad('berechnung', g(200)), 'schaetzung');   // die Mengen reichen nicht: zurück
+  assert.equal(stufeNachGrad('rahmen', g(300)), 'berechnung');       // die Mengen reichen weiter: vor
+  assert.equal(stufeNachGrad('schaetzung', g(200)), null);           // passt schon
+  assert.equal(stufeNachGrad('rahmen', g(0)), null);                 // ohne Mengen kein Vorschlag
+  assert.equal(stufeNachGrad('anschlag', g(200)), null);
+  assert.equal(stufeNachGrad('feststellung', g(400)), null);
+  assert.equal(stufeNachGrad('berechnung', g(400)), 'voranschlag');
 });

@@ -29,6 +29,13 @@ export function gradVon(stufe: string, haus: { nutzflaeche: number; bgf: number 
   const stufen = [100, 200, 300, 400], erste = stufen.findIndex((g) => luecken[g]!.length), grad = erste < 0 ? 400 : erste === 0 ? 0 : stufen[erste - 1]!, braucht = BRAUCHT[stufe] ?? null;
   return { grad, braucht, reicht: braucht == null || grad >= braucht, fehlt: braucht == null ? [] : stufen.filter((g) => g <= braucht).flatMap((g) => luecken[g]!) };
 }
+/** Welche Stufe zu den Mengen passt (Entscheidung von Matthias, 25.12.2026: vorschlagen, gewählt wird von Hand): die höchste, für die der Grad reicht.
+ *  Kostenanschlag und Kostenfeststellung hängen an Angeboten und Rechnungen, nicht an den Mengen – sie werden weder vorgeschlagen noch ersetzt. null: kein Vorschlag. */
+export function stufeNachGrad(stufe: string, g: Grad): string | null {
+  if (!(stufe in BRAUCHT) || stufe === 'anschlag') return null;
+  const passt = ['voranschlag', 'berechnung', 'schaetzung', 'rahmen'].find((s) => BRAUCHT[s]! <= g.grad) ?? null;
+  return passt && passt !== stufe ? passt : null;
+}
 /** Ist die Menge gemessen, dokumentiert oder aus einem Plan? */
 export const istBelegt = (stufe: unknown): boolean => stufe === 'A' || stufe === 'B';
 

@@ -78,7 +78,7 @@ import { BauzeitenplanHandy } from './planhandy';
 import { ifcEinlesen } from './uebernahme';
 import { wohnflaechenEinlesen } from './wohnflaechen';
 import { druckOeffnen, layoutNeuOeffnen, layoutOeffnen } from './druck';
-import { PLAN_REITER, PlanAusModell, PlanFolgeBand, VorgangAusModell, planReiter, setPlanReiter } from './planmodell';
+import { PLAN_REITER, PlanAusModell, PlanAusModellAnlegen, PlanFolgeBand, VorgangAusModell, planReiter, setPlanReiter } from './planmodell';
 import { LayoutBearbeiten } from './layouteditor';
 import { handy, nurAnsehen } from './unterbau/geraet';
 import { ansehen } from './baukasten/ansehen';
@@ -897,6 +897,8 @@ function ModellWege(p: { projekt: string; version: string; klein?: boolean }): J
     <button type="button" class="knopf" classList={{ klein: p.klein }} onClick={() => ifcEinlesen(p.projekt, p.version)}>Plan einlesen (IFC) …</button>
   </div></Show>;
 }
+/** Leere Seite einer App mit Versionen: ein zweiter Knopf neben „… anlegen“ (25.12.2026: der Terminplan aus dem Gebäudemodell). */
+const LEER_DAZU: Record<string, (projekt: string, ersteVersion: boolean, gewaehlt: (version: string) => void) => JSX.Element> = { bauzeitenplan: (projekt, ersteVersion, gewaehlt) => <PlanAusModellAnlegen projekt={projekt} ersteVersion={ersteVersion} gewaehlt={gewaehlt} /> };
 const UNTER_VERSION: Record<string, (projekt: string, version: string) => JSX.Element> = { gebaeudemodell: (projekt, version) => <><ModellWege klein projekt={projekt} version={version} /><Show when={darf('bauteil', 'schreiben')}><BelegVorgabe projekt={projekt} /><WerteVonFrueher projekt={projekt} /></Show></> };
 
 function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
@@ -939,8 +941,8 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
   // Leere Seite wie im bisherigen Bauportal: großer Titel, ein Satz, ein Knopf
   const leerAnlegen = () => (
     <LeereSeite mitte titel={<>„{bereich!.titel}“ gibt es für {String(projekt()?.werte.name ?? 'dieses Projekt')} noch nicht</>}>
-      <p class="still-text">{nurAnsehen() ? 'Am Handy nur zum Ansehen – angelegt wird am Rechner.' : 'Neu anlegen – leer, aus einer vorhandenen Version oder aus einem anderen Projekt.'}{!nurAnsehen() && bereich!.danach ? ` ${bereich!.danach}` : ''}</p>
-      <Show when={darf('version', 'schreiben')}><div><button class="knopf haupt" onClick={() => versionen_?.oeffneNeu()}>{bereich!.titel} anlegen …</button></div></Show>
+      <p class="still-text">{nurAnsehen() ? 'Am Handy nur zum Ansehen – angelegt wird am Rechner.' : 'Neu anlegen – leer, aus einer vorhandenen Version oder aus einem anderen Projekt.'}</p>
+      <Show when={darf('version', 'schreiben')}><div class="reihe"><button class="knopf haupt" onClick={() => versionen_?.oeffneNeu()}>{bereich!.titel} anlegen …</button>{!nurAnsehen() && LEER_DAZU[p.modul.id]?.(projekt()!.id, !versionen().some((v) => v.werte.gueltig), (id) => waehleVersion(projekt()!.id, bereich!.bereich, id))}</div></Show>
     </LeereSeite>
   );
   // Listen ohne Versionen und ohne eigene Seite: auch über alle Projekte (Schalter über der Liste, gemerkt je Ansicht)

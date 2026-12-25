@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Vorlage } from '../src/kern/befehl';
 import type { Werte } from '../src/kern/modell';
-import { ARBEITEN, DAZU_AB_WERK, EIGENE_FOLGE, arbeitVon } from '../src/module/bauzeitenplan/arbeiten';
+import { ARBEITEN, DAZU_AB_WERK, EIGENE_FOLGE, REGEL_DACH, arbeitVon } from '../src/module/bauzeitenplan/arbeiten';
 import { AUS_MODELL, planAusModell, planPositionen, planquelleAus, tageAus, type Modellzeilen, type Plansoll } from '../src/module/bauzeitenplan/ausmodell';
 import { alsGefuehrt, leuteSetzen, planEntfallen, planFolgen, planGesehen, planVorher, type Gefuehrt } from '../src/module/bauzeitenplan/planfolgen';
 
@@ -136,4 +136,7 @@ test('Terminplan: Innenputz und Installationen beginnen erst unter dem gedeckten
   const s = plan({ daemmung: null, dach: 200 }), an = anfaenge(s), dach = balken(s, 'dach_deck'), putz = balken(s, 'putz');
   assert.ok(dach && putz && an.get(putz.kennung)! >= an.get(dach.kennung)! + dach.dauer, `Putz ab Tag ${an.get(putz.kennung)}, Dach fertig am Tag ${an.get(dach.kennung)! + dach.dauer}`);
   assert.ok(s.verbindungen.some((v) => v.von === dach.kennung && v.grund === 'Erst muss das Dach dicht sein.'));
+  // am Plan abschaltbar (Entscheidung von Matthias, 25.12.2026): Dann wartet der Putz nicht mehr auf das Dach
+  const ohne = plan({ daemmung: null, dach: 200 }, { an: [], aus: [REGEL_DACH] }), dach2 = balken(ohne, 'dach_deck')!;
+  assert.ok(!ohne.verbindungen.some((v) => v.von === dach2.kennung && v.grund === 'Erst muss das Dach dicht sein.' && /putz|_roh/.test(v.nach)));
 });

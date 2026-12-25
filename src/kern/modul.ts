@@ -87,7 +87,7 @@ export interface Nachschlag {
 
 /** Wege, eine neue Version anzulegen: aus der aktuellen, leer, aus einem anderen Projekt. */
 export type Versionsweg = 'kopie' | 'leer' | 'projekt';
-export interface Versionsbereich { bereich: string; titel: string; wege: Versionsweg[]; /** ein Satz auf der leeren Seite: was nach dem Anlegen der nächste Schritt sein kann */ danach?: string }
+export interface Versionsbereich { bereich: string; titel: string; wege: Versionsweg[] }
 
 /** Bereich der Verwaltung. Stufen: 3 = – · sehen · ändern, 2 = nur sehen freigebbar (ändern bleibt bei der Administrator:in),
  *  1 = nur „neu setzen“ (Zugänge: Kennwörter und Schlüssel, den Wert sieht niemand). „ändern“ gibt auch das Schreiben der Objekte. */

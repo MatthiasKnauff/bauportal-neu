@@ -84,14 +84,16 @@ export const ARBEITEN: Record<string, Arbeit> = {
 };
 
 /** Wo der Katalog zu einer Arbeit nichts sagt: was vorher fertig sein muss, mit dem Grund. */
-export const EIGENE_FOLGE: { auf: string; nach: string[]; grund: string }[] = [
+/** Eine eigene Regel, die sich am Plan abschalten lässt (Entscheidung von Matthias, 25.12.2026): Der Ausbau beginnt erst unter dem gedeckten Dach – ab Werk an. Steht in `Dazu.aus`. */
+export const REGEL_DACH = 'regel:dach';
+export const EIGENE_FOLGE: { auf: string; nach: string[]; grund: string; wahl?: string }[] = [
   { auf: 'be', nach: ['schad', 'rueckbau', 'dach_ab', 'fassade_ab', 'kellerdecke'], grund: 'Erst muss die Baustelle eingerichtet sein.' },
   { auf: 'geruest', nach: ['fassade_ab', 'dach_ab'], grund: 'Gearbeitet wird vom Gerüst aus.' },
   { auf: 'fassade_ab', nach: ['fenster', 'wdvs', 'klinker', 'vhf', 'aussenputz'], grund: 'Die alte Bekleidung muss vorher herunter.' },
   { auf: 'dach_ab', nach: ['zimmer', 'dach_deck', 'dach_daemm', 'flachdach'], grund: 'Das alte Dach muss vorher herunter.' },
-  { auf: 'flachdach', nach: ['san_roh', 'hz_roh', 'el_roh', 'lueft', 'trocken', 'putz'], grund: 'Erst muss das Dach dicht sein.' },
+  { auf: 'flachdach', nach: ['san_roh', 'hz_roh', 'el_roh', 'lueft', 'trocken', 'putz'], grund: 'Erst muss das Dach dicht sein.', wahl: REGEL_DACH },
   // … ebenso unter einem geneigten Dach (25.12.2026: Im Neubau begannen Elektro und Innenputz vor der Dachdeckung)
-  { auf: 'dach_deck', nach: ['san_roh', 'hz_roh', 'el_roh', 'lueft', 'trocken', 'putz'], grund: 'Erst muss das Dach dicht sein.' },
+  { auf: 'dach_deck', nach: ['san_roh', 'hz_roh', 'el_roh', 'lueft', 'trocken', 'putz'], grund: 'Erst muss das Dach dicht sein.', wahl: REGEL_DACH },
   { auf: 'grund', nach: ['boden_abd'], grund: 'Erst muss die Bodenplatte fertig sein.' }, { auf: 'flachdach', nach: ['boden_abd'], grund: 'Erst muss das Dach dicht sein.' }, { auf: 'dach_deck', nach: ['boden_abd'], grund: 'Erst muss das Dach dicht sein.' },
   { auf: 'boden_abd', nach: ['fbh', 'estrich'], grund: 'Die Abdichtung liegt unter dem Estrich.' },
   { auf: 'schad', nach: ['rueckbau'], grund: 'Erst die Schadstoffe, dann der übrige Rückbau.' },

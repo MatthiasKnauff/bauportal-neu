@@ -3,9 +3,11 @@
 // abweicht; an der Leistung, woher ihre Dauer kommt und warum sie nach einer anderen steht.
 import { For, Show, createMemo, createSignal, untrack, type JSX } from 'solid-js';
 import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
-import { arbeitZuKatalog, DAZU_AB_WERK, LEUTE, STUNDEN_JE_TAG } from '../module/bauzeitenplan/arbeiten';
+import { arbeitZuKatalog, DAZU_AB_WERK, LEUTE, REGEL_DACH, STUNDEN_JE_TAG } from '../module/bauzeitenplan/arbeiten';
 import { AUS_MODELL, dazuLesen, istAusModell, katalogLesen, planAusModell, planPositionen, planquelleAus, type KatalogLeistung, type Stundenquelle } from '../module/bauzeitenplan/ausmodell';
 import { alsGefuehrt, leuteSetzen, planEntfallen, planFolgen, planFolgtVonSelbst, planGesehen, planVorher, type Beteiligt, type PlanFolge } from '../module/bauzeitenplan/planfolgen';
+import { heuteIso } from '../kern/datum';
+import { naechsterMontag } from '../module/bauzeitenplan/plan';
 import { FOLGT_MODELL } from '../module/gebaeudewissen/gefuehrt';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Belegstufe } from './baukasten/belegstufe';
@@ -57,6 +59,18 @@ function folgeVon(projekt: string, version: string, dazu?: string): PlanFolge | 
 export const tageAusModell = (projekt: string): number | null => { const q = quelle(projekt); return q ? planAusModell(q, dazuLesen('')).tage || null : null; };
 const befehle = (f: PlanFolge, projekt: string, still = false): Vorlage[] => f.befehle({ neueKennung, jetzt: new Date().toISOString(), beteiligte: beteiligte(projekt), still });
 
+/** Leere Seite des Bauzeitenplans (Entscheidung von Matthias, 25.12.2026): ein Knopf, der Version, Kalender und Plan in einem Vorgang anlegt – ein Rückgängig.
+ *  Nur zu sehen, wenn die gültige Version des Gebäudemodells etwas mit Zeitansatz hat. `gewaehlt`: die neue Version zeigen. */
+export function PlanAusModellAnlegen(p: { projekt: string; ersteVersion: boolean; gewaehlt: (version: string) => void }): JSX.Element {
+  const q = createMemo(() => quelle(p.projekt)), n = createMemo(() => { const x = q(); return x ? planAusModell(x, dazuLesen('')).vorgaenge.length : 0; });
+  const anlegen = () => { const x = q(); if (!x) return; const version = neueKennung(), zp = neueKennung(), werte = { projekt: p.projekt, version, anfang: naechsterMontag(heuteIso()), arbeitswoche: '5', bundesland: '', notiz: '' };
+    const f = planFolgen({ projekt: p.projekt, version, zeitplan: { id: zp, werte }, vorgaenge: [], geloescht: [], verbindungen: [], verbindungenGeloescht: [] }, x);
+    ausfuehrenMehrere(einVorgang([{ objekt: 'version', art: 'anlegen', objektId: version, werte: { projekt: p.projekt, bereich: 'bauzeitenplan', name: 'Aus dem Gebäudemodell', gueltig: p.ersteVersion, notiz: '' } },
+      { objekt: 'zeitplan', art: 'anlegen', objektId: zp, werte }, ...befehle(f, p.projekt)], neueKennung), 'Terminplan aus dem Gebäudemodell anlegen');
+    p.gewaehlt(version); hinweis(`${zahlWort(f.soll.vorgaenge.length, 'Leistung', 'Leistungen')} aus dem Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
+  return <Show when={n() && darf('version', 'schreiben') && darf('vorgang', 'schreiben') && darf('zeitplan', 'schreiben')}><button type="button" class="knopf" onClick={anlegen}>Aus dem Gebäudemodell erzeugen ({zahlWort(n(), 'Leistung', 'Leistungen')})</button></Show>;
+}
+
 // ---------- Das Band über dem Plan ----------
 interface Aenderung { name: string; art: 'neu' | 'anders' | 'weg'; vorher: string; jetzt: string }
 const gefolgt = (vorgaenge: Zeile[], zp: Zeile | undefined): Aenderung[] => [...vorgaenge.flatMap((v): Aenderung[] => { const m = planVorher(v.werte); if (!m) return []; const name = String(v.werte.name ?? ''), d = Number(v.werte.dauer ?? 0);
@@ -99,8 +113,8 @@ export function PlanAusModell(p: { projekt: string; version: string }): JSX.Elem
   const tauschen = (weg: Zeile[]): Vorlage[] => { const ids = new Set(weg.map((v) => v.id)); return [...lebendeMit('verknuepfung', 'version', p.version).filter((l) => ids.has(String(l.werte.von)) || ids.has(String(l.werte.nach))).map((l): Vorlage => ({ objekt: 'verknuepfung', art: 'loeschen', objektId: l.id })), ...weg.map((v): Vorlage => ({ objekt: 'vorgang', art: 'loeschen', objektId: v.id }))]; };
   const erzeugen = () => { const f = folge(); if (!f) return; const n = f.soll.vorgaenge.length; ausfuehrenMehrere(einVorgang([...tauschen(frueher()), ...befehle(f, p.projekt)], neueKennung), 'Terminplan aus dem Gebäudemodell erzeugen'); hinweis(`${zahlWort(n, 'Leistung', 'Leistungen')} aus dem Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
   // ein- und ausschalten wirkt gleich im Plan, solange er aus dem Modell kommt – vorher ist es nur gemerkt
-  const schalten = (id: string, an: boolean) => { const z = zp(); if (!z) return; const d = dazu(), ab = DAZU_AB_WERK.includes(id), text = JSON.stringify({ an: ab ? d.an : an ? [...d.an, id] : d.an.filter((x) => x !== id), aus: ab ? (an ? d.aus.filter((x) => x !== id) : [...d.aus, id]) : d.aus });
-    const f = eigene().length ? folgeVon(p.projekt, p.version, text) : null; ausfuehrenMehrere(einVorgang([{ objekt: 'zeitplan', art: 'aendern', objektId: z.id, werte: { dazu: text } }, ...(f ? befehle(f, p.projekt, true) : [])], neueKennung), `${katalog().get(id)?.name ?? 'Leistung'} ${an ? 'dazunehmen' : 'weglassen'}`); };
+  const schalten = (id: string, an: boolean) => { const z = zp(); if (!z) return; const d = dazu(), ab = id === REGEL_DACH || DAZU_AB_WERK.includes(id), text = JSON.stringify({ an: ab ? d.an : an ? [...d.an, id] : d.an.filter((x) => x !== id), aus: ab ? (an ? d.aus.filter((x) => x !== id) : [...d.aus, id]) : d.aus });
+    const f = eigene().length ? folgeVon(p.projekt, p.version, text) : null; ausfuehrenMehrere(einVorgang([{ objekt: 'zeitplan', art: 'aendern', objektId: z.id, werte: { dazu: text } }, ...(f ? befehle(f, p.projekt, true) : [])], neueKennung), id === REGEL_DACH ? `Ausbau erst unter dem gedeckten Dach: ${an ? 'an' : 'aus'}` : `${katalog().get(id)?.name ?? 'Leistung'} ${an ? 'dazunehmen' : 'weglassen'}`); };
   const an = (id: string) => dazu().an.includes(id) || (DAZU_AB_WERK.includes(id) && !dazu().aus.includes(id));
   // was das Modell schon bringt, steht nicht noch einmal zur Wahl
   const imModell = createMemo(() => new Set((folge()?.soll.vorgaenge ?? []).filter((x) => !x.dazu).map((x) => x.kennung.slice(AUS_MODELL.length).split('@')[0]!)));
@@ -131,6 +145,8 @@ export function PlanAusModell(p: { projekt: string; version: string }): JSX.Elem
           <h4>Aus dem Leistungskatalog dazu</h4>
           <p class="still-text klein-text">Was nicht im Gebäudemodell steht. Planung und Bauantrag kommen erst, wenn du sie einschaltest.</p>
           <For each={abWerk()}>{zeile}</For>
+          <Haken titel="Ausbau erst unter dem gedeckten Dach" wert={!dazu().aus.includes(REGEL_DACH)} gesperrt={!schreiben()} onWert={(x) => schalten(REGEL_DACH, x)} />
+          <p class="still-text klein-text">Rohinstallationen und Innenputz warten auf die Dachdeckung. Eigene Regel, ohne Quelle – abschalten, wenn im Haus schon vorher gearbeitet wird.</p>
           <input type="search" class="bk-suche pam-suche" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} placeholder="Weitere Leistung suchen" aria-label="Weitere Leistung suchen" />
           <For each={phasen().map((x) => x[0])}>{(k) => { const L = () => phasen().find((x) => x[0] === k)?.[1] ?? [], n = () => L().filter((l) => an(l.id)).length; return <details open={!!suche()}><summary>{k} <span class="still-text">{n() ? `${n()} / ` : ''}{L().length}</span></summary><For each={L()}>{zeile}</For></details>; }}</For>
           </Show>
