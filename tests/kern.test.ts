@@ -5941,6 +5941,8 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { dach_oben: 'nichts', dachform: 'flach' } });
       assert.deepEqual(await dachJetzt(), [['gw:dach:bestand', 'Flachdach', 'bestand', null, true]]);
       await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { dachform: 'sattel' } });
+      // wer nur den Raum löscht (Löschassistent, „nur dieser“), lässt seine Beziehung zum Geschoss stehen: Sie hält es nicht fest
+      await tun(db, leitung, { objekt: 'beziehung', art: 'anlegen', objektId: randomUUID(), werte: { ...z, von: raum, von_art: 'raum', art: 'gehoert_zu', nach: og, nach_art: 'geschoss', zustand: 'bestand', beleg } });
       await tun(db, leitung, { objekt: 'raum', art: 'loeschen', objektId: raum });
       assert.deepEqual((await gsJetzt()).map((x) => x.name), ['Keller', 'EG'], 'ohne den Raum geht auch das Geschoss');
       await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { geschosszahl: 2, dach_oben: 'ausgebaut' } });

@@ -118,11 +118,13 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   // die Räume mit ihren Aufbauten – die geplanten, die aus den Zielen folgen, führt der Generator
   const raeume = mitInnen ? await lies('select * from o_raum where version = $1 and not geloescht order by id', [version]) : [];
   const raumAufbauten = raeume.length || istAufbauten.length ? await lies("select * from o_beziehung where version = $1 and not geloescht and art = 'hat_aufbau' and von_art = 'raum'", [version]) : [];
-  // woran etwas hängt, das nicht das Programm führt (ein Raum, ein Bauteil, eine Wohnung), das bleibt – auch wenn es aus den Angaben nicht mehr folgt
+  // woran etwas hängt, das nicht das Programm führt (ein Raum, ein Bauteil, eine Wohnung), das bleibt – auch wenn es aus den Angaben nicht mehr folgt.
+  // Eine Beziehung zählt nur, solange es den Baustein gibt, von dem sie ausgeht: Wer allein den Raum löscht, lässt sie für das Zurückholen stehen
   const benutzt = new Set(istGeschosse.length ? (await lies(`select geschoss::text as id from o_raum where version = $1 and not geloescht and geschoss = any($2)
     union select geschoss::text from o_zone where version = $1 and not geloescht and geschoss = any($2)
     union select geschoss::text from o_bauteil where version = $1 and not geloescht and geschoss = any($2) and coalesce(kennung, '') not like $3
-    union select nach::text from o_beziehung where version = $1 and not geloescht and nach = any($2)`, [version, istGeschosse.map((x) => x.id), GW + '%'])).map((x) => String(x.id)) : []);
+    union select nach::text from o_beziehung z where version = $1 and not geloescht and nach = any($2)
+      and not exists (select 1 from o_raum x where x.id = z.von and x.geloescht) and not exists (select 1 from o_zone x where x.id = z.von and x.geloescht) and not exists (select 1 from o_bauteil x where x.id = z.von and x.geloescht)`, [version, istGeschosse.map((x) => x.id), GW + '%'])).map((x) => String(x.id)) : []);
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
   // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
   // … so, wie sie heute sind: Sagt eine Planung an derselben Wand schon Geplantes, zeigen ihre Felder das
