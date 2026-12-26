@@ -18,7 +18,7 @@ await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await
 await a.getByRole('dialog').getByLabel('Name der Version').fill('Vorentwurf');
 await a.getByRole('dialog').getByRole('button', { name: 'Anlegen' }).click();
 await a.locator('.versionswahl .auswahlliste-knopf', { hasText: 'Vorentwurf' }).waitFor();
-const einlesen = async (datei, stand, gebaeude) => { const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/${datei}`);
+const einlesen = async (datei, stand, gebaeude, bleibtWeg) => { const [wahl] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC einlesen/ }).click()]); await wahl.setFiles(`${I}/${datei}`);
   // Entscheidungen 23.12.2026: erst die Fragen zur Datei – Zustand, Umfang, neuer Stand von …
   const f = a.getByRole('dialog', { name: 'Plan einlesen' }); await f.waitFor();
   await f.getByRole('radio', { name: /^Geplanter Zustand/ }).click(); await f.getByRole('radio', { name: /Das ganze Gebäude/ }).click();
@@ -26,6 +26,8 @@ const einlesen = async (datei, stand, gebaeude) => { const [wahl] = await Promis
   // zu welchem Gebäude die Datei gehört, wird nur gefragt, wenn es nicht klar ist (24.12.2026): ein neuer Stand und eine bekannte Datei bringen es mit
   ok(await f.getByRole('radiogroup', { name: 'Gebäude' }).count() === (gebaeude ? 1 : 0), `${datei}: ${gebaeude ? 'gefragt, zu welchem Gebäude' : 'keine Frage nach dem Gebäude'}`); if (gebaeude) await f.getByRole('radio', { name: gebaeude }).click();
   await f.getByRole('button', { name: 'Weiter zur Vorschau' }).click();
+  // was jemand von Hand gelöscht hat, fragt das Bauportal jedes Mal (Entscheidung 26.12.2026)
+  if (bleibtWeg) { const g = a.getByRole('dialog').filter({ has: a.getByRole('radio', { name: 'bleibt weg' }) }); await g.waitFor(); await g.getByRole('radio', { name: 'bleibt weg' }).click(); await g.getByRole('button', { name: 'Weiter zur Vorschau' }).click(); }
   await a.getByRole('dialog').getByText(/Das würde sich ändern/).waitFor(); };
 const zeile = async (n) => (await a.getByRole('dialog').locator('tbody tr', { hasText: n }).locator('td').allInnerTexts()).join(' ');
 await einlesen('haus.ifc');
@@ -93,7 +95,7 @@ const d = a.getByRole('dialog'); await d.getByText(/ist kein Raum\?/).waitFor();
 await d.getByRole('button', { name: 'Schacht' }).click();
 await a.locator('.grundriss-bild g.gr-flaeche.weg', { hasText: 'Schacht' }).waitFor();
 ok(await a.locator('.grundriss-bild g.gr-raum[data-flaeche]').count() === 1, 'Entf → Schacht: grau, nur noch ein Raum');
-await einlesen('raeume.ifc');
+await einlesen('raeume.ifc', undefined, undefined, true);
 ok(await zeile('Räume') === '0 0 0 1', 'Neu eingelesen: der Schacht bleibt weg – ' + await zeile('Räume'));
 await a.getByRole('dialog').getByRole('button', { name: 'Abbrechen' }).click();
 await a.locator('.grundriss-bild g.gr-flaeche.weg path').click({ button: 'right', force: true });

@@ -178,7 +178,11 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     const gesagtB = staende.length ? (await c.query('select * from o_beziehung where version = $1 and beleg = any($2) and not geloescht', [version, staende])).rows as Zeile[] : [];
     const rang = (z: Zeile) => staende.indexOf(String(z.beleg));
     const neuester = (l: Zeile[]) => l.sort((x, y) => rang(x) - rang(y))[0];
-    const vomStand = new Set([...gesagtA.map((z) => String(z.traeger)), ...gesagtB.map((z) => String(z.von))]);   // die Bausteine dieser Datei
+    // Die Bausteine dieser Datei – sie gehen, wenn ihr neuer Stand sie nicht mehr zeigt. Nicht dazu gehört, wovon sie nur sagt, dass es das nicht mehr gibt, und was
+    // eine andere Datei zeigt (die Wand im Bestandsplan, die in der Planung fehlt): Das bleibt stehen, als Abbruch (27.12.2026)
+    const andereDatei = new Set(!staende.length ? [] : (await c.query(`select a.traeger as id from o_angabe a join o_beleg b on b.id = a.beleg where a.version = $1 and not a.geloescht and a.eigenschaft = $3 and a.wort = 'ja' and b.kennung like 'ifc:%' and not (b.id = any($2))
+      union select z.von from o_beziehung z join o_beleg b on b.id = z.beleg where z.version = $1 and not z.geloescht and z.von_art = 'aufbau_schicht' and z.art = 'gehoert_zu' and b.kennung like 'ifc:%' and not (b.id = any($2))`, [version, staende, GIBT_ES])).rows.map((z) => String((z as Zeile).id)));
+    const vomStand = new Set([...gesagtA.filter((z) => z.eigenschaft !== GIBT_ES || z.wort === 'ja').map((z) => String(z.traeger)), ...gesagtB.map((z) => String(z.von))].filter((id) => !andereDatei.has(id)));
 
     // ---------- Bausteine als Gegenstand; was über sie gesagt wird, sammelt `sagen` ----------
     const neuGesagt = new Map<string, Set<string>>();   // Objekt → Bausteine, über die diese Datei etwas Neues sagt

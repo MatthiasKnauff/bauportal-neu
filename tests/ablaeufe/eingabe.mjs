@@ -1,7 +1,9 @@
 // Gebäudemodell: Eingabe von Hand wird eine Aussage mit Beleg (Entscheidungen 23.12.2026). Erste Eingabe: „Woher weißt du das?“ geht auf;
 // der Wert steht danach mit der Belegstufe in der Liste. Korrektur mit demselben Beleg ändert dieselbe Aussage, Leeren entfernt sie,
 // Rückgängig holt sie zurück. Läuft nach f2.mjs.
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
+import { alsGesagt, pruefbeleg } from './_sagen.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -14,7 +16,9 @@ const p = S.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
 let v = S.version.find((x) => !x.geloescht && x.werte.projekt === p.id && x.werte.bereich === 'gebaeudemodell');
 if (!v) { v = { id: crypto.randomUUID() }; await bef([{ objekt: 'version', art: 'anlegen', objektId: v.id, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Start', gueltig: true } }]); }
 const wand = crypto.randomUUID();
-await bef([{ objekt: 'bauteil', art: 'anlegen', objektId: wand, werte: { projekt: p.id, version: v.id, name: 'Prüfwand Flur', art: 'innenwand' } }]);
+await bef([{ objekt: 'bauteil', art: 'anlegen', objektId: wand, werte: { projekt: p.id, version: v.id, name: 'Prüfwand Flur' } }]);
+// die Bauteilart ist ein Wert von früher ohne Beleg – über den Server lässt sich so einer nicht mehr schreiben, hier steht er wie vor der Umstellung in der Datenbank
+execFileSync('psql', ['-h', '/tmp/pg', '-p', '5433', '-U', 'postgres', '-d', 'bp_dev', '-qc', `set session_replication_role = replica; update o_bauteil set art = 'innenwand' where id = '${wand}'`]);
 await a.reload(); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
@@ -36,7 +40,7 @@ await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(900)
 { const an = await angaben(), t = await teil(), beleg = (await snap()).beleg.find((x) => x.werte.quelle === 'Ortstermin 14.12.');
   ok(an.length === 1 && an[0].werte.eigenschaft === 'menge' && an[0].werte.zahl === 12.5 && an[0].werte.beleg === beleg?.id && beleg.werte.stufe === 'A', 'die Eingabe steht als Aussage mit dem neuen Beleg (A)');
   ok(t.werte.menge === 12.5 && t.herkunft?.menge === 'aussage' && t.beleg?.menge === beleg.id, 'das Feld ist daraus errechnet und zeigt auf den Beleg'); }
-ok(await zeile.locator('.belegstufe').first().textContent() === 'A', 'in der Liste steht die Belegstufe neben dem Wert');
+ok(await zeile.locator('.belegstufe[title*="Ortstermin"]').first().textContent() === 'A', 'in der Liste steht die Belegstufe neben dem Wert');
 
 // 2) Korrektur mit demselben Beleg: dieselbe Aussage – ohne neue Frage
 await menge.fill('13'); await menge.press('Tab'); await a.waitForTimeout(900);
@@ -60,11 +64,11 @@ ok((await angaben()).length === 1 && (await teil()).werte.menge === 13, 'Rückg�
 // 4) nach dem Neuladen steht alles noch da, der gewählte Beleg gilt weiter
 await a.reload();   // die Seite öffnet wieder im Gebäudemodell
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
-ok(await a.getByRole('row').filter({ hasText: 'Prüfwand Flur' }).last().locator('.belegstufe').first().textContent() === 'A', 'nach dem Neuladen: Wert mit Belegstufe');
+ok(await a.getByRole('row').filter({ hasText: 'Prüfwand Flur' }).last().locator('.belegstufe[title*="Ortstermin"]').first().textContent() === 'A', 'nach dem Neuladen: Wert mit Belegstufe');
 ok(/A\s*Ortstermin 14\.12\./.test(await a.locator('.beleg-vorgabe').textContent()), '„Eingaben gelten als“ zeigt den gewählten Beleg');
 // 5) Eigenschaftskarte: Klick auf die Belegstufe zeigt, was zu dem Wert gesagt ist; „Ändern …“ fragt Wert und Beleg in einem Fenster
 { const z2 = a.getByRole('row').filter({ hasText: 'Prüfwand Flur' }).last();
-  await z2.locator('.belegstufe').first().click();
+  await z2.locator('.belegstufe[title*="Ortstermin"]').first().click();
   const ek = a.locator('.platz-rechts .eigenschaftskarte');
   await ek.waitFor();
   const t = await ek.textContent();
@@ -94,9 +98,9 @@ ok(/A\s*Ortstermin 14\.12\./.test(await a.locator('.beleg-vorgabe').textContent(
   ok(await reihe().count() >= 1, 'Geplant: wieder da'); }
 // 7) ein Raum von Hand: Auch „liegt im Geschoss“ ist eine Beziehung mit Beleg (Punkt 42) – Raum und Beziehung gehen als ein Vorgang;
 //    Rückgängig nimmt beide zusammen zurück, Wieder holt beide zurück
-{ const haus = crypto.randomUUID(), keller = crypto.randomUUID();
-  const r0 = await (await bef([{ objekt: 'gebaeude', art: 'anlegen', objektId: haus, werte: { projekt: p.id, version: v.id, name: 'Prüfhaus' } },
-    { objekt: 'geschoss', art: 'anlegen', objektId: keller, werte: { projekt: p.id, version: v.id, name: 'Keller', ebene: -1, gebaeude: haus } }])).json();
+{ const haus = crypto.randomUUID(), keller = crypto.randomUUID(), beleg = await pruefbeleg(a, B, p.id, 'Vorbereitung');
+  const r0 = await (await bef(alsGesagt([{ objekt: 'gebaeude', art: 'anlegen', objektId: haus, werte: { projekt: p.id, version: v.id, name: 'Prüfhaus' } },
+    { objekt: 'geschoss', art: 'anlegen', objektId: keller, werte: { projekt: p.id, version: v.id, name: 'Keller', ebene: -1, gebaeude: haus } }], beleg))).json();
   ok(r0.ergebnis.every((e) => !e.fehler), 'Gebäude und Geschoss für den Prüfraum angelegt' + (r0.ergebnis.find((e) => e.fehler)?.fehler ?? ''));
   await a.getByRole('tab', { name: 'Räume', exact: true }).click(); await a.waitForTimeout(900);
   await a.locator('.menueleiste').getByRole('button', { name: 'Raum', exact: true }).click();

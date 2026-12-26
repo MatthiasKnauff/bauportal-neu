@@ -102,5 +102,5 @@ export async function versionKopieren(db: Db, register: Modulregister, wer: Abse
     }
     return liste;
   });
-  return vorgangAusfuehren(db, register, wer, befehle);
+  return vorgangAusfuehren(db, register, wer, befehle, true);   // eine Kopie: auch die errechneten Felder gehen mit, wie sie sind
 }

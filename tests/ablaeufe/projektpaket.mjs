@@ -1,6 +1,7 @@
 // Projektpaket (Entscheidung 07.12.2026): ein Projekt sichern, endgültig löschen, wieder einspielen – nur Admin. Läuft nach ava.mjs
 import { chromium } from 'playwright';
 import { gunzipSync, gzipSync } from 'node:zlib';
+import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -11,7 +12,7 @@ let S = await snap();
 const pr = S.projekt.find((x) => !x.geloescht && /Musterprojekt/.test(x.werte.name)), lvVorher = S.lv.filter((x) => x.werte.projekt === pr.id).length, posVorher = S.lv_position.filter((x) => x.werte.projekt === pr.id).length;
 ok(lvVorher > 0 && posVorher > 0, `vorher: ${lvVorher} LVs, ${posVorher} Positionen`);
 // ein Wert mit Beleg im Gebäudemodell (Beleg je Wert): Er muss samt Beleg durch das Paket kommen
-const bef = (objekt, art, objektId, werte, beleg) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art, objektId, werte, ...(beleg ? { beleg } : {}) }] } });
+const bef = (objekt, art, objektId, werte, beleg) => a.request.post(B + '/api/befehle', { data: { befehle: alsGesagt([{ gesehen: 0, objekt, art, objektId, werte }], beleg).map((x) => ({ id: crypto.randomUUID(), ...x })) } });
 let ver = (S.version ?? []).find((x) => !x.geloescht && x.werte.projekt === pr.id && x.werte.bereich === 'gebaeudemodell')?.id;
 if (!ver) { ver = crypto.randomUUID(); await bef('version', 'anlegen', ver, { projekt: pr.id, bereich: 'gebaeudemodell', name: 'Start', gueltig: true }); }
 const belegId = crypto.randomUUID(), wandId = crypto.randomUUID();

@@ -3,13 +3,14 @@
 import { createServer } from 'node:http';
 import { chromium } from 'playwright';
 import { belegVorgeben } from './_beleg.mjs';
+import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000', br = await chromium.launch(), ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }, fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1600, height: 1000 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await belegVorgeben(a, B);
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte, id = () => crypto.randomUUID();
 const p = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)), v = id(), bg = id();
-const bef = async (l) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: l.map((b) => ({ id: id(), gesehen: 0, ...b })) } })).json()).ergebnis;
+const bef = async (l) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: alsGesagt(l, bg).map((b) => ({ id: id(), gesehen: 0, ...b })) } })).json()).ergebnis;
 const zus = { projekt: p.id, version: v }, liste = [{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Neubau aus dem Plan', gueltig: false } }, { objekt: 'beleg', art: 'anlegen', objektId: bg, werte: { projekt: p.id, quelle: 'Plan', methode: 'plan', stufe: 'B' } }];
 const aufbau = (name, art, ...s) => { const x = id(); liste.push({ objekt: 'aufbau', art: 'anlegen', objektId: x, vorgang: x, werte: { ...zus, name, art, einheit: 'm2' } });
   s.forEach(([material, dicke], i) => { const y = id(); liste.push({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: y, vorgang: y, werte: { ...zus, aufbau: x, material, dicke, reihe: i + 1 } }); }); return x; };

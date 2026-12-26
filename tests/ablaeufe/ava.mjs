@@ -1,5 +1,6 @@
 // Ausschreibung: LV mit Positionen, zwei Bieter:innen, Preise im Preisspiegel, Rang, Vergabe; Summen in der Karte
 import { chromium } from 'playwright';
+import { alsGesagt, pruefbeleg } from './_sagen.mjs';
 const B = 'http://localhost:8000';
 const r = await fetch(B + '/api/anmelden', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ anmeldename: 'mk', kennwort: 'ein-langes-kennwort' }) });
 const cookie = r.headers.get('set-cookie').split(';')[0];
@@ -199,11 +200,11 @@ ok(await a.locator('.hinweis.fehler').count() >= 1, 'unlesbarer Rechenweg: Meldu
     await k.locator('.abz-liste > li').nth(L.indexOf('Bauwasser')).getByRole('button', { name: 'Abzug entfernen' }).click(); await a.waitForTimeout(200); }
   await a.locator('.am-karte').getByRole('tab', { name: 'Aufmaß' }).click(); await a.waitForTimeout(200); }
 // Aus dem Raumbuch (wie bisher): Räume des Gebäudemodells → je Raum eine Aufmaßzeile; Rückgängig nimmt alle in einem Schritt zurück
-{ const ver = id(), geb = id(), gs = id();
-  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: [
+{ const ver = id(), geb = id(), gs = id(), beleg = await pruefbeleg(a, B, projekt);
+  await fetch(B + '/api/befehle', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify({ befehle: alsGesagt([
     an('version', { projekt, bereich: 'gebaeudemodell', name: 'Plan 1', gueltig: true }, ver), an('gebaeude', { projekt, version: ver, name: 'Haus' }, geb),
     an('geschoss', { projekt, version: ver, gebaeude: geb, name: 'EG' }, gs),
-    an('raum', { projekt, version: ver, geschoss: gs, nummer: '0.01', name: 'Wohnen', flaeche: 20, hoehe: 2.5 }), an('raum', { projekt, version: ver, geschoss: gs, nummer: '0.02', name: 'Bad', flaeche: 12.5, hoehe: 2.5 })] }) });
+    an('raum', { projekt, version: ver, geschoss: gs, nummer: '0.01', name: 'Wohnen', flaeche: 20, hoehe: 2.5 }), an('raum', { projekt, version: ver, geschoss: gs, nummer: '0.02', name: 'Bad', flaeche: 12.5, hoehe: 2.5 })], beleg).map((x) => ({ ...x, id: x.id ?? id() })) }) });
   await a.waitForTimeout(1500);
   const vorher = await a.locator('.am-zeilen input[aria-label="Rechenweg"]').count();
   await a.locator('.am-karte').getByRole('button', { name: 'Aus dem Raumbuch …' }).click();

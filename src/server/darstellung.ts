@@ -11,7 +11,7 @@ import { aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aus
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { tabelle, type Verbindung } from './db';
-import { regelAnmelden, type Nacharbeit } from './protokoll';
+import { Ablehnung, regelAnmelden, type Nacharbeit } from './protokoll';
 
 /** Herkunft der Felder, die aus den Aussagen errechnet sind. */
 export const AUSSAGE = 'aussage';
@@ -79,7 +79,27 @@ const arbeit = (...gegenstaende: (string | null)[]): Nacharbeit | null => {
 };
 const baustein = (art: unknown, id: unknown) => (typeof art === 'string' && art && typeof id === 'string' && id ? `${art}:${id}` : null);
 
+/** Die Sperre (Punkte 37 und 40): Ein errechnetes Feld schreibt nur das Programm. Was ein Gerät oder ein Eingang über das Gebäude sagt, kommt als
+ *  Aussage oder Beziehung mit Beleg – ein Befehl, der den Wert selbst ins Feld schreibt, wird abgelehnt. Zwei Fälle betreffen nur Werte von
+ *  früher, zu denen es noch keine Aussage gibt: Sie lassen sich leeren, und Rückgängig holt zurück, was an dem Feld schon einmal stand. */
+async function nurErrechnet(m: ObjektModell, c: Pick<Verbindung, 'query'>, b: Befehl, vorher: Record<string, unknown> | undefined): Promise<void> {
+  const leer = (w: unknown) => w === undefined || w === null || w === '' || (w === false && b.art === 'anlegen');
+  const gefuehrt = istGefuehrt(vorher?.kennung ?? b.werte?.kennung), stand = (vorher?._stand ?? {}) as Record<string, { herkunft?: string }>;
+  for (const f of m.felder) {
+    if (!f.errechnet || !b.werte || !(f.name in b.werte)) continue;
+    const w = b.werte[f.name];
+    if (b.art === 'anlegen' && leer(w)) continue;
+    if (gefuehrt) throw new Ablehnung(`„${f.titel}“ rechnet das Bauportal hier selbst – ändern lässt sich der Wert dort, wo er herkommt`);
+    if (b.art === 'aendern' && stand[f.name]?.herkunft !== AUSSAGE) {
+      if (leer(w)) continue;
+      if (b.vorgang?.startsWith('r:') && (await c.query('select 1 from kern_befehl where objekt = $1 and objekt_id = $2 and werte -> $3 = $4::jsonb limit 1', [m.name, b.objektId, f.name, JSON.stringify(w)])).rowCount) continue;
+    }
+    throw new Ablehnung(`„${f.titel}“ folgt aus den Aussagen zum Gebäude – der Wert braucht einen Beleg`);
+  }
+}
+
 export function darstellungRegelnAnmelden(): void {
+  for (const m of ERRECHNETE.values()) regelAnmelden(m.name, 'nur errechnet', { vor: async (c, b, vorher, _werte, folge) => { if (!folge) await nurErrechnet(m, c, b, vorher); } });
   // eine Aussage: ihr Träger – vorher und nachher (sie kann umgehängt, gelöscht, wiederhergestellt werden)
   regelAnmelden('angabe', 'darstellung', { amEnde: (_b, vorher, werte) => arbeit(baustein(werte?.traeger_art ?? vorher?.traeger_art, werte?.traeger ?? vorher?.traeger), baustein(vorher?.traeger_art, vorher?.traeger)) });
   // eine Beziehung: der Baustein, von dem sie ausgeht

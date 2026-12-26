@@ -96,7 +96,7 @@ export function altdbRouten(app: FastifyInstance, e: { db: Db; register: Modulre
     const b = altBereichVon((req.params as { id: string }).id);
     if (!b) throw new Ablehnung('Diesen Bereich gibt es nicht');
     const plan = await mitAltDb(await altDbZugang(db), (lesen) => alsBenutzer(db, req.benutzer!, (c) => b.planen(lesen, c, e.register, db)));
-    return merken(req.benutzer!.id, plan, plan.danach);
+    return merken(req.benutzer!.id, plan, plan.danach, true);
   });
 }
 

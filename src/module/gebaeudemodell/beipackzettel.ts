@@ -1,6 +1,7 @@
 // Modul Gebäudemodell: Gebäude, Geschosse, Räume, Aufbauten mit Schichten und Bauteile (mit Kostengruppe nach DIN 276)
 // in Versionen – gespeist aus IFC, von Hand und aus dem Gebäudewissen.
 import { ZWECKE } from '../gebaeudewissen/fragen';
+import { FEST_GEFUEHRT } from '../gebaeudewissen/gefuehrt';
 import type { Beipackzettel } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
@@ -287,6 +288,9 @@ export const bauteil: ObjektModell = {
     { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', verborgen: true },
   ],
 };
+
+// Zeilen, die das Programm führt (Kennung gw:, raumbuch: …), rechnet es selbst (Punkt 40): Ihre errechneten Felder sind nicht einzugeben
+for (const m of [geschoss, raum, aufbau, aufbauSchicht, bauteil]) for (const f of m.felder) if (f.errechnet) f.festWenn = FEST_GEFUEHRT;
 
 export const gebaeudemodell: Beipackzettel = {
   id: 'gebaeudemodell',

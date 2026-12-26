@@ -3,13 +3,14 @@
 // Eine Leistung (ohne Bauteil) hängt an der Maßnahme – Menge und Verbindung sind Aussage und Beziehung mit Beleg. Läuft nach f2.mjs.
 import { chromium } from 'playwright';
 import { belegVorgeben } from './_beleg.mjs';
+import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
-const bef = async (befehle, vorgang) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: befehle.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...(vorgang ? { vorgang } : {}), ...b })) } })).json()).ergebnis;
+const bef = async (befehle, vorgang) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: alsGesagt(befehle, beleg, 'bestand').map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b, ...(vorgang ? { vorgang } : {}) })) } })).json()).ergebnis;
 await belegVorgeben(a, B);
 let S = await snap();
 const p = S.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
@@ -58,17 +59,17 @@ await a.locator('.menueleiste').getByRole('button', { name: 'Leistung', exact: t
 // 3) den Flur in den Bereich nehmen: seine Änderungen wandern zur Maßnahme
 r = await bef([{ objekt: 'massnahme', art: 'aendern', objektId: mass, werte: { raeume: bad + ',' + flur } }]); await a.waitForTimeout(900);
 { const t = await text(m); ok(!r[0].fehler && t.filter((x) => /Flur/.test(x)).length === 2 && await a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }).count() === 0, 'Flur im Bereich: 4 Änderungen bei der Maßnahme, nichts mehr unzugeordnet'); }
-// 4) der Bereich kennt auch die Hülle (Entscheidung 23.12.2026): Eine Leistung des Generators (Gerüst, an den Außenwänden) steht erst unter
+// 4) der Bereich kennt auch die Hülle (Entscheidung 23.12.2026): Eine Leistung des Generators (Gerüst, an den Außenwänden; hier ohne Menge, die schriebe nur er selbst) steht erst unter
 //    „Noch keiner Maßnahme zugeordnet“ – und gehört von selbst zur Maßnahme, sobald deren Bereich „Außenwände“ nennt
-r = await bef([{ objekt: 'leistung', art: 'anlegen', objektId: crypto.randomUUID(), herkunft: 'gebaeudewissen', werte: { ...z, kennung: 'gw:geruest', name: 'Fassadengerüst', art: 'geruest', teil: 'aussenwand', menge: 180, einheit: 'm2', rechenweg: 'Summe über 2 Außenwände: 90 + 90 m²' } }]); await a.waitForTimeout(900);
+r = await bef([{ objekt: 'leistung', art: 'anlegen', objektId: crypto.randomUUID(), herkunft: 'gebaeudewissen', werte: { ...z, kennung: 'gw:geruest', name: 'Fassadengerüst', art: 'geruest', teil: 'aussenwand', rechenweg: 'Summe über 2 Außenwände: 90 + 90 m²' } }]); await a.waitForTimeout(900);
 { const frei = await text(a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }));
-  ok(!r[0].fehler && frei.some((x) => /^Fassadengerüst .*180 m²/.test(x)), 'Gerüst des Generators: steht unter „Noch keiner Maßnahme zugeordnet“ · ' + (r[0].fehler ?? frei.join(' | '))); }
+  ok(!r[0].fehler && frei.some((x) => /^Fassadengerüst/.test(x)), 'Gerüst des Generators: steht unter „Noch keiner Maßnahme zugeordnet“ · ' + (r[0].fehler ?? frei.join(' | '))); }
 r = await bef([{ objekt: 'massnahme', art: 'aendern', objektId: mass, werte: { huelle: 'aussenwand' } }]); await a.waitForTimeout(900);
 { const t = await text(m);
-  ok(!r[0].fehler && t.some((x) => /^Fassadengerüst .*180 m²/.test(x)) && /Bereich: Außenwände, Bad, Flur/.test((await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')) && await a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }).count() === 0,
+  ok(!r[0].fehler && t.some((x) => /^Fassadengerüst/.test(x)) && /Bereich: Außenwände, Bad, Flur/.test((await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')) && await a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }).count() === 0,
     'Bereich „Außenwände“: das Gerüst gehört von selbst zur Maßnahme · ' + (await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')); }
 // 5) Fenster, Kellerdecke und Anlagen sind eigene Bereiche (Entscheidung 24.12.2026): Neue Fenster gehören nicht zu „Außenwände“, sondern zu „Fenster“
-r = await bef([{ objekt: 'leistung', art: 'anlegen', objektId: crypto.randomUUID(), herkunft: 'gebaeudewissen', werte: { ...z, kennung: 'gw:fenster.eg:herstellen', name: 'Neue Fenster', art: 'herstellen', teil: 'fenster', menge: 21, einheit: 'm2' } }]); await a.waitForTimeout(900);
+r = await bef([{ objekt: 'leistung', art: 'anlegen', objektId: crypto.randomUUID(), herkunft: 'gebaeudewissen', werte: { ...z, kennung: 'gw:fenster.eg:herstellen', name: 'Neue Fenster', art: 'herstellen', teil: 'fenster' } }]); await a.waitForTimeout(900);
 ok(!r[0].fehler && (await text(a.getByRole('region', { name: 'Noch keiner Maßnahme zugeordnet' }))).some((x) => /^Neue Fenster/.test(x)), 'neue Fenster: „Außenwände“ reicht nicht, sie sind ein eigener Bereich');
 r = await bef([{ objekt: 'massnahme', art: 'aendern', objektId: mass, werte: { huelle: 'aussenwand,fenster' } }]); await a.waitForTimeout(900);
 ok(!r[0].fehler && (await text(m)).some((x) => /^Neue Fenster/.test(x)) && /Bereich: Außenwände, Fenster, Bad, Flur/.test((await m.locator('.nr-kopf').innerText()).replace(/\s+/g, ' ')), 'Bereich „Fenster“: jetzt gehören sie zur Maßnahme');

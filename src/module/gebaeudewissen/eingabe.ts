@@ -80,7 +80,9 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
     // „neu“ in einer Eingabe, die ausdrücklich für einen Zustand gilt (Werte von früher, Hinzufügen im Raum): Es gibt ihn in diesem Zustand
     const soll = !sollFeld && wahl.fest && wahl.zustand !== 'ziel' ? { bestand: wahl.zustand === 'bestand' || wahl.zustand === 'ursprung' ? 'ja' as const : null, ziel: wahl.zustand === 'bestand' || wahl.zustand === 'ursprung' ? null : 'ja' as const } : gibtEsFuer(sollFeld);
     for (const z of ['bestand', 'ziel'] as const) {
-      const eigene = gibt.find((a) => a.werte.beleg === wahl.beleg && a.werte.zustand === z), will = soll[z];
+      const eigene = gibt.find((a) => a.werte.beleg === wahl.beleg && a.werte.zustand === z);
+      // „Bestand“ heißt: Es bleibt. Hat ein anderer Beleg gesagt, dass es das geplant nicht mehr gibt, ist das ausdrücklich zu sagen – sonst stünde weiter „Abbruch“ da
+      const will = soll[z] ?? (z === 'ziel' && sollFeld === 'bestand' && gibt.some((a) => a.werte.beleg !== wahl.beleg && a.werte.zustand === 'ziel' && a.werte.wort === 'nein') ? 'ja' : null);
       if (will === null) { if (eigene) befehle.push({ objekt: 'angabe', art: 'loeschen', objektId: eigene.id }); }
       else if (eigene) { if (eigene.werte.wort !== will) befehle.push({ objekt: 'angabe', art: 'aendern', objektId: eigene.id, werte: { wort: will } }); }
       else sagAnlegen(GIBT_ES, will, z);
@@ -96,7 +98,7 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
       : sonst.filter((z) => z.werte.eigenschaft === f.name);
     const eigene = alle.find((z) => z.werte.beleg === wahl.beleg && z.werte.zustand === zustand), objekt = alsBeziehung ? 'beziehung' : 'angabe';
     if (leer(w) || (f.art === 'ja_nein' && w === false && !eigene && !alle.length)) {
-      if (leer(w) && !alle.length && da && !leer(da.werte[f.name])) { befehle.push({ objekt: m.name, art: 'aendern', objektId: v.objektId, werte: { [f.name]: w } }); continue; }   // ein Wert von früher, zu dem es noch keine Aussage gibt
+      if (leer(w) && !alle.length && da && !leer(da.werte[f.name])) { befehle.push({ objekt: m.name, art: 'aendern', objektId: v.objektId, werte: { [f.name]: w }, vorgang: v.vorgang ?? b.neueKennung() }); continue; }   // ein Wert von früher, zu dem es noch keine Aussage gibt (mit Vorgang: daran erkennt der Server das Rückgängig)
       if (eigene) befehle.push({ objekt, art: 'loeschen', objektId: eigene.id });
       const bleibt = alle.filter((z) => z !== eigene);
       if (leer(w) && bleibt.length) hinweise.push(eigene ? `„${f.titel}“: Deine Aussage ist entfernt – es gilt wieder, was „${b.quelle(String(bleibt.at(-1)!.werte.beleg))}“ sagt.`

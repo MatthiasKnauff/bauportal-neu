@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { belegVorgeben, planFragen } from './_beleg.mjs';
+import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000', DATEIEN = readFileSync('/tmp/pruef/ifc.txt', 'utf8').trim();
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1400 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -48,9 +49,9 @@ await schritt(/Ergebnis/).click(); await a.waitForTimeout(1500); { const t = awa
 // zeigt die Planung an einer Wand einen anderen Aufbau, rechnet das der Vergleich – in den Zahlen des Assistenten fehlt es, und das steht dort (26.12.2026)
 { const o = await S(), nord = o.bauteil.find((x) => !x.geloescht && x.werte.version === v && x.werte.name === 'Außenwand Nord EG'), alt = o.aufbau_schicht.filter((x) => !x.geloescht && x.werte.aufbau === o.beziehung.find((z) => !z.geloescht && z.werte.von === nord.id && z.werte.art === 'hat_aufbau' && z.werte.zustand === 'bestand').werte.nach).sort((x, y) => x.werte.reihe - y.werte.reihe);
   const beleg = o.beziehung.find((z) => !z.geloescht && z.werte.von === nord.id && z.werte.zustand === 'bestand').werte.beleg, neu = crypto.randomUUID(), pw = crypto.randomUUID(), zus = { projekt: p.id, version: v };
-  const r = await bef([{ objekt: 'aufbau', art: 'anlegen', objektId: neu, vorgang: pw, werte: { ...zus, name: 'AW gedämmt laut Planung', art: 'aussenwand', einheit: 'm2' } }, ...[{ material: 'Dämmung EPS 035', dicke: 16 }, ...alt.map((x) => ({ material: x.werte.material, dicke: x.werte.dicke }))].map((w, i) => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: crypto.randomUUID(), vorgang: pw, werte: { ...zus, aufbau: neu, ...w, reihe: i + 1 } })),
+  const r = await bef(alsGesagt([{ objekt: 'aufbau', art: 'anlegen', objektId: neu, vorgang: pw, werte: { ...zus, name: 'AW gedämmt laut Planung', art: 'aussenwand', einheit: 'm2' } }, ...[{ material: 'Dämmung EPS 035', dicke: 16 }, ...alt.map((x) => ({ material: x.werte.material, dicke: x.werte.dicke }))].map((w, i) => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: crypto.randomUUID(), vorgang: pw, werte: { ...zus, aufbau: neu, ...w, reihe: i + 1 } })),
     ...o.beziehung.filter((z) => !z.geloescht && z.werte.von === nord.id && z.werte.art === 'hat_aufbau' && z.werte.zustand === 'ziel').map((z) => ({ objekt: 'beziehung', art: 'loeschen', objektId: z.id, vorgang: pw })),
-    { objekt: 'beziehung', art: 'anlegen', objektId: crypto.randomUUID(), vorgang: pw, werte: { ...zus, von: nord.id, von_art: 'bauteil', art: 'hat_aufbau', nach: neu, nach_art: 'aufbau', zustand: 'ziel', beleg } }]);
+    { objekt: 'beziehung', art: 'anlegen', objektId: crypto.randomUUID(), vorgang: pw, werte: { ...zus, von: nord.id, von_art: 'bauteil', art: 'hat_aufbau', nach: neu, nach_art: 'aufbau', zustand: 'ziel', beleg } }], beleg));
   await a.waitForTimeout(3000); const t = await text(gw), l = (await S()).leistung.filter((x) => !x.geloescht && x.werte.version === v && String(x.werte.kennung).startsWith('bauteil:'));
   ok(!r.some((x) => x.fehler) && l.some((x) => x.werte.kennung === `bauteil:${nord.id}:herstellen`) && /Die Planung ändert auch den Aufbau von „Außenwand Nord EG“\. .*in den Zahlen hier fehlen sie/.test(t), 'eine Wand, die die Planung anders zeigt: als Leistung da, im Ergebnis des Assistenten genannt · ' + (r.find((x) => x.fehler)?.fehler ?? '') + l.map((x) => x.werte.kennung.split(':').at(-1)).join());
   // außen gedämmt: neue Fensterbänke an den Fenstern dieser Wand, die bleiben (26.12.2026)

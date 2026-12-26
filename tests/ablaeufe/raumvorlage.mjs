@@ -3,13 +3,14 @@
 // andere bekommt ihren eigenen. Dazu „Folgt aus“ an der Sammelzeile: die beiden Räume. Läuft nach f2, positionen, gebaeudewissen (Baukasten eingespielt).
 import { chromium } from 'playwright';
 import { belegVorgeben } from './_beleg.mjs';
+import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor(); await belegVorgeben(a, B);
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
-const bef = async (befehle, vorgang) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: befehle.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...(vorgang ? { vorgang } : {}), ...b })) } })).json()).ergebnis;
+const bef = async (befehle, vorgang) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: alsGesagt(befehle, beleg, 'bestand').map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b, ...(vorgang ? { vorgang } : {}) })) } })).json()).ergebnis;
 const S = await snap(), p = S.projekt.find((x) => /Musterprojekt/.test(x.werte.name)), beleg = S.beleg.find((x) => !x.geloescht && x.werte.projekt === p.id && x.werte.quelle === 'Prüfablauf').id;
 const v = crypto.randomUUID(), z = { projekt: p.id, version: v }, haus = crypto.randomUUID(), og = crypto.randomUUID();
 const neu = (objekt, id, werte) => ({ objekt, art: 'anlegen', objektId: id, werte: { ...z, ...werte } });

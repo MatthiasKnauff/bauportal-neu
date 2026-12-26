@@ -5,6 +5,7 @@
 // Bauteile, Aufbauten und Schichten ins Gebäudemodell nach (Woher: aus dem Gebäudewissen). Läuft nach f2.mjs und positionen.mjs
 import { chromium } from 'playwright';
 import { assistentAlles } from './_assistent.mjs';
+import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1400 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -201,7 +202,7 @@ t = await text(); ok(/Heizung heute Gaskessel \(Zentralheizung\) angenommen, tri
 // im Gebäudemodell tritt das Geplante neben die Wand aus dem Plan – die geschätzte Wand des Erdgeschosses gibt es nicht mehr
 {
   const o1 = await S(), beleg = o1.beleg.find((x) => !x.geloescht && x.werte.projekt === p.id && !String(x.werte.kennung ?? '').startsWith('bibliothek:')).id;
-  const eg = crypto.randomUUID(), pw = crypto.randomUUID(), sende = (b) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, herkunft: 'ifc', beleg, ...b }] } });
+  const eg = crypto.randomUUID(), pw = crypto.randomUUID(), sende = (b) => a.request.post(B + '/api/befehle', { data: { befehle: alsGesagt([{ gesehen: 0, ...b }], beleg, 'bestand').map((x) => ({ id: crypto.randomUUID(), herkunft: 'ifc', ...x })) } });
   const vorher = o1.bauteil.filter((x) => !x.geloescht && x.werte.version === v.id && /^gw:wand\.(?!giebel).+:bestand$/.test(String(x.werte.kennung))).length;
   await sende({ objekt: 'geschoss', art: 'anlegen', objektId: eg, werte: { projekt: p.id, version: v.id, name: 'EG (Plan)', ebene: 0, gebaeude: haus.id } });
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'beleg', art: 'aendern', objektId: beleg, werte: { umfang: 'ganz' } }] } });   // die Quelle zeigt das ganze Gebäude
