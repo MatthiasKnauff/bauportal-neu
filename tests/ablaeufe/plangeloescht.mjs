@@ -1,0 +1,37 @@
+// Von Hand gelöscht und im Plan wieder da (Entscheidung von Matthias, 26.12.2026: jedes Mal fragen): ganzhaus.ifc einlesen, zwei Wände löschen, dieselbe Datei noch einmal –
+// das Fenster fragt je Eintrag; eine bleibt weg, eine kommt wieder. Läuft nach f2 und positionen.
+import { readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { belegVorgeben, planFragen } from './_beleg.mjs';
+const B = 'http://localhost:8000', DATEIEN = readFileSync('/tmp/pruef/ifc.txt', 'utf8').trim();
+const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
+const a = await (await br.newContext({ viewport: { width: 1500, height: 1400 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
+await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
+await a.locator('.st-raster').waitFor(); await belegVorgeben(a, B);
+const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
+const bef = async (befehle) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: befehle.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b })) } })).json()).ergebnis;
+const p = (await S()).projekt.find((x) => /Musterprojekt/.test(x.werte.name)), v = crypto.randomUUID();
+await bef([{ objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Gelöschtes', gueltig: false } }]);
+await a.reload(); await a.locator('.st-raster').waitFor();
+await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();
+await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
+await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Gelöschtes/ }).click();
+const gw = a.locator('.gw'), schritt = (n) => gw.getByRole('list', { name: 'Abfolge' }).getByRole('button', { name: n }), text = async (l) => (await l.innerText()).replace(/\s+/g, ' ');
+const lesen = async (fragt) => { const [w] = await Promise.all([a.waitForEvent('filechooser'), gw.getByRole('button', { name: /Plan einlesen \(IFC\)/ }).click()]); await w.setFiles(`${DATEIEN}/ganzhaus.ifc`);
+  await a.getByRole('dialog', { name: 'Plan einlesen' }).waitFor(); await planFragen(a, { zustand: /^Bestand heute/, umfang: /Das ganze Gebäude/, neuerStand: false });
+  if (fragt) await fragt(a.getByRole('dialog', { name: /Von Hand gelöscht/ }));
+  const d = a.getByRole('dialog').last(), u = d.getByRole('button', { name: 'Übernehmen' }); await u.waitFor({ timeout: 60000 }); const t = await text(d);
+  if (await u.isEnabled()) { await u.click(); await a.getByText(/ist ins Gebäudemodell übernommen/).first().waitFor({ timeout: 60000 }); } else await d.getByRole('button', { name: 'Abbrechen' }).click();
+  await a.waitForTimeout(2500); return t; };
+const wand = async (n) => (await S()).bauteil.find((x) => x.werte.version === v && x.werte.name === n);
+await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await gw.waitFor({ timeout: 15000 });
+await lesen(); const nord = await wand('Außenwand Nord EG'), sued = await wand('Außenwand Süd EG');
+await bef([nord, sued].map((x) => ({ objekt: 'bauteil', art: 'loeschen', objektId: x.id }))); await a.waitForTimeout(1500);
+await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await a.waitForTimeout(800);
+const t = await lesen(async (f) => { await f.waitFor({ timeout: 60000 }); const x = await text(f), weiter = f.getByRole('button', { name: 'Weiter zur Vorschau' });
+  ok(await f.locator('tbody tr').count() === 2 && /Außenwand Nord EG/.test(x) && /Außenwand Süd EG/.test(x) && await weiter.isDisabled(), 'gefragt wird je gelöschtem Bauteil, weiter erst mit allen Antworten · ' + x.slice(0, 260));
+  await f.getByRole('radiogroup', { name: 'Außenwand Nord EG' }).getByRole('radio', { name: 'bleibt weg' }).click(); await f.getByRole('radiogroup', { name: 'Außenwand Süd EG' }).getByRole('radio', { name: 'wieder holen' }).click();
+  await a.screenshot({ path: '/tmp/pruef/geloescht.png' }); await weiter.click(); });
+ok(/1 von Hand gelöschter Eintrag bleibt weg/.test(t), 'die Vorschau sagt, was weg bleibt');
+ok((await wand('Außenwand Nord EG')).geloescht && !(await wand('Außenwand Süd EG')).geloescht, 'Nord bleibt weg, Süd ist wieder da');
+ok(!fehler.length, 'keine Fehler der Seite · ' + fehler.join(' | ')); await br.close();

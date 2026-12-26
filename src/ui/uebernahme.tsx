@@ -6,17 +6,17 @@ import { Dialog } from './baukasten/dialog';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
-import type { Vorschau } from '../kern/antworten';
+import type { Geloescht, Vorschau } from '../kern/antworten';
 export type { Vorschau };
 
 interface Quelle { titel: string; wartetext: string; fertig: string; zurueck?: () => void; danach?: () => void }
 type Lage = { art: 'liest' } | { art: 'vorschau'; v: Vorschau } | { art: 'uebernimmt' } | { art: 'fehler'; text: string };
 const [stand, setStand] = createSignal<(Quelle & { lage: Lage }) | null>(null);
 
-/** Holt die Vorschau einer Quelle und zeigt sie; „Übernehmen“ führt sie aus. */
-export async function vorschauZeigen(q: Quelle, holen: () => Promise<Vorschau>): Promise<void> {
+/** Holt die Vorschau einer Quelle und zeigt sie (null: Die Quelle fragt erst noch etwas in ihrem eigenen Fenster); „Übernehmen“ führt sie aus. */
+export async function vorschauZeigen(q: Quelle, holen: () => Promise<Vorschau | null>): Promise<void> {
   setStand({ ...q, lage: { art: 'liest' } });
-  try { setStand({ ...q, lage: { art: 'vorschau', v: await holen() } }); }
+  try { const v = await holen(); setStand(v ? { ...q, lage: { art: 'vorschau', v } } : null); }
   catch (e) { setStand({ ...q, lage: { art: 'fehler', text: (e as Error).message } }); }
 }
 
@@ -27,6 +27,29 @@ const [ifcWahl, setIfcWahl] = createSignal<IfcGelesen | null>(null);
 export function ifcEinlesen(projekt: string, version: string): void {
   dateiWaehlen('.ifc', (datei) => void ruf<Omit<IfcGelesen, 'projekt' | 'version' | 'name'>>(`/api/gebaeudemodell/ifc/lesen?projekt=${projekt}&version=${version}&name=${encodeURIComponent(datei.name)}`, datei)
     .then((r) => setIfcWahl({ projekt, version, name: datei.name, ...r }), fehlerMelden));
+}
+type Einlesewahl = Record<string, unknown>;
+const [geloeschtes, setGeloeschtes] = createSignal<{ name: string; wahl: Einlesewahl; liste: Geloescht[] } | null>(null);
+/** Die Vorschau – oder vorher die Frage nach dem, was von Hand gelöscht wurde und die Datei wieder zeigt (Entscheidung 26.12.2026: jedes Mal fragen). */
+function ifcVorschau(name: string, wahl: Einlesewahl): void {
+  void vorschauZeigen({ titel: `IFC einlesen – ${name}`, wartetext: 'Die Datei wird mit dem Gebäudemodell verglichen. Bei großen Dateien dauert das einen Moment …', fertig: `„${name}“ ist ins Gebäudemodell übernommen.` },
+    async () => { const r = await ruf<Vorschau | { geloescht: Geloescht[] }>('/api/gebaeudemodell/ifc/vorschau', wahl); if (!('geloescht' in r)) return r; setGeloeschtes({ name, wahl, liste: r.geloescht }); return null; });
+}
+function GeloeschtesFenster(p: { g: { name: string; wahl: Einlesewahl; liste: Geloescht[] } }) {
+  const [antwort, setAntwort] = createSignal<Record<string, 'weg' | 'holen'>>({}), offen = () => p.g.liste.filter((x) => !antwort()[x.kennung]).length;
+  const alle = (w: 'weg' | 'holen') => setAntwort(Object.fromEntries(p.g.liste.map((x) => [x.kennung, w]))), mit = (w: 'weg' | 'holen') => p.g.liste.filter((x) => antwort()[x.kennung] === w).map((x) => x.kennung);
+  const zu = () => setGeloeschtes(null), weiter = () => { const { name, wahl } = p.g, mehr = { weg: mit('weg'), holen: mit('holen') }; zu(); ifcVorschau(name, { ...wahl, ...mehr }); };
+  return (
+    <Dialog titel="Von Hand gelöscht – im Plan wieder da" unter={p.g.name} breit onAbbrechen={zu} geaendert={() => Object.keys(antwort()).length > 0}
+      knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" disabled={offen() > 0} title={offen() ? `Noch ${offen()} ohne Antwort` : undefined} onClick={weiter}>Weiter zur Vorschau</button></>}>
+      <p class="still-text">{p.g.liste.length === 1 ? 'Diesen Eintrag hast du oder jemand aus dem Büro gelöscht.' : `Diese ${p.g.liste.length} Einträge hat jemand aus dem Büro gelöscht.`} Der Plan zeigt {p.g.liste.length === 1 ? 'ihn' : 'sie'} noch. Was soll gelten?</p>
+      <Show when={p.g.liste.length > 1}><p><button type="button" class="knopf klein" onClick={() => alle('weg')}>Alle bleiben weg</button> <button type="button" class="knopf klein" onClick={() => alle('holen')}>Alle wieder holen</button></p></Show>
+      <table ref={spaltenZiehbar('uebernahme.geloescht')} class="matrix vorschau-tabelle">
+        <thead><tr><th>Eintrag</th><th>Geschoss</th><th>Menge</th><th>Was soll gelten?</th></tr></thead>
+        <tbody><For each={p.g.liste}>{(x) => <tr><th scope="row">{x.name}<Show when={x.objekt === 'raum'}> <small>Raum</small></Show></th><td>{x.geschoss || '–'}</td><td>{x.menge == null ? '–' : `${x.menge.toLocaleString('de-DE', { maximumFractionDigits: 2 })} ${x.einheit === 'm2' ? 'm²' : x.einheit === 'm3' ? 'm³' : x.einheit}`}</td>
+          <td><div class="wahl-chips" role="radiogroup" aria-label={x.name}><For each={[['weg', 'bleibt weg'], ['holen', 'wieder holen']] as const}>{([w, titel]) => <button type="button" role="radio" classList={{ aktiv: antwort()[x.kennung] === w }} aria-checked={antwort()[x.kennung] === w} onClick={() => setAntwort({ ...antwort(), [x.kennung]: w })}>{titel}</button>}</For></div></td></tr>}</For></tbody>
+      </table>
+    </Dialog>);
 }
 function IfcWahlFenster(p: { g: IfcGelesen }) {
   const [zustand, setZustand] = createSignal<'' | 'bestand' | 'ziel'>(''), [umfang, setUmfang] = createSignal<'' | 'ganz' | 'teil'>('');
@@ -44,8 +67,7 @@ function IfcWahlFenster(p: { g: IfcGelesen }) {
     if (p.g.gebaeude.length && !gebaeude()) { hinweis('Bitte wählen, zu welchem Gebäude die Datei gehört.', { art: 'fehler' }); return; }
     const g = p.g, wahl = { gebaeude: gebaeude(), projekt: g.projekt, version: g.version, token: g.token, zustand: zustand(), umfang: umfang(), loestAb: g.bekannt ? null : stand() || null };
     zu();
-    void vorschauZeigen({ titel: `IFC einlesen – ${g.name}`, wartetext: 'Die Datei wird mit dem Gebäudemodell verglichen. Bei großen Dateien dauert das einen Moment …', fertig: `„${g.name}“ ist ins Gebäudemodell übernommen.` },
-      () => ruf<Vorschau>('/api/gebaeudemodell/ifc/vorschau', wahl));
+    ifcVorschau(g.name, wahl);
   };
   const karte = (an: boolean, titel: string, text: string, tun: () => void) => (
     <button type="button" role="radio" class="beleg-karte ifc-karte" aria-checked={an} classList={{ aktiv: an }} onClick={tun}><span><b>{titel}</b><br /><small>{text}</small></span></button>);
@@ -101,6 +123,7 @@ export function Uebernahmefenster() {
   };
   return (<>
     <Show when={ifcWahl()} keyed>{(g) => <IfcWahlFenster g={g} />}</Show>
+    <Show when={geloeschtes()} keyed>{(g) => <GeloeschtesFenster g={g} />}</Show>
     <Show when={stand()}>{(s) => (
       <Dialog titel={s().titel} breit onAbbrechen={s().lage.art === 'liest' || s().lage.art === 'uebernimmt' ? undefined : zu}
         knoepfe={(() => { const x = s(); const l = x.lage; return l.art === 'vorschau'

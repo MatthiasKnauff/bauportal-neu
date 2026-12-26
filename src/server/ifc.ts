@@ -24,6 +24,7 @@ import { familieZu, optionFuer, schichtFamilien } from '../module/kataloge/schic
 import { createHash, randomUUID } from 'node:crypto';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Benutzer } from './anmeldung';
+import type { Geloescht } from '../kern/antworten';
 import { planAblegen } from './ifcausgabe';
 import { netzDa, netzRechnen, netzSpeichern } from './netz';
 
@@ -95,7 +96,7 @@ async function schichtenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(s
 
 /** Wie eine Datei eingelesen wird (Entscheidungen von Matthias, 23.12.2026): für welchen Zustand sie gilt, ob sie das ganze Gebäude zeigt (was
  *  fehlt, ist Abbruch) oder nur einen Teil, und ob sie der neue Stand einer schon eingelesenen ist (Beleg des bisherigen Stands). */
-export interface Einlesen { zustand: 'bestand' | 'ziel'; umfang: 'ganz' | 'teil'; loestAb: string | null; name: string; pruefsumme: string; /** zu welchem Gebäude der Version die Datei gehört – „neu“: zu keinem davon; leer: nach der Kennung in der Datei */ gebaeude?: string | null }
+export interface Einlesen { zustand: 'bestand' | 'ziel'; umfang: 'ganz' | 'teil'; loestAb: string | null; name: string; pruefsumme: string; /** zu welchem Gebäude der Version die Datei gehört – „neu“: zu keinem davon; leer: nach der Kennung in der Datei */ gebaeude?: string | null; /** Kennungen von Hand gelöschter Bauteile und Räume, die trotz der Datei weg bleiben */ weg?: string[] }
 /** Ein Gebäude ohne Plan: von Hand angelegt oder vom früheren Assistenten. */
 const vonHand = (x: Record<string, unknown>) => !x.kennung || String(x.kennung).startsWith(ASSISTENT);
 type Zeile = Record<string, unknown> & { id: string };
@@ -137,10 +138,29 @@ export async function staendeZu(db: Db, wer: Benutzer, projekt: string, version:
   });
 }
 
+/** Was jemand von Hand gelöscht hat und diese Datei wieder zeigt (Entscheidung von Matthias, 26.12.2026: jedes Mal fragen) – Bauteile und Räume. Von Hand heißt: Der
+ *  Löschbefehl trägt keine Herkunft (ein neuer Stand löscht mit „ifc“), und der Plan, aus dem es kam, gilt noch – wer das ganze Einlesen zurücknimmt, hat nichts gelöscht. */
+export async function geloeschteZu(db: Db, wer: Benutzer, version: string, d: Gelesen): Promise<Geloescht[]> {
+  const geschoss = new Map(d.geschosse.map((g) => [g.kennung, g.name])), im = { bauteil: d.bauteile, raum: d.raeume } as const;
+  return alsBenutzer(db, wer, async (c) => (await Promise.all((['bauteil', 'raum'] as const).map(async (objekt) => {
+    const da = new Set((await c.query(`select t.kennung from ${tabelle(objekt)} t where t.version = $1 and t.geloescht and t.kennung = any($2)
+      and coalesce((select k.herkunft from kern_befehl k where k.objekt = $3 and k.objekt_id = t.id and k.art = 'loeschen' order by k.seq desc limit 1), '') = ''
+      and exists (select 1 from o_angabe a join o_beleg b on b.id = a.beleg and not b.geloescht and b.kennung like $4 where a.traeger = t.id)`, [version, im[objekt].map((x) => x.kennung), objekt, IFC_BELEG + '%'])).rows.map((x) => String((x as Zeile).kennung)));
+    return im[objekt].filter((x) => da.has(x.kennung)).map((x) => ({ kennung: x.kennung, objekt, name: ('nummer' in x && x.nummer ? `${x.nummer} ` : '') + x.name, geschoss: geschoss.get(x.geschoss ?? '') ?? '', menge: 'menge' in x ? x.menge : x.flaeche, einheit: 'einheit' in x ? x.einheit : 'm2' }));
+  }))).flat());
+}
+/** Die Datei ohne das, was weg bleibt – und ohne ein Geschoss, das damit nichts mehr zeigt. */
+function ohneGeloeschte(d: Gelesen, weg: Set<string>): Gelesen {
+  if (!weg.size) return d;
+  const bauteile = d.bauteile.filter((x) => !weg.has(x.kennung)), raeume = d.raeume.filter((x) => !weg.has(x.kennung)), hier = (l: { geschoss: string | null }[], k: string) => l.some((x) => x.geschoss === k);
+  return { ...d, bauteile, raeume, geschosse: d.geschosse.filter((g) => hier(bauteile, g.kennung) || hier(raeume, g.kennung) || !(hier(d.bauteile, g.kennung) || hier(d.raeume, g.kennung))) };
+}
+
 /** Vergleicht das Gelesene mit dem Modell einer Version und baut daraus die Befehle: Die Bausteine entstehen als Gegenstand (Name, Kennung);
  *  was die Datei über sie sagt, steht als Aussagen und Beziehungen mit dem Beleg der Datei und ihrem Zustand (Entscheidungen 37, 39, 47, 48).
  *  Gesagt wird nur, was der bisherige Stand derselben Datei nicht schon so gesagt hat – Unverändertes bleibt am alten Beleg. */
-export async function planen(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, d: Gelesen, wie: Einlesen): Promise<{ je: Record<string, Zahl>; hinweise: string[]; ohneGeschoss: number; befehle: number; liste: Befehl[] }> {
+export async function planen(db: Db, register: Modulregister, wer: Benutzer, projekt: string, version: string, datei: Gelesen, wie: Einlesen): Promise<{ je: Record<string, Zahl>; hinweise: string[]; ohneGeschoss: number; befehle: number; liste: Befehl[] }> {
+  const weg = new Set(wie.weg), d = ohneGeloeschte(datei, weg);
   const baukasten = await baukastenLeser(db, d.bauteile), schichten = await schichtenLeser(db, d.bauteile);
   return alsBenutzer(db, wer, async (c) => {
     await versionPruefen(c, projekt, version);
@@ -253,7 +273,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     }));
     // Zeigt die Datei das ganze Haus, sagt sie auch etwas über das Haus: Geschosse, Grundfläche, Dach, Keller (planhaus.ts) – als Aussagen am Gebäude
     // für den Zustand, den sie zeigt: der Bestandsplan für heute, die Planung für „Geplant“ (dort steht dann z. B. das ausgebaute Dach)
-    const vomHaus = wie.umfang === 'ganz' && gebaeude.length === 1 ? Object.entries(hausLesen(d)) : [];
+    const vomHaus = wie.umfang === 'ganz' && gebaeude.length === 1 ? Object.entries(hausLesen(datei)) : [];
     for (const [eigenschaft, w] of vomHaus) {
       const alt = neuester(gesagtA.filter((z) => z.gebaeude === erstes && !z.traeger && z.eigenschaft === eigenschaft && z.zustand === wie.zustand)), wert = typeof w === 'number' ? { zahl: w, wort: '' } : { wort: String(w), zahl: null };
       if (alt && (typeof w === 'number' ? Number(alt.zahl) === w : alt.wort === w)) continue;
@@ -264,12 +284,12 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     // gesagt als Aussage dieser Datei für den geplanten Zustand. Was das Programm selbst führt, bleibt außen vor.
     let abbruch = 0;
     if (wie.zustand === 'ziel' && wie.umfang === 'ganz') {
-      const imPlan = new Set(d.bauteile.map((b) => b.kennung)), weg = new Set(liste.filter((b) => b.objekt === 'bauteil' && b.art === 'loeschen').map((b) => b.objektId));
+      const imPlan = new Set(d.bauteile.map((b) => b.kennung)), entfaellt = new Set(liste.filter((b) => b.objekt === 'bauteil' && b.art === 'loeschen').map((b) => b.objektId));
       // … dieses Gebäudes: Stehen mehrere in der Version, sagt das Geschoss eines Bauteils, zu welchem es gehört
       const diese = new Set(ort.gebaeude!.values()), andere = new Set(((await c.query('select id, gebaeude from o_geschoss where version = $1 and not geloescht and gebaeude is not null', [version])).rows as Zeile[]).filter((g) => !diese.has(String(g.gebaeude))).map((g) => g.id));
       for (const x of vorher) {
         const k = String(x.kennung ?? ''); if (andere.has(String(x.geschoss ?? ''))) continue;
-        if (x.geloescht || x.zustand !== 'bestand' || imPlan.has(k) || weg.has(String(x.id)) || istGefuehrt(k)) continue;
+        if (x.geloescht || x.zustand !== 'bestand' || imPlan.has(k) || entfaellt.has(String(x.id)) || istGefuehrt(k)) continue;
         sagGibtEs('bauteil', String(x.id), 'nein'); abbruch++;
       }
     }
@@ -284,6 +304,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       `Die Datei gilt für: ${wie.zustand === 'bestand' ? 'Bestand heute' : 'Geplanter Zustand'}. Sie zeigt ${wie.umfang === 'ganz' ? 'das ganze Gebäude' : 'einen Teil des Gebäudes'}.`,
       da && da.umfang !== wie.umfang && liste.length === 1 && 'Die Datei ist schon eingelesen; neu ist nur die Angabe, was sie zeigt.',
       alt && `Neuer Stand von „${alt}“: Was sich geändert hat, steht als neue Aussage daneben; der bisherige Stand gilt dort als überholt. Was im neuen Stand fehlt, wird entfernt (zurückholbar).`,
+      weg.size > 0 && `${weg.size === 1 ? '1 von Hand gelöschter Eintrag bleibt' : `${weg.size} von Hand gelöschte Einträge bleiben`} weg, obwohl der Plan ${weg.size === 1 ? 'ihn' : 'sie'} zeigt.`,
       abbruch > 0 && `${abbruch} Bauteile des Bestands stehen nicht im Plan – sie gelten im geplanten Zustand als Abbruch.`,
       ersetzt && `${ersetzt} geschätzte Bauteile aus dem früheren Assistenten werden durch die Bauteile aus dem Plan ersetzt.`,
       ab.eintraege.length && `${ab.von.size} Bauteile teilen sich ${ab.eintraege.length} Aufbauten (gleiche Schichtfolge = ein Aufbau). Die Wärmeleitfähigkeit λ der Schichten steht nicht im Plan – sie lässt sich unter Aufbauten eintragen.`,
@@ -317,20 +338,24 @@ export function ifcRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
     return { token, ...(await staendeZu(e.db, req.benutzer!, q.projekt!, q.version!, d, pruefsumme)) };
   });
   // 2) Vorschau: mit der Wahl (Zustand, Umfang, neuer Stand von …) der Vergleich mit dem Gebäudemodell
-  app.post('/api/gebaeudemodell/ifc/vorschau', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau> => {
-    const b = (req.body ?? {}) as { projekt?: string; version?: string; token?: string; zustand?: string; umfang?: string; loestAb?: string | null; gebaeude?: string };
+  app.post('/api/gebaeudemodell/ifc/vorschau', { preHandler: e.nurAngemeldet }, async (req): Promise<Vorschau | { geloescht: Geloescht[] }> => {
+    const b = (req.body ?? {}) as { projekt?: string; version?: string; token?: string; zustand?: string; umfang?: string; loestAb?: string | null; gebaeude?: string; weg?: string[]; holen?: string[] };
     if (!KENNUNG.test(b.projekt ?? '') || !KENNUNG.test(b.version ?? '')) throw new Ablehnung('Projekt und Version fehlen');
     const g = gelesen.get(String(b.token ?? ''));
     if (!g || g.wer !== req.benutzer!.id || g.bis < Date.now()) throw new Ablehnung('Die Datei ist nicht mehr da – bitte noch einmal wählen');
     if ((b.zustand !== 'bestand' && b.zustand !== 'ziel') || (b.umfang !== 'ganz' && b.umfang !== 'teil')) throw new Ablehnung('Bitte wählen, für welchen Zustand die Datei gilt und ob sie das ganze Gebäude zeigt');
     if (b.loestAb != null && !KENNUNG.test(b.loestAb)) throw new Ablehnung('Der bisherige Stand ist nicht lesbar');
     if (b.gebaeude && b.gebaeude !== 'neu' && !KENNUNG.test(b.gebaeude)) throw new Ablehnung('Das gewählte Gebäude ist nicht lesbar');
+    // Zeigt die Datei etwas, das jemand von Hand gelöscht hat, wird erst gefragt – jedes Mal, je Eintrag
+    if ([b.weg ?? [], b.holen ?? []].some((l) => !Array.isArray(l) || l.some((k) => typeof k !== 'string'))) throw new Ablehnung('Die Antworten sind nicht lesbar');
+    const geloescht = await geloeschteZu(e.db, req.benutzer!, b.version!, g.d), weg = new Set(b.weg), beantwortet = new Set([...weg, ...(b.holen ?? [])]);
+    if (geloescht.some((x) => !beantwortet.has(x.kennung))) return { geloescht };
     // Die 3D-Ansicht rechnet der IFC-Dienst nebenher; gespeichert wird sie mit der Übernahme (ohne auf sie zu warten).
     // Stimmt das Modell schon mit dem Plan überein, gibt es nichts zu übernehmen – dann zählt der Plan sofort, wenn noch keine 3D-Ansicht da ist.
     const netz = netzRechnen(g.datei);
     const ablegen = () => { void netz.then((n) => (n ? netzSpeichern(e.db, e.register, b.version!, n).then(e.nachBefehlen) : undefined))
       .catch((f) => console.error('3D-Ansicht des Plans nicht gespeichert:', (f as Error).message)); };   // läuft nebenher – der Fehler gehört ins Protokoll des Servers
-    const plan = await planen(e.db, e.register, req.benutzer!, b.projekt!, b.version!, g.d, { zustand: b.zustand, umfang: b.umfang, loestAb: b.loestAb ?? null, gebaeude: b.gebaeude || null, name: g.name, pruefsumme: g.pruefsumme });
+    const plan = await planen(e.db, e.register, req.benutzer!, b.projekt!, b.version!, g.d, { zustand: b.zustand, umfang: b.umfang, loestAb: b.loestAb ?? null, gebaeude: b.gebaeude || null, weg: geloescht.map((x) => x.kennung).filter((k) => weg.has(k)), name: g.name, pruefsumme: g.pruefsumme });
     // … und die Datei selbst, damit das Gebäudemodell später wieder hineingeschrieben werden kann (IFC ausgeben)
     if (!plan.liste.length) { await planAblegen(g.pruefsumme, g.datei); if (!(await netzDa(b.version!))) ablegen(); }
     return merken(req.benutzer!.id, plan, async () => { ablegen(); await planAblegen(g.pruefsumme, g.datei); });

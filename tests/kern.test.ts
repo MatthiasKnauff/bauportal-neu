@@ -41,7 +41,7 @@ import { geheimnisLesen, geheimnisSetzen } from '../src/server/ablage';
 import { einrichtungAusUmgebung } from '../src/server/einrichtungumgebung';
 import { LISTEN_NACHLAUF } from '../src/server/fensterliste';
 import { nachlaufEinrichten } from '../src/server/nachlauf';
-import { planen, staendeZu } from '../src/server/ifc';
+import { geloeschteZu, planen, staendeZu } from '../src/server/ifc';
 import { seiteBauen } from '../src/server/druck';
 import { kiText } from '../src/server/ki';
 import { katalogPlanen, katalogePlanen } from '../src/server/updates';
@@ -605,6 +605,17 @@ test('IFC, mehrere Gebäude in einer Version: gefragt wird, zu welchem die Datei
     assert.deepEqual((await stand()).waende, { v0a: 'bestand', v0b: 'abbruch', h0a: 'bestand' });
     await einlesen(plan('g', 'g0a'), wie('garage', { gebaeude: 'neu' })); assert.equal((await stand()).gebaeude.length, 3, '„ein weiteres Gebäude“ kommt dazu');
     await assert.rejects(planen(db, register, wer, p, v, plan('z', 'z0a'), wie('z', { gebaeude: randomUUID() })), /gibt es nicht/);
+    // von Hand gelöscht und im Plan wieder da (Entscheidung 26.12.2026: jedes Mal fragen); was ein neuer Stand entfernt hat, fragt nicht
+    const id = async (k: string) => (await o()).bauteil!.find((b) => b.werte.kennung === k)!.id, fragt = async (...w: string[]) => (await geloeschteZu(db, wer, v, plan('h', ...w))).map((x) => [x.kennung, x.name, x.geschoss]);
+    assert.deepEqual(await fragt('h0a', 'h0b'), []);
+    const hStand = (await o()).beleg!.find((x) => x.werte.quelle === 'hinten.ifc')!.id;
+    await tun(db, leitung, { objekt: 'bauteil', art: 'loeschen', objektId: await id('h0a') });
+    assert.deepEqual(await fragt('h0a', 'h0b'), [['h0a', 'Wand h0a', 'EG']]);
+    await einlesen(plan('h', 'h0a', 'h0b'), wie('hinten2', { gebaeude: hinten, loestAb: hStand, weg: ['h0a'] }));
+    assert.deepEqual([(await stand()).waende.h0a, (await stand()).waende.h0b], [undefined, 'bestand'], 'bleibt weg'); assert.deepEqual(await fragt('h0a', 'h0b'), [['h0a', 'Wand h0a', 'EG']], 'beim nächsten Mal wieder gefragt');
+    const h2 = (await o()).beleg!.find((x) => x.werte.quelle === 'hinten2.ifc')!.id;
+    await einlesen(plan('h', 'h0a'), wie('hinten3', { gebaeude: hinten, loestAb: h2 }));
+    assert.deepEqual([(await stand()).waende.h0a, (await stand()).waende.h0b], ['bestand', undefined], 'wieder geholt; h0b fehlt im neuen Stand'); assert.deepEqual(await fragt('h0a', 'h0b'), [], 'was ein neuer Stand entfernt hat, ist nicht von Hand gelöscht');
   } finally { await weg(); }
 });
 
