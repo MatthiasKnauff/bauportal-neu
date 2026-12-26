@@ -21,6 +21,9 @@ import { anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { istInnen } from '../../module/gebaeudewissen/innen';
 import { InnenErgebnis } from './innen';
 import { spanne, type WissenRechnung } from './rechnung';
+import { WECHSEL } from '../../module/gebaeudewissen/gefuehrt';
+import { appOeffnen } from '../sprung';
+import { lebendeMit, sicht } from '../unterbau/abgleich';
 import { WeiterDamit } from './weiter';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
@@ -42,6 +45,8 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   // was sich ändert, je Bauteil ein Kasten; was bleibt, zusammen in einer Zeile – eine Anlage steht nur da, wenn sich an ihr etwas ändert
   const geaendert = () => e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt'), bleibend = () => e().aenderungen.filter((x) => x.vergleich.bauteil === 'bleibt' && !anlageVon(x.bauteil));
   const wo = (x: Durchstich['aenderungen'][number]) => (x.ort ? `${x.bauteil} (${x.ort})` : e().aenderungen.some((y) => y.bauteil === x.bauteil && y.ort) ? `${x.bauteil} am übrigen Haus` : x.bauteil);
+  /** Bauteile, an denen die Planung einen anderen Aufbau zeigt als der Bestandsplan (Leistungen „bauteil:…“ des Servers). */
+  const ausDerPlanung = () => [...new Set(lebendeMit('leistung', 'version', w.version()).flatMap((l) => { const k = String(l.werte.kennung ?? ''), b = k.startsWith(WECHSEL) ? sicht.bauteil?.[k.slice(WECHSEL.length).split(':')[0]!] : undefined; return b && !b.geloescht ? [`„${String(b.werte.name ?? 'Bauteil')}“`] : []; }))].sort((a, b) => a.localeCompare(b, 'de'));
   /** Nur in den Räumen wird etwas neu: Der Vergleich der Wege fürs Dach gehört nicht hierher. */
   const nurInnen = () => !geaendert().length && e().bauteile.some((b) => istInnen(b.element));
   return <>
@@ -79,6 +84,9 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                 <div><span class="still-text klein-text">Dauer ({LEUTE} Leute)</span><b>{spanne(e().tage, (n) => zahl(Math.ceil(n)))}</b><span class="klein-text">Arbeitstage</span></div>
               </Show>
             </div>
+            {/* Bestandsplan und Planung am selben Bauteil (26.12.2026): Das rechnet der Server als Leistung – hier fehlt es, und das steht da */}
+            <Show when={ausDerPlanung().length}><p class="gw-warn klein-text">Die Planung ändert auch den Aufbau von {aufzaehlen(ausDerPlanung().length > 4 ? [...ausDerPlanung().slice(0, 3), `${ausDerPlanung().length - 3} weiteren Bauteilen`] : ausDerPlanung())}. Rückbau und Herstellen dafür stehen unter „Vergleich“ und zählen in Kosten, Ausschreibung und Terminplan – in den Zahlen hier fehlen sie.{' '}
+              <button type="button" class="knopf klein still" onClick={() => appOeffnen('gebaeudemodell', 'vergleich')}>Zum Vergleich</button></p></Show>
             <Show when={!preise()?.markt}><p class="gw-warn klein-text">Der Katalog „Streuung der Angebotspreise“ ist auf diesem Server nicht eingespielt (Verwaltung → Updates → Einspielen) – ohne ihn gibt es keine Spanne der Kosten.</p></Show>
             <Show when={e().kosten && e().kostenMarkt && e().kosten!.mitte > 0 && preise()?.markt}>{(m) => <>
               <p class="klein-text gw-zeile"><b>Woher die Spanne kommt</b> (um den mittleren Wert {euro0(e().kosten!.mitte)}):</p>
