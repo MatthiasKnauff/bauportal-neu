@@ -260,11 +260,21 @@ function ausVergleich(k: Katalog, h: Raumstand, name: string, schichten: Wandlag
 /** Die Regeln eines Teils: der gewählte Weg mit seinen Vorlagen, daraus die Positionen über alle Mengen. */
 export function neuRegeln(id: string, e: Neuelement, huelle: string, k: Katalog): Regel<unknown>[] {
   const { teil, schichten } = e, name = neuName(huelle, teil.teil);
+  /** Was ein Weg baut, je Vorlage – null, wo der Baukasten nichts Passendes hat. */
+  const stuecke = (w: Neuweg, kat: Katalog): (Neubaustueck | null)[] => { const davor: Wandlage[] = [];
+    return w.teile.map((t) => { if (t.betrag) return { vorlage: t.v, name: t.betrag.name, einheit: 'psch', mengen: t.m, schichten: [], betrag: t.betrag.euro, ...(t.betrag.imLv ? { imLv: t.betrag.imLv } : {}) };
+      const s = neuSchichten(kat, t, schichten[t.v], davor), n = kat.vorlagen.bau?.[t.v]; davor.push(...(s ?? []));
+      return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m.map((m) => (m.heute ? { ...m, leisten: ausVergleich(kat, m.heute, n.name, s) } : m.statt ? { ...m, leisten: { teile: s.flatMap((x) => (x.name === m.statt ? [] : x.teile)), geht: [], ohne: [], bleibt: [] } } : m)), schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; }); };
   return [
     { ziel: `${id}.weg`, aus: [name], rechne: (v): Neubaustueck[] | null => {
       const w = teil.wege.find((x) => x.wert === v[name]); if (!w) return null;
-      const davor: Wandlage[] = [], l = w.teile.map((t) => { if (t.betrag) return { vorlage: t.v, name: t.betrag.name, einheit: 'psch', mengen: t.m, schichten: [], betrag: t.betrag.euro, ...(t.betrag.imLv ? { imLv: t.betrag.imLv } : {}) }; const s = neuSchichten(k, t, schichten[t.v], davor), n = k.vorlagen.bau?.[t.v]; davor.push(...(s ?? [])); return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m.map((m) => (m.heute ? { ...m, leisten: ausVergleich(k, m.heute, n.name, s) } : m.statt ? { ...m, leisten: { teile: s.flatMap((x) => (x.name === m.statt ? [] : x.teile)), geht: [], ohne: [], bleibt: [] } } : m)), schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; });
-      return l.some((x) => !x) ? null : l as Neubaustueck[]; }, text: 'der gewählte Weg aus den Vorlagen des Bauteil-Baukastens' },
+      const l = stuecke(w, k);
+      if (l.every((x) => x)) return l as Neubaustueck[];
+      // Kennt der Baukasten für keinen Weg eine passende Größe (Wärmeerzeuger eines großen Hauses), fehlt nur dieser Posten – mit Namen, nicht das ganze Haus
+      const still = { ...k, luecke: undefined }, fehlt = (x: Neuweg) => stuecke(x, still).map((s, i) => (s ? null : x.teile[i]!)).filter((t) => t != null);
+      if (teil.wege.some((x) => { const f = fehlt(x); return !f.length || f.some((t) => !k.vorlagen.bau?.[t.v]); })) return null;
+      k.luecke?.(`${[...new Set(fehlt(w).flatMap((t) => t.m.map((m) => m.name)))].join(', ')}: fehlt in den Kosten`);
+      return l.filter((x) => x != null); }, text: 'der gewählte Weg aus den Vorlagen des Bauteil-Baukastens' },
     { ziel: `${id}.teile`, aus: [`${id}.weg`], rechne: (v): Teilelement[] | null => {
       const je = (v[`${id}.weg`] as Neubaustueck[]).flatMap((x) => { const menge = x.mengen.reduce((s, m) => s + (m.leisten ? 0 : m.menge), 0); return [...(menge > 0 ? x.schichten.flatMap((s) => s.teile).map(([code, f]) => ({ menge: menge * f, preis: k.preis(code) })) : []), ...x.mengen.flatMap((m) => (m.leisten?.teile ?? []).map(([code, f]) => ({ menge: m.menge * f, preis: k.preis(code) })))]; });
       const eigene = (v[`${id}.weg`] as Neubaustueck[]).flatMap((x): Teilelement[] => (x.betrag ? [{ element: id, art: 'neu', schritt: teil.name, menge: 1, einheit: 'psch', preis: { code: '', kurz: x.name, einheit: 'psch', von: x.betrag, mittel: x.betrag, bis: x.betrag } }] : []));

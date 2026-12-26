@@ -172,7 +172,7 @@ export function NeubauErgebnis({ w, e }: { w: WissenRechnung; e: () => Durchstic
       <Show when={!w.preise()?.markt}><p class="gw-warn klein-text">Der Katalog „Streuung der Angebotspreise“ ist auf diesem Server nicht eingespielt (Verwaltung → Updates → Einspielen) – ohne ihn gibt es keine Spanne der Kosten.</p></Show>
       <Show when={e().kosten && w.preise()?.markt}>{(m) => <p class="klein-text gw-zeile"><b>Woher die Spanne kommt:</b> {e().offen.length ? `noch nicht entschieden: ${euro0(gerundet(e().kosten!.von))} bis ${euro0(gerundet(e().kosten!.bis))}` : 'entschieden ist alles'}; Preis am Markt: {spanneAmMarkt(m()).map((f) => euro0(gerundet(e().kosten!.mitte * f))).join(' bis ')} <span class="still-text">– {m().quelle}</span></p>}</Show>
     </section>
-    <Show when={e().luecken.length}><p class="gw-warn klein-text">Nicht jeder Weg ließ sich rechnen, er fehlt in der Spanne: {e().luecken.join('; ')}.</p></Show>
+    <Show when={e().luecken.length}><p class="gw-warn klein-text">{e().nichtRechenbar > 0 ? 'Nicht jeder Weg ließ sich rechnen, er fehlt in der Spanne: ' : 'Was dem Katalog für dieses Ergebnis fehlt: '}{e().luecken.join('; ')}.</p></Show>
     <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')}.</p></Show>
     <section class="gw-kasten"><h4>Kosten nach DIN 276 <span class="still-text klein-text">des gezeigten Hauses, Mittelwerte netto</span></h4>
       <table class="tabelle nr-tabelle as-haus"><thead><tr><th scope="col"><span>Kostengruppe</span></th><th scope="col" class="zahl"><span>Betrag</span></th><th scope="col" class="zahl"><span>Anteil</span></th></tr></thead>

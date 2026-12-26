@@ -102,6 +102,16 @@ test('Neubau: Geräte nach der Größe des Hauses, gewählte Schichten gelten, w
   const buero = haus({ nutzung: 'buero', massnahme: 'neubau', geschosszahl: 2, programm: programm([0, 10, 20]) }); assert.ok(buero.h.elemente.some((e) => e.id === 'neu.boden') && !buero.h.elemente.some((e) => ['neu.heizung', 'neu.elektro', 'neu.innentuer'].includes(e.id))); assert.equal(buero.h.flaechenBeleg.size, 0, 'für ein Büro gibt es kein Verfahren mit Quelle');
 });
 
+test('Neubau: Ist ein Haus für jedes Gerät des Baukastens zu groß, fehlt dieser Posten mit Namen – das übrige Haus wird gerechnet', () => {
+  const gross = { ...mfh, programm: programm([3, 16, 75]) }, e: [string, string][] = [['dach_oben', 'nichts'], ['unter_eg', 'keller_kalt']], { d } = haus(gross, e);
+  assert.ok(d.kosten && d.kosten.mitte > 0, 'es gibt Kosten'); assert.equal(d.nichtRechenbar, 0); assert.ok(d.luecken.includes('Wärmeerzeuger: fehlt in den Kosten')); assert.ok(d.luecken.includes('Zählerschrank: fehlt in den Kosten'));
+  const elektro = d.bauteile.find((b) => b.element === 'neu.elektro')!.neu!.stuecke.map((x) => x.vorlage); assert.ok(elektro.includes('444.01') && !elektro.includes('444.06'), 'die übrige Elektroinstallation zählt');
+  // im kleinen Haus reicht ein Weg: dort bleibt der andere nicht wählbar, statt als Null zu zählen
+  assert.equal(haus(mfh, e).d.luecken.some((x) => /fehlt in den Kosten/.test(x)), false);
+  // fehlt dagegen eine ganze Vorlage, ist der Baukasten unvollständig – dann gibt es weiter keine Zahl
+  const k = katalog(), ohne = { ...k, vorlagen: { ...k.vorlagen, bau: Object.fromEntries(Object.entries(k.vorlagen.bau!).filter(([c]) => c !== '444.06')) } }; assert.equal(haus(mfh, e, ohne).d.kosten, null);
+});
+
 test('Neubau: was als eigenes Bauteil dasteht, stellt das Programm nicht noch einmal daneben', () => {
   const zeile = (id: string, werte: Werte) => ({ id, werte }), geschosse = [zeile('g', { gebaeude: 'H' }), zeile('x', { gebaeude: 'X' })];
   const arten = eigeneArten([zeile('1', { art: 'aussenwand', zustand: '', geschoss: 'g' }), zeile('2', { art: 'dach', zustand: '', geschoss: 'x' }), zeile('3', { art: 'fenster', zustand: 'abbruch', geschoss: 'g' }), zeile('4', { art: 'decke', zustand: '', geschoss: 'g', kennung: 'gw:neu.decke.0:ziel' })], geschosse, 'H', false); assert.deepEqual([...arten], ['aussenwand']);
