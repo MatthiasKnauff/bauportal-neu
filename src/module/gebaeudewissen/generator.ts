@@ -32,6 +32,7 @@ import { GW, anAufbau } from './gefuehrt';
 import { ANLAGEN, istAnlage } from './technik';
 import { istAnbauElement } from './anbau';
 import { istInnen, raumKoerperLesen } from './innen';
+import { HOEHE } from './sockel';
 export { GW };
 export interface SollSchicht { kennung: string; werte: Werte; /** der Beleg je Feld, wo er bekannt ist (Schichten aus dem Plan, angenommener Baustoff) */ belege?: Belege }
 /** Der Beleg, aus dem der Wert eines Felds kommt – der schwächste seiner Eingänge (Menge aus der Wand im Plan, Aufbau aus den Aussagen zur Bauart …). */
@@ -116,9 +117,9 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   /** Unter einer Aufstockung trennt die oberste Decke geplant zwei beheizte Geschosse – heute grenzt sie an den Dachraum (der Server schreibt beides als Beziehung). */
   const obenDrauf = aufgestockt ? 'beheizt' : 'dachraum';
   /** Das geplante Bauteil neben dem im Bestand, und was an ihm herzustellen ist: die Positionen seines Aufbaus (sie stehen nur an den neuen Schichten), über seine Fläche. */
-  const geplant = (b: Bauteilbild, t: Baustelle, aufbau: string, kg: string, name: string, teil: string, werte: Werte, belege: Belege = {}, statt = false) => {
+  const geplant = (b: Bauteilbild, t: Baustelle, aufbau: string, kg: string, name: string, teil: string, werte: Werte, belege: Belege = {}, statt = false, ohne = 0) => {
     bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), ...(statt ? { statt } : {}), ...(b.ort?.beleg ? { grund: b.ort.beleg } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...t.ort, ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
-    leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, ...dort(b), art: 'herstellen', teil, menge: rund(t.flaeche), einheit: String(werte.einheit), rechenweg: werte.einheit === 'm2' ? flaecheVon(t) : 'eine Anlage für das Haus' }, { ...t.mehr, belege: { ...t.mehr.belege, ...('menge' in belege ? { menge: belege.menge ?? null } : {}) } });
+    leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, ...dort(b), art: 'herstellen', teil, menge: rund(t.flaeche - ohne), einheit: String(werte.einheit), rechenweg: werte.einheit === 'm2' ? `${flaecheVon(t)}${ohne > 0 ? ` − Sockel ${de(ohne)} m²` : ''}` : 'eine Anlage für das Haus' }, { ...t.mehr, belege: { ...t.mehr.belege, ...('menge' in belege ? { menge: belege.menge ?? null } : {}) } });
   };
   const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[], belege: Belege = {}) => aufbauten.push({ kennung, werte: { moeglich: '', folgt: '', ...werte, gebaeude }, belege, schichten });
 
@@ -160,11 +161,19 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
         ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
       const neuName = (neu.find((l) => l.stoff) ?? neu[0])?.name ?? 'geplant';
       for (const w of teile) for (const t of teileVon(w)) {
+        const ohne = w.sockel?.ab ? (w.sockel.ab * t.flaeche) / teileVon(w).reduce((s, x) => s + x.flaeche, 0) : 0;
         imBestand(w, t, kBestand, kopf, { aufbau: wissen.wand?.beleg ?? null });
-        if (geaendert) geplant(w, t, zielFuer(t), '335', `${t.name}: ${neuName}`, 'aussenwand', kopf, { aufbau: w0?.belegZiel ?? null });
+        if (geaendert) geplant(w, t, zielFuer(t), '335', `${t.name}: ${neuName}`, 'aussenwand', kopf, { aufbau: w0?.belegZiel ?? null }, false, ohne);
         if (ab.length) leistung(k(w.element, 'rueckbau', ...t.nr), kRueckbau, '394', t.id ? null : k(w.element, 'bestand'),
           { name: `${t.name}: Rückbau`, art: 'rueckbau', teil: 'aussenwand', menge: rund(t.flaeche), einheit: 'm2', rechenweg: flaecheVon(t) }, { ...(t.id ? { bauteilId: t.id } : {}), ...t.mehr });
       }
+    }
+    // der Sockel: ein Aufbau aus seiner Vorlage, die Fläche über die Wände im Erdgeschoss – seine Höhe ist angenommen, deshalb trägt die Menge keinen Beleg
+    const mitSockel = waende.filter((w) => w.sockel);
+    if (mitSockel.length) {
+      const s = mitSockel[0]!.sockel!, menge = mitSockel.reduce((x, w) => x + w.sockel!.m2, 0);
+      aufbau(k('sockel'), { name: `Sockel: ${s.lagen.find((l) => /dämm/i.test(l.name))?.text ?? s.lagen[0]!.text}`, art: 'aussenwand', einheit: 'm2' }, s.lagen.map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })));
+      leistung(k('sockel'), k('sockel'), '335', null, { name: 'Sockel dämmen und abdichten (angenommen)', art: 'anschluss', teil: 'aussenwand', menge: rund(menge), einheit: 'm2', rechenweg: `Länge der Außenwände im Erdgeschoss ${de(menge / HOEHE)} m × ${de(HOEHE)} m Sockelhöhe${s.ab > 0 ? ' – von der Fassadendämmung abgezogen' : ' – unter der Fassade, über dem Keller'}` }, { belege: { menge: null } });
     }
     // Gerüst und Fensterbänke: über alle Wände zusammen, mit ihrer Position. Ihre Menge folgt aus Wänden und Fenstern – belegt wie der schwächste davon; die
     // Länge der Fensterbänke nur, wo jedes Fenster seine Breite kennt (sonst ist sie aus der Fläche geschätzt)

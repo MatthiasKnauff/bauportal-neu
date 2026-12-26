@@ -1,4 +1,5 @@
 // Gebäudewissen: was aus den Angaben folgt – U-Werte, Kosten und Dauer als Spanne, was sich ändert, Schadstoffe, Prüffälle, LV-Entwurf.
+import { HOEHE } from '../../module/gebaeudewissen/sockel';
 import { For, Match, Show, Switch } from 'solid-js';
 
 import { euro0 } from '../../kern/werttext';
@@ -45,6 +46,9 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   // was sich ändert, je Bauteil ein Kasten; was bleibt, zusammen in einer Zeile – eine Anlage steht nur da, wenn sich an ihr etwas ändert
   const geaendert = () => e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt'), bleibend = () => e().aenderungen.filter((x) => x.vergleich.bauteil === 'bleibt' && !anlageVon(x.bauteil) && !(w.aufstockung() && (x.bauteil === 'Dach' || x.ort === ALTES_DACH)));
   const wo = (x: Durchstich['aenderungen'][number]) => (x.ort ? `${x.bauteil} (${x.ort})` : e().aenderungen.some((y) => y.bauteil === x.bauteil && y.ort) ? `${x.bauteil} am übrigen Haus` : x.bauteil);
+  /** Der Sockel zur neuen Fassadendämmung, über alle Wände im Erdgeschoss – und wie dick die Fassade wird. */
+  const sockel = () => { const l = e().bauteile.flatMap((b) => (b.sockel ? [b.sockel] : [])); return l.length ? { m2: l.reduce((x, s) => x + s.m2, 0), ab: l.reduce((x, s) => x + s.ab, 0) } : null; };
+  const neueDaemmung = () => Number(w.ziel()) || 0, geneigtesDach = () => !w.aufstockung() && ['sattel', 'walm', 'pult'].includes(w.dachform()) && w.dachWahl() !== 'aussen';
   /** Bauteile, an denen die Planung einen anderen Aufbau zeigt als der Bestandsplan (Leistungen „bauteil:…“ des Servers). */
   const ausDerPlanung = () => [...new Set(lebendeMit('leistung', 'version', w.version()).flatMap((l) => { const k = String(l.werte.kennung ?? ''), b = k.startsWith(WECHSEL) ? sicht.bauteil?.[k.slice(WECHSEL.length).split(':')[0]!] : undefined; return b && !b.geloescht ? [`„${String(b.werte.name ?? 'Bauteil')}“`] : []; }))].sort((a, b) => a.localeCompare(b, 'de'));
   /** Über der obersten Decke wird es geplant warm: ausgebautes Dachgeschoss oder neue Geschosse. */
@@ -119,6 +123,8 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                   <p class="klein-text gw-zeile"><b>Rückbau</b> nach der Vorlage „Rückbau WDVS/Fassade“: {[...new Set((e().wahrscheinlichste?.teile ?? []).filter((t) => t.art === 'rueckbau').map((t) => t.preis.kurz))].join(' · ')}</p></Show>
                 <p class="still-text klein-text">Was zu leisten ist, ergibt sich aus dem Unterschied zwischen Bestand und Ziel. Der Bestand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“ (Kataloge → Bestandsaufbauten): was in der Bauzeit üblich war – welcher Stein es ist, bleibt offen, bis jemand nachgesehen hat. Die neuen Schichten und ihre Positionen kommen aus der Bauteilvorlage {VORLAGE_WDVS} „WDVS EPS“, der Rückbau aus {VORLAGE_RUECKBAU} „Rückbau WDVS/Fassade“ des Katalogs.
                   Gerüst und Fensterbänke rechnen noch mit festen Positionen.</p>
+                <Show when={sockel()}>{(s) => <p class="klein-text gw-zeile"><b>Sockel</b>: {zahl(s().m2, 1)} m² mitgerechnet ({zahl(s().m2 / HOEHE, 1)} m Wandlänge × 60 cm, angenommen) – {s().ab > 0 ? 'von der Fassadendämmung abgezogen, weil er am Fuß der Wand liegt' : 'zusätzlich, weil er unter der Fassade über dem Keller liegt'}. Abschalten lässt er sich in Schritt 3.</p>}</Show>
+                <Show when={neueDaemmung() && geneigtesDach()}><p class="klein-text gw-zeile"><b>Dachüberstand</b>: Die Wand wird außen {zahl(neueDaemmung())} cm dicker. Ob der Dachüberstand dafür reicht, ist nicht bekannt – eine Verlängerung ist in den Kosten nicht enthalten.</p></Show>
                 </Match>
                 <Match when={x.bauteil === 'Dach'}>
                   <Show when={ausbau()}><p class="klein-text gw-zeile"><b>Raumhöhe</b>: {raumhoehe()}</p></Show>

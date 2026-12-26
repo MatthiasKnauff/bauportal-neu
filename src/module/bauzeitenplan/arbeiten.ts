@@ -109,7 +109,7 @@ const ZUORDNUNG: [gruppe: string, arbeit: string, kg?: RegExp][] = [
   ['013', 'grund', /^32/], ['013', 'aufzug', /^46/], ['013', 'durchbr', /^(349|394)/], ['013', 'mauer'],
   ['014.01', 'fensterbank_i'], ['014.05', 'vhf', /^335/], ['014', 'naturstein'],
   ['016.03', 'oberste', /^353/], ['016.03', 'dach_daemm', /^36/], ['016.03', 'innendaemm', /^336/], ['016', 'holz_mont', /^(33|34|35)/], ['016.02', 'dach_deck', /^363/], ['016', 'zimmer'],
-  ['017', 'durchbr'], ['018', 'keller_abd', /^33/], ['018', 'boden_abd', /^(324|35)/], ['018', 'grund', /^32/], ['018', 'fliesen', /^34/], ['018', 'keller_abd'],
+  ['017', 'durchbr'], ['018.03', 'wdvs', /^335/], ['018', 'keller_abd', /^33/], ['018', 'boden_abd', /^(324|35)/], ['018', 'grund', /^32/], ['018', 'fliesen', /^34/], ['018', 'keller_abd'],
   ['020', 'dach_deck'], ['021.06', 'gruendach', /^371/], ['021', 'flachdach'], ['022.03', 'fensterbank_a'], ['022', 'klempner'],
   ['023.02', 'putz'], ['023.05', 'putz'], ['023.04', 'kellerdecke', /^354/], ['023.04', 'wdvs'], ['023.03', 'aussenputz'], ['023', 'putz', /^(34|35|336)/], ['023', 'wdvs'],
   ['024', 'fliesen'], ['025', 'estrich'], ['026', 'fenster'], ['027.03', 'treppe_belag', /^35/], ['027.03', 'fensterbank_i', /^33/], ['027.02', 'einbau'], ['027', 'tischler'],

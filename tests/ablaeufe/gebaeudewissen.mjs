@@ -36,10 +36,13 @@ const text = async () => (await a.locator('.gw').innerText()).replace(/\s+/g, ' 
 let t = await text();
 ok(/U-Wert heute [\d,]+ bis [\d,]+/.test(t) && /amtlich pauschal [\d,]+/.test(t), 'U-Wert heute als Spanne, daneben der amtliche Pauschalwert'); ok(/Kosten netto [\d.]+ € bis [\d.]+ €/.test(t), 'Kosten als Spanne');
 ok(/Preis am Markt: [\d.]+ € bis [\d.]+ €/.test(t), 'Spanne aus gemessenen Angeboten');
-ok(/plausible Gebäude durchgerechnet/.test(t) && /Bauart der Außenwand klärt \d+ % der Unsicherheit bei den Kosten/.test(t) && /Bringt gerade am meisten/.test(t) && /\d+ % → rund [\d.]+ €/.test(t), 'Rückfragen nach Wirkung: Anteil an der Unsicherheit und was jede Antwort bedeutet');
+ok(/plausible Gebäude durchgerechnet/.test(t) && /Unter dem Erdgeschoss klärt \d+ % der Unsicherheit bei den Kosten/.test(t) && /Bringt weniger als 5 %: Bauart der Außenwand/.test(t) && /Bringt gerade am meisten/.test(t) && /\d+ % → rund [\d.]+ €/.test(t), 'Rückfragen nach Wirkung: Anteil an der Unsicherheit und was jede Antwort bedeutet');
 ok(/Der Anteil sagt, wie viel der Streuung des Ergebnisses im Mittel wegfällt/.test(t) && /Preisstreuung am Markt bleibt bis zur Vergabe/.test(t), 'Rückfragen: das Maß ist erklärt');
 ok(/nur Entwurf – noch nicht ausschreibungsreif/.test(t) && /WDVS EPS 032, 16 cm/.test(t) && /Genauigkeit B/.test(t), 'LV-Entwurf mit Schranke');
 ok(/Nachbarhäuser direkt angebaut klärt \d+ % der Unsicherheit|Wie viele Nachbarhäuser sind direkt angebaut\?/.test(t), 'Nachbarhäuser offen: als Rückfrage mit Wirkung (danach richtet sich die Außenwand)');
+// der Sockel zählt von selbst mit und lässt sich abschalten, der Dachüberstand steht nur als Hinweis da (Entscheidung von Matthias, 26.12.2026)
+ok(/Sockel: [\d,]+ m² mitgerechnet \([\d,]+ m Wandlänge × 60 cm, angenommen\) – zusätzlich, weil er unter der Fassade über dem Keller liegt/.test(t) && /Dachüberstand: Die Wand wird außen 16 cm dicker\./.test(t) && /Sockeldämmung/.test(t), 'Sockel mitgerechnet (Haus mit Keller: zusätzlich), Dachüberstand als Hinweis · ' + (/Sockel: .{0,150}/.exec(t)?.[0] ?? 'fehlt'));
+await wahl('Sockel mitdämmen', 'nein'); { const ts = await text(); ok(!/Sockel: [\d,]+ m² mitgerechnet/.test(ts) && /Sockel mitdämmen: nein/.test(ts), 'Sockel abgeschaltet: Er zählt nicht mehr und steht unter „Was du entschieden hast“'); } await wahl('Sockel mitdämmen', 'noch offen – mitgerechnet'); await a.waitForTimeout(400);
 const vorher = Number((t.match(/([\d.]+) plausible/) ?? [])[1]?.replace(/\./g, ''));
 ok(/Dach dämmen – die beiden Wege im Vergleich/.test(t) && /von innen, zwischen den Sparren: rund [\d.]+ €/.test(t) && /von außen, auf den Sparren: rund [\d.]+ €/.test(t), 'Dach: beide Wege nebeneinander, bevor entschieden ist');
 await wahl('Außenwand schon gedämmt?', 'nein'); await wahl('Bauart der Außenwand', 'einschalig'); await wahl('Drempelhöhe', '1,00 m'); await wahl('Nachbarhäuser direkt angebaut', 'keins – freistehend'); await wahl('Dach schon gedämmt?', 'nein');
@@ -99,8 +102,8 @@ ok(mit(/^gw:dach:bestand$/).length === 1 && mit(/^gw:fenster\..+:bestand$/).leng
 { const alleGl = (o.leistung ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), gl = alleGl.filter((x) => x.werte.art !== 'herstellen');
   // die Dämmung je Wand ist eine Leistung „herstellen“ am geplanten Bauteil (Plan-Dokument, Punkt 21)
   ok(alleGl.filter((x) => x.werte.art === 'herstellen').length === 3 && alleGl.filter((x) => x.werte.art === 'herstellen').every((x) => gw.some((b) => b.id === x.werte.bauteil && /:ziel$/.test(b.werte.kennung))), 'je Wand eine Leistung „herstellen“ am geplanten Bauteil');
-  ok(gl.length === 2 && gl.some((x) => x.werte.kennung === 'gw:geruest' && x.werte.art === 'geruest') && gl.some((x) => x.werte.kennung === 'gw:fensterbank' && x.werte.art === 'anschluss')
-    && gl.every((x) => Number(x.werte.menge) > 0 && x.werte.aufbau && String(x.werte.rechenweg ?? '').length > 5), `Gerüst und Fensterbänke stehen als Leistungen da (${gl.map((x) => x.werte.kennung).join(', ')})`); }
+  ok(gl.length === 3 && gl.some((x) => x.werte.kennung === 'gw:sockel' && x.werte.menge > 10 && /angenommen/.test(x.werte.name)) && gl.some((x) => x.werte.kennung === 'gw:geruest' && x.werte.art === 'geruest') && gl.some((x) => x.werte.kennung === 'gw:fensterbank' && x.werte.art === 'anschluss')
+    && gl.every((x) => Number(x.werte.menge) > 0 && x.werte.aufbau && String(x.werte.rechenweg ?? '').length > 5), `Gerüst, Fensterbänke und Sockel stehen als Leistungen da (${gl.map((x) => x.werte.kennung).join(', ')})`); }
 ok(gw.every((x) => x.herkunft?.menge === 'gebaeudewissen' && x.werte.gebaeude === hausId), 'Woher: aus dem Gebäudewissen, jede Zeile zeigt auf ihr Gebäude');
 const aufbau = (kennung) => (o.aufbau ?? []).find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === kennung), schichtenVon = (id) => (o.aufbau_schicht ?? []).filter((x) => !x.geloescht && x.werte.aufbau === id).sort((x, y) => x.werte.reihe - y.werte.reihe);
 const bestandWand = schichtenVon(aufbau('gw:wand:bestand')?.id).map((x) => x.werte.material), zielWand = schichtenVon(aufbau('gw:wand:ziel')?.id);
@@ -126,7 +129,7 @@ await a.waitForTimeout(1500);
 const gefuehrt = async () => { const s = await S(); return [...s.bauteil, ...(s.leistung ?? []).filter((x) => x.werte.art !== 'herstellen')].filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')).map((x) => x.werte.kennung); };   // Bauteile und Leistungen
 ok(['gw:dach:ziel', 'gw:dach:rueckbau', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 3, 'Dach von außen: drei Zeilen mehr im Gebäudemodell (Dach als Bauteil, Rückbau der Deckung und Dachfanggerüst als Leistungen)');
 await wahl('Dach dämmen', 'nein'); await a.waitForTimeout(1500);
-ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 16, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
+ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 17, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
 // Fenster tauschen: je m² aus der Vorlage „Fenstertausch Bestand“, Ausbau nach dem Rahmen; die Fensterbank bringt hier das WDVS mit
 { const ohneTausch = kosten(await text()); await wahl('Fenster tauschen', 'Kunststofffenster Uw 0,95'); t = await text();
   ok(/Fenster danach 0,95 W/.test(t) && kosten(t) > ohneTausch * 1.2, `Fenster tauschen: U-Wert danach 0,95, die Kosten steigen (${ohneTausch} → ${kosten(t)} €)`);
@@ -136,7 +139,7 @@ ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).le
   const auf = s1.aufbau.find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === 'gw:fenster:ziel');
   ok(['bestand', 'ziel', 'herstellen', 'rueckbau'].every((k) => gf.filter((x) => String(x.werte.kennung).endsWith(':' + k)).length === 3) && auf?.werte.u_wert === 0.95, `im Gebäudemodell: je Wand das Fenster im Bestand und geplant, Einbau und Ausbau als Leistung; der U-Wert steht am Aufbau (${auf?.werte.u_wert})`);
   await wahl('Fenster tauschen', 'nein'); await a.waitForTimeout(1500);
-  ok((await gefuehrt()).length === 16, 'zurückgenommen: die neuen Fenster gehen'); }
+  ok((await gefuehrt()).length === 17, 'zurückgenommen: die neuen Fenster gehen'); }
 // kaltes Dach: die oberste Geschossdecke wird zum Bauteil – eigene U-Werte, eigene Rückfrage, eigene Position ohne Gerüst
 const haus = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.gebaeude.find((x) => x.werte.version === v.id && !x.geloescht);
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});

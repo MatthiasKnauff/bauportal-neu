@@ -17,6 +17,7 @@ import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, 
 import { bauzeit, beheizung, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, dachneigungen, innenwandKennwert, INNENWAND, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
 import { QUELLE_FAELLE, type Annahme, type Fall } from './faelle';
+import { GESCHOSSHOEHE, HOEHE, SOCKEL, SOCKEL_HOEHE, SOCKEL_LAGE, VORLAGE_SOCKEL } from './sockel';
 import { BODENFLAECHE, DACHGESCHOSS_ANTEIL, DACHSCHRAEGE, FASSADE, GESCHOSSANTEIL, NACHBARN, QUELLE_FLAECHEN, WOHNUNGSANTEIL, flaechenAnnahmen, wohnflaecheVon, wohnhausFlaechen, type Nachbarschaft } from './flaechen';
 import { WERT } from './namen';
 import { schadstoffregelnAus, type Befunde, type Verdachtsregel } from './schadstoffe';
@@ -46,7 +47,7 @@ export const VORLAGE_DACHSCHRAEGE = '364.03', VORLAGE_DACHRUECKBAU = '394.06';  
 // … die Kellerdecke von unten aus „Kellerdeckendämmung“, eine vorhandene Dämmung geht nach „Dämmung ausbauen“
 export const VORLAGE_KELLERDECKE = '354.07', VORLAGE_DAEMMUNG_AB = '394.16';
 /** Alle Vorlagen, mit denen gerechnet wird – Ansicht und Server lesen genau diese. */
-export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE, VORLAGE_DACHRUECKBAU, VORLAGE_KELLERDECKE, VORLAGE_DAEMMUNG_AB, ...new Set(Object.values(ANLAGEN).flatMap((a) => Object.values(a.vorlagen)))];
+export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE, VORLAGE_DACHRUECKBAU, VORLAGE_KELLERDECKE, VORLAGE_DAEMMUNG_AB, VORLAGE_SOCKEL, ...new Set(Object.values(ANLAGEN).flatMap((a) => Object.values(a.vorlagen)))];
 // Dach, was nicht aus der Vorlage kommt: von innen der Rückbau der alten Bekleidung mit Dämmung; von außen Dachfang, Rückbau Deckung,
 // Aufsparrendämmung PIR 140 mm, Konterlattung, Lattung, Tonziegel – jeweils die Positionen „Bestand“ für mittlere Neigung
 export const DACH_INNEN = { rueckbau: '039.06.004.01003' };
@@ -104,10 +105,10 @@ export const vorlagenNummern = (mehr: string[] = []): string[] => [...new Set([.
 /** Die Vorlagen aus Einträgen des Katalogs „Bauteilvorlagen“ – die der Außenwand müssen da sein, ohne die der Fenster gibt es keine Fensterrechnung. `veraltet`: der Baukasten ist älter als Fassung 2. */
 export function vorlagenAus(eintraege: Werte[], mehr: string[] = []): { vorlagen: Vorlagen | null; veraltet: boolean } {
   const lies = (code: string): VorlageDaten | null => { const w = eintraege.find((x) => x.code === code); return w ? vorlageLesen(w.aufbau) : null; };
-  const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE), dachRueckbau = lies(VORLAGE_DACHRUECKBAU), kellerdecke = lies(VORLAGE_KELLERDECKE), daemmungRueckbau = lies(VORLAGE_DAEMMUNG_AB);
+  const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE), dachRueckbau = lies(VORLAGE_DACHRUECKBAU), kellerdecke = lies(VORLAGE_KELLERDECKE), daemmungRueckbau = lies(VORLAGE_DAEMMUNG_AB), sockel = lies(VORLAGE_SOCKEL);
   // die Anlagen: was neu kommen kann, soweit der Baukasten die Vorlage hat
   const anlagen = Object.fromEntries((Object.keys(ANLAGEN) as Anlage[]).flatMap((a) => { const v = Object.entries(ANLAGEN[a].vorlagen).flatMap(([wert, code]) => { const x = lies(code); return x ? [[wert, x]] : []; }); return v.length ? [[a, Object.fromEntries(v)]] : []; })) as Partial<Record<Anlage, Record<string, VorlageDaten>>>;
-  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}), ...(dachRueckbau ? { dachRueckbau } : {}), ...(kellerdecke && daemmungRueckbau ? { kellerdecke, daemmungRueckbau } : {}), ...anlagen,
+  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}), ...(dachRueckbau ? { dachRueckbau } : {}), ...(kellerdecke && daemmungRueckbau ? { kellerdecke, daemmungRueckbau } : {}), ...(sockel ? { sockel } : {}), ...anlagen,
     ...(mehr.length ? { bau: { [OBERSTE_DECKE]: obersteDecke(OGD), ...Object.fromEntries(eintraege.filter((w) => mehr.includes(String(w.code))).map((w): [string, Neuvorlage] => [String(w.code), { name: String(w.name ?? w.code).replace(/ je (m²|m|St)( .*)?$/, ''), einheit: String(w.einheit ?? ''), daten: vorlageLesen(w.aufbau) }])) } } : {}) } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
 }
 /** Die Bestandsaufbauten aus Einträgen des Katalogs „Bestandsaufbauten nach Baualter“ – das Feld „Bauart“ nennt bei der Außenwand die Bauart, beim Fenster die Verglasung. */
@@ -137,7 +138,7 @@ export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befun
     leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: jeTag(geruest.stunden, 2 / 3) }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: jeTag(zeitVon(vorlagen.rueckbauFassade, /fassade/i)) }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen, armieren, putzen', leistungswert: jeTag(zeitVon(vorlagen.wdvs, /dämm/i) || 0.88) },
       fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: jeTag(schmal.stunden) }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: jeTag(geruest.stunden, 1 / 3) },
       ...(q.get(OGD[16]!) ? { deckendaemmung: { schluessel: 'd', name: 'Oberste Geschossdecke dämmen', leistungswert: jeTag(q.get(OGD[16]!)!.stunden) } } : {}) },
-    bedingungen: ['Baustelleneinrichtung', 'Schutz von Fenstern und Belägen', 'Anschlüsse an Dach, Sockel und Bestand nach Aufwand', 'Entsorgung'] };
+    bedingungen: ['Baustelleneinrichtung', 'Schutz von Fenstern und Belägen', 'Anschlüsse an Dach und Bestand nach Aufwand', 'Entsorgung'] };
 }
 
 /** Was an der Hülle gespeichert ist, zum Nachschlagen: die Aussage zu einer Eigenschaft in einem Zustand, und ihr Wort. `gemeint`: der Zustand, wenn keiner
@@ -499,6 +500,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     : { name: flach ? 'Flachdach' : 'Dach', flaeche: runde(dachMass || (flach ? l.grund : dach(form as Dachform, hausLaenge, hausBreite, Number(eigene('dachneigung')?.werte.zahl) || l.grad[form]!).dachflaeche)), ...(dachMass ? { beleg: dachBeleg } : {}) };
   // die Anlagen: je ein Element, sobald etwas über sie bekannt ist – aus der Erhebung oder gesagt. Einzelne Wohnungen haben keine eigene
   const anlagen = g.nutzung === 'wohnung' ? [] : (Object.keys(ANLAGEN) as Anlage[]).filter((x) => teil[x].length > 0 || !!eigene(x)), einheiten = Number(g.einheiten) || 0;
+  const amBoden = zeilen.some((z) => z.werte.eigenschaft === 'daemmung_cm' && z.werte.zustand === 'ziel' && Number(z.werte.zahl) > 0) ? waende.filter((w) => w.ebene === 0 && !w.ungeheizt) : [];
   const aussagen: Aussage[] = [
     ...ausPlan,
     ...waende.flatMap((w) => [
@@ -506,6 +508,9 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
       ...(planTeile.has(w.id) || fensterteil.has(w.id) ? [] : w.anteil != null ? [belegtDurchFormel(a(w.id, GESCHOSSANTEIL, w.anteil, stufe, schaetz))] : w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'D', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'D', rechteck)]
         : [a(w.id, 'laenge', runde(w.ganz / w.hoehe), stufe, schaetz), a(w.id, 'hoehe', w.hoehe, stufe, schaetz)]),
       !w.ganz ? a(w.id, 'oeffnungen_m2', 0, 'D', 'der Plan zeigt hier keine Fenster mit Maßen') : (ausbau || w.ungeheizt) && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : g.fensteranteil === 'gross' ? a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), 'D', `${schaetz}, 1,4-fach für große Fenster`) : belegtDurchFormel(a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), stufe, schaetz)), a(w.id, 'fensterbank_m', runde((w.fenster * (fensterteil.get(w.id) ?? 1)) / 1.3), 'D', 'Fensterfläche ÷ 1,30 m Höhe')]),
+    // der Sockel zur neuen Fassadendämmung (sockel.ts) – nur, wo eine gewählt ist
+    ...(amBoden.length ? [...(eigene(SOCKEL, 'ziel') ? [] : [a(huelle, SOCKEL, 'ja', 'D', 'noch nicht gesagt – mitgerechnet', 'ziel')]), ...amBoden.flatMap((w) => [a(w.id, GESCHOSSHOEHE, w.hoehe, 'D', 'Höhe des Geschosses in der Rechnung'), a(w.id, SOCKEL_HOEHE, HOEHE, 'D', `Bauteilvorlage ${VORLAGE_SOCKEL}: Sockelhöhe ca. 0,6 m`),
+      a(w.id, SOCKEL_LAGE, l.unten.startsWith('keller') || (!l.unten && !!g.keller && g.keller !== 'ohne') ? 'darunter' : 'in_wand', 'D', 'die Wandfläche beginnt am Fußboden des Erdgeschosses')])] : []),
     // Wohngebäude: die Fassade eines Geschosses je nach Nachbarhäusern – am Gebäude angegeben, hier gesagt oder angenommen
     ...(l.flaechen ? [...(l.nachbarn && !eigene(NACHBARN) ? [a(huelle, NACHBARN, l.nachbarn, 'B', 'Angabe am Gebäude')] : []), ...gespeichert(teil.nachbarn), ...formel.filter((x) => x.eigenschaft === FASSADE)] : []),
     // Dach: Form aus den Angaben zum Gebäude

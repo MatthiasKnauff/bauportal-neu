@@ -18,6 +18,7 @@ import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { anbauFlaeche } from '../module/gebaeudewissen/anbau';
 import { ABBRUCH, WECHSEL, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { VORLAGE_FASSADE, bauteilwechsel, neueAussendaemmung, wechselHerstellen, wechselKg, wechselRueckbau } from '../module/gebaeudewissen/bauteilwechsel';
+import { HOEHE, SOCKEL, sockelLagen, VORLAGE_SOCKEL } from '../module/gebaeudewissen/sockel';
 import { BANK_HOEHE, bankFuer, GERUEST } from '../module/gebaeudewissen/haus';
 import { VORLAGEN_ABBRUCH, abbruchVon } from '../module/gebaeudewissen/abbruch';
 import { befundAn, befundeJeTraeger, schadstoffregelnAus } from '../module/gebaeudewissen/schadstoffe';
@@ -228,6 +229,21 @@ export async function wechselNachfuehren(c: Pick<PoolClient, 'query'>, version: 
         werte: { name: 'Fensterbänke außen', art: 'anschluss', menge, einheit: 'm', rechenweg: `Breite der Fenster in den gedämmten Wänden: ${hier.map((x) => text(x.m)).join(' + ')} m`, bauteil: null, raum: null, teil: 'aussenwand' } });
     }
   }
+  // … und der Sockel (sockel.ts): an den gedämmten Wänden des Erdgeschosses, außer jemand hat ihn abgeschaltet, der Plan zeigt selbst einen, oder das Gebäudewissen führt ihn schon
+  const unten = daemmt.size ? await lies(`select b.id, b.menge, b.laenge, g.hoehe, g.gebaeude, coalesce((select sum(case when o.einheit = 'm2' then o.menge else o.laenge * o.hoehe * coalesce(o.menge, 1) end) from o_bauteil o where o.wand = b.id and not o.geloescht and o.art in ('fenster', 'tuer') and o.zustand <> 'abbruch'), 0) as oeffnungen,
+      exists (select 1 from o_geschoss k where k.version = b.version and k.gebaeude = g.gebaeude and k.ebene < 0 and not k.geloescht) as keller
+    from o_bauteil b join o_geschoss g on g.id = b.geschoss where b.id = any($1) and g.ebene = 0 and coalesce(b.einheit, 'm2') = 'm2' and b.menge > 0
+      and not exists (select 1 from o_angabe a where a.gebaeude = g.gebaeude and a.eigenschaft = $2 and a.zustand = 'ziel' and a.wort = 'nein' and not a.geloescht)
+      and not exists (select 1 from o_bauteil s where s.version = b.version and s.name ilike '%sockel%' and not s.geloescht) and not exists (select 1 from o_leistung l where l.version = b.version and l.kennung = 'gw:sockel' and not l.geloescht) order by b.id`, [[...daemmt.keys()], SOCKEL]) : [];
+  const waende = unten.flatMap((b) => { const lang = Number(b.laenge) || (Number(b.hoehe) > 0 ? (Number(b.menge) + Number(b.oeffnungen)) / Number(b.hoehe) : 0); return lang > 0 ? [{ id: b.id, m2: lang * HOEHE, lang, keller: !!b.keller, cm: daemmt.get(b.id)! }] : []; });
+  const vorlage = waende.length ? (await rueckbauVorlagen(c, [VORLAGE_SOCKEL]))[0] : undefined;
+  if (vorlage) {
+    const rund = (x: number) => Math.round(x * 100) / 100, text = (x: number) => rund(x).toLocaleString('de-DE'), lagen = sockelLagen({ vorlagen: { sockel: vorlage } }, Math.max(...waende.map((x) => x.cm)));
+    soll.push({ kennung: `${WECHSEL}sockel`, kg: '335', beleg: null, aufbau: null, eigen: { kennung: `${WECHSEL}sockel`, name: 'Sockel', einheit: 'm2', schichten: lagen.map((x) => ({ stelle: x.id, text: `${x.name}: ${x.text}`, teile: x.teile })) },
+      werte: { name: 'Sockel dämmen und abdichten (angenommen)', art: 'anschluss', menge: rund(waende.reduce((s, x) => s + x.m2, 0)), einheit: 'm2', rechenweg: `Länge der gedämmten Außenwände im Erdgeschoss ${text(waende.reduce((s, x) => s + x.lang, 0))} m × ${text(HOEHE)} m Sockelhöhe`, bauteil: null, raum: null, teil: 'aussenwand' } });
+    // ohne Keller ist er der unterste Streifen der Wand: Dort kommt keine Fassadendämmung hin
+    for (const x of waende.filter((y) => !y.keller)) { const l = soll.find((s) => s.kennung === `${WECHSEL}${x.id}:herstellen`); if (l) l.werte = { ...l.werte, menge: rund(Math.max(0, Number(l.werte.menge) - x.m2)), rechenweg: `${String(l.werte.rechenweg)} − Sockel ${text(x.m2)} m²` }; }
+  }
   const l = await leistungenNachfuehren(c, version, (bauteile[0]?.b.projekt ?? null) as string | null, WECHSEL, soll);
   return [...l.vorher, ...l.leistungen, ...l.nachher];
 }
@@ -290,7 +306,7 @@ export function gebaeudemodellRegelnAnmelden(): void {
     return ((w.traeger_art === 'raum' && schichtEigenschaftLesen(String(w.eigenschaft ?? ''))) || istBefund(w)) && w.version ? raumbuchArbeit(w.version) : null; } });
   // … ein Befund zu einem Schadstoff ändert auch den Rückbau der Bauteile, die entfallen
   const istBefund = (w: Record<string, unknown>) => (w.traeger_art === 'aufbau' || w.traeger_art === 'bauteil') && String(w.eigenschaft ?? '').startsWith('schadstoff_');
-  regelAnmelden('angabe', 'abbruch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) }; return istBefund(w) && w.version ? abbruchArbeit(w.version) : null; } });
+  regelAnmelden('angabe', 'abbruch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) }; return (istBefund(w) || w.eigenschaft === SOCKEL) && w.version ? abbruchArbeit(w.version) : null; } });
   // Raumbuch: ändert sich an einem Raum, was die Bauteile aus dem Raumbuch bestimmt (oder der Name eines Aufbaus), werden sie nachgeführt
   regelAnmelden('raum', 'raumbuch', {
     async nach(c, b, vorher, werte) {

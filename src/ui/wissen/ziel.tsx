@@ -7,6 +7,7 @@ import { LUFT_MIN } from '../../module/gebaeudewissen/planwand';
 import { KERNDAEMMUNG, OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
 import { Wahl } from '../fensterbau';
 import { GIEBEL } from '../../module/gebaeudewissen/haus';
+import { SOCKEL } from '../../module/gebaeudewissen/sockel';
 import { WERT } from '../../module/gebaeudewissen/namen';
 import { Anbauten } from './anbau';
 import { Innen } from './innen';
@@ -25,6 +26,11 @@ export function Ziel({ w }: { w: WissenRechnung }) {
           <Show when={kern() || (preise()?.je.has(KERNDAEMMUNG) && ['', 'zweischalig'].includes(w.bauart()) && w.gedaemmt() !== 'ja' && !kernNicht())}>
             <Wahl titel="Luftschicht ausblasen (Kerndämmung)" werte={[['', 'nein'], ['ja', 'ja']]} wert={kern() ? 'ja' : ''} onWert={(x) => setze('kerndaemmung', x, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Kerndämmung wählen' })} />
             <Show when={kern() && (kernNicht() || w.bauart() !== 'zweischalig')}><p class="still-text klein-text">{kernNicht() || (w.bauart() ? 'Die Wand ist nicht zweischalig – hier gibt es nichts auszublasen.' : 'Das geht nur, wenn die Wand zweischalig ist. Solange die Bauart offen ist, rechnet das Ergebnis beide Möglichkeiten.')}</p></Show>
+          </Show>
+          {/* zählt von selbst mit und lässt sich abschalten (Entscheidung von Matthias, 26.12.2026); beim Dachüberstand weiß niemand, ob er reicht – nur ein Hinweis */}
+          <Show when={w.mitSockel()}>
+            <Wahl titel="Sockel mitdämmen (60 cm hoch angenommen)" werte={[['', 'noch offen – mitgerechnet'], ['ja', 'ja'], ['nein', 'nein']]} wert={String(eigene(SOCKEL, 'ziel')?.werte.wort ?? '')}
+              onWert={(x) => setze(SOCKEL, x, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Sockel wählen' })} />
           </Show>
           {/* gefragt je Haus (Entscheidung von Matthias, 25.12.2026): Der Giebel über einem kalten Dachraum gehört nicht zur warmen Hülle */}
           <Show when={!w.aufstockung() && (Number(ziel()) > 0 || (kern() && !kernNicht())) && elemente().some((e) => e.ungeheizt)}>
