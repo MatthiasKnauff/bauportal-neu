@@ -53,6 +53,8 @@ export function Unterliste(p: {
   const m = (): ObjektModell => modell(p.objekt);
   const feld = (n: string): Feld => m().felder.find((f) => f.name === n)!;
   const schreiben = () => !p.nurLesen && darf(p.objekt, 'schreiben') && !fest(p.objekt, p.fest);   // hängt die Liste an einem gesperrten Eintrag: nur ansehen
+  /** dieses Feld an diesem Eintrag: auch ein einzelnes kann fest sein (was das Programm rechnet), wie in Tabelle und Karte */
+  const feldFest = (z: Zeile, f: string) => !schreiben() || fest(p.objekt, z.werte, f);
   const eintraege = createMemo(() => Object.values(sicht[p.objekt] ?? {}).filter((z) => !z.geloescht && Object.entries(p.fest).every(([k, w]) => z.werte[k] === w)).sort(p.folge ?? listenfolge));
   const [fotos, setFotos] = createSignal<File[]>([]);
   const neu = (werte: Werte) => {
@@ -113,18 +115,18 @@ export function Unterliste(p: {
                   onDragEnd={() => { gezogen = null; }}>⋮⋮</span>
               </Show>
               <Show when={p.haken}>
-                <button type="button" role="checkbox" class="haken" classList={{ an: z.werte[p.haken!] === true }} aria-checked={z.werte[p.haken!] === true} aria-label={`${feld(p.haken!).titel}: ${zeilentitel(z)}`} disabled={!schreiben()}
+                <button type="button" role="checkbox" class="haken" classList={{ an: z.werte[p.haken!] === true }} aria-checked={z.werte[p.haken!] === true} aria-label={`${feld(p.haken!).titel}: ${zeilentitel(z)}`} disabled={feldFest(z, p.haken!)}
                   onClick={() => feldAendern(m(), z, feld(p.haken!), z.werte[p.haken!] !== true)}>{z.werte[p.haken!] === true ? '✓' : ''}</button>
               </Show>
               <Show when={p.neuUeber}><strong class="unterliste-name">{zeilentitel(z)}</strong></Show>
               <Show when={lang()} fallback={
-                <input aria-label={`${feld(p.haupt).titel}: ${zeilentitel(z)}`} value={String(z.werte[p.haupt] ?? '')} placeholder={p.neuUeber ? feld(p.haupt).titel : ''} readOnly={!schreiben()}
+                <input aria-label={`${feld(p.haupt).titel}: ${zeilentitel(z)}`} value={String(z.werte[p.haupt] ?? '')} placeholder={p.neuUeber ? feld(p.haupt).titel : ''} readOnly={feldFest(z, p.haupt)}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onChange={(e) => feldAendern(m(), z, feld(p.haupt), e.currentTarget.value)} />}>
-                <textarea class="unterliste-text" rows={1} aria-label={`${feld(p.haupt).titel}: ${zeilentitel(z)}`} value={String(z.werte[p.haupt] ?? '')} readOnly={!schreiben()}
+                <textarea class="unterliste-text" rows={1} aria-label={`${feld(p.haupt).titel}: ${zeilentitel(z)}`} value={String(z.werte[p.haupt] ?? '')} readOnly={feldFest(z, p.haupt)}
                   ref={(el) => queueMicrotask(() => wachse(el))} onInput={(e) => wachse(e.currentTarget)}
                   onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.blur(); }} onChange={(e) => feldAendern(m(), z, feld(p.haupt), e.currentTarget.value)} />
               </Show>
-              <Show when={schreiben() && feld(p.haupt).art === 'langtext' && kiAn(String(z.werte.projekt ?? '') || undefined) && String(z.werte[p.haupt] ?? '').trim()}>
+              <Show when={!feldFest(z, p.haupt) && feld(p.haupt).art === 'langtext' && kiAn(String(z.werte.projekt ?? '') || undefined) && String(z.werte[p.haupt] ?? '').trim()}>
                 <button type="button" class="ki-knopf" title="Die KI macht einen Vorschlag – übernommen wird erst nach deiner Bestätigung" onClick={() => kiOeffnen({ titel: p.titel, text: String(z.werte[p.haupt] ?? ''), projekt: String(z.werte.projekt ?? '') || undefined, onUebernehmen: (t) => feldAendern(m(), z, feld(p.haupt), t, 'ki') })}>✦ KI</button>
               </Show>
               {p.zusatz?.(z)}
@@ -132,7 +134,7 @@ export function Unterliste(p: {
             </div>
             <Show when={neben(z).length}>
               <div class="unterliste-neben">
-                <For each={neben(z)}>{(f) => <FeldEingabe klein feld={f} objekt={m().name} wert={z.werte[f.name] ?? null} gesperrt={!schreiben()} zusammenhang={z.werte} onWert={(w) => feldAendern(m(), z, f, w)} />}</For>
+                <For each={neben(z)}>{(f) => <FeldEingabe klein feld={f} objekt={m().name} wert={z.werte[f.name] ?? null} gesperrt={feldFest(z, f.name)} zusammenhang={z.werte} onWert={(w) => feldAendern(m(), z, f, w)} />}</For>
               </div>
             </Show>
           </li>
