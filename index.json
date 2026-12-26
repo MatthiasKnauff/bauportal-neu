@@ -246,6 +246,24 @@
       "quelle": "Angebote aus 13 ORCA-Projekten des Büros (7.351 Einheitspreise, 144 Gewerksummen); Auswertung GK3, 22.12.2026",
       "datei": "preisstreuung/preisstreuung-1.json",
       "sha256": "03cc1171054bbfc95496452ac2fbcca78cc1e09bd2bce06894c988c3ef5e9a08"
+    },
+    {
+      "id": "zensus",
+      "titel": "Zensus 2022 (Gebäude nach Baujahr, Typ und Energieträger)",
+      "beschreibung": "89448 Gitterzellen von 1 km mit 17994897 beheizten Gebäuden mit Wohnraum: gezählt nach Baujahr, Gebäudetyp und Energieträger der Heizung. Liegt nur am Server; ein Projekt bekommt den Auszug seiner Zelle.",
+      "version": 1,
+      "stand": "2022-05",
+      "quelle": "Statistische Ämter des Bundes und der Länder, Zensus 2022: Beheizte Gebäude mit Wohnraum nach Baujahr, Gebäudetyp und Energieträger in Gitterzellen (1 km), Stichtag 15.05.2022, erschienen 28.10.2025 – Datenlizenz Deutschland – Namensnennung – Version 2.0",
+      "teile": [
+        {
+          "datei": "zensus/zensus-1-01.json",
+          "sha256": "a11ac885dc09b18788a470c4f318312424e0f611d9ba1815eea9062f5cd7fe20"
+        },
+        {
+          "datei": "zensus/zensus-1-02.json",
+          "sha256": "89cf5c103195b813526031c0ad93c5f35dcabcae8936d6eb6d320a207ab24932"
+        }
+      ]
     }
   ]
 }
