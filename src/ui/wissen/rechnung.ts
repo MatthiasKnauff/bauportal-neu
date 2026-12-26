@@ -3,7 +3,10 @@
 // Zeitansätze aus der Positionsdatenbank, der Bestand aus dem Katalog „Bestandsaufbauten nach Baualter“. Bauteile legt nur der Generator am Server an.
 import { createEffect, createMemo, createSignal, onCleanup } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
+import type { Zeile } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
+import { aufbauSchicht as schichtModell, bauteil as bauteilModell } from '../../module/gebaeudemodell/beipackzettel';
+import { NACH_BESTAND, beziehungenAlsAussagen, wieHeute } from '../../module/gebaeudewissen/darstellung';
 import { aussagenAusZeilen, belegeAusZeilen, type Stufe } from '../../module/gebaeudewissen/aussagen';
 import { zusammenlegen } from '../../module/gebaeudewissen/faelle';
 import type { Bestandsbibliothek } from '../../module/gebaeudewissen/bestand';
@@ -162,11 +165,14 @@ export function wissenRechnung(p: Mitte) {
   // dazu, was zu Schadstoffen festgestellt ist: Ein neuer Befund rechnet nur das Bauteil neu, an dem er hängt
   const befunde = createMemo(() => befundeAus(gespeichert()), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   const katalog = createMemo((): Katalog | null => { const k = katalogOhne(); return k && { ...k, befunde: befunde() }; });
+  /** Bausteine, wie sie heute sind – auch wenn eine Planung an ihnen schon Geplantes sagt. */
+  const heutig = (m: typeof bauteilModell, l: Zeile[]) => wieHeute(m, l, l.flatMap((z) => { const a = lebendeMit('angabe', 'traeger', z.id), b = lebendeMit('beziehung', 'von', z.id);
+    return [...a, ...b].some((x) => NACH_BESTAND.includes(x.werte.zustand as never)) ? [...aussagenAusZeilen(a, belege()), ...beziehungenAlsAussagen(m, b, belege())] : []; }));
   // Außenwände, Fenster und Dachflächen dieses Gebäudes, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server
   const planZeilen = createMemo(() => { const v = String(p.fest().version ?? '');
-    return v && hid() ? planVon(lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art))), lebendeMit('geschoss', 'version', v), hid(), lebendeMit('gebaeude', 'version', v).length === 1) : { bauteile: [], geschosse: [] }; });
+    return v && hid() ? planVon(heutig(bauteilModell, lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art)))), lebendeMit('geschoss', 'version', v), hid(), lebendeMit('gebaeude', 'version', v).length === 1) : { bauteile: [], geschosse: [] }; });
   const plan = createMemo(() => { const teil = planZeilen();
-    return teil.bauteile.length ? planmasse(teil.bauteile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg, ...(MIT_SCHICHTEN.includes(String(b.werte.art)) && b.werte.aufbau && !istGefuehrt(String(sicht.aufbau?.[String(b.werte.aufbau)]?.werte.kennung ?? '')) ? { schichten: planSchichten(lebendeMit('aufbau_schicht', 'aufbau', String(b.werte.aufbau))) } : {}) })), teil.geschosse, zeigtGanzes(belege())) : undefined; });
+    return teil.bauteile.length ? planmasse(teil.bauteile.map((b) => ({ id: b.id, werte: b.werte, beleg: b.beleg, ...(MIT_SCHICHTEN.includes(String(b.werte.art)) && b.werte.aufbau && !istGefuehrt(String(sicht.aufbau?.[String(b.werte.aufbau)]?.werte.kennung ?? '')) ? { schichten: planSchichten(heutig(schichtModell, lebendeMit('aufbau_schicht', 'aufbau', String(b.werte.aufbau)))) } : {}) })), teil.geschosse, zeigtGanzes(belege())) : undefined; });
   // Wohnungen, Geschosse und Räume dieses Gebäudes – und was in ihnen neu werden soll (Aussagen für den geplanten Zustand)
   const geschosse = createMemo(() => lebendeMit('geschoss', 'version', version()).filter((x) => x.werte.gebaeude === hid()).sort((x, y) => Number(x.werte.ebene ?? 0) - Number(y.werte.ebene ?? 0)));
   const zonen = createMemo(() => lebendeMit('zone', 'version', version()).filter((x) => x.werte.gebaeude === hid()).sort((x, y) => String(x.werte.name ?? '').localeCompare(String(y.werte.name ?? ''), 'de', { numeric: true })));

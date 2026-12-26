@@ -3,7 +3,7 @@
 // werden aus den Aussagen und Beziehungen errechnet, die an ihm hängen. Welche Felder das sind, sagt der Beipackzettel (Stellschraube
 // „errechnet“). Welche Aussage gilt, entscheidet dieselbe Regel wie überall (aussagen.ts: A vor B vor C vor D, ein Vorschlag der KI erst nach
 // Bestätigung). Reine Rechnung: auf dem Server und im Gerät gleich.
-import { leerwert, type Feld, type ObjektModell, type Wert as Feldwert } from '../../kern/modell';
+import { leerwert, type Feld, type ObjektModell, type Werte, type Wert as Feldwert } from '../../kern/modell';
 import { GIBT_ES, ZUSTAENDE, folgeVon, geltung, zustandAusGibtEs, type Aussage, type BelegDaten, type Wert, type Zustand } from './aussagen';
 
 /** Ein errechneter Feldwert und der Beleg der Aussage, aus der er kommt. Ohne Beleg: Es ist etwas gesagt, aber nichts gilt (mehrere
@@ -51,7 +51,7 @@ export function beziehungenAlsAussagen(m: ObjektModell, zeilen: { id: string; we
 
 /** Die errechneten Felder eines Bausteins. `aussagen`: was an ihm hängt (Aussagen und seine Beziehungen als Aussagen). Ein Feld, zu dem
  *  nichts gesagt ist, fehlt im Ergebnis – dort hat die Darstellung nichts zu sagen. */
-export function darstellung(m: ObjektModell, id: string, aussagen: Aussage[]): Map<string, Errechnet> {
+export function darstellung(m: ObjektModell, id: string, aussagen: Aussage[], zustand: Zustand = DARGESTELLT): Map<string, Errechnet> {
   const hier = aussagen.filter((a) => a.element === id), aus = new Map<string, Errechnet>();
   for (const f of m.felder) {
     if (f.errechnet === 'gibt_es') {   // das Feld „Zustand“: aus „gibt es“ im Bestand heute und geplant
@@ -60,8 +60,22 @@ export function darstellung(m: ObjektModell, id: string, aussagen: Aussage[]): M
       continue;
     }
     if (!f.errechnet || !hier.some((a) => a.eigenschaft === f.name)) continue;
-    const g = geltung(hier, id, f.name, DARGESTELLT), w = g.gilt ? feldwert(f, g.gilt.wert) : undefined;
+    const g = geltung(hier, id, f.name, zustand), w = g.gilt ? feldwert(f, g.gilt.wert) : undefined;
     aus.set(f.name, w === undefined ? { wert: leerwert(f) } : { wert: w, ...(g.gilt!.beleg ? { beleg: g.gilt!.beleg } : {}) });
   }
   return aus;
+}
+
+/** Zustände nach dem Bestand: Nur wer dazu etwas sagt, macht Darstellung und Bestand verschieden. */
+export const NACH_BESTAND: Zustand[] = ['ziel', 'ausfuehrung', 'fertig'];
+/** Bausteine, wie sie heute sind (26.12.2026): Zeigt eine Planung dieselbe Wand wie der Bestandsplan, stehen an ihr Aussagen beider Zustände, und ihre Felder zeigen
+ *  die geplanten. Wer den Bestand rechnet, nimmt hiermit, was heute gilt – mit dem Beleg, der es für heute sagt. `aussagen`: was an den Bausteinen hängt. */
+export function wieHeute<Z extends { id: string; werte: Werte; beleg?: Record<string, string> }>(m: ObjektModell, zeilen: Z[], aussagen: Aussage[]): Z[] {
+  const je = new Map<string, Aussage[]>(); for (const a of aussagen) { const l = je.get(a.element); if (l) l.push(a); else je.set(a.element, [a]); }
+  return zeilen.map((z) => {
+    const alle = je.get(z.id); if (!alle?.some((a) => NACH_BESTAND.includes(a.zustand))) return z;
+    const werte = { ...z.werte }, beleg = { ...z.beleg };
+    for (const [f, x] of darstellung(m, z.id, alle, 'bestand')) { werte[f] = x.wert; if (x.beleg) beleg[f] = x.beleg; else delete beleg[f]; }
+    return { ...z, werte, beleg };
+  });
 }

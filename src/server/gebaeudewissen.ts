@@ -5,8 +5,10 @@
 import { randomUUID } from 'node:crypto';
 import { abgleich, type Vorhanden } from '../kern/abgleich';
 import type { Befehl } from '../kern/befehl';
-import type { Werte } from '../kern/modell';
+import type { ObjektModell, Werte } from '../kern/modell';
+import { aufbauSchicht as SCHICHT, bauteil as BAUTEIL } from '../module/gebaeudemodell/beipackzettel';
 import { BIBLIOTHEK, GIBT_ES, aussagenAusZeilen, belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
+import { NACH_BESTAND, beziehungenAlsAussagen, wieHeute } from '../module/gebaeudewissen/darstellung';
 import { GW, geometrie, sollAus, type Belege } from '../module/gebaeudewissen/generator';
 import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
@@ -120,12 +122,19 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     union select nach::text from o_beziehung where version = $1 and not geloescht and nach = any($2)`, [version, istGeschosse.map((x) => x.id), GW + '%'])).map((x) => String(x.id)) : []);
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
   // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
-  const planZeilen = huellen.length ? await lies("select * from o_bauteil where version = $1 and not geloescht and art = any($3) and coalesce(kennung, '') not like $2", [version, GW + '%', PLANARTEN]) : [];
+  // … so, wie sie heute sind: Sagt eine Planung an derselben Wand schon Geplantes, zeigen ihre Felder das
+  const heutig = async (m: ObjektModell, zeilen: Zeile[]) => {
+    const ids = zeilen.map((z) => z.id); if (!ids.length) return [];
+    const angaben = await lies('select * from o_angabe a where version = $1 and not geloescht and traeger = any($2) and exists (select 1 from o_angabe x where x.traeger = a.traeger and not x.geloescht and x.zustand = any($3) union all select 1 from o_beziehung y where y.von = a.traeger and not y.geloescht and y.zustand = any($3))', [version, ids, NACH_BESTAND]);
+    const spaeter = [...new Set(angaben.map((z) => z.traeger))], beziehungen = await lies('select * from o_beziehung b where version = $1 and not geloescht and von = any($2) and (von = any($3) or exists (select 1 from o_beziehung y where y.von = b.von and not y.geloescht and y.zustand = any($4)))', [version, ids, spaeter, NACH_BESTAND]);
+    return wieHeute(m, zeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z) })), [...aussagenAusZeilen(angaben.map((z) => ({ id: String(z.id), werte: z as Werte })), belege), ...beziehungenAlsAussagen(m, beziehungen.map((z) => ({ id: String(z.id), werte: z as Werte })), belege)]);
+  };
+  const planZeilen = huellen.length ? await heutig(BAUTEIL, await lies("select * from o_bauteil where version = $1 and not geloescht and art = any($3) and coalesce(kennung, '') not like $2", [version, GW + '%', PLANARTEN])) : [];
   const allein = huellen.length > 0 && Number((await lies('select count(*) as n from o_gebaeude where version = $1 and not geloescht', [version]))[0]!.n) === 1;
   // … mit den Schichten ihrer Aufbauten: Daraus folgt, soweit eindeutig, wie die Wand gebaut ist
-  const planAufbauten = [...new Set(planZeilen.flatMap((z) => (MIT_SCHICHTEN.includes(String(z.art)) && z.aufbau ? [String(z.aufbau)] : [])))], schichtenJe = new Map<string, Zeile[]>();
-  if (planAufbauten.length) for (const x of await lies("select s.* from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where s.aufbau = any($1) and not s.geloescht and coalesce(a.kennung, '') not like $2", [planAufbauten, GW + '%'])) { const l = schichtenJe.get(String(x.aufbau)); if (l) l.push(x); else schichtenJe.set(String(x.aufbau), [x]); }
-  const planZu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z), schichten: planSchichten((schichtenJe.get(String(z.aufbau ?? '')) ?? []).map((x) => ({ werte: x as Werte, beleg: belegeJeFeld(x) }))) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
+  const planAufbauten = [...new Set(planZeilen.flatMap(({ werte: z }) => (MIT_SCHICHTEN.includes(String(z.art)) && z.aufbau ? [String(z.aufbau)] : [])))], schichtenJe = new Map<string, { werte: Werte; beleg?: Record<string, string> }[]>();
+  if (planAufbauten.length) for (const x of await heutig(SCHICHT, await lies("select s.* from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where s.aufbau = any($1) and not s.geloescht and coalesce(a.kennung, '') not like $2", [planAufbauten, GW + '%']))) { const l = schichtenJe.get(String(x.werte.aufbau)); if (l) l.push(x); else schichtenJe.set(String(x.werte.aufbau), [x]); }
+  const planZu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ ...z, schichten: planSchichten(schichtenJe.get(String(z.werte.aufbau ?? '')) ?? []) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
   // … und welchen Aufbau sie haben: Zeigt der Plan keine Schichten, nimmt der Generator den für das Baujahr üblichen an (Entscheidung von Matthias, 24.12.2026)
   const istAufbauVon = await lies("select z.* from o_beziehung z join o_bauteil b on b.id = z.von where z.version = $1 and not z.geloescht and z.art = 'hat_aufbau' and z.von_art = 'bauteil' and b.art = any($2) and coalesce(b.kennung, '') not like $3", [version, PLANARTEN, GW + '%']);
   // … und welche Bauteilarten eines Neubaus schon als eigene Bauteile dastehen: Die stellt das Programm nicht noch einmal daneben
@@ -265,7 +274,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
     for (const [el, teile] of haus.planTeile) {
       const w = el.startsWith('wand.') ? d.bestand.wand : el.startsWith('fenster.') ? d.bestand.fenster : null, nach = aufbauId.get(el.startsWith('wand.') ? 'gw:wand:bestand' : 'gw:fenster:bestand'); if (!w?.beleg || !nach) continue;
       for (const t of teile) { const dort = istAufbauVon.filter((z) => z.von === t.id), zeile = planZeilen.find((z) => z.id === t.id);
-        if (dort.some((z) => !vonGenerator(z, 'nach')) || (!dort.length && zeile?.aufbau)) continue;   // im Feld steht einer von früher
+        if (dort.some((z) => !vonGenerator(z, 'nach')) || (!dort.length && zeile?.werte.aufbau)) continue;   // im Feld steht einer von früher
         ueblich.set(t.id, { nach, beleg: w.beleg }); }
     }
     for (const [von, x] of ueblich) { const da = istAufbauVon.find((z) => z.von === von);

@@ -43,6 +43,8 @@ await schritt(/Ergebnis/).click(); await gw.locator('.gw-zahlen').waitFor({ time
 { const t = await text(gw), kosten = Number((/mittel ([\d.]+) €/.exec(t)?.[1] ?? '0').replace(/\./g, ''));
   ok(/Dach heute – Dachraum unbeheizt/.test(t) && /Dach danach 0,\d+ W\/m²K/.test(t) && kosten > 5000 && /Was sich ändert – Dach/.test(t), 'Ergebnis: der Dachausbau ist gerechnet – Dach danach mit U-Wert, Kosten · ' + kosten + ' €'); }
 
+// was heute ist, hat den Bestandsplan als Quelle – auch wo die Planung an derselben Wand dasselbe noch einmal sagt (26.12.2026)
+await schritt(/Ergebnis/).click(); await a.waitForTimeout(1500); { const t = await text(gw.getByLabel('Was wir über das Haus wissen')); ok(/Bauart der Außenwand: einschalig ganzhaus\.ifc/.test(t) && !/ganzhaus-planung\.ifc/.test(t), '„Was wir über das Haus wissen“ nennt den Bestandsplan, nicht die Planung'); }
 // ---------- nur die Planung, kein Bestand: Das ist ein Neubau – Schritt 1 schlägt es vor, mit Geschossen und Fläche aus dem Plan ----------
 { const v2 = crypto.randomUUID(); await bef([{ objekt: 'version', art: 'anlegen', objektId: v2, werte: { projekt: p.id, bereich: 'gebaeudemodell', name: 'Nur Planung', gueltig: false } }]);
   await a.reload(); await a.locator('.platz-links .versionswahl .auswahlliste-knopf').waitFor({ timeout: 30000 }); await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Nur Planung/ }).click();

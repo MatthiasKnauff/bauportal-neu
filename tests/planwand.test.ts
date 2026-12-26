@@ -1,12 +1,14 @@
 // Was ein Plan über die Außenwand sagt (24.12.2026): nur Eindeutiges von selbst – alles Übrige bleibt offen und wird gefragt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { bauteil as bauteilModell } from '../src/module/gebaeudemodell/beipackzettel';
+import { beziehungenAlsAussagen, wieHeute } from '../src/module/gebaeudewissen/darstellung';
 import { bestandFuer, faelleAus, hausAus } from '../src/module/gebaeudewissen/haus';
 import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
 import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
 import { planmasse, planSchichten } from '../src/module/gebaeudewissen/plan';
 import { anEigeneWand, dachHuelleLesen, dachLesen, huelleLesen, stoffeZu, wandLesen } from '../src/module/gebaeudewissen/planwand';
-import { geltung, type BelegDaten } from '../src/module/gebaeudewissen/aussagen';
+import { aussagenAusZeilen, geltung, type BelegDaten } from '../src/module/gebaeudewissen/aussagen';
 import type { Werte } from '../src/kern/modell';
 import { reich } from './wissendaten';
 const HK = haeufigkeitenAus(haeufig.eintraege.map((e) => e.werte as Werte));
@@ -109,4 +111,13 @@ test('Kerndämmung an einer Wand aus dem Plan (26.12.2026): Die gezeichnete Luft
   assert.deepEqual([an.davor.map((l) => l.id), an.kernStelle, an.kern!.d, an.kern!.text, an.ab], [['wdvs'], 1, 0.075, 'Kerndämmung 7,5 cm, eingeblasen', 0]);
   // zu schmal, oder der Plan zeigt keine Luftschicht: Es gilt der Aufbau für das ganze Haus
   assert.equal(anEigeneWand(plan(3), heute, danach), null); assert.equal(anEigeneWand(s(['Klinker', 11.5], ['Mauerwerk', 24]), heute, danach), null);
+});
+
+test('Bestand und Planung an derselben Wand (26.12.2026): Wer den Bestand rechnet, bekommt Fläche und Aufbau von heute mit dem Beleg des Bestandsplans', () => {
+  const belege = new Map<string, BelegDaten>([['alt', { stufe: 'B', quelle: 'Bestand.ifc' }], ['neu', { stufe: 'B', quelle: 'Planung.ifc' }]]);
+  const an = (id: string, zustand: string, beleg: string, zahl: number, eigenschaft = 'menge') => ({ id, werte: { traeger: 'w', traeger_art: 'bauteil', eigenschaft, zahl, zustand, beleg } }), auf = (id: string, zustand: string, beleg: string, nach: string) => ({ id, werte: { von: 'w', von_art: 'bauteil', art: 'hat_aufbau', nach, nach_art: 'aufbau', zustand, beleg } });
+  const alle = [...aussagenAusZeilen([an('1', 'bestand', 'alt', 20), an('2', 'ziel', 'neu', 24)], belege), ...beziehungenAlsAussagen(bauteilModell, [auf('3', 'bestand', 'alt', 'ohne'), auf('4', 'ziel', 'neu', 'mit-daemmung')], belege)];
+  const wand = { id: 'w', werte: { name: 'AW', menge: 24, aufbau: 'mit-daemmung' } as Werte, beleg: { menge: 'neu', aufbau: 'neu' } }, [heute] = wieHeute(bauteilModell, [wand], alle);
+  assert.deepEqual([heute!.werte.menge, heute!.werte.aufbau, heute!.werte.name, heute!.beleg], [20, 'ohne', 'AW', { menge: 'alt', aufbau: 'alt' }]);
+  assert.equal(wieHeute(bauteilModell, [wand], alle.filter((x) => x.zustand === 'bestand'))[0], wand, 'ohne Planung: unverändert');
 });
