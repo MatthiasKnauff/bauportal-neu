@@ -102,8 +102,8 @@ ok(mit(/^gw:dach:bestand$/).length === 1 && mit(/^gw:fenster\..+:bestand$/).leng
 { const alleGl = (o.leistung ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), gl = alleGl.filter((x) => x.werte.art !== 'herstellen');
   // die Dämmung je Wand ist eine Leistung „herstellen“ am geplanten Bauteil (Plan-Dokument, Punkt 21)
   ok(alleGl.filter((x) => x.werte.art === 'herstellen').length === 3 && alleGl.filter((x) => x.werte.art === 'herstellen').every((x) => gw.some((b) => b.id === x.werte.bauteil && /:ziel$/.test(b.werte.kennung))), 'je Wand eine Leistung „herstellen“ am geplanten Bauteil');
-  ok(gl.length === 3 && gl.some((x) => x.werte.kennung === 'gw:sockel' && x.werte.menge > 10 && /angenommen/.test(x.werte.name)) && gl.some((x) => x.werte.kennung === 'gw:geruest' && x.werte.art === 'geruest') && gl.some((x) => x.werte.kennung === 'gw:fensterbank' && x.werte.art === 'anschluss')
-    && gl.every((x) => Number(x.werte.menge) > 0 && x.werte.aufbau && String(x.werte.rechenweg ?? '').length > 5), `Gerüst, Fensterbänke und Sockel stehen als Leistungen da (${gl.map((x) => x.werte.kennung).join(', ')})`); }
+  ok(gl.length === 4 && gl.some((x) => x.werte.kennung === 'gw:leibung' && x.werte.einheit === 'm' && x.werte.menge > 20) && gl.some((x) => x.werte.kennung === 'gw:sockel' && x.werte.menge > 10 && /angenommen/.test(x.werte.name)) && gl.some((x) => x.werte.kennung === 'gw:geruest' && x.werte.art === 'geruest') && gl.some((x) => x.werte.kennung === 'gw:fensterbank' && x.werte.art === 'anschluss')
+    && gl.every((x) => Number(x.werte.menge) > 0 && x.werte.aufbau && String(x.werte.rechenweg ?? '').length > 5), `Gerüst, Fensterbänke, Leibungen und Sockel stehen als Leistungen da (${gl.map((x) => x.werte.kennung).join(', ')})`); }
 ok(gw.every((x) => x.herkunft?.menge === 'gebaeudewissen' && x.werte.gebaeude === hausId), 'Woher: aus dem Gebäudewissen, jede Zeile zeigt auf ihr Gebäude');
 const aufbau = (kennung) => (o.aufbau ?? []).find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === kennung), schichtenVon = (id) => (o.aufbau_schicht ?? []).filter((x) => !x.geloescht && x.werte.aufbau === id).sort((x, y) => x.werte.reihe - y.werte.reihe);
 const bestandWand = schichtenVon(aufbau('gw:wand:bestand')?.id).map((x) => x.werte.material), zielWand = schichtenVon(aufbau('gw:wand:ziel')?.id);
@@ -129,7 +129,7 @@ await a.waitForTimeout(1500);
 const gefuehrt = async () => { const s = await S(); return [...s.bauteil, ...(s.leistung ?? []).filter((x) => x.werte.art !== 'herstellen')].filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')).map((x) => x.werte.kennung); };   // Bauteile und Leistungen
 ok(['gw:dach:ziel', 'gw:dach:rueckbau', 'gw:dach:fang'].every((k) => gw.every((x) => x.werte.kennung !== k)) && (await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 3, 'Dach von außen: drei Zeilen mehr im Gebäudemodell (Dach als Bauteil, Rückbau der Deckung und Dachfanggerüst als Leistungen)');
 await wahl('Dach dämmen', 'nein'); await a.waitForTimeout(1500);
-ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 17, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
+ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).length === 0 && (await gefuehrt()).length === 18, 'zurückgenommen: die Zeilen des Dachs gehen, alles andere bleibt');
 // Fenster tauschen: je m² aus der Vorlage „Fenstertausch Bestand“, Ausbau nach dem Rahmen; die Fensterbank bringt hier das WDVS mit
 { const ohneTausch = kosten(await text()); await wahl('Fenster tauschen', 'Kunststofffenster Uw 0,95'); t = await text();
   ok(/Fenster danach 0,95 W/.test(t) && kosten(t) > ohneTausch * 1.2, `Fenster tauschen: U-Wert danach 0,95, die Kosten steigen (${ohneTausch} → ${kosten(t)} €)`);
@@ -139,7 +139,7 @@ ok((await gefuehrt()).filter((k) => /^gw:dach:(ziel|rueckbau|fang)$/.test(k)).le
   const auf = s1.aufbau.find((x) => !x.geloescht && x.werte.version === v.id && x.werte.kennung === 'gw:fenster:ziel');
   ok(['bestand', 'ziel', 'herstellen', 'rueckbau'].every((k) => gf.filter((x) => String(x.werte.kennung).endsWith(':' + k)).length === 3) && auf?.werte.u_wert === 0.95, `im Gebäudemodell: je Wand das Fenster im Bestand und geplant, Einbau und Ausbau als Leistung; der U-Wert steht am Aufbau (${auf?.werte.u_wert})`);
   await wahl('Fenster tauschen', 'nein'); await a.waitForTimeout(1500);
-  ok((await gefuehrt()).length === 17, 'zurückgenommen: die neuen Fenster gehen'); }
+  ok((await gefuehrt()).length === 18, 'zurückgenommen: die neuen Fenster gehen'); }
 // kaltes Dach: die oberste Geschossdecke wird zum Bauteil – eigene U-Werte, eigene Rückfrage, eigene Position ohne Gerüst
 const haus = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte.gebaeude.find((x) => x.werte.version === v.id && !x.geloescht);
 await bef('gebaeude', 'aendern', haus.id, { dach_oben: 'kalt' }); await a.reload(); await a.locator('.gw-zahlen').waitFor({ timeout: 20000 }).catch(() => {});

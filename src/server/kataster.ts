@@ -41,6 +41,17 @@ async function gebaeudeUm(p: { e: number; n: number }, umkreis: number, limit: n
   return JSON.parse((await holen(`${LOD2()}/collections/building/items?f=cityjson&limit=${limit}&bbox=${[a.lon, a.lat, b.lon, b.lat].map((x) => x.toFixed(6)).join(',')}`, 'application/city+json, application/json')).toString('utf8')) as CityJson;
 }
 
+/** Die Nachbarhäuser bis 80 m um den Punkt als Dreiecke, dazu die Geländehöhe. Die Karte darunter und das eigene Haus brauchen die Nachbarhäuser
+ *  nicht (26.12.2026): Antwortet der Dienst des Landes nicht, kommt die Antwort ohne sie, mit dem Grund – wo die Geländehöhe bekannt ist. */
+export async function umgebungUm(p: { e: number; n: number }): Promise<{ teile: UmgebungsTeil[]; boden: number; fehler?: string }> {
+  const boden = await hoehe(p.e, p.n).catch(() => null);
+  const j = boden == null ? await gebaeudeUm(p, 80, 1000) : await gebaeudeUm(p, 80, 1000).catch((x: unknown) => { if (!(x instanceof Ablehnung)) throw x; return x.message; });
+  if (typeof j === 'string') return { teile: [], boden: boden!, fehler: j };
+  // ohne Geländehöhe: die tiefste Grundfläche ringsum als Gelände
+  const tief = boden ?? Math.min(...j.vertices.map((v) => v[2]! * (j.transform?.scale?.[2] ?? 1) + (j.transform?.translate?.[2] ?? 0)));
+  return { teile: umgebungAus(j, p, tief), boden: tief };
+}
+
 /** Flurstücke im Quadrat ±umkreis Meter um den Punkt. */
 async function flurstuecke(e: number, n: number, umkreis = 35): Promise<Flurstueck[]> {
   const q = new URLSearchParams({ SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: 'ave:Flurstueck', COUNT: '60', SRSNAME: EPSG,
@@ -306,29 +317,23 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
   });
   // Umgebung im 3D-Modell (Entscheidung 04.12.2026): die LoD2-Gebäude bis 80 m um die Baustelle als Dreiecke (kern/umgebung) – hinaus gehen
   // nur Koordinaten; gemerkt je Punkt, solange der Server läuft
-  const umgebungen = new Map<string, Promise<{ teile: UmgebungsTeil[]; boden: number }>>();
+  const umgebungen = new Map<string, Promise<{ teile: UmgebungsTeil[]; boden: number; fehler?: string }>>();
   app.post('/api/grundstueck/umgebung', { preHandler: e.nurAngemeldet }, async (req) => {
     const p = await punktVon(e.db, req.benutzer!, wo(req));
     const k = `${Math.round(p.e)}|${Math.round(p.n)}`;
     if (!umgebungen.has(k)) {
-      const laden = (async () => {
-        const boden = await hoehe(p.e, p.n).catch(() => null);
-        const j = await gebaeudeUm(p, 80, 1000);
-        // ohne Geländehöhe: die tiefste Grundfläche ringsum als Gelände
-        const tief = boden ?? Math.min(...j.vertices.map((v) => v[2]! * (j.transform?.scale?.[2] ?? 1) + (j.transform?.translate?.[2] ?? 0)));
-        return { teile: umgebungAus(j, p, tief), boden: tief };
-      })();
-      umgebungen.set(k, laden); laden.catch(() => umgebungen.delete(k));
+      const laden = umgebungUm(p);
+      umgebungen.set(k, laden); laden.then((u) => { if (u.fehler) umgebungen.delete(k); }, () => umgebungen.delete(k));   // gemerkt wird nur, was vollständig ist
     }
     // in die Achsen des Modells der Version (Nordrichtung, Kartenumrechnung aus dem Plan) – ohne Netz bezogen auf den Punkt der Baustelle
     const m = await netzLage(e.db, req.benutzer!, String((req.body as { version?: unknown } | undefined)?.version ?? ''));
-    const { teile, boden } = await umgebungen.get(k)!;
+    const { teile, boden, fehler } = await umgebungen.get(k)!;
     // die Karte als Fläche darunter (Wunsch 21.12.2026, App „Karte“ in 3D): Ausschnitt in UTM und seine Ecken (SW, SO, NO, NW) in denselben Achsen
     // wie die Häuser – umgerechnet wie sie, damit die Karte unter dem gedrehten Modell richtig liegt
     const r = 80, ecken: UmgebungsTeil = { k: 'boden', t: 'u', g: '', v: [-r, -r, r, -r, r, r, -r, r].flatMap((x, i) => (i % 2 ? [x * 100, 0] : [x * 100])), i: [] };
     const bodenEcken = (m ? inModell([ecken], p, boden, m.lage, m.umriss)[0]! : ecken).v;
     return { teile: m ? inModell(teile, p, boden, m.lage, m.umriss) : teile, boden: { bbox: [p.e - r, p.n - r, p.e + r, p.n + r], ecken: bodenEcken },
-      quelle: LOD2_QUELLE };
+      quelle: LOD2_QUELLE, ...(fehler ? { fehler } : {}) };
   });
   // Maße des Hauses an der Baustelle – ein Eingang ins Gebäudemodell (24.12.2026): Umriss, Fassade, Dach; die Nachbarn ringsum, weil Wände an ihnen
   // keine Fassade sind. Steht an der Stelle kein Haus, wird nichts geraten.

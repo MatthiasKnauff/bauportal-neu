@@ -179,12 +179,13 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     // Länge der Fensterbänke nur, wo jedes Fenster seine Breite kennt (sonst ist sie aus der Fläche geschätzt)
     const oeffnungen = bilder.filter((b) => b.art === 'fenster'), belegt = (l: Bauteilbild[]): Belege => ({ menge: q.stufe && oeffnungen.length ? schwaechster(l.flatMap((b) => teileVon(b).map((t) => t.mehr.belege.menge)), q.stufe) : null });
     const breiten = oeffnungen.every((b) => teileVon(b).every((t) => Number(t.ort.laenge) > 0));
-    for (const [art, name, kg, einheit] of [['geruest', 'Fassadengerüst', '392', 'm2'], ['fensterbank', 'Fensterbänke außen', '334', 'm']] as const) {
+    const hoehen = oeffnungen.every((b) => teileVon(b).every((t) => Number(t.ort.laenge) > 0 && Number(t.ort.hoehe) > 0));
+    for (const [art, name, kg, einheit] of [['geruest', 'Fassadengerüst', '392', 'm2'], ['fensterbank', 'Fensterbänke außen', '334', 'm'], ['leibung', 'Leibungen dämmen', '335', 'm']] as const) {
       const teile = waende.flatMap((w) => w.teile.filter((t) => t.art === art)), menge = teile.reduce((s, t) => s + t.menge, 0), erstes = teile[0];
       if (!erstes || !(menge > 0)) continue;
       aufbau(k(art), { name: erstes.preis.kurz, art: 'sonstiges', einheit }, [schicht(erstes.preis.code, erstes.preis.kurz, 1, { teile: json([[erstes.preis.code, 1]]) })]);
       leistung(k(art), k(art), kg, null, { name, art: art === 'geruest' ? 'geruest' : 'anschluss', teil: 'aussenwand', menge: rund(menge), einheit,
-        rechenweg: `Summe über ${waende.length === 1 ? 'die Außenwand' : `${waende.length} Außenwände`}: ${teile.map((t) => de(t.menge)).join(' + ')} ${einheit === 'm2' ? 'm²' : einheit}` }, { belege: art === 'geruest' ? belegt([...waende, ...oeffnungen]) : breiten ? belegt(oeffnungen) : { menge: null } });
+        rechenweg: `Summe über ${waende.length === 1 ? 'die Außenwand' : `${waende.length} Außenwände`}: ${teile.map((t) => de(t.menge)).join(' + ')} ${einheit === 'm2' ? 'm²' : einheit}` }, { belege: art === 'geruest' ? belegt([...waende, ...oeffnungen]) : (art === 'leibung' ? hoehen : breiten) ? belegt(oeffnungen) : { menge: null } });
     }
   }
 

@@ -12,6 +12,16 @@ export const SOCKEL_HOEHE = 'sockel_hoehe_m', GESCHOSSHOEHE = 'geschosshoehe_m',
 /** Höhe nach dem Bezug der Vorlage („Länge × Sockelhöhe ca. 0,6 m“). */
 export const HOEHE = 0.6;
 
+/** Die Leibungen zur neuen Fassadendämmung (26.12.2026): Die Vorlage des WDVS sagt „Leibungen gesondert“ – sie werden nach Länge gedämmt, seitlich und oben
+ *  (unten sitzt die Fensterbank). Gerechnet wird mit der dünneren Leibungsdämmung der Baudaten (3 cm: Sie passt auch auf einen schmalen Blendrahmen – eigene Wahl). */
+/** An der Wand: Länge der Leibungen ihrer Fenster. */
+export const LEIBUNG_M = 'leibung_m';
+export const LEIBUNG = '023.04.006.01001';
+/** Länge der Leibung eines Fensters: zwei Seiten und der Sturz. */
+export const leibungVon = (breite: number, hoehe: number): number => 2 * hoehe + breite;
+/** Kennt niemand die einzelnen Fenster, je m² Fensterfläche: ein Fenster von 1,75 m² („Fenster mittel“ des Baukastens), 1,30 m hoch wie bei den Fensterbänken – eigener Richtwert. */
+export const LEIBUNG_JE_M2 = leibungVon(1.75 / 1.3, 1.3) / 1.75;
+
 export interface Sockellage { id: string; name: string; text: string; teile: Teil[] }
 /** Die Lagen des Sockels je m² zu einer Fassadendämmung von `cm`: die dickste Sockeldämmung der Vorlage, die nicht dicker ist als die Fassade (ein Sockel springt
  *  zurück, nie vor), sonst die dünnste; das Übrige wie im Katalog üblich. Leer: keine neue Dämmung, oder der Baukasten hat die Vorlage nicht. */

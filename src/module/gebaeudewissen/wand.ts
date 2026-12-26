@@ -27,6 +27,7 @@ import { anHuelle, huellverlust, neuhuelle, type Huellteil } from './neuhuelle';
 import { neuEigenschaft, neuName, neuRegeln, type Neubaustueck, type Neuelement, type Neuvorlage } from './neubau';
 import { mitDaemmung, untenRegeln, type Kellerweg } from './unten';
 import { alsOffen, bandAus, falte, loese, mittelwert, varianten, varianz, varianzNach, verdichte, type Band, type Moeglich, type OffeneEigenschaft, type Rueckfrage, type Variante, type Verteilung } from './varianten';
+import { LEIBUNG_M } from './sockel';
 import { GESCHOSSHOEHE, SOCKEL, SOCKEL_HOEHE, SOCKEL_LAGE, sockelLagen, type Sockellage } from './sockel';
 export type { Wandlage } from './bestand';
 
@@ -58,13 +59,14 @@ export interface Katalog {
   schadstoffe?: Verdachtsregel[]; befunde?: Befunde;
   /** Meldet, was sich mit dem Katalog nicht rechnen lässt (eine Schicht ohne passende Rückbau-Variante) – der Durchstich sammelt es. */
   luecke?: (text: string) => void;
+  /** Leibungsdämmung je m – fehlt sie in den Baudaten, zählen die Leibungen nicht (und das steht als Lücke da) */ leibung?: Preis;
   geruest: Preis; fensterbank: (cm: number) => Preis;  // die Fensterbank hängt an der Dämmstärke (Ausladung)
   dach?: DachKatalog;
   deckendaemmung?: (cm: number) => Preis | null;       // Dämmung der obersten Geschossdecke in dieser Stärke (Stoffe dazu: beton, daemmung_decke)
   leistungen: { geruestAuf: Leistung; rueckbau: Leistung; wdvs: Leistung; fensterbank: Leistung; geruestAb: Leistung; deckendaemmung?: Leistung };
   bedingungen: string[];                               // was an keinem Bauteil hängt (allgemeine und gewerkspezifische Bedingungen, Arbeiten nach Aufwand)
 }
-export interface Teilelement { element: string; art: 'rueckbau' | 'daemmung' | 'sockel' | 'geruest' | 'fensterbank' | 'decke' | 'dach' | 'fenster' | 'keller' | 'neu' | Anlage | 'fang' /* Dachfanggerüst: Gerüst, keine Schicht des Dachs */; menge: number; einheit: string; preis: Preis; leit?: boolean /* ihre Menge ist die Menge des Arbeitsschritts */; /** Neubau: der Teil des Hauses – er ist der Arbeitsschritt */ schritt?: string }
+export interface Teilelement { element: string; art: 'rueckbau' | 'daemmung' | 'sockel' | 'leibung' | 'geruest' | 'fensterbank' | 'decke' | 'dach' | 'fenster' | 'keller' | 'neu' | Anlage | 'fang' /* Dachfanggerüst: Gerüst, keine Schicht des Dachs */; menge: number; einheit: string; preis: Preis; leit?: boolean /* ihre Menge ist die Menge des Arbeitsschritts */; /** Neubau: der Teil des Hauses – er ist der Arbeitsschritt */ schritt?: string }
 export interface Schritt { name: string; menge: number; tage: number }
 /** Eine Leistung je m² Wand: Position mit Preis und Menge je m² (Faktor der Vorlage). */
 interface JeM2 { art: 'daemmung' | 'rueckbau'; faktor: number; preis: Preis; leit?: boolean }
@@ -174,11 +176,13 @@ export interface Sockel { m2: number; ab: number; lagen: Sockellage[] }
 const sockelAus = (v: Record<string, unknown>, [m2, ab, lagen]: string[]): Sockel | undefined => { const l = lagen ? (v[lagen] as Sockellage[]) : []; return l.length ? { m2: Number(v[m2!]), ab: Number(v[ab!]), lagen: l } : undefined; };
 /** Teilelemente einer Wandfläche: was je m² zu leisten ist (Rückbau und neue Schichten, an der Hülle bestimmt) mal Nettofläche, Gerüst auf
  *  der Bruttofläche, Fensterbänke nach Länge. Ein Rechenweg – für die einzelne Wand und für alle Wände der Hülle zusammen. */
-function wandTeile(k: Katalog, element: string, flaeche: number, brutto: number, fb: number, cm: number, vgl: Bauteilvergleich, je: JeM2[], sockel?: Sockel): Teilelement[] {
+function wandTeile(k: Katalog, element: string, flaeche: number, brutto: number, fb: number, cm: number, vgl: Bauteilvergleich, je: JeM2[], sockel?: Sockel, lb = 0): Teilelement[] {
+  if (lb > 0 && cm > 0 && !k.leibung && vgl.bauteil !== 'bleibt') k.luecke?.('Leibungen: Den Baudaten fehlt die Position für die Leibungsdämmung');
   if (vgl.bauteil === 'bleibt') return [];
   return [...je.map((x): Teilelement => ({ element, art: x.art, menge: (x.art === 'daemmung' ? flaeche - (sockel?.ab ?? 0) : flaeche) * x.faktor, einheit: x.preis.einheit, preis: x.preis, ...(x.leit ? { leit: true } : {}) })),
     { element, art: 'geruest' as const, menge: brutto, einheit: 'm2', preis: k.geruest },
     ...(fb > 0 && cm > 0 ? [{ element, art: 'fensterbank' as const, menge: fb, einheit: 'm', preis: k.fensterbank(cm) }] : []),
+    ...(lb > 0 && cm > 0 && k.leibung ? [{ element, art: 'leibung' as const, menge: lb, einheit: 'm', preis: k.leibung }] : []),
     ...(sockel?.m2 ? sockel.lagen.flatMap((l) => l.teile.flatMap(([code, faktor]) => { const p = k.preis(code); return p ? [{ element, art: 'sockel' as const, menge: sockel.m2 * faktor, einheit: p.einheit, preis: p }] : []; })) : [])];
 }
 
@@ -186,7 +190,7 @@ function wandTeile(k: Katalog, element: string, flaeche: number, brutto: number,
  *  Summe über alle Wände (`waende`: die der Geschosse, `dachwaende`: Giebel und Drempel). Bauart und Dämmung des Bestands stehen an der
  *  Hülle („<huelle>.<eigenschaft>“) und gelten für alle ihre Wände gemeinsam. `orte`: Geschosse, deren Fassade ein eigenes
  *  Ziel hat – was heute dasteht, ist überall dasselbe, was daraus wird, rechnet jeder Ort für sich. */
-export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachwaende: string[] = [], orte: { ort: string; waende: string[]; dachwaende: string[]; ungeheizt?: boolean }[] = [], gesagt: { kern?: boolean; luft?: boolean; sockel?: Set<string> } = {}): Regel<unknown>[] {
+export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachwaende: string[] = [], orte: { ort: string; waende: string[]; dachwaende: string[]; ungeheizt?: boolean }[] = [], gesagt: { kern?: boolean; luft?: boolean; sockel?: Set<string>; leibung?: Set<string> } = {}): Regel<unknown>[] {
   const hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
   const summe = (ziel: string, aus: string[], text: string): Regel<unknown> => ({ ziel, aus, rechne: (v) => { let s = 0; for (const n of aus) s += z(v[n]); return s; }, text });
   // Die Wände der Geschosse und die des Dachgeschosses werden getrennt summiert: Giebel und Drempel hängen an der Dachgeometrie – ist
@@ -200,7 +204,8 @@ export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachw
   const u = (lagen: Wandlage[]) => schichtenU(k, 'wand', lagen);
   const lagen = (v: Record<string, unknown>) => v[hn('lagen')] as Wandlage[];
   /** Was aus den Wänden wird, die dasselbe Ziel haben. */
-  const jeZiel = (o: { ort?: string; waende: string[]; dachwaende: string[]; ungeheizt?: boolean }): Regel<unknown>[] => { const kern = gesagt.kern && !(o.ort && o.ungeheizt) ? [hn('ziel_kerndaemmung')] : []; const n = (e: string) => hn(beiOrt(e, o.ort)), amBoden = [...o.waende, ...o.dachwaende].filter((w) => gesagt.sockel?.has(w)), sockel = amBoden.length ? [n('wand_sockel'), n('wand_sockel_ab'), n('sockel_lagen')] : []; return [
+  const jeZiel = (o: { ort?: string; waende: string[]; dachwaende: string[]; ungeheizt?: boolean }): Regel<unknown>[] => { const kern = gesagt.kern && !(o.ort && o.ungeheizt) ? [hn('ziel_kerndaemmung')] : []; const n = (e: string) => hn(beiOrt(e, o.ort)), amBoden = [...o.waende, ...o.dachwaende].filter((w) => gesagt.sockel?.has(w)), sockel = amBoden.length ? [n('wand_sockel'), n('wand_sockel_ab'), n('sockel_lagen')] : [], mitLeibung = [...o.waende, ...o.dachwaende].filter((w) => gesagt.leibung?.has(w)), lb = mitLeibung.length ? [n('wand_leibung_m')] : []; return [
+    ...(mitLeibung.length ? [summe(n('wand_leibung_m'), mitLeibung.map((w) => `${w}.${LEIBUNG_M}`), 'Leibungen aller Außenwände')] : []),
     ...(amBoden.length ? [{ ziel: n('sockel_lagen'), aus: [n('ziel_daemmung_cm')], rechne: (v: Record<string, unknown>) => sockelLagen(k, z(v[n('ziel_daemmung_cm')])), text: 'Sockel aus der Bauteilvorlage, die Dämmung passend zur Fassade' } as Regel<unknown>,
       summe(n('wand_sockel'), amBoden.map((w) => `${w}.sockel_m2`), 'Sockelfläche der Wände im Erdgeschoss'), summe(n('wand_sockel_ab'), amBoden.map((w) => `${w}.sockel_ab`), 'davon in der Wandfläche')] : []),
     { ziel: n('lagen_ziel'), aus: [hn('lagen'), bau[0]!, n('ziel_daemmung_cm'), ...kern], rechne: (v) => wandZiel(k, lagen(v), v[bau[0]!] as Wert, z(v[n('ziel_daemmung_cm')]), kern.some((x) => v[x] === 'ja')),
@@ -229,8 +234,8 @@ export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachw
     // nicht an der Zahl der Wände. Je Wand aufgeteilt (wandRegeln) wird nur, was gezeigt wird: das wahrscheinlichste Gebäude.
     ...(o.waende.length || o.dachwaende.length ? [
       ...summen(o, 'wand_netto', 'flaeche', 'Nettofläche aller Außenwände'), ...summen(o, 'wand_brutto', 'brutto', 'Bruttofläche aller Außenwände'), ...summen(o, 'wand_fensterbank_m', 'fensterbank_m', 'Fensterbänke aller Außenwände'),
-      { ziel: n('wand_teile'), aus: [n('wand_netto'), n('wand_brutto'), n('wand_fensterbank_m'), n('ziel_daemmung_cm'), n('vergleich'), n('je_m2'), ...sockel],
-        rechne: (v): Teilelement[] => wandTeile(k, h, z(v[n('wand_netto')]), z(v[n('wand_brutto')]), z(v[n('wand_fensterbank_m')]), z(v[n('ziel_daemmung_cm')]), v[n('vergleich')] as Bauteilvergleich, v[n('je_m2')] as JeM2[], sockelAus(v, sockel)),
+      { ziel: n('wand_teile'), aus: [n('wand_netto'), n('wand_brutto'), n('wand_fensterbank_m'), n('ziel_daemmung_cm'), n('vergleich'), n('je_m2'), ...sockel, ...lb],
+        rechne: (v): Teilelement[] => wandTeile(k, h, z(v[n('wand_netto')]), z(v[n('wand_brutto')]), z(v[n('wand_fensterbank_m')]), z(v[n('ziel_daemmung_cm')]), v[n('vergleich')] as Bauteilvergleich, v[n('je_m2')] as JeM2[], sockelAus(v, sockel), lb.length ? z(v[lb[0]!]) : 0),
         text: 'Teilelemente aller Außenwände zusammen: was je m² zu leisten ist mal Nettofläche, Gerüst auf der Bruttofläche, Fensterbänke nach Länge' } as Regel<unknown>,
     ] : []),
   ]; };
@@ -311,7 +316,7 @@ export function deckeRegeln(d: string, h: string, k: Katalog, gemessen = false):
 
 /** `mass`: woraus die Fläche folgt – die Nettofläche (Plan), die Fläche mit Öffnungen (3D-Gebäudemodell des Landes), die Fassade eines Geschosses (Wohngebäude)
  *  oder nichts davon. `abzug`: Einen Teil des Geschosses zeigt ein Plan – hier steht der Rest. `nachbarn`: An den Nachbarhäusern hat eine Giebelwand keine Außenfläche. */
-export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false, mass: typeof FLAECHE | typeof BRUTTO | typeof GESCHOSSANTEIL | null = null, nachbarn = false, abzug = false, ort?: string, sockel = false): Regel<unknown>[] {
+export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false, mass: typeof FLAECHE | typeof BRUTTO | typeof GESCHOSSANTEIL | null = null, nachbarn = false, abzug = false, ort?: string, sockel = false, leibung = false): Regel<unknown>[] {
   const zn = (e: string) => `${h}.${beiOrt(e, ort)}`, n = (e: string) => `${w}.${e}`, hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
   const brutto: Regel<unknown> =
     mass === BRUTTO ? { ziel: n('brutto'), aus: [n(BRUTTO)], rechne: (v) => z(v[n(BRUTTO)]), text: 'freie Wandfläche mit Öffnungen' }
@@ -332,8 +337,8 @@ export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false, m
     ...(sockel ? [
       { ziel: n('sockel_m2'), aus: [n('brutto'), n(GESCHOSSHOEHE), n(SOCKEL_HOEHE), hn(`ziel_${SOCKEL}`)], rechne: (v: Record<string, unknown>) => (v[hn(`ziel_${SOCKEL}`)] === 'nein' || !(z(v[n(GESCHOSSHOEHE)]) > 0) ? 0 : (z(v[n('brutto')]) / z(v[n(GESCHOSSHOEHE)])) * z(v[n(SOCKEL_HOEHE)])), text: 'Länge der Wand (Bruttofläche ÷ Geschosshöhe) × Höhe des Sockels' },
       { ziel: n('sockel_ab'), aus: [n('sockel_m2'), n('flaeche'), n(SOCKEL_LAGE)], rechne: (v: Record<string, unknown>) => (v[n(SOCKEL_LAGE)] === 'in_wand' ? Math.min(z(v[n('sockel_m2')]), z(v[n('flaeche')])) : 0), text: 'Ohne Keller ist der Sockel der unterste Streifen der Wand – dort kommt keine Fassadendämmung hin' }] as Regel<unknown>[] : []),
-    { ziel: n('teile'), aus: [n('flaeche'), n('brutto'), n('fensterbank_m'), zn('ziel_daemmung_cm'), zn('vergleich'), zn('je_m2'), ...(sockel ? [n('sockel_m2'), n('sockel_ab'), zn('sockel_lagen')] : [])],
-      rechne: (v): Teilelement[] => wandTeile(k, w, z(v[n('flaeche')]), z(v[n('brutto')]), z(v[n('fensterbank_m')]), z(v[zn('ziel_daemmung_cm')]), v[zn('vergleich')] as Bauteilvergleich, v[zn('je_m2')] as JeM2[], sockelAus(v, sockel ? [n('sockel_m2'), n('sockel_ab'), zn('sockel_lagen')] : [])),
+    { ziel: n('teile'), aus: [n('flaeche'), n('brutto'), n('fensterbank_m'), zn('ziel_daemmung_cm'), zn('vergleich'), zn('je_m2'), ...(sockel ? [n('sockel_m2'), n('sockel_ab'), zn('sockel_lagen')] : []), ...(leibung ? [n(LEIBUNG_M)] : [])],
+      rechne: (v): Teilelement[] => wandTeile(k, w, z(v[n('flaeche')]), z(v[n('brutto')]), z(v[n('fensterbank_m')]), z(v[zn('ziel_daemmung_cm')]), v[zn('vergleich')] as Bauteilvergleich, v[zn('je_m2')] as JeM2[], sockelAus(v, sockel ? [n('sockel_m2'), n('sockel_ab'), zn('sockel_lagen')] : []), leibung ? z(v[n(LEIBUNG_M)]) : 0),
       text: 'Teilelemente der Wand: was je m² zu leisten ist (Rückbau und neue Schichten, an der Hülle bestimmt) mal Nettofläche, Gerüst auf der Bruttofläche, Fensterbänke nach Länge' },
   ];
 }
@@ -341,7 +346,7 @@ export function wandRegeln(w: string, h: string, k: Katalog, dachwand = false, m
 /** Die Maßnahme ist der Unterschied zwischen Bestand und Ziel; ihre Arbeitsschritte kommen aus dem Verfahren (Leistungskatalog). */
 function massnahme(teile: Teilelement[], k: Katalog): Schritt[] {
   const summe = (art: Teilelement['art']) => teile.filter((t) => t.art === art).reduce((s, t) => s + t.menge, 0);
-  const g = summe('geruest'), f = summe('fensterbank'), dk = summe('decke'), l = k.leistungen, so = teile.filter((t) => t.art === 'sockel');
+  const g = summe('geruest'), f = summe('fensterbank'), dk = summe('decke'), l = k.leistungen, so = teile.filter((t) => t.art === 'sockel'), lb = teile.filter((t) => t.art === 'leibung');
   const schritt = (x: Leistung, menge: number): Schritt => ({ name: x.name, menge, tage: menge / x.leistungswert });
   // Rückbau und Dämmung bestehen aus mehreren Positionen: Die Menge des Schritts ist die der Leitposition; die Dauer ist die Summe der
   // Zeitansätze aller Positionen – haben sie keinen, gilt der Leistungswert des Schritts
@@ -351,7 +356,7 @@ function massnahme(teile: Teilelement[], k: Katalog): Schritt[] {
     return { name: x.name, menge: leit(art), tage: mitZeit.length ? mitZeit.reduce((s, t) => s + t.menge / t.preis.jeTag!, 0) : leit(art) / x.leistungswert };
   };
   return [
-    ...(d > 0 ? [schritt(l.geruestAuf, g), ...(r > 0 ? [ausPositionen(l.rueckbau, 'rueckbau')] : []), ausPositionen(teile.every((t) => t.art !== 'daemmung' || t.preis.code === KERNDAEMMUNG) ? { ...l.wdvs, name: 'Luftschicht ausblasen', leistungswert: Infinity } : l.wdvs, 'daemmung'), ...(so.length ? [{ name: 'Sockel dämmen und abdichten', menge: so[0]!.menge, tage: so.reduce((s, t) => s + (t.preis.jeTag ? t.menge / t.preis.jeTag : 0), 0) }] : []), ...(f > 0 ? [schritt(l.fensterbank, f)] : []), schritt(l.geruestAb, g)] : []),
+    ...(d > 0 ? [schritt(l.geruestAuf, g), ...(r > 0 ? [ausPositionen(l.rueckbau, 'rueckbau')] : []), ausPositionen(teile.every((t) => t.art !== 'daemmung' || t.preis.code === KERNDAEMMUNG) ? { ...l.wdvs, name: 'Luftschicht ausblasen', leistungswert: Infinity } : l.wdvs, 'daemmung'), ...(so.length ? [{ name: 'Sockel dämmen und abdichten', menge: so[0]!.menge, tage: so.reduce((s, t) => s + (t.preis.jeTag ? t.menge / t.preis.jeTag : 0), 0) }] : []), ...(lb.length ? [{ name: 'Leibungen dämmen', menge: lb.reduce((s, t) => s + t.menge, 0), tage: lb.reduce((s, t) => s + (t.preis.jeTag ? t.menge / t.preis.jeTag : 0), 0) }] : []), ...(f > 0 ? [schritt(l.fensterbank, f)] : []), schritt(l.geruestAb, g)] : []),
     ...(dk > 0 && l.deckendaemmung ? [schritt(l.deckendaemmung, dk)] : []),
     ...(teile.some((t) => t.art === 'fenster') ? [{ name: 'Fenster tauschen', menge: summe('fenster'), tage: teile.filter((t) => t.art === 'fenster' && t.preis.jeTag).reduce((s, t) => s + t.menge / t.preis.jeTag!, 0) }] : []),
     ...(Object.keys(ANLAGEN) as Anlage[]).flatMap((a): Schritt[] => { const an = teile.filter((t) => t.art === a); return an.length ? [{ name: a === 'heizung' ? 'Heizung tauschen' : `${ANLAGEN[a].name} einbauen`, menge: 1, tage: an.reduce((s, t) => s + (t.preis.jeTag ? t.menge / t.preis.jeTag : 0), 0) }] : []; }),
@@ -485,6 +490,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   // in feuchtes Mauerwerk wird nicht eingeblasen
   const nass = geltung(jeEigenschaft.get(`${huelle.id}\u0000schalen_trocken`) ?? [], huelle.id, 'schalen_trocken', 'bestand').gilt?.wert === 'nein';
   const kern = waende.length > 0 && !nass && hat(huelle.id, 'kerndaemmung'), luft = waende.length > 0 && hat(huelle.id, 'luftschicht_cm');
+  const leibungen = new Set(waende.filter((w) => hat(w.id, LEIBUNG_M)).map((w) => w.id));
   const sockelwaende = new Set(waende.filter((w) => hat(w.id, SOCKEL_HOEHE)).map((w) => w.id));
   const datenblatt = { heute: fenster.length > 0 && hat(huelle.id, 'fenster_uw'), neu: fenster.length > 0 && hat(huelle.id, 'fenster_uw_neu') };
   if (datenblatt.heute) nimm(huelle.id, 'fenster_uw', 'bestand', `${huelle.id}.fenster_uw`);
@@ -514,7 +520,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   for (const e of EIGEN_DACH) if (dachwand || (daecher.length && dachBraucht(e))) nimm(huelle.id, e, 'bestand', `${huelle.id}.${e}`);
   if (daecher.length) nimm(huelle.id, 'dach_verfahren', 'ziel', `${huelle.id}.ziel_dach_verfahren`);
   for (const d of daecher) for (const e of [...(gemessen(d.id) ? [FLAECHE] : []), ...(hat(d.id, GEDECKT) ? [GEDECKT] : []), ...EIGEN_DECKE]) nimm(d.id, e, 'bestand', `${d.id}.${e}`);
-  for (const w of waende) for (const e of { [FLAECHE]: EIGEN_PLANWAND, [BRUTTO]: EIGEN_BRUTTOWAND, [GESCHOSSANTEIL]: EIGEN_FASSADE, '': w.art === 'dachwand' ? EIGEN_DACHWAND : EIGEN_WAND }[wandMass(w.id) ?? '']!.concat(hat(w.id, IM_PLAN) ? [IM_PLAN] : [], sockelwaende.has(w.id) ? [GESCHOSSHOEHE, SOCKEL_HOEHE, SOCKEL_LAGE] : [])) nimm(w.id, e, 'bestand', `${w.id}.${e}`);
+  for (const w of waende) for (const e of { [FLAECHE]: EIGEN_PLANWAND, [BRUTTO]: EIGEN_BRUTTOWAND, [GESCHOSSANTEIL]: EIGEN_FASSADE, '': w.art === 'dachwand' ? EIGEN_DACHWAND : EIGEN_WAND }[wandMass(w.id) ?? '']!.concat(hat(w.id, IM_PLAN) ? [IM_PLAN] : [], sockelwaende.has(w.id) ? [GESCHOSSHOEHE, SOCKEL_HOEHE, SOCKEL_LAGE] : [], leibungen.has(w.id) ? [LEIBUNG_M] : [])) nimm(w.id, e, 'bestand', `${w.id}.${e}`);
   // Rückschluss (Satz von Bayes): Steht der Stein fest, bleiben die Bauarten, bei denen es ihn gibt – gewichtet damit, wie üblich er dort ist
   for (const r of rueckschluss) {
     const bezug = offen.find((o) => o.name === r.bezug && !o.nach);
@@ -536,7 +542,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const waendeBei = (ort?: string) => { const l = waende.filter((w) => w.ort?.id === ort); return { waende: l.filter((w) => w.art !== 'dachwand').map((w) => w.id), dachwaende: l.filter((w) => w.art === 'dachwand').map((w) => w.id) }; }, haus = waendeBei();
   /** Welche Fenster gleich behandelt werden: dasselbe Ziel, und an der Wand dahinter dasselbe (ein WDVS bringt die Fensterbänke mit). */
   const fensterlos = fenster.map((f): Fensterlos => ({ id: f.id, an: f.an!, ort: f.ort?.id, wandort: waende.find((w) => w.id === f.an)?.ort?.id, flaeche: hat(f.id, FLAECHE) ? FLAECHE : hat(f.id, WOHNUNGSANTEIL) ? WOHNUNGSANTEIL : null }));
-  const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, haus.waende, haus.dachwaende, wandorte.map((o) => ({ ort: o.id, ...waendeBei(o.id), ungeheizt: waende.filter((w) => w.ort?.id === o.id).every((w) => w.ungeheizt) })), { kern, luft, sockel: sockelwaende }) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn, hat(w.id, IM_PLAN), w.ort?.id, sockelwaende.has(w.id))),
+  const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, haus.waende, haus.dachwaende, wandorte.map((o) => ({ ort: o.id, ...waendeBei(o.id), ungeheizt: waende.filter((w) => w.ort?.id === o.id).every((w) => w.ungeheizt) })), { kern, luft, sockel: sockelwaende, leibung: leibungen }) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn, hat(w.id, IM_PLAN), w.ort?.id, sockelwaende.has(w.id), leibungen.has(w.id))),
     ...(fenster.length ? fensterRegeln(huelle.id, k, fensterlos, datenblatt) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt, hat(d.id, GEDECKT))), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k)), ...neue.flatMap((e) => neuRegeln(e.id, e.neu, huelle.id, k))]);
   for (const [n, w] of Object.entries(fest)) netz.setze(n, w);
   // Offene Entscheidungen streuen nicht: gerechnet wird mit der ersten Möglichkeit, bis gewählt ist (die Wahl kommt über `wahl`)

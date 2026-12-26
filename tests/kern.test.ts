@@ -2521,6 +2521,32 @@ test('Kataster: Anschrift → Flurstück aus ALKIS und Geländehöhe aus dem DGM
   } finally { await weg(); netz.close(); }
 });
 
+test('Umgebung in 3D: Antwortet der Dienst der Nachbarhäuser nicht, kommt die Antwort ohne sie und mit dem Grund – die Karte hängt nicht daran', async () => {
+  const { umgebungUm } = await import('../src/server/kataster');
+  const { deflateSync } = await import('node:zlib');
+  const d = Buffer.alloc(16); [70.5, 70.6, 70.7, 99].forEach((v, i) => d.writeFloatLE(v, i * 4));
+  const z = deflateSync(d), t: [number, number, number][] = [[256, 3, 2], [257, 3, 2], [258, 3, 32], [259, 3, 8], [273, 4, 8 + 2 + 12 * 9 + 4], [277, 3, 1], [278, 3, 2], [279, 4, z.length], [339, 3, 3]];
+  const k = Buffer.alloc(8 + 2 + 12 * t.length + 4); k.write('II', 0); k.writeUInt16LE(42, 2); k.writeUInt32LE(8, 4); k.writeUInt16LE(t.length, 8);
+  t.forEach(([tag, typ, v], i) => { const o = 10 + 12 * i; k.writeUInt16LE(tag, o); k.writeUInt16LE(typ, o + 2); k.writeUInt32LE(1, o + 4); if (typ === 3) k.writeUInt16LE(v, o + 8); else k.writeUInt32LE(v, o + 8); });
+  let hoeheDa = true;
+  const netz = createServer((req, res) => {
+    if (req.url!.startsWith('/3dg')) { res.statusCode = 502; return res.end(); }
+    if (!hoeheDa) { res.statusCode = 503; return res.end(); }
+    if (req.url!.includes('GetCapabilities')) return res.end('<Capabilities><Contents><CoverageSummary><CoverageId>nw_dgm</CoverageId></CoverageSummary></Contents></Capabilities>');
+    if (req.url!.includes('DescribeCoverage')) return res.end('<CoverageDescriptions><Envelope axisLabels="x y" /></CoverageDescriptions>');
+    res.end(Buffer.concat([k, z]));
+  });
+  await new Promise<void>((r) => netz.listen(0, '127.0.0.1', r));
+  const basis = `http://127.0.0.1:${(netz.address() as { port: number }).port}`;
+  Object.assign(process.env, { DGM_URL: `${basis}/dgm`, LOD2_URL: `${basis}/3dg` });
+  try {
+    const u = await umgebungUm({ e: 362000, n: 5702000 });
+    assert.deepEqual(u.teile, []); assert.equal(u.boden, 70.7); assert.match(u.fehler!, /meldet Fehler 502/);
+    hoeheDa = false;   // ohne Geländehöhe und ohne Nachbarhäuser gibt es nichts, worauf die Karte liegen könnte
+    await assert.rejects(umgebungUm({ e: 362000, n: 5702000 }), /meldet Fehler 502/);
+  } finally { netz.close(); }
+});
+
 test('Druckwerk: Leistungsverzeichnis mit Titelsummen, Zusammenstellung, leer zum Ausfüllen oder mit Preisen', async () => {
   const { druckInhalt } = await import('../src/kern/druck');
   const ava = register.module.find((m) => m.id === 'ava')!;
@@ -5748,15 +5774,15 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     // der Dachfang mit dem Dach als Bauteil, aus dem seine Menge kommt – keine Bauteile mehr
     assert.deepEqual(['gw:geruest', 'gw:fensterbank', 'gw:dach:fang'].map((k) => m.leistungen.find((l) => l.kennung === k)?.kostengruppe), [kg['392'], kg['334'], kg['392']]);
     assert.deepEqual(m.leistungen.filter((l) => l.art !== 'herstellen').map((l) => [l.kennung, l.art, m.aufbauten.find((a) => a.id === l.aufbau)?.kennung, m.bauteile.find((b) => b.id === l.bauteil)?.kennung ?? null, woher(l, 'menge')]),
-      [['gw:dach:fang', 'geruest', 'gw:dach:fang', 'gw:dach:bestand', 'gebaeudewissen'], ['gw:dach:rueckbau', 'rueckbau', 'gw:dach:rueckbau', 'gw:dach:bestand', 'gebaeudewissen'], ['gw:fensterbank', 'anschluss', 'gw:fensterbank', null, 'gebaeudewissen'], ['gw:geruest', 'geruest', 'gw:geruest', null, 'gebaeudewissen']]);
+      [['gw:dach:fang', 'geruest', 'gw:dach:fang', 'gw:dach:bestand', 'gebaeudewissen'], ['gw:dach:rueckbau', 'rueckbau', 'gw:dach:rueckbau', 'gw:dach:bestand', 'gebaeudewissen'], ['gw:fensterbank', 'anschluss', 'gw:fensterbank', null, 'gebaeudewissen'], ['gw:geruest', 'geruest', 'gw:geruest', null, 'gebaeudewissen'], ['gw:leibung', 'anschluss', 'gw:leibung', null, 'gebaeudewissen']]);
     assert.ok(!m.bauteile.some((b) => /^gw:(geruest|fensterbank|dach:fang)$/.test(String(b.kennung))));
-    assert.deepEqual(m.leistungen.filter((l) => l.art !== 'herstellen').map((l) => l.teil), ['dach', 'dach', 'aussenwand', 'aussenwand']);   // an welchem Teil der Hülle – danach findet sie den Bereich einer Maßnahme
+    assert.deepEqual(m.leistungen.filter((l) => l.art !== 'herstellen').map((l) => l.teil), ['dach', 'dach', 'aussenwand', 'aussenwand', 'aussenwand']);   // an welchem Teil der Hülle – danach findet sie den Bereich einer Maßnahme
     // „wird ersetzt durch“ (Plan-Dokument): das geplante Bauteil steht neben dem Bestand, verbunden für den geplanten Zustand – mit dem Beleg
     // der Aussage, aus der die Änderung folgt (Entscheidung 23.12.2026)
     const ersetzt = async () => (await db.query("select von, nach, zustand, beleg from o_beziehung where version = $1 and art = 'ersetzt' and not geloescht", [v])).rows as Z[];
     const kennungVon = (id: unknown) => m.bauteile.find((b) => b.id === id)?.kennung;
     assert.deepEqual((await ersetzt()).map((e) => [kennungVon(e.von), kennungVon(e.nach), e.zustand, e.beleg]).sort(), [...nach(/^gw:wand\..+:ziel$/).map((b) => [String(b.kennung).replace(/:ziel$/, ':bestand'), b.kennung, 'ziel', beleg]), ['gw:dach:bestand', 'gw:dach:ziel', 'ziel', beleg]].sort());
-    assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:bestand', 'gw:dach:fang', 'gw:dach:rueckbau', 'gw:dach:ziel', 'gw:fenster:bestand', 'gw:fensterbank', 'gw:geruest', 'gw:heizung:bestand', 'gw:wand:bestand', 'gw:wand:ziel']);
+    assert.deepEqual(m.aufbauten.map((a) => a.kennung), ['gw:dach:bestand', 'gw:dach:fang', 'gw:dach:rueckbau', 'gw:dach:ziel', 'gw:fenster:bestand', 'gw:fensterbank', 'gw:geruest', 'gw:heizung:bestand', 'gw:leibung', 'gw:wand:bestand', 'gw:wand:ziel']);
     const zielAufbau = () => m.aufbauten.find((a) => a.kennung === 'gw:wand:ziel')!, daemmung = () => m.schichten.find((x) => x.aufbau === zielAufbau().id && x.kennung === 'wdvs:Dämmung')!;
     assert.deepEqual([Number(daemmung().dicke), daemmung().teile], [16, '[["WDVS16",1]]']);
     // die Kostenberechnung rechnet auf diesen Bauteilen dasselbe wie das Gebäudewissen (Menge × Preis des Aufbaus aus der Positionsdatenbank)

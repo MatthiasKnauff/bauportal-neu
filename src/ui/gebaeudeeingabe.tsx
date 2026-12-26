@@ -280,9 +280,11 @@ const BAUSTEINE_MIT_WERTEN = ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'baute
 /** Die Bausteine eines Projekts mit Werten von Hand, zu denen es noch keine Aussage gibt – als Befehle, die sie neu sagen. */
 function vonFrueher(projekt: string): { befehle: Vorlage[]; werte: number } {
   const befehle: Vorlage[] = []; let werte = 0;
+  const versionen = new Set(lebendeMit('version', 'projekt', projekt).map((v) => v.id));
   const arbeitsstand = new Set(lebendeMit('aufbau', 'projekt', projekt).filter((a) => a.werte.ursprung).map((a) => a.id));
   for (const o of BAUSTEINE_MIT_WERTEN) { const m = modellVon(o); if (!m) continue;
     for (const z of lebendeMit(o, 'projekt', projekt)) {
+      if (!versionen.has(String(z.werte.version ?? ''))) continue;   // was in einer gelöschten Version steht, zählt nicht: Dort lässt sich nichts mehr sagen
       if (o === 'aufbau_schicht' && arbeitsstand.has(String(z.werte.aufbau ?? ''))) continue;
       const w = werteVonFrueher(m, z); if (!w) continue;
       befehle.push({ objekt: o, art: 'aendern', objektId: z.id, werte: w }); werte += Object.keys(w).length; } }

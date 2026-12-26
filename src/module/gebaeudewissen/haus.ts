@@ -17,6 +17,7 @@ import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, 
 import { bauzeit, beheizung, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, dachneigungen, innenwandKennwert, INNENWAND, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
 import { QUELLE_FAELLE, type Annahme, type Fall } from './faelle';
+import { LEIBUNG, LEIBUNG_JE_M2, LEIBUNG_M, leibungVon } from './sockel';
 import { GESCHOSSHOEHE, HOEHE, SOCKEL, SOCKEL_HOEHE, SOCKEL_LAGE, VORLAGE_SOCKEL } from './sockel';
 import { BODENFLAECHE, DACHGESCHOSS_ANTEIL, DACHSCHRAEGE, FASSADE, GESCHOSSANTEIL, NACHBARN, QUELLE_FLAECHEN, WOHNUNGSANTEIL, flaechenAnnahmen, wohnflaecheVon, wohnhausFlaechen, type Nachbarschaft } from './flaechen';
 import { WERT } from './namen';
@@ -67,7 +68,7 @@ export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorla
 
 /** Alle Positionsnummern, die die Rechnung braucht – die festen und die, die die Vorlagen nennen. */
 export const positionsnummern = (vorlagen: Vorlagen | null): string[] => {
-  return [...new Set([GERUEST, KERNDAEMMUNG, BANK_SCHMAL, BANK_BREIT, ...Object.entries(vorlagen ?? {}).flatMap(([name, v]) => (name === 'bau' ? Object.values(v as Record<string, Neuvorlage>).map((x) => x.daten) : istAnlage(name) ? Object.values(v as Record<string, VorlageDaten>) : [v as VorlageDaten])).flatMap((v) => alleCodes(v)),
+  return [...new Set([GERUEST, KERNDAEMMUNG, LEIBUNG, BANK_SCHMAL, BANK_BREIT, ...Object.entries(vorlagen ?? {}).flatMap(([name, v]) => (name === 'bau' ? Object.values(v as Record<string, Neuvorlage>).map((x) => x.daten) : istAnlage(name) ? Object.values(v as Record<string, VorlageDaten>) : [v as VorlageDaten])).flatMap((v) => alleCodes(v)),
     ...Object.values(OGD), ...Object.values(DACH_INNEN), ...Object.values(DACH_AUSSEN)])];
 };
 /** Ab Fassung 2 des Bauteil-Baukastens sagt jede Rückbau-Variante, welche Schichten sie abdeckt – ohne das findet der Rückbau seine Variante nicht. */
@@ -133,7 +134,7 @@ export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befun
   // Zeitansatz der ersten Position einer Schicht der Vorlage – der Rückhalt, falls die Positionen eines Schritts keinen eigenen haben
   const zeitVon = (v: VorlageDaten, schicht: RegExp) => q.get(v.schichten.find((x) => schicht.test(x.name))?.optionen.find((o) => o.teile.length)?.teile[0]?.[0] ?? '')?.stunden ?? 0;
   const innen = mitTag(DACH_INNEN), aussen = mitTag(DACH_AUSSEN);
-  return { stoffe: d.baustoffe, ...(d.markt ? { markt: d.markt } : {}), bestand, schadstoffe: d.bestand.schadstoffe ?? [], befunde, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (bankFuer(cm) === BANK_BREIT && breit ? breit : schmal),
+  return { stoffe: d.baustoffe, ...(d.markt ? { markt: d.markt } : {}), bestand, schadstoffe: d.bestand.schadstoffe ?? [], befunde, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, ...((p) => (p ? { leibung: p } : {}))(preis(LEIBUNG)), geruest, fensterbank: (cm) => (bankFuer(cm) === BANK_BREIT && breit ? breit : schmal),
     // Gerüst: zwei Drittel des Zeitansatzes für den Aufbau, ein Drittel für den Abbau (Annahme)
     leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: jeTag(geruest.stunden, 2 / 3) }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: jeTag(zeitVon(vorlagen.rueckbauFassade, /fassade/i)) }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen, armieren, putzen', leistungswert: jeTag(zeitVon(vorlagen.wdvs, /dämm/i) || 0.88) },
       fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: jeTag(schmal.stunden) }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: jeTag(geruest.stunden, 1 / 3) },
@@ -374,6 +375,7 @@ function gespeicherte(gruppen: Annahmen[], zeilen: { id: string; werte: Werte }[
 /** Was die Bibliotheken für dieses Haus sagen würden, wäre nur bekannt, wann, wo und wie es grob gebaut ist – auch zu dem, was inzwischen
  *  festgestellt ist (Neigung, Drempel): das Angenommene der Prüffälle (pruefung.ts). */
 /** Ob der Giebel über einem kalten Dachraum mit der Fassade gedämmt wird (ja, nein) – gefragt je Haus (Entscheidung von Matthias, 25.12.2026). */
+const LEIBUNG_TEXT = ' × 2,25 m je m² (Fenster von 1,75 m², 1,30 m hoch – eigener Richtwert)';
 export const GIEBEL = 'giebel_daemmen';
 const RAHMEN = ['geschosszahl', 'keller_da', 'nachbarn', 'baujahr', 'landesteil', 'dach_oben', 'dachform', 'unter_eg'];
 export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten): Aussage[] =>
@@ -422,7 +424,9 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     const f = w.plan?.fenster, fb = w.plan?.fensterBeleg;
     // die Fensterbänke: so lang wie die Fenster breit sind – kennt der Plan die Breiten nicht, aus der Fläche bei 1,30 m Höhe (eigener Richtwert)
     const breiten = (w.plan?.fensterTeile ?? []).map((x) => Number(x.ort.laenge) || 0), gemessen = breiten.length > 0 && breiten.every((x) => x > 0);
-    if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), gemessen ? belegt(w.id, 'fensterbank_m', runde(breiten.reduce((s, x) => s + x, 0)), fb, ': Summe der Fensterbreiten') : belegt(w.id, 'fensterbank_m', runde(f / BANK_HOEHE), fb, ': Fensterfläche ÷ 1,30 m Höhe'));
+    const masse = (w.plan?.fensterTeile ?? []).map((x): [number, number] => [Number(x.ort.laenge) || 0, Number(x.ort.hoehe) || 0]), mitHoehe = masse.length > 0 && masse.every(([b, h]) => b > 0 && h > 0);
+    if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), gemessen ? belegt(w.id, 'fensterbank_m', runde(breiten.reduce((s, x) => s + x, 0)), fb, ': Summe der Fensterbreiten') : belegt(w.id, 'fensterbank_m', runde(f / BANK_HOEHE), fb, ': Fensterfläche ÷ 1,30 m Höhe'),
+      mitHoehe ? belegt(w.id, LEIBUNG_M, runde(masse.reduce((s, [b, h]) => s + leibungVon(b, h), 0)), fb, ': zwei Seiten und Sturz je Fenster') : belegt(w.id, LEIBUNG_M, runde(f * LEIBUNG_JE_M2), fb, LEIBUNG_TEXT));
   }
   if (geneigt || ausbau) { flaecheAus('dach', plan?.dach, dachflaeche); const t = planTeile.get('dach');   // steht es über, wird mehr gedeckt als gedämmt
     if (t?.some((x) => x.gedeckt)) { const beleg = schwaechster(t.map((x) => x.beleg), (id) => belege.get(id)?.stufe)!; ausPlan.push(belegt('dach', GEDECKT, cm2(t.reduce((m, x) => m + (x.gedeckt ?? x.flaeche), 0)), beleg)); } }
@@ -507,7 +511,8 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
       ...(w.imPlan && w.imPlanBeleg && belege.has(w.imPlanBeleg) ? [belegt(w.id, IM_PLAN, cm2(w.imPlan), w.imPlanBeleg)] : []),
       ...(planTeile.has(w.id) || fensterteil.has(w.id) ? [] : w.anteil != null ? [belegtDurchFormel(a(w.id, GESCHOSSANTEIL, w.anteil, stufe, schaetz))] : w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'D', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'D', rechteck)]
         : [a(w.id, 'laenge', runde(w.ganz / w.hoehe), stufe, schaetz), a(w.id, 'hoehe', w.hoehe, stufe, schaetz)]),
-      !w.ganz ? a(w.id, 'oeffnungen_m2', 0, 'D', 'der Plan zeigt hier keine Fenster mit Maßen') : (ausbau || w.ungeheizt) && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : g.fensteranteil === 'gross' ? a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), 'D', `${schaetz}, 1,4-fach für große Fenster`) : belegtDurchFormel(a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), stufe, schaetz)), a(w.id, 'fensterbank_m', runde((w.fenster * (fensterteil.get(w.id) ?? 1)) / 1.3), 'D', 'Fensterfläche ÷ 1,30 m Höhe')]),
+      !w.ganz ? a(w.id, 'oeffnungen_m2', 0, 'D', 'der Plan zeigt hier keine Fenster mit Maßen') : (ausbau || w.ungeheizt) && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : g.fensteranteil === 'gross' ? a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), 'D', `${schaetz}, 1,4-fach für große Fenster`) : belegtDurchFormel(a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), stufe, schaetz)), a(w.id, 'fensterbank_m', runde((w.fenster * (fensterteil.get(w.id) ?? 1)) / 1.3), 'D', 'Fensterfläche ÷ 1,30 m Höhe'),
+      ...(w.fenster > 0 && !(planTeile.has(w.id) && w.plan?.fenster != null) ? [a(w.id, LEIBUNG_M, runde(w.fenster * (fensterteil.get(w.id) ?? 1) * LEIBUNG_JE_M2), 'D', `Fensterfläche${LEIBUNG_TEXT}`)] : [])]),
     // der Sockel zur neuen Fassadendämmung (sockel.ts) – nur, wo eine gewählt ist
     ...(amBoden.length ? [...(eigene(SOCKEL, 'ziel') ? [] : [a(huelle, SOCKEL, 'ja', 'D', 'noch nicht gesagt – mitgerechnet', 'ziel')]), ...amBoden.flatMap((w) => [a(w.id, GESCHOSSHOEHE, w.hoehe, 'D', 'Höhe des Geschosses in der Rechnung'), a(w.id, SOCKEL_HOEHE, HOEHE, 'D', `Bauteilvorlage ${VORLAGE_SOCKEL}: Sockelhöhe ca. 0,6 m`),
       a(w.id, SOCKEL_LAGE, l.unten.startsWith('keller') || (!l.unten && !!g.keller && g.keller !== 'ohne') ? 'darunter' : 'in_wand', 'D', 'die Wandfläche beginnt am Fußboden des Erdgeschosses')])] : []),

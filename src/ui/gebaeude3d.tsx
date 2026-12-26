@@ -19,6 +19,8 @@ const ARTFARBE: Record<string, string> = {
 };
 
 /** Das Netz einer Version vom Server – fehlt es noch (wird gerechnet oder nie eingelesen), null. Auch für den Grundriss. */
+/** Die Nachbarhäuser einer Antwort – fehlen sie, weil der Dienst des Landes nicht antwortet, mit dem Grund als Meldung (Karte und eigenes Haus stehen trotzdem da). */
+export const nachbarn = (u: { teile: Netz['elemente']; fehler?: string }): Netz['elemente'] => { if (u.fehler) throw new Error(`Die Nachbarhäuser fehlen: ${u.fehler}. Später noch einmal „Umgebung“ wählen.`); return u.teile; };
 export async function netzLaden(version: string): Promise<Netz | null> {
   const r = await fetch(`/api/netz/${version}`, { credentials: 'same-origin' });
   if (r.status === 404) return null;
@@ -72,7 +74,7 @@ export function Gebaeude3d(p: Mitte) {
   // Modells: mit Georeferenz des Plans genau, sonst die Mitte des Grundrisses auf dem Punkt der Baustelle, gedreht nach der Nordrichtung
   const projekt = () => String(sicht.version?.[version()]?.werte.projekt ?? p.fest().projekt ?? '');
   const umgebung = { quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2',
-    laden: async () => (await ruf<{ teile: Netz['elemente'] }>('/api/grundstueck/umgebung', { projekt: projekt(), version: version() })).teile };
+    laden: async () => nachbarn(await ruf<{ teile: Netz['elemente']; fehler?: string }>('/api/grundstueck/umgebung', { projekt: projekt(), version: version() })) };
   const artTitel = (a: unknown) => BAUTEILARTEN.find((x) => x.wert === a)?.titel ?? '';
   const faerbungen: Faerbung[] = [
     { key: 'art', titel: 'Bauteilart', farbe: (k) => ARTFARBE[String(bt(k)?.werte.art ?? '')] ?? null,

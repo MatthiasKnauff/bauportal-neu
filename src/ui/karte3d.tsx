@@ -3,13 +3,13 @@
 // Ziehen dreht, Rad zoomt, rechte Taste verschiebt. Ohne Projekt (Anschrift, angeklickte Stelle): nur Nachbarbebauung und Karte.
 import { Show, createMemo, createResource } from 'solid-js';
 import { Ansicht3d, type Netz } from './baukasten/ansicht3d';
-import { massenDerVersion, netzLaden } from './gebaeude3d';
+import { massenDerVersion, nachbarn, netzLaden } from './gebaeude3d';
 import { bilder } from './grundstueckskarte';
 import { lebende } from './unterbau/abgleich';
 import { ruf } from './unterbau/api';
 
 type Wo = { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } };
-type Umgebung = { teile: Netz['elemente']; boden: { bbox: number[]; ecken: number[] }; quelle: string };
+type Umgebung = { teile: Netz['elemente']; boden: { bbox: number[]; ecken: number[] }; quelle: string; /** die Nachbarhäuser fehlen, weil der Dienst des Landes nicht antwortet */ fehler?: string };
 const LEER: Netz = { elemente: [], geschosse: [] };
 const PX = 1024;   // Kantenlänge des Kartenbilds (160 m → gut 15 cm je Bildpunkt)
 
@@ -44,7 +44,7 @@ export function Karte3d(p: { wo: Wo; reihe: string[]; an: Set<string>; deckkraft
   return (
     <div class="karte-3d">
       <Show when={modell()} keyed fallback={<p class="still-text">3D-Ansicht wird geladen …</p>}>
-        {(n) => <Ansicht3d netz={n} faerbungen={[]} gewaehlt={() => new Set<string>()} onWahl={() => undefined} umgebung={{ quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2', laden: async () => (await umgebung()).teile }} umgebungAn boden={boden} />}
+        {(n) => <Ansicht3d netz={n} faerbungen={[]} gewaehlt={() => new Set<string>()} onWahl={() => undefined} umgebung={{ quelle: 'Geobasis NRW, 3D-Gebäudemodell LoD2', laden: async () => { const u = await umgebung(); if (u.fehler) holen = null; return nachbarn(u); } }} umgebungAn boden={boden} />}
       </Show>
     </div>
   );

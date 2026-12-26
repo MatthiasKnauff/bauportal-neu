@@ -79,7 +79,7 @@ export function Ansicht3d(p: {
     if (umgebungAn()) { setUmgebungAn(false); return; }
     setUmgebungAn(true);
     if (umgebungTeile() || !p.umgebung) return;
-    setUmgebungLaedt(true);
+    setUmgebungLaedt(true); setFehler('');
     try { setUmgebungTeile(await p.umgebung.laden()); } catch (e) { setUmgebungAn(false); setFehler((e as Error).message); } finally { setUmgebungLaedt(false); }
   };
   const stockNr = new Map(p.netz.geschosse.map((g, i) => [g.k, i]));

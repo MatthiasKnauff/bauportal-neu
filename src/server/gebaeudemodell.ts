@@ -18,7 +18,7 @@ import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { anbauFlaeche } from '../module/gebaeudewissen/anbau';
 import { ABBRUCH, WECHSEL, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { VORLAGE_FASSADE, bauteilwechsel, neueAussendaemmung, wechselHerstellen, wechselKg, wechselRueckbau } from '../module/gebaeudewissen/bauteilwechsel';
-import { HOEHE, SOCKEL, sockelLagen, VORLAGE_SOCKEL } from '../module/gebaeudewissen/sockel';
+import { HOEHE, LEIBUNG, LEIBUNG_JE_M2, leibungVon, SOCKEL, sockelLagen, VORLAGE_SOCKEL } from '../module/gebaeudewissen/sockel';
 import { BANK_HOEHE, bankFuer, GERUEST } from '../module/gebaeudewissen/haus';
 import { VORLAGEN_ABBRUCH, abbruchVon } from '../module/gebaeudewissen/abbruch';
 import { befundAn, befundeJeTraeger, schadstoffregelnAus } from '../module/gebaeudewissen/schadstoffe';
@@ -228,6 +228,14 @@ export async function wechselNachfuehren(c: Pick<PoolClient, 'query'>, version: 
       soll.push({ kennung, kg: '334', beleg: hier.every((x) => x.gemessen) ? schwaechster(hier.map((x) => belegeJeFeld(x.f).laenge), (b) => stufen.get(b)) : null, aufbau: null, eigen: { kennung, name: 'Fensterbank außen', einheit: 'm', schichten: [{ stelle: 'fensterbank', text: 'Fensterbank außen', teile: [[code, 1]] }] },
         werte: { name: 'Fensterbänke außen', art: 'anschluss', menge, einheit: 'm', rechenweg: `Breite der Fenster in den gedämmten Wänden: ${hier.map((x) => text(x.m)).join(' + ')} m`, bauteil: null, raum: null, teil: 'aussenwand' } });
     }
+  }
+  // … und die Leibungen: An jedem Fenster und jeder Tür der gedämmten Wände wird die Leibung gedämmt, zwei Seiten und der Sturz – auch an neuen
+  if (daemmt.size && !(await lies("select id from o_leistung where version = $1 and not geloescht and kennung = 'gw:leibung' limit 1", [version])).length && (await lies("select 1 as id from kern_nachschlag where name = 'position' and werte->>'code' = $1 limit 1", [LEIBUNG])).length) {
+    const offen = (await lies("select * from o_bauteil where version = $1 and not geloescht and wand = any($2) and art in ('fenster', 'tuer') and zustand <> 'abbruch' order by id", [version, [...daemmt.keys()]]))
+      .map((f) => { const b = Number(f.laenge) || 0, h = Number(f.hoehe) || 0, n = f.einheit === 'm2' ? 1 : Number(f.menge) || 1, m2 = f.einheit === 'm2' ? Number(f.menge) || 0 : (Number(f.flaeche) || 0) * n; return { f, gemessen: b > 0 && h > 0, m: b > 0 && h > 0 ? leibungVon(b, h) * n : m2 * LEIBUNG_JE_M2 }; }).filter((x) => x.m > 0);
+    if (offen.length) { const stufe = new Map((await lies('select id, stufe from o_beleg where id = any($1)', [[...new Set(offen.flatMap((x) => Object.values(belegeJeFeld(x.f))))]])).map((z) => [z.id, z.stufe as Stufe]));
+      soll.push({ kennung: `${WECHSEL}leibung`, kg: '335', beleg: offen.every((x) => x.gemessen) ? schwaechster(offen.flatMap((x) => [belegeJeFeld(x.f).laenge, belegeJeFeld(x.f).hoehe]), (b) => stufe.get(b)) : null, aufbau: null, eigen: { kennung: `${WECHSEL}leibung`, name: 'Leibungsdämmung', einheit: 'm', schichten: [{ stelle: 'leibung', text: 'Leibungsdämmung', teile: [[LEIBUNG, 1]] }] },
+        werte: { name: 'Leibungen dämmen', art: 'anschluss', menge: Math.round(offen.reduce((s, x) => s + x.m, 0) * 100) / 100, einheit: 'm', rechenweg: `zwei Seiten und Sturz an ${offen.length} ${offen.length === 1 ? 'Öffnung' : 'Öffnungen'} der gedämmten Wände`, bauteil: null, raum: null, teil: 'aussenwand' } }); }
   }
   // … und der Sockel (sockel.ts): an den gedämmten Wänden des Erdgeschosses, außer jemand hat ihn abgeschaltet, der Plan zeigt selbst einen, oder das Gebäudewissen führt ihn schon
   const unten = daemmt.size ? await lies(`select b.id, b.menge, b.laenge, g.hoehe, g.gebaeude, coalesce((select sum(case when o.einheit = 'm2' then o.menge else o.laenge * o.hoehe * coalesce(o.menge, 1) end) from o_bauteil o where o.wand = b.id and not o.geloescht and o.art in ('fenster', 'tuer') and o.zustand <> 'abbruch'), 0) as oeffnungen,

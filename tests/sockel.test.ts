@@ -9,7 +9,7 @@ import type { BelegDaten } from '../src/module/gebaeudewissen/aussagen';
 import { sollAus } from '../src/module/gebaeudewissen/generator';
 import { BANK_BREIT, BANK_SCHMAL, GERUEST, OGD, annahmeWerte, annahmenAus, eigeneZeilen, hausAus, katalogAus, vorlagenAus, type KatPos } from '../src/module/gebaeudewissen/haus';
 import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
-import { HOEHE, SOCKEL, VORLAGE_SOCKEL, sockelLagen } from '../src/module/gebaeudewissen/sockel';
+import { HOEHE, LEIBUNG, LEIBUNG_JE_M2, SOCKEL, VORLAGE_SOCKEL, leibungVon, sockelLagen } from '../src/module/gebaeudewissen/sockel';
 import { durchstich } from '../src/module/gebaeudewissen/wand';
 import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
 import { RECHENWERTE, reich, stoff, vorlageRueckbau, vorlageWdvs } from './wissendaten';
@@ -18,8 +18,8 @@ const HK = haeufigkeitenAus((haeufig as { eintraege: { werte: Werte }[] }).eintr
 const o = (t: string, code: string, faktor = 1, std = false) => ({ k: t, t, teile: [[code, faktor]] as [string, number][], ...(std ? { std } : {}) });
 const sockel = { fest: [['ABD', 1.7]] as [string, number][], schichten: [{ name: 'Sockeldämmung', optionen: [o('XPS im WDVS 12 cm', 'XPS12', 1, true), o('XPS im WDVS 16 cm', 'XPS16', 1, true), o('ohne Dämmung, Zementsockelputz', 'PUTZ')] }, { name: 'Oberfläche', optionen: [{ k: '', t: 'Putz im System', teile: [], std: true }] }, { name: 'Abschluss', optionen: [o('Sockelprofil', 'PROFIL', 1.7, true)] }] };
 const vorlagen = (mit: boolean) => vorlagenAus([{ code: '335.01', aufbau: JSON.stringify(vorlageWdvs) }, { code: '394.07', aufbau: JSON.stringify(vorlageRueckbau) }, ...(mit ? [{ code: VORLAGE_SOCKEL, aufbau: JSON.stringify(sockel) }] : [])] as Werte[]).vorlagen!;
-const codes = ['ABD', 'XPS12', 'XPS16', 'PUTZ', 'PROFIL', GERUEST, BANK_SCHMAL, BANK_BREIT, ...Object.values(OGD), ...[vorlageWdvs, vorlageRueckbau].flatMap((v) => [...v.fest.map(([c]) => c), ...v.schichten.flatMap((s) => s.optionen.flatMap((x) => x.teile.map(([c]) => c)))])];
-const katalog = (mit = true) => katalogAus({ positionen: new Map(codes.map((code): [string, KatPos] => [code, { code, kurz: code, lambda: 0.032, einheit: 'm²', von: 1, mittel: 1, bis: 1, stunden: 0.1, genauigkeit: 'A' }])), vorlagen: vorlagen(mit), bestand: { wand: reich }, haeufigkeiten: HK, baustoffe: { ...RECHENWERTE, hb: stoff('Hohlblock', 0.7), ks: stoff('Kalksandstein', 0.7), verblender: stoff('Verblender', 0.9) } }, bauzeit('1958–1968'))!;
+const codes = (lb: boolean) => [...(lb ? [LEIBUNG] : []), 'ABD', 'XPS12', 'XPS16', 'PUTZ', 'PROFIL', GERUEST, BANK_SCHMAL, BANK_BREIT, ...Object.values(OGD), ...[vorlageWdvs, vorlageRueckbau].flatMap((v) => [...v.fest.map(([c]) => c), ...v.schichten.flatMap((s) => s.optionen.flatMap((x) => x.teile.map(([c]) => c)))])];
+const katalog = (mit = true, lb = true) => katalogAus({ positionen: new Map(codes(lb).map((code): [string, KatPos] => [code, { code, kurz: code, lambda: 0.032, einheit: 'm²', von: 1, mittel: 1, bis: 1, stunden: 0.1, genauigkeit: 'A' }])), vorlagen: vorlagen(mit), bestand: { wand: reich }, haeufigkeiten: HK, baustoffe: { ...RECHENWERTE, hb: stoff('Hohlblock', 0.7), ks: stoff('Kalksandstein', 0.7), verblender: stoff('Verblender', 0.9) } }, bauzeit('1958–1968'))!;
 const haus: Werte = { nutzung: 'efh', geschosszahl: 2, grundflaeche: 80, dach_oben: 'kalt', dachform: 'sattel', nachbarn: 'frei', keller: 'ohne' };
 function rechne(g: Werte, cm: number, sagt: string | null = null, k = katalog()) {
   const belege = new Map<string, BelegDaten>([['E', { stufe: 'B', quelle: 'Entscheidung' }]]), z = (eigenschaft: string, w: string | number, zustand = 'ziel') => ({ id: randomUUID() as string, werte: { gebaeude: 'H', eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand, beleg: 'E' } as Werte });
@@ -27,7 +27,7 @@ function rechne(g: Werte, cm: number, sagt: string | null = null, k = katalog())
   for (const gr of annahmenAus(g, 'H', eigeneZeilen(zeilen, belege), k.bestand, HK)) { belege.set(gr.kennung, { stufe: gr.stufe, quelle: gr.quelle, kennung: gr.kennung }); for (const x of gr.aussagen) zeilen.push({ id: randomUUID(), werte: annahmeWerte('H', x, gr.kennung) }); }
   const h = hausAus(g, 'H', zeilen, belege, k.bestand, HK)!, d = durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256), soll = sollAus('G', d.bauteile, { baustoffId: () => null, lambda: () => null }, h.planTeile, d.bestand, h.flaechenBeleg);
   const l = (kennung: string) => soll.leistungen.find((x) => x.kennung === kennung);
-  return { h, d, soll, sockel: l('gw:sockel'), eg: l('gw:wand.geschoss:0:herstellen'), og: l('gw:wand.geschoss:1:herstellen'), wand: soll.bauteile.find((b) => b.kennung === 'gw:wand.geschoss:0:ziel') };
+  return { h, d, soll, sockel: l('gw:sockel'), leibung: l('gw:leibung'), eg: l('gw:wand.geschoss:0:herstellen'), og: l('gw:wand.geschoss:1:herstellen'), wand: soll.bauteile.find((b) => b.kennung === 'gw:wand.geschoss:0:ziel') };
 }
 
 test('Sockel ohne Keller: der unterste Streifen der Erdgeschosswand – er kommt aus seiner Vorlage, die Fassadendämmung wird um ihn kleiner', () => {
@@ -56,4 +56,19 @@ test('Sockel abgeschaltet, ohne neue Dämmung oder ohne Vorlage: keiner – die 
 test('Sockeldämmung passend zur Fassade: nie dicker als sie; seine Abdichtung gehört zur Arbeit an der Fassade', () => {
   const k = { vorlagen: { sockel } }, dick = (cm: number) => sockelLagen(k, cm).find((x) => /dämm/i.test(x.name))?.teile[0]![0]; assert.deepEqual([10, 12, 14, 16, 24, 0].map(dick), ['XPS12', 'XPS12', 'XPS12', 'XPS16', 'XPS16', undefined]);
   assert.equal(arbeitVon('018.03 Sockel, Balkone, Fugen', '335'), 'wdvs'); assert.equal(arbeitVon('018.01 Abdichtung', '335'), 'keller_abd');
+});
+
+test('Leibungen zur Fassadendämmung: nach Länge, zwei Seiten und Sturz – ohne einzelne Fenster aus der Fensterfläche, als eigene Leistung', () => {
+  assert.equal(leibungVon(1.2, 1.5), 4.2);
+  const r = rechne(haus, 16), fenster = r.h.aussagen.filter((a) => a.eigenschaft === 'leibung_m' && Number(a.wert) > 0), summe = fenster.reduce((s, a) => s + Number(a.wert), 0);
+  assert.ok(fenster.length === 2 && summe > 20, 'je Wand mit Fenstern eine Angabe'); assert.ok(fenster.every((a) => a.stufe === 'D'), 'geschätzt aus der Fensterfläche');
+  assert.ok(Math.abs(Number(r.leibung!.werte.menge) - summe) < 0.05); assert.equal(r.leibung!.kg, '335'); assert.equal(r.leibung!.werte.einheit, 'm'); assert.equal(r.leibung!.belege!.menge, null);
+  assert.ok(Math.abs((r.d.lv.amBauteil.find((x) => x.code === LEIBUNG)?.menge ?? 0) - summe) < 0.05);
+  assert.ok(Math.abs(LEIBUNG_JE_M2 - 2.25) < 0.01);
+  assert.equal(rechne(haus, 0).leibung, undefined, 'ohne neue Dämmung keine Leibungen');
+});
+
+test('Fehlt die Leibungsdämmung in den Baudaten, zählt sie nicht – und das steht als Lücke da', () => {
+  const r = rechne(haus, 16, null, katalog(true, false));
+  assert.equal(r.leibung, undefined); assert.ok(r.d.luecken.some((x) => /Leibung/.test(x)));
 });
