@@ -183,5 +183,21 @@ await a.keyboard.press('Escape');
   ok(w?.werte.typ === 'ogd' && w.werte.massnahme === '5a' && z?.werte.gegen === 'dachraum' && z.werte.beleg && await a.locator('.ws-huelle .kos-hinweis').count() === 0, `beantwortet: oberste Geschossdecke im Nachweis, „grenzt an“ mit Beleg im Gebäudemodell (${w?.werte.typ}, ${w?.werte.massnahme})`);
   await a.screenshot({ path: '/tmp/pruef/ws-huelle.png' });
   await bef([{ objekt: 'bauteil', objektId: db }], 'loeschen'); await a.waitForTimeout(1500); ok(!(await snap()).ws_bauteil.some((x) => !x.geloescht && x.werte.aufbau === da), 'das Bauteil ist weg: seine Zeile im Nachweis auch'); }
+// Bauteile eines früheren Nachweises (aus dem alten Bauportal): Der Hinweis fragt nach Zustand und Beleg, dann stehen sie im Gebäudemodell (Entscheidung 26.12.2026)
+{ const ka = crypto.randomUUID(), kz = crypto.randomUUID(), fz = crypto.randomUUID();
+  await bef([{ objekt: 'aufbau', objektId: ka, herkunft: 'uebernahme', werte: { projekt: pr.id, version: gm, name: 'Kellerdecke alt', art: 'decke', kennung: 'altdb:wsaufbau:9:1' } }]);
+  await bef([{ objekt: 'aufbau_schicht', herkunft: 'uebernahme', werte: { projekt: pr.id, version: gm, aufbau: ka, material: 'Dämmung unter der Decke', dicke: 10, baustoff: mw, reihe: 1 } },
+    { objekt: 'ws_bauteil', objektId: kz, herkunft: 'uebernahme', werte: { projekt: pr.id, version: wv, kurz: 'KD 1', name: 'Kellerdecke alt', typ: 'kellerdecke', flaeche: 75, aufbau: ka, kennung: 'altdb:wsbauteil:9:1' } },
+    { objekt: 'ws_bauteil', objektId: fz, herkunft: 'uebernahme', werte: { projekt: pr.id, version: wv, kurz: 'T 9', name: 'Haustür alt', typ: 'tuer', flaeche: 2.2, uw: 1.8, kennung: 'altdb:wsbauteil:9:2' } }]);
+  await a.waitForTimeout(1500); await a.locator('.ws-huelle').getByRole('button', { name: 'Ins Gebäudemodell übernehmen …' }).click();
+  const d = a.getByRole('dialog', { name: 'Bauteile des Nachweises ins Gebäudemodell' }), t = (await d.innerText()).replace(/\s+/g, ' ');
+  ok(/KD 1 Kellerdecke alt.*75,00 m²/.test(t) && /T 9 Haustür alt/.test(t), 'früherer Nachweis: das Fenster nennt seine Bauteile · ' + t.slice(0, 330));
+  await d.getByRole('button', { name: 'OK' }).click(); ok(await d.isVisible(), 'ohne Zustand geht es nicht weiter');
+  for (const c of await d.locator('tbody input[type=checkbox]').all()) if (/KD 1|T 9/.test(await c.locator('xpath=..').innerText()) !== await c.isChecked()) await c.click();
+  await d.getByRole('radio', { name: /Bestand/ }).first().click(); await a.screenshot({ path: '/tmp/pruef/ws-alt.png' }); await d.getByRole('button', { name: 'OK' }).click(); await a.waitForTimeout(2500);
+  const T = await snap(), k = T.bauteil.find((x) => !x.geloescht && x.werte.aufbau === ka), h = T.bauteil.find((x) => !x.geloescht && x.werte.name === 'Haustür alt'), hz = T.ws_bauteil.find((x) => x.id === fz), kzn = T.ws_bauteil.find((x) => x.id === kz), schicht = T.aufbau_schicht.find((x) => x.werte.aufbau === ka);
+  ok(k?.werte.menge === 75 && k.werte.grenzt_an === 'keller' && k.werte.zustand === 'bestand' && k.beleg?.menge && schicht.beleg?.dicke && kzn.werte.flaeche == null, `Kellerdecke im Gebäudemodell: 75 m², grenzt an den Keller, Bestand, mit Beleg – auch an der Schicht (${k?.werte.menge}, ${k?.werte.grenzt_an}, ${k?.werte.zustand}, ${!!schicht.beleg?.dicke}, ${kzn.werte.flaeche})`);
+  ok(h?.werte.menge === 2.2 && T.aufbau.find((x) => x.id === h.werte.aufbau)?.werte.u_wert === 1.8 && hz.werte.aufbau === h.werte.aufbau && hz.werte.uw == null, 'Haustür: U-Wert steht am Aufbau im Gebäudemodell, der Nachweis zeigt darauf');
+  ok(T.ws_bauteil.filter((x) => !x.geloescht && x.werte.version === wv && [ka, h?.werte.aufbau].includes(x.werte.aufbau)).length === 2 && !/KD 1|Kellerdecke alt.*noch nicht/.test(await a.locator('.ws-huelle').innerText()), 'im Nachweis steht jedes Bauteil einmal'); }
 ok(!fehler.length, `keine Fehler im Browser ${fehler.join(' | ')}`);
 await br.close();

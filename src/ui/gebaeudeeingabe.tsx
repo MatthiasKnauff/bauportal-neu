@@ -47,7 +47,7 @@ export const gewaehlterZustand = zustandRoh;
 export function setGewaehlterZustand(z: Zustand): void { setZustandRoh(z); merken('bp_gm_zustand', z); }
 
 // ---------- Zustandswahl über den Listen (Entwurf, Frage 2 und 3: fünf Knöpfe je App; Spalte „Im Zustand“) ----------
-const KURZ: Record<Zustand, string> = { ursprung: 'Wie gebaut', bestand: 'Bestand heute', ziel: 'Geplant', ausfuehrung: 'Ausführung', fertig: 'Fertiggestellt' };
+export const KURZ: Record<Zustand, string> = { ursprung: 'Wie gebaut', bestand: 'Bestand heute', ziel: 'Geplant', ausfuehrung: 'Ausführung', fertig: 'Fertiggestellt' };
 /** Die fünf Zustände des Gebäudes zum Umschalten – kurze Namen, der volle beim Darüberfahren. */
 export function Zustandswahl() {
   return <div class="zustandswahl" role="radiogroup" aria-label="Zustand des Gebäudes">

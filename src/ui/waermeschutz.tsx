@@ -31,6 +31,7 @@ import { GEGEN } from '../module/gebaeudemodell/wissenmodell';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { huelleAus, huellflaeche, unbeheizt, wsZustand } from '../module/waermeschutz/huelle';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
+import { AltnachweisHinweis } from './altnachweis';
 import { Waermeschutz3d } from './waermeschutz3d';
 
 const feld = feldVon;
@@ -367,6 +368,7 @@ function HuelleBand(p: { projekt: string; version: string }) {
         <p class="still-text klein-text">Hülle des Gebäudemodells, {wsZustand(nachweis()) === 'ziel' ? 'geplanter Zustand' : 'Bestand heute'}{huelle().zeilen.some((x) => x.abgeleitet) ? '. Woran Außenwand, Dach, Fenster und Bodenplatte grenzen, ist abgeleitet, wo es im Gebäudemodell nicht steht' : ''}{huelle().ohneAufbau.length ? `. ${huelle().ohneAufbau.length} ${huelle().ohneAufbau.length === 1 ? 'Bauteil hat' : 'Bauteile haben'} noch keinen Aufbau und ${huelle().ohneAufbau.length === 1 ? 'fehlt' : 'fehlen'} hier` : ''}.</p>
         <For each={huelle().fragen}>{(b) => <p class="kos-hinweis">„{String(b.werte.name ?? 'Decke')}“ – was liegt auf der anderen Seite?{' '}
           <Show when={darf('bauteil', 'schreiben')}><For each={AN_DECKE}>{(w) => <><button type="button" class="knopf klein" onClick={() => antworten(b, w)}>{GEGEN.find((g) => g.wert === w)!.titel}</button>{' '}</>}</For></Show></p>}</For>
+        <AltnachweisHinweis projekt={p.projekt} version={p.version} modell={v()} />
       </div>
     </Show>
   );

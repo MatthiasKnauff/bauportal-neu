@@ -40,16 +40,17 @@ export function istEingabe(m: ObjektModell | undefined, v: Vorlage, da: Zeile | 
 const leer = (w: Wert | undefined) => w === null || w === undefined || w === '';
 /** Werte von früher (Altbestand, Entscheidung 43): die errechneten Felder eines Bausteins, in denen ein Wert von Hand steht, zu dem es noch
  *  keine Aussage gibt (ohne Herkunft: nicht aus Plan, Schätzung, Katalog, und nicht schon aus einer Aussage) – null, wenn es keine gibt.
- *  Zeilen, die das Programm führt, und Arbeitsstände im Wärmeschutz zählen nicht. */
-export function werteVonFrueher(m: ObjektModell, z: Zeile): Werte | null {
+ *  Zeilen, die das Programm führt, und Arbeitsstände im Wärmeschutz zählen nicht. `auch`: Herkünfte, deren Werte hier ebenso gemeint sind (Übernahme aus dem alten Bauportal). */
+export function werteVonFrueher(m: ObjektModell, z: Zeile, auch: string[] = []): Werte | null {
+  const fremd = (feld: string) => { const h = z.herkunft?.[feld]; return !!h && !auch.includes(h); };
   const kennung = String(z.werte.kennung ?? '');
   if (z.geloescht || istGefuehrt(kennung) || z.werte.ursprung) return null;
   const aus: Werte = {};
   for (const f of m.felder) { const w = z.werte[f.name];
     // „gibt es“ ist zu einem Baustein von früher noch nicht gesagt: Das Feld „Zustand“ geht mit, auch leer (zählt als neu) – so wird es für den
     // je Projekt gewählten Zustand gesagt (Entscheidung von Matthias, 23.12.2026)
-    if (f.errechnet === 'gibt_es') { if (!z.herkunft?.[f.name]) aus[f.name] = (w ?? '') as Wert; continue; }
-    if (f.errechnet && !leer(w) && !(f.art === 'ja_nein' && w === false) && !z.herkunft?.[f.name]) aus[f.name] = w!; }
+    if (f.errechnet === 'gibt_es') { if (!fremd(f.name)) aus[f.name] = (w ?? '') as Wert; continue; }
+    if (f.errechnet && !leer(w) && !(f.art === 'ja_nein' && w === false) && !fremd(f.name)) aus[f.name] = w!; }
   return Object.keys(aus).length ? aus : null;
 }
 /** Der Wert eines Felds als Wert einer Aussage: eine Zahl – oder ein Wort (ja/nein, der Eintrag einer Auswahl, Text). */

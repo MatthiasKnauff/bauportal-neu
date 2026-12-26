@@ -1,5 +1,8 @@
 // Wärmeschutz: Regeln (Anlage 7, Soll, Stufen, Fassung), Rechenmodell aus den Aufbau-Schichten und der Nachweis je Bauteil.
 import { huelleAus, huellflaeche, unbeheizt } from '../src/module/waermeschutz/huelle';
+import { altZeilen, bauteilZu, schonDa } from '../src/module/waermeschutz/altnachweis';
+import { artVon, grenztAn } from '../src/module/waermeschutz/huelle';
+import { TYPEN } from '../src/module/waermeschutz/regeln';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fassung, hoechstwert, massnahmen, rechenmodell, stufe, typVonArt } from '../src/module/waermeschutz/regeln';
@@ -110,4 +113,13 @@ test('Wärmeschutz: Zeigt die Planung an derselben Wand eine Dämmung, ist es ei
   const Z = (id: string, werte: object) => ({ id, werte: werte as Werte }), wand = Z('w', { art: 'aussenwand', zustand: 'bestand', aufbau: 'neu', menge: 20, einheit: 'm2' }), S: Record<string, Werte[]> = { alt: [{ material: 'Kalksandstein', dicke: 24 }], neu: [{ material: 'EPS', dicke: 16 }, { material: 'Kalksandstein', dicke: 24 }] };
   const h = (heute?: Map<string, string>) => huelleAus({ bauteile: [wand], ersetzt: [], ...(heute ? { heute } : {}), aufbau: (id) => Z(id, { name: id }), schichten: (id) => S[id]!, zustand: 'ziel' }).zeilen.map((x) => [x.aufbau, x.massnahme]);
   assert.deepEqual([h(new Map([['w', 'alt']])), h(new Map([['w', 'neu']])), h()], [[['neu', '1b']], [['neu', '']], [['neu', '']]]);
+});
+
+test('Früherer Nachweis ins Gebäudemodell: Aus jeder Art wird ein Bauteil, das im Nachweis wieder dieselbe Art ist; gefragt wird nur nach dem, was dort fehlt', () => {
+  for (const { wert } of TYPEN) { const b = bauteilZu(wert), g = grenztAn(b); assert.ok(g && g !== 'frage' && !g.abgeleitet, wert); assert.equal(artVon(b, g.an, wert === 'flachdach' ? 'flach' : ''), wert); }
+  const z = (id: string, werte: Werte) => ({ id, werte }), auf = new Map([['a', z('a', {})], ['b', z('b', {})], ['kopie', z('kopie', { ursprung: 'a' })]]);
+  const l = [z('1', { typ: 'wand', aufbau: 'a', kennung: 'altdb:wsbauteil:1:x' }), z('2', { typ: 'wand', aufbau: 'b' }), z('3', { typ: 'fenster', uw: 1.3 }), z('4', { typ: 'fenster' }), z('5', { typ: 'wand', aufbau: 'a', kennung: 'huelle:a:wand' }), z('6', { typ: 'wand', aufbau: 'kopie' })];
+  const offen = (eingereicht: boolean) => altZeilen(l, { aufbau: (id) => auf.get(id), benutzt: (id) => id === 'b', eingereicht }).map((x) => x.id);
+  assert.deepEqual([offen(false), offen(true)], [['1', '3'], ['1']]);
+  assert.deepEqual([schonDa('wand', [z('w', { art: 'aussenwand' })]), schonDa('erdwand', [z('w', { art: 'aussenwand', grenzt_an: 'aussenluft' })]), schonDa('kellerdecke', [])], [1, 0, 0]);
 });
