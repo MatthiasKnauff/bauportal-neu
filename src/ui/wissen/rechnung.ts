@@ -6,7 +6,7 @@ import type { Vorlage } from '../../kern/befehl';
 import type { Zeile } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 import { aufbauSchicht as schichtModell, bauteil as bauteilModell } from '../../module/gebaeudemodell/beipackzettel';
-import { NACH_BESTAND, beziehungenAlsAussagen, wieHeute } from '../../module/gebaeudewissen/darstellung';
+import { heuteAus } from '../../module/gebaeudewissen/darstellung';
 import { aussagenAusZeilen, belegeAusZeilen, type Stufe } from '../../module/gebaeudewissen/aussagen';
 import { zusammenlegen } from '../../module/gebaeudewissen/faelle';
 import type { Bestandsbibliothek } from '../../module/gebaeudewissen/bestand';
@@ -166,8 +166,7 @@ export function wissenRechnung(p: Mitte) {
   const befunde = createMemo(() => befundeAus(gespeichert()), undefined, { equals: (a, b) => JSON.stringify(a) === JSON.stringify(b) });
   const katalog = createMemo((): Katalog | null => { const k = katalogOhne(); return k && { ...k, befunde: befunde() }; });
   /** Bausteine, wie sie heute sind – auch wenn eine Planung an ihnen schon Geplantes sagt. */
-  const heutig = (m: typeof bauteilModell, l: Zeile[]) => wieHeute(m, l, l.flatMap((z) => { const a = lebendeMit('angabe', 'traeger', z.id), b = lebendeMit('beziehung', 'von', z.id);
-    return [...a, ...b].some((x) => NACH_BESTAND.includes(x.werte.zustand as never)) ? [...aussagenAusZeilen(a, belege()), ...beziehungenAlsAussagen(m, b, belege())] : []; }));
+  const heutig = (m: typeof bauteilModell, l: Zeile[]) => heuteAus(m, l, { angaben: (id) => lebendeMit('angabe', 'traeger', id), beziehungen: (id) => lebendeMit('beziehung', 'von', id), belege });
   // Außenwände, Fenster und Dachflächen dieses Gebäudes, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet – wie auf dem Server
   const planZeilen = createMemo(() => { const v = String(p.fest().version ?? '');
     return v && hid() ? planVon(heutig(bauteilModell, lebendeMit('bauteil', 'version', v).filter((b) => PLANARTEN.includes(String(b.werte.art)))), lebendeMit('geschoss', 'version', v), hid(), lebendeMit('gebaeude', 'version', v).length === 1) : { bauteile: [], geschosse: [] }; });

@@ -1,6 +1,7 @@
 // Wärmeschutz – der Nachweis gerechnet (wie bisher Prüfung und PDF): je Bauteil Rechenmodell aus dem Aufbau, Ergebnis der Bauphysik,
 // Höchstwert nach dem Soll, Bewertung; dazu Fassung und 10-%-Regel. Dieselbe Rechnung in der Oberfläche und im Ausdruck (Druckquellen).
-import { NUTZUNGEN as GEBAEUDEARTEN } from '../gebaeudemodell/beipackzettel';
+import { NUTZUNGEN as GEBAEUDEARTEN, bauteil as bauteilModell } from '../gebaeudemodell/beipackzettel';
+import { heuteAus } from '../gebaeudewissen/darstellung';
 import { belegeAusZeilen } from '../gebaeudewissen/aussagen';
 import { eigeneZeilen, gespeichertes } from '../gebaeudewissen/haus';
 import { datumText, heuteIso } from '../../kern/datum';
@@ -70,16 +71,18 @@ export const grenzen = (g: Glaser) => g.knoten.filter((k, i, a) => i === 0 || i 
 // ---------- Ausdruck ----------
 /** Zahl im Nachweis: deutsch mit n Nachkommastellen, fehlt sie: „–“ */
 export const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
+/** Die Bauteile des Gebäudemodells im Zustand des Nachweises: geplant wie ihre Felder, heute, was der Bestand sagt. */
+export const bauteileIm = <Z extends { id: string; werte: Werte }>(n: Werte | undefined, bauteile: Z[], d: Parameters<typeof heuteAus>[2]): Z[] => (wsZustand(n) === 'bestand' ? heuteAus(bauteilModell, bauteile, d) as Z[] : bauteile);
 /** Die Version des Gebäudemodells, auf deren Aufbauten der Nachweis zeigt. */
 const modellVersion = (hole: Hole, e: Eintrag) => String(hole('ws_bauteil', 'version', String(e.werte.version ?? '')).map((b) => hole('aufbau', 'id', String(b.werte.aufbau ?? ''))[0]?.werte.version).find(Boolean) ?? '');
 function datenAus(hole: Hole, e: Eintrag): Daten {
-  const bt = hole('ws_bauteil', 'version', String(e.werte.version ?? '')), modell = modellVersion(hole, e), kalt = unbeheizt(modell ? hole('bauteil', 'version', String(modell)) : [], modell ? hole('geschoss', 'version', String(modell)) : [], wsZustand(e.werte));
+  const bt = hole('ws_bauteil', 'version', String(e.werte.version ?? '')), modell = modellVersion(hole, e), teile = bauteileIm(e.werte, modell ? hole('bauteil', 'version', String(modell)) : [], { angaben: (id) => hole('angabe', 'traeger', id), beziehungen: (id) => hole('beziehung', 'von', id), belege: () => belegeAusZeilen(hole('beleg', 'projekt', String(e.werte.projekt ?? ''))) }), kalt = unbeheizt(teile, modell ? hole('geschoss', 'version', String(modell)) : [], wsZustand(e.werte));
   return {
     bauteile: bt,
     schichten: (a) => hole('aufbau_schicht', 'aufbau', a).map((s) => s.werte),
     baustoff: (id) => (id ? hole('baustoff', 'id', String(id))[0]?.werte : undefined),
     // Arbeitsstand (Kopie im Wärmeschutz): die Fläche der Bauteile des Modell-Aufbaus, von dem kopiert wurde – wie in der Karte (19.12.2026, vorher „–“ im Ausdruck)
-    modellFlaeche: (a0, kennung) => huellflaeche(hole('bauteil', 'aufbau', String(hole('aufbau', 'id', a0)[0]?.werte.ursprung || a0)), kennung, wsZustand(e.werte), kalt),
+    modellFlaeche: (a0, kennung) => huellflaeche(teile.filter((b) => b.werte.aufbau === String(hole('aufbau', 'id', a0)[0]?.werte.ursprung || a0)), kennung, wsZustand(e.werte), kalt),
     aufbauName: (a) => String(hole('aufbau', 'id', a)[0]?.werte.name ?? ''),
     aufbauU: (a) => zahlOderNull(hole('aufbau', 'id', a)[0]?.werte.u_wert),
   };
@@ -94,6 +97,9 @@ const braucht: Druckquelle['braucht'] = [
   // was unbeheizt ist, sagen die Decken und Geschosse derselben Version des Gebäudemodells
   { objekt: 'bauteil', feld: 'version', aus: { objekt: 'aufbau', feld: 'version' } },
   { objekt: 'geschoss', feld: 'version', aus: { objekt: 'aufbau', feld: 'version' } },
+  // … und was an diesen Bauteilen für heute und für später gesagt ist
+  { objekt: 'angabe', feld: 'traeger', aus: { objekt: 'bauteil', feld: 'id' } },
+  { objekt: 'beziehung', feld: 'von', aus: { objekt: 'bauteil', feld: 'id' } },
   // Gebäudeart, Baujahr, Gebäudeklasse, wenn am Nachweis nichts steht
   { objekt: 'projekt', feld: 'id', wert: 'projekt' },
   { objekt: 'gebaeude', feld: 'version', aus: { objekt: 'aufbau', feld: 'version' } },

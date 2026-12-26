@@ -53,9 +53,9 @@ export function artVon(b: Werte, an: string, dachform?: unknown): string {
 export const stehtDa = (b: Werte, z: WsZustand): boolean => (z === 'bestand' ? b.zustand === 'bestand' || b.zustand === 'abbruch' : b.zustand !== 'abbruch');
 
 /** Was am Bauteil geschieht, nach Anlage 7: neu oder ersetzt – „Ersatz oder Einbau“; bleibt das Tragende und kommt etwas dazu – „Dämmung“. Leer: Es bleibt, wie es ist. */
-export function massnahmeZu(typ: string, b: Werte, heute: Werte[] | null, geplant: Werte[]): string {
+export function massnahmeZu(typ: string, b: Werte, heute: Werte[] | null, geplant: Werte[], geaendert = false): string {
   const l = massnahmen(typ), erste = l[0]?.nr ?? '';
-  if (b.zustand === 'bestand') return '';
+  if (b.zustand === 'bestand' && !geaendert) return '';
   if (!heute?.length || !['wand', 'innenwand', 'erdwand', 'steildach', 'flachdach', 'ogd', 'kellerdecke', 'bodenplatte', 'decke_aussen'].includes(typ)) return erste;
   const dickste = [...heute].sort((x, y) => (Number(y.dicke) || 0) - (Number(x.dicke) || 0))[0]!, gleich = (x: Werte) => (x.dicke ?? null) === (dickste.dicke ?? null) && ((!!x.baustoff && x.baustoff === dickste.baustoff) || String(x.material ?? '') === String(dickste.material ?? ''));
   if (!geplant.some(gleich)) return erste;
@@ -64,8 +64,8 @@ export function massnahmeZu(typ: string, b: Werte, heute: Werte[] | null, geplan
 
 export interface Huellzeile { kennung: string; aufbau: string; typ: string; name: string; massnahme: string; an: string; abgeleitet: boolean; teile: string[] }
 export interface Huelle<Z extends E = E> { zeilen: Huellzeile[]; /** Decken, von denen niemand gesagt hat, was auf der anderen Seite liegt */ fragen: Z[]; /** Bauteile der Hülle ohne Aufbau: Sie lassen sich nicht rechnen */ ohneAufbau: Z[] }
-/** Die Hülle in einem Zustand. `ersetzt`: die Beziehungen „wird ersetzt durch“ (was heute dasteht → was geplant ist). */
-export function huelleAus<Z extends E>(e: { bauteile: Z[]; geschosse?: E[]; ersetzt: { werte: Werte }[]; aufbau: (id: string) => E | undefined; schichten: (id: string) => Werte[]; dachform?: unknown; zustand: WsZustand; neubau?: boolean }): Huelle<Z> {
+/** Die Hülle in einem Zustand. `bauteile`: wie sie in diesem Zustand sind; `heute`: der Aufbau, den ein Bauteil, das bleibt, heute hat (die Planung zeigt dort einen anderen). `ersetzt`: die Beziehungen „wird ersetzt durch“ (was heute dasteht → was geplant ist). */
+export function huelleAus<Z extends E>(e: { bauteile: Z[]; geschosse?: E[]; ersetzt: { werte: Werte }[]; heute?: Map<string, string>; aufbau: (id: string) => E | undefined; schichten: (id: string) => Werte[]; dachform?: unknown; zustand: WsZustand; neubau?: boolean }): Huelle<Z> {
   const vor = new Map(e.ersetzt.map((z) => [String(z.werte.nach), String(z.werte.von)])), alt = new Set(vor.values()), je = new Map(e.bauteile.map((b) => [b.id, b])), aus = new Map<string, Huellzeile>(), fragen: Z[] = [], ohneAufbau: Z[] = [], kalt = unbeheizt(e.bauteile, e.geschosse ?? [], e.zustand);
   // dieselbe Decke zweimal: die des Plans, von der jemand gesagt hat, woran sie grenzt, und die geführte mit dem amtlichen U-Wert – gerechnet wird mit der geführten
   const gefuehrte = new Set(e.bauteile.filter((b) => b.werte.art === 'decke' && String(b.werte.kennung ?? '').startsWith('gw:') && b.werte.aufbau && stehtDa(b.werte, e.zustand)).map((b) => String(b.werte.grenzt_an ?? '')).filter(Boolean));
@@ -76,7 +76,7 @@ export function huelleAus<Z extends E>(e: { bauteile: Z[]; geschosse?: E[]; erse
     if (g === 'frage') { if (auf) fragen.push(b); continue; }
     if (!auf) { ohneAufbau.push(b); continue; }
     const typ = artVon(b.werte, g.an, e.dachform), kennung = huellKennung(auf.id, typ), da = aus.get(kennung);
-    const heute = vor.has(b.id) ? je.get(vor.get(b.id)!)?.werte.aufbau : null, m = e.neubau || e.zustand === 'bestand' ? '' : massnahmeZu(typ, b.werte, heute ? e.schichten(String(heute)) : null, e.schichten(auf.id));
+    const vorher = e.heute?.get(b.id), anders = !!vorher && vorher !== auf.id, heute = vor.has(b.id) ? je.get(vor.get(b.id)!)?.werte.aufbau : anders ? vorher : null, m = e.neubau || e.zustand === 'bestand' ? '' : massnahmeZu(typ, b.werte, heute ? e.schichten(String(heute)) : null, e.schichten(auf.id), anders);
     if (da) { da.teile.push(b.id); da.abgeleitet &&= g.abgeleitet; if (!da.massnahme) da.massnahme = m; }
     else aus.set(kennung, { kennung, aufbau: auf.id, typ, name: String(auf.werte.name ?? ''), massnahme: m, an: g.an, abgeleitet: g.abgeleitet, teile: [b.id] });
   }

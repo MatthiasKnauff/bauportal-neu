@@ -105,3 +105,9 @@ test('Wärmeschutz: Gebäudeart, Baujahr und Gebäudeklasse kommen aus Gebäudem
   const hole = (o: string, f: string, w: string) => (da[o] ?? []).filter((x) => (f === 'id' ? x.id : x.werte[f]) === w), blatt = (n: object) => WS_DRUCK['waermeschutz.deckblatt']!.tabellen!(hole as never, { id: 'n1', werte: { projekt: 'p', version: 'n', ...n } } as never)[0]!.zeilen.map((x) => x.zellen.join(': '));
   assert.ok(['Nutzung: Mehrfamilienhaus', 'Gebäudeklasse: 3', 'Baujahr: 1962'].every((x) => blatt({}).includes(x))); assert.ok(blatt({ baujahr: 1970 }).includes('Baujahr: 1970'), 'was am Nachweis steht, geht vor');
 });
+
+test('Wärmeschutz: Zeigt die Planung an derselben Wand eine Dämmung, ist es eine Maßnahme – die Wand steht im Modell weiter als Bestand (26.12.2026)', () => {
+  const Z = (id: string, werte: object) => ({ id, werte: werte as Werte }), wand = Z('w', { art: 'aussenwand', zustand: 'bestand', aufbau: 'neu', menge: 20, einheit: 'm2' }), S: Record<string, Werte[]> = { alt: [{ material: 'Kalksandstein', dicke: 24 }], neu: [{ material: 'EPS', dicke: 16 }, { material: 'Kalksandstein', dicke: 24 }] };
+  const h = (heute?: Map<string, string>) => huelleAus({ bauteile: [wand], ersetzt: [], ...(heute ? { heute } : {}), aufbau: (id) => Z(id, { name: id }), schichten: (id) => S[id]!, zustand: 'ziel' }).zeilen.map((x) => [x.aufbau, x.massnahme]);
+  assert.deepEqual([h(new Map([['w', 'alt']])), h(new Map([['w', 'neu']])), h()], [[['neu', '1b']], [['neu', '']], [['neu', '']]]);
+});

@@ -4,7 +4,7 @@
 // „errechnet“). Welche Aussage gilt, entscheidet dieselbe Regel wie überall (aussagen.ts: A vor B vor C vor D, ein Vorschlag der KI erst nach
 // Bestätigung). Reine Rechnung: auf dem Server und im Gerät gleich.
 import { leerwert, type Feld, type ObjektModell, type Werte, type Wert as Feldwert } from '../../kern/modell';
-import { GIBT_ES, ZUSTAENDE, folgeVon, geltung, zustandAusGibtEs, type Aussage, type BelegDaten, type Wert, type Zustand } from './aussagen';
+import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, folgeVon, geltung, zustandAusGibtEs, type Aussage, type BelegDaten, type Wert, type Zustand } from './aussagen';
 
 /** Ein errechneter Feldwert und der Beleg der Aussage, aus der er kommt. Ohne Beleg: Es ist etwas gesagt, aber nichts gilt (mehrere
  *  Möglichkeiten sind offen) – das Feld ist leer. */
@@ -79,3 +79,9 @@ export function wieHeute<Z extends { id: string; werte: Werte; beleg?: Record<st
     return { ...z, werte, beleg };
   });
 }
+/** … aus den Zeilen des Speichers: Gerechnet wird nur, wo an einem Baustein etwas für später gesagt ist. */
+export function heuteAus<Z extends { id: string; werte: Werte; beleg?: Record<string, string> }>(m: ObjektModell, zeilen: Z[], d: { angaben: (id: string) => Gesagt[]; beziehungen: (id: string) => Gesagt[]; belege: () => Map<string, BelegDaten> }): Z[] {
+  return wieHeute(m, zeilen, zeilen.flatMap((z) => { const a = d.angaben(z.id), b = d.beziehungen(z.id);
+    return [...a, ...b].some((x) => NACH_BESTAND.includes(x.werte.zustand as Zustand)) ? [...aussagenAusZeilen(a, d.belege()), ...beziehungenAlsAussagen(m, b, d.belege())] : []; }));
+}
+type Gesagt = { id: string; werte: Record<string, unknown>; seq?: number };

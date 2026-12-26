@@ -6,13 +6,16 @@ import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { MODELL_HERKUNFT, alsGefuehrt } from '../module/bauzeitenplan/planfolgen';
 import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
+import { bauteil } from '../module/gebaeudemodell/beipackzettel';
+import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
+import { heuteAus } from '../module/gebaeudewissen/darstellung';
 import { HUELLE, huelleAus, wsZustand } from '../module/waermeschutz/huelle';
 import { grundlagen } from '../module/waermeschutz/nachweis';
 import type { Verbindung } from './db';
 import type { Nachlauf } from './nachlauf';
 
 type E = { id: string; werte: Werte };
-const MODELLOBJEKTE = ['bauteil', 'geschoss', 'aufbau', 'aufbau_schicht', 'gebaeude', 'beziehung', 'version', 'ws_nachweis'];
+const MODELLOBJEKTE = ['bauteil', 'geschoss', 'aufbau', 'aufbau_schicht', 'gebaeude', 'beziehung', 'angabe', 'version', 'ws_nachweis'];
 
 export async function waermeNachfuehren(c: Pick<Verbindung, 'query'>, projekt: string): Promise<Befehl[]> {
   const lies = async (sql: string, werte: unknown[] = []): Promise<E[]> => (await c.query(sql, werte)).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
@@ -21,10 +24,14 @@ export async function waermeNachfuehren(c: Pick<Verbindung, 'query'>, projekt: s
   const L = (objekt: string, mehr = '') => lies(`select * from o_${objekt} where version = $1 and not geloescht ${mehr} order by id`, [modell]);
   const bauteile = await L('bauteil'), geschosse = await L('geschoss'), ersetzt = await L('beziehung', "and art = 'ersetzt'"), aufbauten = new Map((await L('aufbau')).map((a) => [a.id, a])), schichten = new Map<string, Werte[]>();
   for (const s of await L('aufbau_schicht')) { const k = String(s.werte.aufbau); (schichten.get(k) ?? schichten.set(k, []).get(k)!).push(s.werte); }
+  // Zeigt eine Planung an derselben Wand schon Geplantes, stehen ihre Felder für „geplant“ – hier steht, wie sie heute ist
+  const gruppiert = (l: E[], feld: string) => { const je = new Map<string, E[]>(); for (const x of l) { const k = String(x.werte[feld] ?? ''); (je.get(k) ?? je.set(k, []).get(k)!).push(x); } return (id: string) => je.get(id) ?? []; };
+  const angaben = gruppiert(await L('angabe', "and traeger_art = 'bauteil'"), 'traeger'), beziehungen = gruppiert(await L('beziehung', "and von_art = 'bauteil'"), 'von'), belege = belegeAusZeilen(await lies('select * from o_beleg where projekt = $1 and not geloescht', [projekt]));
+  const heutige = heuteAus(bauteil, bauteile, { angaben, beziehungen, belege: () => belege }), heute = new Map(heutige.map((b) => [b.id, String(b.werte.aufbau ?? '')]));
   const dachform = (await L('gebaeude'))[0]?.werte.dachform, aus: Befehl[] = [];
   for (const v of nachweise) {
     const n = (await lies('select * from o_ws_nachweis where version = $1 and not geloescht order by id limit 1', [v.id]))[0]?.werte, g = grundlagen(n); if (g.eingereicht) continue;
-    const huelle = huelleAus({ bauteile, geschosse, ersetzt, aufbau: (id) => aufbauten.get(id), schichten: (id) => schichten.get(id) ?? [], dachform, zustand: wsZustand(n), neubau: g.vorhaben === 'neubau' });
+    const huelle = huelleAus({ bauteile: wsZustand(n) === 'bestand' ? heutige : bauteile, heute, geschosse, ersetzt, aufbau: (id) => aufbauten.get(id), schichten: (id) => schichten.get(id) ?? [], dachform, zustand: wsZustand(n), neubau: g.vorhaben === 'neubau' });
     const da = (await lies('select * from o_ws_bauteil where version = $1 and not geloescht order by id', [v.id])).map((z) => alsGefuehrt(z, (feld) => (z.werte._stand as unknown as Record<string, { herkunft?: string }> | null)?.[feld]?.herkunft));
     // Arbeitsstände von früher (Kopien im Wärmeschutz) stehen für den Aufbau, aus dem sie entstanden sind
     const kopien = new Map((await lies('select id, ursprung from o_aufbau where id = any($1::uuid[]) and ursprung is not null', [da.map((z) => z.werte.aufbau).filter(Boolean)])).map((a) => [a.id, String(a.werte.ursprung)]));
