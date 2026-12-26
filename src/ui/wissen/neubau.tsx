@@ -68,7 +68,7 @@ const EINHEIT: Record<string, string> = { St: 'Stück' };
 /** Die Menge eines Teils: jeder Körper einmal, der von derselben Art ist wie der erste – der Fußboden im Erdgeschoss und der in den Geschossen darüber (zwei
  *  Vorlagen) zusammen, die Decke mit ihrem Putz nur einmal, die Heizflächen neben dem Fußboden nicht dazu. */
 const mengeVon = (st: Neubaustueck[]) => { const x = st[0]; if (!x) return ''; const art = (k: string | null | undefined) => (k ? koerperArt(k).art : ''), je = new Map<string | null, number>();
-  for (const s of st) if (s.einheit === x.einheit) for (const y of s.mengen) if (art(y.koerper) === art(x.mengen[0]?.koerper) && !je.has(y.koerper)) je.set(y.koerper, y.menge);
+  for (const s of st) if (s.einheit === x.einheit) { const da = new Set(je.keys()); for (const y of s.mengen) if (art(y.koerper) === art(x.mengen[0]?.koerper) && !da.has(y.koerper)) je.set(y.koerper, (je.get(y.koerper) ?? 0) + y.menge); }
   const m = [...je.values()].reduce((s, y) => s + y, 0); return `${zahl(m, m < 10 && m % 1 ? 1 : 0)} ${EINHEIT[x.einheit] ?? x.einheit}`; };
 const BEREICHE: Bereich[] = ['Baustelle', 'Rohbau', 'Hülle', 'Ausbau', 'Technik'];
 
@@ -158,8 +158,8 @@ export function Entscheidungen({ w, e }: { w: WissenRechnung; e: () => Durchstic
 const GRUPPE: Record<string, string> = { 310: 'Baugrube, Erdbau', 320: 'Gründung, Unterbau', 330: 'Außenwände', 340: 'Innenwände', 350: 'Decken', 360: 'Dächer', 390: 'Sonstiges, Baustelle', 410: 'Abwasser, Wasser, Gas', 420: 'Wärmeversorgung', 430: 'Lüftung', 440: 'Elektrische Anlagen', 450: 'Kommunikation', 456: 'Melder' };
 export function NeubauErgebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   const wohnen = () => WOHNEN.includes(String(w.gebaeude()?.werte.nutzung ?? '')), flaeche = () => programmFlaeche(programmLesen(w.gebaeude()?.werte.programm));
-  const je = createMemo(() => { const m = new Map<string, number>(); for (const b of e().bauteile) for (const s of b.neu?.stuecke ?? []) { const kg = `${s.vorlage.slice(0, 2)}0`, menge = s.mengen.reduce((x, y) => x + y.menge, 0);
-    m.set(kg, (m.get(kg) ?? 0) + s.schichten.flatMap((l) => l.teile).reduce((x, [code, f]) => x + menge * f * (w.preise()?.je.get(code)?.mittel ?? 0), 0)); } return [...m].sort(([a], [b]) => a.localeCompare(b)); });
+  const je = createMemo(() => { const m = new Map<string, number>(); for (const b of e().bauteile) for (const s of b.neu?.stuecke ?? []) { const kg = `${s.vorlage.slice(0, 2)}0`, alle = s.schichten.flatMap((l) => l.teile);
+    m.set(kg, (m.get(kg) ?? 0) + s.mengen.reduce((x, y) => x + (y.leisten?.teile ?? alle).reduce((z, [code, f]) => z + y.menge * f * (w.preise()?.je.get(code)?.mittel ?? 0), 0), 0)); } return [...m].sort(([a], [b]) => a.localeCompare(b)); });
   const summe = () => je().reduce((s, [, x]) => s + x, 0);
   const ausgelassen = () => w.aussagen()?.ausgelassen ?? [];
   return <>

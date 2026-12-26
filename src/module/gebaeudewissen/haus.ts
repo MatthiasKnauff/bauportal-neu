@@ -343,7 +343,7 @@ function neuFlaechen(l: Grundlagen, huelle: string, h: Haeufigkeiten): Aussage[]
  *  geplanten Zustand da; ohne sie gelten die üblichen Wege des Baukastens als Annahmen (gespeichert wie alle Annahmen, Stufe D). */
 function neuHaus(l: Grundlagen, g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], eigen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, h: Haeufigkeiten, neu: Neubaustand): Haus {
   const k = koerperAus(l, g, h), da = gespeicherte(annahmenAus(g, huelle, eigen, null, h), zeilen, eigen, belege);
-  const dort = (t: Neuteil): Neuteil => (neu.arten?.size ? { ...t, wege: t.wege.map((w) => ({ ...w, teile: w.teile.map((x) => ({ ...x, m: x.m.filter((m) => !m.koerper || !neu.arten!.has(koerperArt(m.koerper).art)) })).filter((x) => x.m.length) })) } : t);
+  const dort = (t: Neuteil): Neuteil => (neu.arten?.size ? { ...t, wege: t.wege.map((w) => ({ ...w, teile: w.teile.map((x) => ({ ...x, m: x.m.filter((m) => { const an = m.koerper ?? m.zu; return !an || !neu.arten!.has(koerperArt(an).art); }) })).filter((x) => x.m.length) })) } : t);
   // was als eigenes Bauteil dasteht (aus einem Plan, von Hand), gibt es schon – das Programm stellt keins daneben
   const alle = passende(neuteile(k), entschiedenAus(eigen)), teile = alle.map(dort).filter((t, i) => t.wege.some((w) => w.teile.length) || !alle[i]!.wege.some((w) => w.teile.length));
   const gesagt = aussagenAusZeilen(eigen, belege), schichten = Object.fromEntries(gesagt.flatMap((x) => { const v = schichtenVon(x.eigenschaft); return v ? [[v, String(x.wert).split('|')]] : []; }));

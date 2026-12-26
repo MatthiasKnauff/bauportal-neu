@@ -11,6 +11,7 @@ import type { Wandlage } from './bestand';
 import type { Regel } from './netz';
 import { VORLAGEN_RUECKBAU_RAUM, wechsel, type Raumstand } from './raumvergleich';
 import { befundAn } from './schadstoffe';
+import { HOEHE, SOCKEL_NEUBAU, VORLAGE_SOCKEL, dickeIn, sockeldaemmung } from './sockel';
 import { BAUSTOFF } from './stoffe';
 import type { Katalog, Teilelement } from './wand';
 
@@ -35,10 +36,13 @@ export interface Aufsatz { /** Anteil der freien Außenwände am Umfang (Nachbar
 export type Bereich = 'Baustelle' | 'Rohbau' | 'Hülle' | 'Ausbau' | 'Technik';
 /** Eine Menge an einem Körper des Hauses (`koerper`: seine Kennung; null: eine Leistung, die an keinem Bauteil hängt – Baugrube, Gerüst, Reinigung). */
 export interface Menge { koerper: string | null; name: string; ebene: number | null; menge: number; text: string; /** folgt allein aus dem Flächenschätzverfahren, bei Innenwänden dazu aus ihrem Kennwert – hat dessen Beleg */ aus?: 'flaechen' | 'innenwand'; /** im Bestand: die Räume, in denen gearbeitet wird, und ihr Geschoss, wenn es eines ist */ raeume?: string[]; geschoss?: string;
+  /** der Körper, zu dem eine Leistung ohne eigenen Körper gehört (der Sockel zur Außenwand): Steht der schon da, entfällt auch sie */ zu?: string; /** diese Schicht der Vorlage entfällt hier (die Fassadendämmung hinter dem Sockel) – das Übrige steht in `leisten` */ statt?: string;
   /** … ein Bauteil, das abgebrochen wird: seine Kennung in der Datenbank (aus dem Plan) oder beim Generator, und der Teil der Hülle */ abbruch?: { id?: string; kennung?: string; teil: 'dach' };
   /** … was an dieser Raumfläche heute ist, wenn es jemand gesagt hat: Dann zählt nur, was sich ändert – und der Rückbau dazu */ heute?: Raumstand; /** … was daraus je m² zu leisten ist: was geht, was liegen bleibt; `ohne`: Rückbau, für den der Baukasten keine Position hat */ leisten?: { teile: Teil[]; geht: string[]; ohne: string[]; bleibt: string[] } }
 /** Eine Vorlage des Baukastens über Mengen. `waehle`: je Schicht (Muster im Namen) die passende Option, wo es nicht die erste übliche ist – null: es gibt keine passende. */
-export interface Vorlagenteil { /** ein Betrag statt einer Vorlage: was jemand selbst dafür ansetzt (netto) */ betrag?: { euro: number; name: string; /** steht auch im LV, unter diesem Namen */ imLv?: string }; v: string; m: Menge[]; waehle?: [schicht: RegExp, wahl: (s: VorlageSchicht) => Option | null][] }
+export interface Vorlagenteil { /** ein Betrag statt einer Vorlage: was jemand selbst dafür ansetzt (netto) */ betrag?: { euro: number; name: string; /** steht auch im LV, unter diesem Namen */ imLv?: string }; v: string; m: Menge[]; waehle?: Wahlregel[] }
+/** `davor`: die Schichten der Vorlagen, die im selben Weg davor stehen (die Sockeldämmung richtet sich nach der Fassade). */
+type Wahlregel = [schicht: RegExp, wahl: (s: VorlageSchicht, davor: Wandlage[]) => Option | null];
 /** Ein Weg, einen Teil zu bauen; ohne eigenen Titel heißt er wie seine erste Vorlage. */
 export interface Neuweg { wert: string; titel?: string; teile: Vorlagenteil[] }
 export interface Neuteil { teil: string; name: string; bereich: Bereich; wege: Neuweg[] }
@@ -57,7 +61,7 @@ export const koerperArt = (koerper: string) => KOERPER[koerper.split(/[.@]/)[0]!
 export const UEBERSTAND = 1.1;
 const ARBEITSRAUM = 0.5, HEIZLAST = 45 /* W je m² Wohnfläche */, M2_JE_HEIZKOERPER = 15, M2_JE_TUER = 20;
 /** … in Worten, für den Hinweis am Ergebnis. */
-export const RICHTWERTE = `Dachüberstand ${Math.round((UEBERSTAND - 1) * 100)} %, Arbeitsraum ${String(ARBEITSRAUM).replace('.', ',')} m, Heizlast ${HEIZLAST} W je m² Wohnfläche, ein Heizkörper je ${M2_JE_HEIZKOERPER} m², je Zimmer, Küche und Bad eine Innentür, ein Bad je Wohnung`;
+export const RICHTWERTE = `Dachüberstand ${Math.round((UEBERSTAND - 1) * 100)} %, Arbeitsraum ${String(ARBEITSRAUM).replace('.', ',')} m, Sockel ${String(HOEHE).replace('.', ',')} m hoch, Heizlast ${HEIZLAST} W je m² Wohnfläche, ein Heizkörper je ${M2_JE_HEIZKOERPER} m², je Zimmer, Küche und Bad eine Innentür, ein Bad je Wohnung`;
 /** Was die Rechnung noch nicht kennt – es fehlt in den Kosten und steht am Ergebnis dabei. */
 const FEHLT = ['Außenanlagen (KG 500)', 'Baunebenkosten (KG 700)', 'Grund- und Fallleitungen', 'Sonnenschutz', 'Balkone und Terrassen', 'Beleuchtung', 'Aufzug'];
 /** … beim Anbau dazu das, was am Haus selbst zu tun ist. */
@@ -122,6 +126,12 @@ export function neuteile(b: Baukoerper): Neuteil[] {
   const od = b.offen.dach ? ' (noch nicht entschieden)' : '', ok = b.offen.keller ? ' (noch nicht entschieden)' : '';
   const w = (v: string, m: Menge[], waehle?: Vorlagenteil['waehle']): Vorlagenteil => ({ v, m, ...(waehle ? { waehle } : {}) }), weg = (v: string, m: Menge[], ...dazu: Vorlagenteil[]): Neuweg => ({ wert: v, teile: [w(v, m), ...dazu] });
   const wand = formel(b.waende.flatMap((x) => eins(`wand.${x.ebene}`, `Außenwand ${x.name}`, x.netto, `Außenwand ${x.name} ohne Fenster`, x.ebene))), fenster = formel(b.waende.flatMap((x) => eins(`fenster.${x.ebene}`, `Fenster ${x.name}`, x.fenster, `Fensterfläche ${x.name}`, x.ebene)));
+  // der Sockel (sockel.ts): so lang wie die Außenwände im Erdgeschoss; mit Keller darunter, ohne ihn der unterste Streifen der Wand – dort entfällt ihre äußere Schicht
+  const unten = a ? undefined : b.waende.find((x) => x.ebene === 0), eg = b.geschosse.find((x) => x.ebene === 0), laenge = unten && eg?.hoehe ? (unten.netto + unten.fenster) / eg.hoehe : 0, imSockel = keller || !unten ? 0 : Math.min(laenge * HOEHE, unten.netto);
+  const wandweg = (v: string): Neuweg => { const s = SOCKEL_NEUBAU[v]; if (!s || !(laenge > 0)) return weg(v, wand);
+    const geteilt = imSockel > 0 ? wand.flatMap((m): Menge[] => (m.ebene === 0 ? [{ ...m, menge: m.menge - imSockel, text: `${m.text}, ohne ${de(imSockel)} m² Sockel` }, { ...m, menge: imSockel, text: `${de(laenge)} m × ${de(HOEHE)} m Sockelhöhe`, statt: s.statt }] : [m])).filter((m) => m.menge > 0) : wand;
+    return weg(v, geteilt, w(VORLAGE_SOCKEL, [{ koerper: null, zu: 'wand.0', name: `Sockel${keller ? ok : ''} (angenommen)`, ebene: 0, menge: laenge * HOEHE, text: `Außenwände im Erdgeschoss ${de(laenge)} m × ${de(HOEHE)} m Sockelhöhe${keller ? ' – unter der Fassade, über dem Keller' : ''}` }],
+      [[/dämm/i, s.daemmen ? (x, davor) => sockeldaemmung(x, dickeIn(davor.find((l) => l.name === s.statt)?.text ?? '')) ?? null : mit(/^ohne Dämmung/)]])); };
   const innen = formel(b.geschosse.flatMap((x) => eins(`innenwand.${x.ebene}`, `Innenwände ${x.name}`, x.flaeche * b.innenwandJeBgf, `${de(x.flaeche)} m² Geschossfläche × ${de(b.innenwandJeBgf, 2)} (Kennwert aus abgerechneten Gebäuden)`, x.ebene)), 'innenwand');
   // eine Decke über jedem Geschoss, über dem noch eines liegt – unter einem kalten Dach auch über dem obersten
   const decken = formel(b.geschosse.filter((x) => b.geschosse.some((y) => y.ebene === x.ebene + 1) || (b.dach === 'kalt' && x === b.geschosse.at(-1))).flatMap((x) => eins(`decke.${x.ebene}`, `Decke über ${x.name}${x.ebene < 0 ? ok : ''}`, x.flaeche, `Geschossfläche ${x.name}`, x.ebene)));
@@ -152,7 +162,7 @@ export function neuteile(b: Baukoerper): Neuteil[] {
     { ...teil('reinigung'), wege: [weg('397.03', eins(null, 'Baureinigung', bgf, 'Brutto-Grundfläche'))] },
     ...(a ? [] : [{ ...teil('platte'), wege: [weg(keller ? '322.05' : '322.04', formel(eins('platte', 'Bodenplatte', b.grund, 'Grundfläche des Hauses', keller ? -1 : 0)))] }]),
     ...(keller ? [{ ...teil('kellerwand'), wege: ['331.09', '331.10', '331.08'].map((v) => weg(v, eins('kellerwand', `Kellerwände${ok}`, umfang * keller.hoehe, `Umfang ${de(umfang)} m × ${de(keller.hoehe, 2)} m`, -1))) }] : []),
-    { ...teil('aussenwand'), wege: ['331.01', '331.02', '331.03', '331.07', ...(b.hausart === 'efh' ? [] : ['331.04'])].map((v) => weg(v, wand)) },
+    { ...teil('aussenwand'), wege: ['331.01', '331.02', '331.03', '331.07', ...(b.hausart === 'efh' ? [] : ['331.04'])].map(wandweg) },
     { ...teil('fenster'), wege: ['334.01', '334.02', '334.03'].map((v) => weg(v, fenster)) },
     a ? schaltbar({ ...teil('durchbruch'), wege: [{ wert: '394.09', teile: [w('394.09', eins(null, 'Treppenöffnung in der vorhandenen Decke (angenommen)', a.alt.treppe ? 0 : 2, 'rund 3 m² für die Treppe, zwei Öffnungen bis 2 m²'), [[/durchbruch/i, mit(/^Deckenöffnung/)]])] }] })
       : an ? { ...teil('durchbruch'), wege: [weg('334.17', eins(null, 'Öffnung in der Außenwand des Hauses', oben.length, 'je Geschoss eine'))] } : { ...teil('haustuer'), wege: [weg('334.10', eins('haustuer', 'Haustür', 1, 'eine je Haus', 0))] },
@@ -190,7 +200,7 @@ export const obersteDecke = (positionen: Record<number, string>): Neuvorlage => 
 /** Eine Vorlage des Baukastens mit ihrem Namen – für die Wege des Neubaus. */
 export interface Neuvorlage { name: string; einheit: string; daten: VorlageDaten }
 /** Alle Vorlagen, die ein Neubau brauchen kann. */
-export const NEUBAU_VORLAGEN = ['311.02', '311.06', '392.01', '392.02', '391.07', '397.03', '322.04', '322.05', '324.01', '324.03', '331.01', '331.02', '331.03', '331.04', '331.07', '331.08', '331.09', '331.10', '334.01', '334.02', '334.03', '334.10', '341.01', '342.01', '342.09', '344.01', '344.02', '344.05', '351.02', '351.03', '351.04', '351.06', '351.07',
+export const NEUBAU_VORLAGEN = ['311.02', '311.06', '392.01', '392.02', '391.07', '397.03', '322.04', '322.05', '324.01', '324.03', '331.01', '331.02', '331.03', '331.04', '331.07', '331.08', '331.09', '331.10', VORLAGE_SOCKEL, '334.01', '334.02', '334.03', '334.10', '341.01', '342.01', '342.09', '344.01', '344.02', '344.05', '351.02', '351.03', '351.04', '351.06', '351.07',
   '353.01', '353.02', '353.03', '353.04', '353.05', '354.01', '354.07', '354.08', '361.01', '361.02', '361.03', '361.04', '361.07', '363.01', '363.02', '363.03', '363.09', '363.10', '363.15', '363.21', '364.03', '364.04', '412.02', '412.13', '412.15', '412.20', '421.01', '421.03', '421.06', '421.07', '422.03', '423.03', '431.01', '444.01', '444.06', '446.01', '451.01', '456.01'];
 
 /** Konstruktionsregel (Konzept: „Konstruktionsregeln, Normen und Plausibilitäten“, „mehrere plausible Varianten“): Was nicht zusammenpasst, ist keine Variante. Decke und
@@ -218,11 +228,11 @@ export const neubauAnnahmen = (huelle: string, teile: Neuteil[]): Aussage[] => t
 /** Was ein Weg baut, durchgerechnet: je Vorlage ihre Schichten mit Positionen und die Mengen, über die sie geht. */
 export interface Neubaustueck { vorlage: string; name: string; einheit: string; mengen: Menge[]; schichten: Wandlage[]; /** Schichten, die jemand anders gewählt hat als üblich */ anders?: string[]; /** ein eigener Betrag statt Positionen, € netto */ betrag?: number; imLv?: string }
 /** Die Schichten einer Vorlage: gewählt, nach dem Haus bestimmt (Größe des Geräts) oder die erste übliche Option. null: Keine Option passt – das wird gemeldet. */
-export function neuSchichten(k: Katalog, t: Vorlagenteil, gewaehlt: string[] | undefined): Wandlage[] | null {
+export function neuSchichten(k: Katalog, t: Vorlagenteil, gewaehlt: string[] | undefined, davor: Wandlage[] = []): Wandlage[] | null {
   const v = k.vorlagen.bau?.[t.v]; if (!v) { k.luecke?.(`Vorlage ${t.v} fehlt im Baukasten`); return null; }
   const standard = standardWahl(v.daten), aus: Wandlage[] = [];
   for (const [i, s] of v.daten.schichten.entries()) {
-    const regel = t.waehle?.find(([rx]) => rx.test(s.name))?.[1], hand = gewaehlt?.[i] != null ? s.optionen.find((o) => o.k === gewaehlt[i]) : undefined, o = hand ?? (regel ? regel(s) : s.optionen[standard[i]!]);
+    const regel = t.waehle?.find(([rx]) => rx.test(s.name))?.[1], hand = gewaehlt?.[i] != null ? s.optionen.find((o) => o.k === gewaehlt[i]) : undefined, o = hand ?? (regel ? regel(s, davor) : s.optionen[standard[i]!]);
     if (!o) { k.luecke?.(`„${v.name}“, ${s.name}: Der Baukasten hat keine passende Größe`); return null; }
     if (o.teile.length) aus.push({ id: `${t.v}:${s.name}`, name: s.name, text: optionText(o), teile: o.teile, schicht: true, ...(s.o != null ? { quer: { stelle: s.o, lagen: o.lagen ?? (o.holz ? [] : null), ...(o.holz ? { holz: o.holz } : {}) } } : {}), ...(o.uw != null ? { uw: o.uw } : {}) });
   }
@@ -253,7 +263,7 @@ export function neuRegeln(id: string, e: Neuelement, huelle: string, k: Katalog)
   return [
     { ziel: `${id}.weg`, aus: [name], rechne: (v): Neubaustueck[] | null => {
       const w = teil.wege.find((x) => x.wert === v[name]); if (!w) return null;
-      const l = w.teile.map((t) => { if (t.betrag) return { vorlage: t.v, name: t.betrag.name, einheit: 'psch', mengen: t.m, schichten: [], betrag: t.betrag.euro, ...(t.betrag.imLv ? { imLv: t.betrag.imLv } : {}) }; const s = neuSchichten(k, t, schichten[t.v]), n = k.vorlagen.bau?.[t.v]; return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m.map((m) => (m.heute ? { ...m, leisten: ausVergleich(k, m.heute, n.name, s) } : m)), schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; });
+      const davor: Wandlage[] = [], l = w.teile.map((t) => { if (t.betrag) return { vorlage: t.v, name: t.betrag.name, einheit: 'psch', mengen: t.m, schichten: [], betrag: t.betrag.euro, ...(t.betrag.imLv ? { imLv: t.betrag.imLv } : {}) }; const s = neuSchichten(k, t, schichten[t.v], davor), n = k.vorlagen.bau?.[t.v]; davor.push(...(s ?? [])); return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m.map((m) => (m.heute ? { ...m, leisten: ausVergleich(k, m.heute, n.name, s) } : m.statt ? { ...m, leisten: { teile: s.flatMap((x) => (x.name === m.statt ? [] : x.teile)), geht: [], ohne: [], bleibt: [] } } : m)), schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; });
       return l.some((x) => !x) ? null : l as Neubaustueck[]; }, text: 'der gewählte Weg aus den Vorlagen des Bauteil-Baukastens' },
     { ziel: `${id}.teile`, aus: [`${id}.weg`], rechne: (v): Teilelement[] | null => {
       const je = (v[`${id}.weg`] as Neubaustueck[]).flatMap((x) => { const menge = x.mengen.reduce((s, m) => s + (m.leisten ? 0 : m.menge), 0); return [...(menge > 0 ? x.schichten.flatMap((s) => s.teile).map(([code, f]) => ({ menge: menge * f, preis: k.preis(code) })) : []), ...x.mengen.flatMap((m) => (m.leisten?.teile ?? []).map(([code, f]) => ({ menge: m.menge * f, preis: k.preis(code) })))]; });

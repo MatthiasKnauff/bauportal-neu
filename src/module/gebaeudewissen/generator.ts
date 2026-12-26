@@ -285,10 +285,15 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     raumflaechen.push({ raum, rolle, aufbau: kAufbau, beleg: n.beleg }); }
   const neueTeile = alleTeile.map(({ b, n }) => ({ b, n: { ...n, stuecke: n.stuecke.map((s) => ({ ...s, mengen: s.mengen.filter((m) => !raumKoerperLesen(m.koerper)) })).filter((s) => s.mengen.length) } })), koerper = new Map<string, { m: Menge; stuecke: { b: Bauteilbild; n: NonNullable<Bauteilbild['neu']>; s: Neubaustueck; m: Menge }[] }>();
   const einheit = (e: string) => ({ 'm²': 'm2', 'm³': 'm3', St: 'stk', psch: 'psch' }[e] ?? e), beleg = (m: Menge): Belege => ({ menge: (m.aus && flaechenBeleg.get(m.aus)) || null });
-  for (const { b, n } of neueTeile) for (const s of n.stuecke) for (const m of s.mengen) if (m.koerper) { const da = koerper.get(m.koerper); if (da) da.stuecke.push({ b, n, s, m }); else koerper.set(m.koerper, { m, stuecke: [{ b, n, s, m }] }); }
+  for (const { b, n } of neueTeile) for (const s of n.stuecke) for (const m of s.mengen) if (m.koerper) { const da = koerper.get(m.koerper), dort = da?.stuecke.find((x) => x.s === s);
+    // dieselbe Vorlage in zwei Mengen (die Wand und ihr Streifen hinter dem Sockel): Das Bauteil ist so groß wie beide
+    if (dort) dort.m = { ...dort.m, menge: dort.m.menge + m.menge }; else if (da) da.stuecke.push({ b, n, s, m }); else koerper.set(m.koerper, { m, stuecke: [{ b, n, s, m }] }); }
   for (const [v, s] of new Map(neueTeile.flatMap(({ b, n }) => n.stuecke.filter((x) => !x.betrag).map((x) => [nr(b, x), x] as const))))
     // der Zusatz unterscheidet ihn in der Liste vom Aufbau des ganzen Bauteils, der genauso hieße (Entscheidung von Matthias, 25.12.2026)
     aufbau(k('neu.vorlage', v), { name: `${heisst(s)} (Leistung)`, art: s.mengen[0]?.koerper ? koerperArt(s.mengen[0].koerper).art : 'sonstiges', einheit: einheit(s.einheit) }, s.schichten.map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })));
+  // hinter dem Sockel fehlt der Wand ihre äußere Schicht: Was dort zu leisten ist, hat einen eigenen Aufbau
+  for (const [v, s, statt] of new Map(neueTeile.flatMap(({ b, n }) => n.stuecke.flatMap((s) => s.mengen.flatMap((m) => (m.statt ? [[nr(b, s), [nr(b, s), s, m.statt] as const] as const] : []))))).values())
+    aufbau(k('neu.vorlage', v, 'sockel'), { name: `${heisst(s)} – hinter dem Sockel (Leistung)`, art: 'aussenwand', einheit: einheit(s.einheit) }, s.schichten.filter((l) => l.name !== statt).map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })));
   // ein eigener Betrag hat nur dann einen Aufbau, wenn er ins LV soll: ohne Schichten und Positionen steht er dort als eine Position
   for (const { b, n } of neueTeile) for (const s of n.stuecke) if (s.betrag && s.imLv) aufbau(k('neu.vorlage', nr(b, s)), { name: s.imLv, art: 'sonstiges', einheit: einheit(s.einheit) }, []);
   for (const [id, { m, stuecke }] of koerper) {
@@ -302,15 +307,15 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
       moeglich: offen.length ? JSON.stringify({ entscheidung: true, wahl: offen.flatMap((x) => x.n.offen.map((t): [string, number] => [offen.length > 1 ? `${x.b.name}: ${t}` : t, rund(1 / x.n.offen.length, 3)])) } satisfies Moeglichkeiten) : '' },
     zeilen, { name: woher, u_wert: woher });
     // gebaut wird mitunter mehr, als das Bauteil groß ist (die Deckung mit Überstand) – seine Größe ist die kleinste Menge
-    const eigen = stuecke.map((x) => x.m).reduce((x, y) => (y.menge < x.menge ? y : x), m);
+    const eigen = stuecke.map((x) => x.m).reduce((x, y) => (y.menge < x.menge ? y : x));
     bauteile.push({ kennung: k(`neu.${id}`, 'ziel'), aufbau: kAufbau, kg: null, ebene: m.ebene, belege: { ...beleg(eigen), aufbau: woher }, werte: { ...(m.geschoss ? { geschoss: m.geschoss } : {}), art, lage, einheit: e, ...(dach ? { grenzt_an: 'dachraum' } : id === 'decke.-1' ? { grenzt_an: 'keller' } : grenzt_an ? { grenzt_an } : {}), menge: rund(eigen.menge), name: m.name, zustand: '', gebaeude } });
   }
   for (const { b, n } of neueTeile) for (const s of n.stuecke) for (const m of s.mengen) {
     const kg = s.vorlage.slice(0, 3), art = m.koerper ? koerperArt(m.koerper).art : '';
     // was abgebrochen wird, steht schon da: als Bauteil des Bestands oder aus dem Plan – daran hängt sein Rückbau. Ein eigener Betrag hat keine Positionen
     const weg = m.abbruch, an = weg?.kennung ? k(weg.kennung, 'bestand') : m.koerper ? k(`neu.${m.koerper}`, 'ziel') : null;
-    leistung(k(b.element, 'herstellen', s.vorlage, m.koerper ?? '', ...(weg?.id ? [weg.id] : [])), s.betrag && !s.imLv ? null : k('neu.vorlage', nr(b, s)), kg, an, { ...(s.betrag ? { betrag: s.betrag } : {}), name: `${m.name}: ${heisst(s)}`, ...(m.raeume?.length ? { raeume: m.raeume.join(',') } : {}), art: kg === '392' ? 'geruest' : weg || (kg === '394' && s.vorlage !== '394.09') ? 'rueckbau' : /^39/.test(kg) ? '' : 'herstellen',
-      teil: weg?.teil ?? { aussenwand: 'aussenwand', fenster: 'fenster', dach: 'dach', bodenplatte: 'unten', heizung: 'technik', lueftung: 'technik' }[art] ?? '', menge: rund(m.menge), einheit: einheit(s.einheit), rechenweg: m.text }, { ...(weg?.id ? { bauteilId: weg.id } : {}), belege: beleg(m) });
+    leistung(k(b.element, 'herstellen', s.vorlage, m.koerper ?? '', ...(weg?.id ? [weg.id] : []), ...(m.statt ? ['sockel'] : [])), s.betrag && !s.imLv ? null : k('neu.vorlage', nr(b, s), ...(m.statt ? ['sockel'] : [])), kg, an, { ...(s.betrag ? { betrag: s.betrag } : {}), name: `${m.name}${m.statt ? ' hinter dem Sockel' : ''}: ${heisst(s)}`, ...(m.raeume?.length ? { raeume: m.raeume.join(',') } : {}), art: kg === '392' ? 'geruest' : weg || (kg === '394' && s.vorlage !== '394.09') ? 'rueckbau' : /^39/.test(kg) ? '' : 'herstellen',
+      teil: weg?.teil ?? { aussenwand: 'aussenwand', fenster: 'fenster', dach: 'dach', bodenplatte: 'unten', heizung: 'technik', lueftung: 'technik' }[art || (m.zu ? koerperArt(m.zu).art : '')] ?? '', menge: rund(m.menge), einheit: einheit(s.einheit), rechenweg: m.text }, { ...(weg?.id ? { bauteilId: weg.id } : {}), belege: beleg(m) });
   }
   // die Fenster des alten Dachgeschosses gehen mit seinen Wänden: Sie kosten nichts für sich
   for (const b of bilder) if (b.art === 'fenster' && aufgestockt?.geht.has(b.element)) for (const t of teileVon(b)) if (!t.id && t.flaeche > 0) leistung(k(b.element, 'rueckbau'), null, '394', k(b.element, 'bestand'), { name: `${t.name}: gehen mit dem alten Dachgeschoss`, art: 'rueckbau', teil: 'fenster', menge: 0, einheit: 'm2', rechenweg: 'im Abbruch des alten Dachgeschosses enthalten' });

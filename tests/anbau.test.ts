@@ -52,7 +52,7 @@ test('Anbau: Entscheidungen hängen am Gebäudeteil; Bauteile und Leistungen tra
   const r = rechne(teil, [['neu_aussenwand', '331.07']]), offen = r.d.offen.map((x) => x.name);
   assert.ok(offen.includes('H.ziel_neu_fenster@T') && !offen.includes('H.ziel_neu_aussenwand@T')); assert.ok(r.zeilen.every((z) => z.werte.traeger === 'T' && !z.werte.gebaeude && z.werte.zustand === 'ziel'));
   const wand = r.soll.bauteile.find((b) => b.kennung === 'gw:neu.wand.0@T:ziel')!; assert.equal(wand.werte.name, 'Außenwand Erdgeschoss · Anbau'); assert.equal(wand.belege?.aufbau, 'E'); assert.equal(wand.ebene, 0); assert.ok(r.soll.bauteile.every((b) => b.kennung.includes('@T:') && b.werte.zustand === ''));
-  assert.ok(r.soll.leistungen.every((l) => l.kennung.includes('@T'))); assert.equal(r.soll.leistungen.filter((l) => !l.bauteil).length, 6, 'Baugrube, Gerüst, Einrichtung, Reinigung, Öffnung, Dachanschluss hängen an keinem Bauteil');
+  assert.ok(r.soll.leistungen.every((l) => l.kennung.includes('@T'))); assert.equal(r.soll.leistungen.filter((l) => !l.bauteil).length, 7, 'Baugrube, Sockel, Gerüst, Einrichtung, Reinigung, Öffnung, Dachanschluss hängen an keinem Bauteil');
   assert.equal(new Set(rechne(teil, [], 'T2').soll.bauteile.map((b) => b.kennung)).has('gw:neu.wand.0@T:ziel'), false);
 });
 

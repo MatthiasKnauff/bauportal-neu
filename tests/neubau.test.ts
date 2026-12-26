@@ -28,6 +28,8 @@ const besonders: Record<string, { name: string; optionen: ReturnType<typeof o>[]
   '456.01': [{ name: 'Ausstattung', optionen: [o('a', '3 Rauchwarnmelder Einzelgerät', 'RM3', true), o('b', '5 Rauchwarnmelder Einzelgerät', 'RM5'), o('c', '7 Rauchwarnmelder Einzelgerät', 'RM7')] }],
   '324.01': [{ name: 'Estrich', optionen: [o('a', 'Zementestrich 50 mm', 'ZE', true), o('b', 'Zement-Heizestrich 50 mm über Rohr', 'HE')] }], '422.03': [{ name: 'System', optionen: [o('a', 'Heizkörper-Zweirohrsystem MSV', 'HK', true), o('b', 'Zuleitungen zu Heizkreisverteilern (FBH)', 'FB')] }],
   '391.07': [{ name: 'Projekt', optionen: [o('a', 'EFH, BGF 250 m²', 'BEE', true), o('b', 'MFH, BGF 1.500 m²', 'BEM')] }], '412.15': [{ name: 'Fliesen', optionen: [o('a', 'ohne Fliesen', 'BO', true), o('b', 'Abdichtung, Wandfliesen 20 m²', 'BF')] }],
+  '331.01': [{ name: 'Tragschicht', optionen: [o('a', 'KS 17,5', 'KS17', true)] }, { name: 'Wärmedämmung außen', optionen: [o('16', 'WDVS EPS 032, 16 cm', 'EPS16', true), o('12', 'WDVS EPS 032, 12 cm', 'EPS12')] }],
+  '335.14': [{ name: 'Sockeldämmung', optionen: [o('12', 'Sockeldämmung XPS 12 cm', 'XPS12', true), o('16', 'Sockeldämmung XPS 16 cm', 'XPS16'), o('p', 'ohne Dämmung, Zementsockelputz', 'SP')] }],
   '331.02': [{ name: 'Tragschicht', optionen: [o('a', 'Planziegel 36,5 cm', 'PZ36', true), o('b', 'Planziegel 42,5 cm', 'PZ42')] }],
 };
 const vorlagen = vorlagenAus([{ code: '335.01', aufbau: JSON.stringify(vorlageWdvs) }, { code: '394.07', aufbau: JSON.stringify(vorlageRueckbau) }, ...NEUBAU_VORLAGEN.map((code) => ({ code, name: `Vorlage ${code} je ${einheit(code)}`, einheit: einheit(code), aufbau: JSON.stringify({ fest: [], schichten: besonders[code] ?? [{ name: 'Schicht', optionen: [o('', `Schicht ${code}`, `P${code}`, true)] }] }) }))] as Werte[], NEUBAU_VORLAGEN).vorlagen!;
@@ -67,13 +69,27 @@ test('Neubau: die Kosten sind Menge mal Preis aus den Vorlagen, eine Entscheidun
   assert.ok(Math.abs(d.bauteile.find((b) => b.element === 'neu.platte')!.neu!.stuecke[0]!.mengen[0]!.menge - 145.41) < 0.05);
   // Innenwände: Kennwert 0,66 m² je m² Brutto-Grundfläche, 3,75 Geschosse zu 145,41 m²
   { const m = d.bauteile.find((b) => b.element === 'neu.innenwand')!.neu!.stuecke[0]!.mengen; assert.ok(Math.abs(m.reduce((s, x) => s + x.menge, 0) - 0.66 * 145.41 * 3.75) < 0.3); assert.ok(m.every((x) => x.aus === 'innenwand')); }
-  // ein teurer Weg der Außenwand: Die Folge ist genau der Mehrpreis mal Fläche
+  // ein teurer Weg der Außenwand: Die Folge ist genau der Mehrpreis mal Fläche – das WDVS kostet mit seiner Mauer 2 € je m², im Streifen des Sockels tritt dessen Dämmung an die Stelle der Fassadendämmung
   const teuer = haus(mfh, fest, katalog({ 'P331.03': 101 })).d, f = teuer.rueckfragen.find((x) => x.name === 'H.ziel_neu_aussenwand')!, folge = (w: string) => f.folgen.find((x) => x.wert === w)!.mittel;
-  assert.ok(Math.abs(folge('331.03') - folge('331.01') - 100 * summe) < 0.01); assert.equal(teuer.rueckfragen[0]!.name, 'H.ziel_neu_aussenwand', 'was am meisten ändert, steht vorn');
+  assert.ok(Math.abs(folge('331.03') - folge('331.01') - 99 * summe) < 0.01); assert.equal(teuer.rueckfragen[0]!.name, 'H.ziel_neu_aussenwand', 'was am meisten ändert, steht vorn');
   const gewaehlt = haus(mfh, [...fest, ['neu_aussenwand', '331.03']], katalog({ 'P331.03': 101 })).d, b = gewaehlt.bauteile.find((x) => x.element === 'neu.aussenwand')!.neu!;
   assert.ok(gewaehlt.kosten!.bis - gewaehlt.kosten!.von < teuer.kosten!.bis - teuer.kosten!.von); assert.deepEqual([b.stuecke[0]!.vorlage, b.offen, b.stufe, b.beleg], ['331.03', [], 'B', 'E']);
   // eine Entscheidung für einen Weg, den es hier nicht gibt, zählt nicht: Stahlbeton mit WDVS steht beim Einfamilienhaus nicht zur Wahl
   const efh = haus({ ...mfh, nutzung: 'efh', geschosszahl: 2, programm: programm([5, 1, 150]) }, [...fest, ['neu_aussenwand', '331.04']]).d; assert.ok(efh.kosten && efh.offen.some((x) => x.name === 'H.ziel_neu_aussenwand'));
+});
+
+test('Neubau: der Sockel hängt am Weg der Außenwand – ohne Keller ihr unterster Streifen, mit Keller darunter, beim Klinker keiner', () => {
+  const gestalt = (keller: string): [string, string][] => [['dach_oben', 'ausgebaut'], ['unter_eg', keller]], EG = 122.16, hoch = (h: ReturnType<typeof haus>['h']) => h.geschosse.find((x) => x.ebene === 0)!.hoehe;
+  const wand = (weg: string, keller = 'kein_keller', dazu: [string, string][] = []) => { const x = haus(mfh, [...gestalt(keller), ['neu_aussenwand', weg], ...dazu]), b = x.d.bauteile.find((y) => y.element === 'neu.aussenwand')!, code = (c: string) => b.teile.filter((t) => t.preis.code === c).reduce((s, t) => s + t.menge, 0); return { ...x, b, code }; };
+  const a = wand('331.01'), m2 = (EG / hoch(a.h)) * 0.6; assert.ok(Math.abs(a.code('XPS16') - m2) < 0.01, 'so dick wie die Fassade'); assert.ok(Math.abs(a.code('KS17') - a.code('EPS16') - m2) < 0.01, 'dort kommt keine Fassadendämmung hin, die Mauer geht durch');
+  assert.ok(Math.abs(wand('331.01', 'kein_keller', [['neu_schichten_331.01', 'a|12']]).code('XPS12') - m2) < 0.01, 'nie dicker als die Fassade'); assert.equal(wand('331.03').b.neu!.stuecke.length, 1); assert.ok(Math.abs(wand('331.02').code('SP') - m2) < 0.01, 'monolithisch: nur Sockelputz');
+  const k = wand('331.01', 'keller_kalt'); assert.ok(Math.abs(k.code('XPS16') - (EG / hoch(k.h)) * 0.6) < 0.01); assert.ok(Math.abs(k.code('KS17') - k.code('EPS16')) < 1e-9, 'über dem Keller kommt er dazu');
+  // im Gebäudemodell: Die Wand behält ihre ganze Fläche und alle Schichten, was hinter dem Sockel zu leisten ist, steht für sich
+  const soll = sollAus('H', a.d.bauteile, stoffe, a.h.planTeile, a.d.bestand, a.h.flaechenBeleg), bauteil = soll.bauteile.find((x) => x.kennung === 'gw:neu.wand.0:ziel')!, an = soll.leistungen.filter((l) => l.bauteil === bauteil.kennung), sockel = soll.leistungen.find((l) => l.kg === '335')!;
+  assert.equal(an.length, 2); assert.ok(Math.abs(an.reduce((s, l) => s + Number(l.werte.menge), 0) - Number(bauteil.werte.menge)) < 0.02); assert.equal(soll.aufbauten.find((x) => x.kennung === bauteil.aufbau)!.schichten.length, 2);
+  assert.deepEqual(an.map((l) => soll.aufbauten.find((x) => x.kennung === l.aufbau)!.schichten.length).sort(), [1, 2]); assert.deepEqual([sockel.bauteil, sockel.werte.teil, String(sockel.werte.name).includes('(angenommen)')], [null, 'aussenwand', true]);
+  // steht die Außenwand schon als eigenes Bauteil da, gehört ihr Sockel zu ihr
+  assert.ok(!haus(mfh, [], katalog(), { arten: new Set(['aussenwand']) }).h.elemente.some((e) => e.id === 'neu.aussenwand'));
 });
 
 test('Neubau: Geräte nach der Größe des Hauses, gewählte Schichten gelten, was der Baukasten nicht hat, wird gemeldet', () => {
