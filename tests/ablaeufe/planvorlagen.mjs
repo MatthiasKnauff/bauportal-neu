@@ -29,7 +29,7 @@ const zeilen = d.locator('table').first().locator('tbody tr'), ohne = d.getByRol
 ok(await zeilen.count() === 2 && /AW Plan/.test(t) && /331\.01/.test(t) && !/Vorschlag der KI/.test(t), 'ohne KI: ein Vorschlag für die erkannte Wand, keiner für „Mauerwerk“ · ' + t.slice(0, 260));
 ok(!(await S()).aufbau.find((x) => x.id === wand).werte.vorlage, 'vor dem Übernehmen steht nichts im Gebäudemodell');
 if (!await zeilen.first().locator('input[type=checkbox]').isChecked()) await zeilen.first().locator('input[type=checkbox]').click();
-const dz = zeilen.nth(1), dt = (await dz.innerText()).replace(/\s+/g, ' '); ok(/Decke Plan/.test(dt) && /353\.02 \+ 351\.02/.test(dt) && !/Vorschlag der KI/.test(dt) && !await dz.locator('input').isChecked(), 'Decke mit Fußboden: je Teil eine Vorlage, nicht angehakt · ' + dt.slice(0, 500)); await dz.locator('input').click();
+const dz = zeilen.nth(1), dt = (await dz.innerText()).replace(/\s+/g, ' '); ok(/Decke Plan/.test(dt) && /353\.02 Estrich \+ Parkett 351\.02 StB-Decke komplett 354\.01/.test(dt) && !/Vorschlag der KI/.test(dt) && !await dz.locator('input').isChecked(), 'Decke mit Fußboden: je Teil eine Vorlage, nicht angehakt · ' + dt.slice(0, 500)); await dz.locator('input').click();
 const ot = (await ohne.allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')); ok(ot.length === 2 && ot.some((x) => /2 Stück/.test(x) && /334\.06/.test(x)) && ot.some((x) => /80 m²/.test(x) && /361\.02.*363\.01/.test(x)) && !await ohne.locator('input:checked').count(), 'Fenster und Dach ohne Aufbau: Vorschlag nach der Größe, nicht angehakt · ' + ot.join(' | '));
 for (const h of await ohne.locator('input[type=checkbox]').all()) await h.click();
 await d.getByRole('button', { name: 'Angehakte übernehmen' }).click(); await a.waitForTimeout(1800);

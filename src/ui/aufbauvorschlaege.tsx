@@ -115,7 +115,7 @@ export function AufbauVorschlaegeFenster(): JSX.Element {
           <tbody><For each={o().vorschlaege}>{(v, i) => <tr>
             <td><Haken wert={v.an} onWert={() => schalten(i())} titel="" hinweis={`${z(v.aufbau.werte.name)} übernehmen`} /></td>
             <td>{z(v.aufbau.werte.name)}<div class="still-text klein-text">{BAUTEILARTEN.find((b) => b.wert === v.aufbau.werte.art)?.titel ?? ''}</div></td>
-            <td>{v.code} {v.name}<div class="still-text klein-text">je {v.einheit}</div></td><td>{Math.round(v.p * 100)} %<div class="still-text klein-text">{v.plan || v.teile ? '' : 'Vorschlag der KI'}</div></td><td class="still-text klein-text">{v.grund}</td></tr>}</For></tbody></table></Show>
+            <td>{v.teile ? <For each={v.teile}>{(t) => <div>{t.code} {t.name}</div>}</For> : `${v.code} ${v.name}`}<div class="still-text klein-text">je {v.einheit}</div></td><td>{Math.round(v.p * 100)} %<div class="still-text klein-text">{v.plan || v.teile ? '' : 'Vorschlag der KI'}</div></td><td class="still-text klein-text">{v.grund}</td></tr>}</For></tbody></table></Show>
         <Show when={o().teile.length}><h4>Bauteile ohne Aufbau</h4>
           <p class="still-text">Der Plan nennt nur ihre Größe, nicht, woraus sie sind. Vorgeschlagen ist die übliche Ausführung des Baukastens. Ohne Aufbau haben sie keinen Preis.</p>
           <table class="ang-tabelle"><thead><tr><th /><th>Bauteile</th><th>Menge</th><th>Vorlage aus dem Baukasten</th><th>Woran</th></tr></thead>
