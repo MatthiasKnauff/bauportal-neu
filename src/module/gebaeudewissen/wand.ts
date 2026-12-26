@@ -18,6 +18,7 @@ import { FASSADE, GESCHOSSANTEIL, WOHNUNGSANTEIL, NACHBARN, NACHBARSCHAFT, type 
 import { Netz, type Regel } from './netz';
 import type { Preisstreuung } from './preisstreuung';
 import { wandText } from './generator';
+import { LUFT_MIN } from './planwand';
 import { dach, type Dachform } from './dach';
 import { dachRegeln, type Dachweg } from './dachbau';
 import { ANLAGEN, anlagenRegeln, istAnlage, type Anlage, type Heizweg } from './technik';
@@ -117,8 +118,6 @@ export function wandBestand(ursprung: Wandlage[], bauart: Wert, gedaemmt: Wert, 
   return i < 0 ? [vorh, ...ursprung] : [...ursprung.slice(0, i), vorh, ...ursprung.slice(i)];
 }
 
-/** Ab dieser Luftschicht (cm) lässt sich eine zweischalige Wand ausblasen (Katalogposition und ihre Quellen). */
-export const LUFT_MIN = 4;
 /** Die Luftschicht zwischen den Schalen wird ausgeblasen (Entscheidung von Matthias, 25.12.2026: zweiter Weg neben dem WDVS): Von außen gebohrt, eingeblasen und verschlossen –
  *  die Vormauerschale bleibt stehen (`frei`). Ohne Luftschicht oder mit einer zu schmalen bleibt die Wand, wie sie ist. null: Die Position fehlt in den Baudaten. */
 function mitKerndaemmung(k: Katalog, bestand: Wandlage[]): Wandlage[] | null {

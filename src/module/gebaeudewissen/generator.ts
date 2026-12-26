@@ -150,7 +150,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
         else {
           const alle = t.eigen!.schichten, plan = alle.slice(an.ab), stoffe = stoffeZu(alle, heute).slice(an.ab), dickste = [...plan].sort((x, y) => (y.dicke ?? 0) - (x.dicke ?? 0))[0]!;
           aufbau(kennung, { name: `${zielName} auf ${dickste.material}${dickste.dicke && !/\d\s*cm/.test(dickste.material) ? ` ${de(dickste.dicke)} cm` : ''}`, ...werte },
-            [...an.davor.map((l, i) => schichtZeile(l, i + 1, q, true)), ...plan.map((s, i) => planZeile(s, an.ab + i, an.davor.length + i + 1, stoffe[i], wissen.wand?.beleg ?? null)), ...an.dahinter.map((l, i) => schichtZeile(l, an.davor.length + plan.length + i + 1, q, true))], belege);
+            [...an.davor.map((l, i) => schichtZeile(l, i + 1, q, true)), ...plan.map((s, i) => (an.ab + i === an.kernStelle ? schichtZeile(an.kern!, an.davor.length + i + 1, q, true) : planZeile(s, an.ab + i, an.davor.length + i + 1, stoffe[i], wissen.wand?.beleg ?? null))), ...an.dahinter.map((l, i) => schichtZeile(l, an.davor.length + plan.length + i + 1, q, true))], belege);
         }
         return kennung;
       };

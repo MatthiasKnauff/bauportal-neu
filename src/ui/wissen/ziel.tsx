@@ -3,7 +3,8 @@ import { For, Show } from 'solid-js';
 import { fensterWahlen } from '../../module/gebaeudewissen/fenster';
 import { kellerWahlen } from '../../module/gebaeudewissen/unten';
 import { anlagenWahlen } from '../../module/gebaeudewissen/technik';
-import { KERNDAEMMUNG, LUFT_MIN, OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
+import { LUFT_MIN } from '../../module/gebaeudewissen/planwand';
+import { KERNDAEMMUNG, OGD_STAERKEN } from '../../module/gebaeudewissen/wand';
 import { Wahl } from '../fensterbau';
 import { GIEBEL } from '../../module/gebaeudewissen/haus';
 import { WERT } from '../../module/gebaeudewissen/namen';
@@ -14,7 +15,7 @@ import type { WissenRechnung } from './rechnung';
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 export function Ziel({ w }: { w: WissenRechnung }) {
   const { eigene, ziel, setze, preise, staerken, katalog, elemente, mitFenster, dachOben, dachform, daecher, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage } = w;
-  const kern = () => eigene('kerndaemmung', 'ziel')?.werte.wort === 'ja', luft = () => Number(eigene('luftschicht_cm')?.werte.zahl) || 0;
+  const kern = () => eigene('kerndaemmung', 'ziel')?.werte.wort === 'ja', luft = () => Number(eigene('luftschicht_cm')?.werte.zahl ?? w.planSagt().find((x) => x.eigenschaft === 'luftschicht_cm')?.wert) || 0;
   const kernNicht = () => (luft() > 0 && luft() < LUFT_MIN ? `Die Luftschicht ist schmaler als ${LUFT_MIN} cm – das lässt sich nicht ausblasen, die Wand bleibt in der Rechnung, wie sie ist.` : w.wort('schalen_trocken') === 'nein' ? 'Das Mauerwerk ist feucht – erst trocknen, dann ausblasen. Bis dahin bleibt die Wand in der Rechnung, wie sie ist.' : '');
   return <>
         <Innen w={w} />

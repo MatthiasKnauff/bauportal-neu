@@ -7,6 +7,8 @@ import type { Werte } from '../../kern/modell';
 import type { Wert } from './aussagen';
 import type { Bestandsbauart, Wandlage } from './bestand';
 
+/** Ab dieser Luftschicht (cm) lässt sich eine zweischalige Wand ausblasen (Katalogposition und ihre Quellen). */
+export const LUFT_MIN = 4;
 /** Eine Schicht der Wand, wie sie im Gebäudemodell steht: von außen nach innen, Dicke in cm. */
 export interface PlanSchicht { material: string; dicke: number | null; beleg: string | null; /** die Zeile selbst (λ, Baustoff, Gefach) mit dem Beleg je Feld – für den geplanten Aufbau dieser Wand */ werte?: Werte; belege?: Record<string, string> }
 type Klasse = 'schale' | 'mauer' | 'beton' | 'daemmung' | 'luft' | 'putz' | 'belag';
@@ -16,7 +18,7 @@ const KLASSEN: [Klasse, RegExp][] = [['belag', /riemchen|anstrich|farbe|tapete|f
   ['daemmung', /dämm|polystyrol|styropor|steinwolle|glaswolle|mineralwolle|mineralfaser|holzfaser|schaumglas|resol|neopor|\b(EPS|XPS|PUR|PIR|MW)\b/i]];
 const klasse = (text: string): Klasse | null => KLASSEN.find(([, rx]) => rx.test(text))?.[0] ?? null;
 /** Eigenschaften der Außenwand, zu denen ein Plan mit seinen Schichten etwas sagen kann. */
-export const WAND_IM_PLAN = ['bauart', 'wandbaustoff', 'dicke_cm', 'zwischenraum', 'gedaemmt', 'daemmung_cm'];
+export const WAND_IM_PLAN = ['bauart', 'wandbaustoff', 'dicke_cm', 'zwischenraum', 'luftschicht_cm', 'gedaemmt', 'daemmung_cm'];
 /** Bauarten, die der Plan beim Namen nennt – ihre Schichten führt der Katalog nicht einzeln. */
 const BEIM_NAMEN: [string, RegExp][] = [['fachwerk', /fachwerk/i], ['holz', /holz(ständer|tafel|rahmen)/i], ['platte', /beton-?\s?fertigteil|fertigteil\w* aus beton|großtafel/i]];
 
@@ -43,7 +45,7 @@ export function wandLesen(schichten: PlanSchicht[], bauarten: Record<string, Bes
     const zwischen = l.slice(stein[0]! + 1, trag).filter((s) => s.k === 'luft' || s.k === 'daemmung'); if (!zwischen.length && l[stein[0]!]!.k !== 'schale') return {};
     const kern = (bauarten.zweischalig ?? []).find((s) => s.id === 'kern')?.optionen ?? [], einer = zwischen.length === 1 ? zwischen[0]! : null;
     const o = einer && (einer.k === 'luft' ? kern.find((x) => x.art === 'luftschicht') : kern.find((x) => x.art === 'kerndaemmung' && x.d === einer.dicke));
-    return { bauart: 'zweischalig', ...stoff('zweischalig'), ...(o ? { zwischenraum: o.w, ...(einer!.k === 'luft' && l.every((s) => s.k !== 'daemmung') ? { gedaemmt: 'nein' } : {}) } : {}) };
+    return { bauart: 'zweischalig', ...stoff('zweischalig'), ...(o ? { zwischenraum: o.w, ...(einer!.k === 'luft' && l.every((s) => s.k !== 'daemmung') ? { gedaemmt: 'nein' } : {}) } : {}), ...(einer?.k === 'luft' && einer.dicke && einer.dicke > 0 ? { luftschicht_cm: einer.dicke } : {}) };
   }
   if (l[trag]!.k === 'schale') return {};   // eine Vormauerschale allein trägt nichts
   // eine Schale: Was außen vor ihr an Dämmung liegt, ist die vorhandene. Liegt der Putz auf dem Stein, ist außen keine – ist nur der Stein gezeichnet, sagt der Plan dazu nichts
@@ -66,13 +68,18 @@ export function stoffeZu(plan: PlanSchicht[], heute: Wandlage[]): (string | unde
 }
 /** Lässt sich das Geplante an die eigenen Schichten der Wand setzen? Nur, wenn außen oder innen etwas dazukommt und von außen höchstens die alte Dämmung mit ihrem Putz
  *  geht – die muss der Plan dann auch zeigen; zeigt er eine, von der die Rechnung nichts weiß, geht es nicht. Liefert, was davor und was dahinter kommt und ab welcher
- *  Schicht des Plans die Wand bleibt; null: Es gilt der Aufbau für das ganze Haus. */
-export function anEigeneWand(plan: PlanSchicht[], heute: Wandlage[], danach: Wandlage[]): { davor: Wandlage[]; dahinter: Wandlage[]; ab: number } | null {
+ *  Schicht des Plans die Wand bleibt; null: Es gilt der Aufbau für das ganze Haus. Wird die Luftschicht ausgeblasen, muss der Plan sie zeigen, breit genug: `kern` ist die
+ *  Kerndämmung in ihrer Dicke, an der Stelle `kernStelle` des Plans. */
+export function anEigeneWand(plan: PlanSchicht[], heute: Wandlage[], danach: Wandlage[]): { davor: Wandlage[]; dahinter: Wandlage[]; ab: number; kern?: Wandlage; kernStelle?: number } | null {
   const erste = heute.findIndex((l) => danach.some((z) => z.id === l.id && !z.teile.length)), bleibt = heute.slice(Math.max(0, erste)), von = erste < 0 ? -1 : danach.findIndex((l) => l.id === bleibt[0]!.id);
-  if (von < 0 || bleibt.some((l, i) => { const z = danach[von + i]; return z?.id !== l.id || z.text !== l.text || z.teile.length > 0; })) return null;
+  const hohl = bleibt.findIndex((l, i) => l.hohl && danach[von + i]?.id === l.id && danach[von + i]!.art === 'kerndaemmung' && danach[von + i]!.frei);
+  if (von < 0 || bleibt.some((l, i) => { const z = danach[von + i]; if (i === hohl) return false; return z?.id !== l.id || z.text !== l.text || z.teile.length > 0; })) return null;
   const gedaemmt = (texte: string[]) => texte.some((t) => klasse(lesbar(t)) === 'daemmung'), k = plan.map((s) => klasse(lesbar(s.material))), alte = k.slice(0, k.lastIndexOf('mauer')).lastIndexOf('daemmung');
   if (erste > 0 ? alte < 0 || !gedaemmt(heute.slice(0, erste).map((l) => l.text)) : gedaemmt(plan.map((s) => s.material)) && !gedaemmt(heute.map((l) => l.text))) return null;
-  return { davor: danach.slice(0, von), dahinter: danach.slice(von + bleibt.length), ab: erste > 0 ? alte + 1 : 0 };
+  const aus = { davor: danach.slice(0, von), dahinter: danach.slice(von + bleibt.length), ab: erste > 0 ? alte + 1 : 0 }; if (hohl < 0) return aus;
+  const luft = k.flatMap((x, i) => (x === 'luft' && k.slice(0, i).some((y) => y === 'schale' || y === 'mauer') && k.slice(i + 1).includes('mauer') ? [i] : [])), cm = plan[luft[0]!]?.dicke ?? 0;
+  if (luft.length !== 1 || cm < LUFT_MIN) return null;
+  return { ...aus, kern: { ...danach[von + hohl]!, d: cm / 100, text: danach[von + hohl]!.text.replace(/[\d.,]+ cm/, `${String(cm).replace('.', ',')} cm`) }, kernStelle: luft[0]! };
 }
 
 /** Eine Außenwand aus dem Plan mit dem, was er über ihre Schichten sagt. */

@@ -27,7 +27,7 @@ test('Wand aus dem Plan: Bauart, Baustoff, Dicke und Dämmung – nur, was die S
   // ein Baustoff, den es in der Bauzeit noch nicht gab, ist nicht eindeutig
   assert.equal(wandLesen(s(['Außenputz', 2], ['Hohlblock', 24]), a).wandbaustoff, undefined); assert.equal(wandLesen(s(['Außenputz', 2], ['Hohlblock', 24]), arten(1955)).wandbaustoff, 'Hohlblock');
   // zwei Schalen
-  assert.deepEqual(wandLesen(s(['Klinker', 11.5], ['Luftschicht', 6], ['Mauerwerk Vollziegel', 24], ['Innenputz', 1.5]), a), { bauart: 'zweischalig', wandbaustoff: 'Vollziegel', zwischenraum: 'Luftschicht', gedaemmt: 'nein' });
+  assert.deepEqual(wandLesen(s(['Klinker', 11.5], ['Luftschicht', 6], ['Mauerwerk Vollziegel', 24], ['Innenputz', 1.5]), a), { bauart: 'zweischalig', wandbaustoff: 'Vollziegel', zwischenraum: 'Luftschicht', gedaemmt: 'nein', luftschicht_cm: 6 });
   assert.deepEqual(wandLesen(s(['Verblender', 11.5], ['Kerndämmung', 3], ['KS-Lochstein', 24]), arten(1972)), { bauart: 'zweischalig', zwischenraum: 'Kerndämmung 3 cm' });
   assert.deepEqual(wandLesen(s(['Verblender', 11.5], ['Kerndämmung', 10], ['Mauerwerk', 24]), arten(1972)), { bauart: 'zweischalig' });   // so dick führt sie der Katalog nicht
   assert.deepEqual(wandLesen(s(['Fachwerkwand mit Ausfachung', 16]), a), { bauart: 'fachwerk' });
@@ -99,4 +99,14 @@ test('Dach aus dem Plan: Die Aussage hängt mit dem Beleg des Plans am Haus, wen
 test('Der Rechenwert einer Schicht aus dem Plan: Führt der Katalog zwei Steine zusammen („Hohlblock oder Hochlochziegel“), genügt im Plan einer davon (26.12.2026)', () => {
   const heute = [{ id: 'trag', name: 'Mauerwerk', text: 'Hohlblock oder Hochlochziegel 36,5 cm', stoff: 'hb', teile: [] }] as unknown as Parameters<typeof stoffeZu>[1], zu = (material: string) => stoffeZu([{ material, dicke: 36.5, beleg: null }], heute);
   assert.deepEqual([zu('Mauerwerk Hohlblock'), zu('Hochlochziegel'), zu('Mauerwerk'), zu('Kalksandstein')], [['hb'], ['hb'], ['hb'], [undefined]]);
+});
+
+test('Kerndämmung an einer Wand aus dem Plan (26.12.2026): Die gezeichnete Luftschicht wird in ihrer Dicke ausgeblasen, die übrigen Schichten bleiben die des Plans', () => {
+  const lage = (id: string, text: string, mehr = {}) => ({ id, name: text, text, teile: [], schicht: true, ...mehr }) as unknown as Parameters<typeof stoffeZu>[1][number];
+  const heute = [lage('verblender', 'Klinker 11,5 cm'), lage('kern', 'Luftschicht 6 cm', { hohl: true, d: 0.06 }), lage('trag', 'Vollziegel 24 cm')];
+  const danach = [heute[0]!, lage('kern', 'Kerndämmung 6 cm, eingeblasen', { teile: [['K', 1]], art: 'kerndaemmung', frei: true, d: 0.06 }), heute[2]!], wdvs = lage('wdvs', 'WDVS', { teile: [['P', 1]] });
+  const plan = (cm: number) => s(['Klinker', 11.5], ['Luftschicht', cm], ['Mauerwerk', 24]), an = anEigeneWand(plan(7.5), heute, [wdvs, ...danach])!;
+  assert.deepEqual([an.davor.map((l) => l.id), an.kernStelle, an.kern!.d, an.kern!.text, an.ab], [['wdvs'], 1, 0.075, 'Kerndämmung 7,5 cm, eingeblasen', 0]);
+  // zu schmal, oder der Plan zeigt keine Luftschicht: Es gilt der Aufbau für das ganze Haus
+  assert.equal(anEigeneWand(plan(3), heute, danach), null); assert.equal(anEigeneWand(s(['Klinker', 11.5], ['Mauerwerk', 24]), heute, danach), null);
 });
