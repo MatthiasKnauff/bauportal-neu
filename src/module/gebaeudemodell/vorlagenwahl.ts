@@ -13,7 +13,7 @@ export interface Vorlagenvorschlag { code: string; name: string; einheit: string
 
 /** Ab hier wird vorgeschlagen; so weit muss die zweitbeste zurückliegen, damit die beste „eindeutig“ heißt; so weit darf eine Dicke abweichen (Anteil). */
 const AB = 0.6, ABSTAND = 0.1, DICKE = 0.35;
-const GRUPPEN: [RegExp, string][] = [[/^bs-porenbeton/, 'porenbeton'], [/^bs-beton_leicht/, 'leichtbeton'], [/^bs-beton/, 'beton'], [/^bs-hlz/, 'ziegel'], [/^bs-ks/, 'ks'], [/^bs-(mw|eps|xps|pur|wf|schaumglas|zellulose)/, 'daemmung'], [/^bs-trittschall/, 'trittschall'], [/^bs-putz/, 'putz'], [/^bs-(gkb|gf)/, 'bauplatte'], [/^bs-estrich/, 'estrich']];
+const GRUPPEN: [RegExp, string][] = [[/^bs-porenbeton/, 'porenbeton'], [/^bs-beton_leicht/, 'leichtbeton'], [/^bs-beton/, 'beton'], [/^bs-hlz/, 'ziegel'], [/^bs-ks/, 'ks'], [/^bs-(mw|eps|xps|pur|phenol|wf|schaumglas|zellulose|mineralschaum|calciumsilikat|hanf|hanfjute|jute|schafwolle|kork)/, 'daemmung'], [/^bs-trittschall/, 'trittschall'], [/^bs-putz/, 'putz'], [/^bs-(gkb|gf)/, 'bauplatte'], [/^bs-estrich/, 'estrich']];
 const gruppe = (k: string | null | undefined): string | null => (k ? GRUPPEN.find(([r]) => r.test(k))?.[1] ?? k : null);
 /** Der Stoff ohne seine Sorte: Mineralwolle bleibt Mineralwolle, ob Fassadenplatte oder Filz – EPS ist ein anderer Dämmstoff (Preis, Brandverhalten). */
 const familie = (k: string): string => k.split('_')[0]!;

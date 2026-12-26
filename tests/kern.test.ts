@@ -4603,7 +4603,7 @@ test('GAEB DA 2000 (P83/P84): Schlüsselwörter, OZ nach LVGlied, RTF-Texte, Win
 
 test('Wärmeschutz: Musteraufbauten wie bisher – Reihenfolge im Gebäudemodell', async () => {
   const m = await import('../src/module/waermeschutz/muster');
-  assert.equal(m.MUSTER.length, 225, 'alle Muster des bisherigen Bauportals');
+  assert.equal(m.MUSTER.length, 317, 'die 225 Muster des bisherigen Bauportals und 92 mit den Dämmstoffen vom Dezember 2026'); assert.equal(new Set(m.MUSTER.map((x) => x.name)).size, 317, 'jeder Name einmal');
   const wand = m.MUSTER.find((x) => x.name === 'KS 17,5 + WDVS EPS 035 16 cm')!, boden = m.MUSTER.find((x) => x.typ === 'bodenplatte')!;
   assert.deepEqual(m.aufbauSchichten(wand).map((x) => x.b), ['putz_wdvs', 'eps_035', 'ks_1800', 'putz_kalkgips'], 'Wand: außen → innen');
   assert.equal(m.aufbauSchichten(boden)[0]!.b, 'fliesen', 'Bodenplatte: oben → unten bleibt');

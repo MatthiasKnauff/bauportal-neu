@@ -30,12 +30,14 @@ function bauen(): Muster[] {
 
   // Außenwand · Mauerwerk/Beton mit WDVS: je Tragschicht × Dämmstoff × Dicke
   const TRAG: [string, number, string][] = [['ks_1800', 17.5, 'KS 17,5'], ['hlz_1200', 17.5, 'Hlz 17,5'], ['beton_stb', 20, 'Stahlbeton 20'], ['porenbeton_400', 24, 'Porenbeton 24']];
-  const DAEMM: [string, string, number[]][] = [['eps_035', 'EPS 035', [12, 14, 16, 20, 24]], ['eps_031', 'EPS 031', [12, 16, 20]], ['mw_fassade_035', 'Mineralwolle 035', [14, 16, 20]],
-    ['wf_040_platte', 'Holzfaser 040', [12, 16, 20]], ['phenol_021', 'Phenolharz 021', [8, 10, 12]]];
+  const DAEMM: [string, string, number[]][] = [['eps_035', 'EPS 035', [12, 14, 16, 20, 24]], ['eps_032', 'EPS 032', [12, 14, 16, 18, 20, 24]], ['eps_031', 'EPS 031', [12, 16, 20]], ['mw_fassade_035', 'Mineralwolle 035', [14, 16, 20]],
+    ['wf_040_platte', 'Holzfaser 040', [12, 16, 20]], ['phenol_021', 'Phenolharz 021', [8, 10, 12]], ['phenol_022', 'Resol 022', [8, 10, 12, 14, 16]], ['mineralschaum', 'Mineraldämmplatte 045', [14, 16, 20]]];
   for (const [t, td, tn] of TRAG) for (const [b, bn, D] of DAEMM) je(D, (d) => m('Außenwand · Mauerwerk/Beton mit WDVS', 'wand', `${tn} + WDVS ${bn} ${d} cm`, [s('putz_kalkgips', 1), s(t, td), s(b, d), WDVS]));
 
   // Außenwand · zweischalig
   je([10, 12, 14, 16, 18], (d) => m('Außenwand · zweischalig', 'wand', `KS 17,5 + Kerndämmung MW 035 ${d} cm + Verblender 11,5`, [IP, s('ks_1800', 17.5), s('mw_035', d), s('ziegel_2000', 11.5)]));
+  for (const [b, n, D] of [['mw_032', 'MW 032', [12, 14, 16, 20]], ['eps_032', 'EPS 032', [12, 16]], ['pur_024', 'PUR/PIR 024', [10, 12, 14]], ['phenol_022', 'Resol 022', [10, 12]]] as [string, string, number[]][])
+    je(D, (d) => m('Außenwand · zweischalig', 'wand', `KS 17,5 + Kerndämmung ${n} ${d} cm + Verblender 11,5`, [IP, s('ks_1800', 17.5), s(b, d), s('ziegel_2000', 11.5)]));
   je([12, 14, 16], (d) => m('Außenwand · zweischalig', 'wand', `Hlz 17,5 + Kerndämmung EPS 035 ${d} cm + Verblender 11,5`, [IP, s('hlz_1200', 17.5), s('eps_035', d), s('ziegel_2000', 11.5)]));
   je([8, 10, 12], (d) => m('Außenwand · zweischalig', 'wand', `KS 17,5 + MW 035 ${d} cm + Luftschicht 4 + Verblender (belüftet)`, [IP, s('ks_1800', 17.5), s('mw_035', d), s('luft_belueftet', 4), s('ziegel_2000', 11.5)]));
 
@@ -58,8 +60,8 @@ function bauen(): Muster[] {
   m('Außenwand · Bestand', 'wand', 'Bimsstein 30 (Bestand, 1950er)', [s('putz_kalk', 1.5), s('bims', 30), s('putz_kalkzement', 2)]);
   m('Außenwand · Bestand', 'wand', 'Sandstein 50 (Bestand)', [s('putz_kalk', 2), s('naturstein_sand', 50)]);
   m('Außenwand · Bestand', 'wand', 'Fachwerk mit Lehmausfachung 14 (Bestand)', [s('putz_lehm', 2), g('lehmstein', 14, 14, 90, 'holz_laub'), s('putz_kalk', 2)]);
-  for (const [b, n, D] of [['wf_040_platte', 'Holzfaser', [4, 6, 8]], ['multipor_042', 'Mineraldämmplatte', [6, 8, 10]]] as [string, string, number[]][])
-    je(D, (d) => m('Außenwand · Innendämmung', 'wand', `Innendämmung ${n} ${d} cm auf Vollziegel 36,5`, [s(b === 'multipor_042' ? 'putz_kalk' : 'putz_lehm', 1), s(b, d), s('putz_kalk', 1), s('vmz', 36.5), s('putz_kalkzement', 2)]));
+  for (const [b, n, D] of [['wf_040_platte', 'Holzfaser', [4, 6, 8]], ['multipor_042', 'Mineraldämmplatte', [6, 8, 10, 12]], ['calciumsilikat', 'Calciumsilikat', [3, 5, 8]]] as [string, string, number[]][])
+    je(D, (d) => m('Außenwand · Innendämmung', 'wand', `Innendämmung ${n} ${d} cm auf Vollziegel 36,5`, [s(b === 'wf_040_platte' ? 'putz_lehm' : 'putz_kalk', 1), s(b, d), s('putz_kalk', 1), s('vmz', 36.5), s('putz_kalkzement', 2)]));
 
   // Wand gegen Erdreich / gegen unbeheizt
   je([8, 10, 12, 16, 20], (d) => m('Wand gegen Erdreich', 'erdwand', `Stahlbeton 25 + Perimeterdämmung XPS ${d} cm`, [s('putz_kalkzement', 1), s('beton_stb', 25), s('bitumen_bahn', 0.5), s('xps_035', d)]));
@@ -79,6 +81,8 @@ function bauen(): Muster[] {
   // Kellerdecke, Decke gegen Außenluft (oben → unten)
   je([8, 10, 12, 14], (d) => m('Kellerdecke', 'kellerdecke', `Estrich, Trittschall 3, Stahlbeton 20 + unterseitig MW 035 ${d} cm`, [s('parkett', 1.5), s('estrich_zement', 6.5), s('trittschall_mw', 3), s('beton_stb', 20), s('mw_035', d)]));
   je([8, 10, 12], (d) => m('Kellerdecke', 'kellerdecke', `Bestand Stahlbeton 16 + unterseitig Mineraldämmplatte ${d} cm`, [s('fliesen', 1), s('estrich_zement', 5), s('beton_stb', 16), s('mineralschaum', d)]));
+  for (const [b, n, D] of [['eps_035', 'EPS 035', [8, 10, 12, 14, 16]], ['pur_026', 'PUR/PIR 026', [12, 14]], ['phenol_022', 'Resol 022', [8, 10]]] as [string, string, number[]][])
+    je(D, (d) => m('Kellerdecke', 'kellerdecke', `Bestand Stahlbeton 16 + unterseitig ${n} ${d} cm`, [s('fliesen', 1), s('estrich_zement', 5), s('beton_stb', 16), s(b, d)]));
   je([12, 16, 20], (d) => m('Decke gegen Außenluft', 'decke_aussen', `Stahlbeton 20 + unterseitig MW 035 ${d} cm, verputzt (Durchfahrt)`, [s('parkett', 1.5), s('estrich_zement', 6.5), s('trittschall_mw', 3), s('beton_stb', 20), s('mw_fassade_035', d), s('putz_wdvs', 0.8)]));
 
   // Oberste Geschossdecke (innen → außen = unten → oben)
@@ -91,6 +95,8 @@ function bauen(): Muster[] {
     m('Steildach · Zwischensparren', 'steildach', `Zwischensparren MW 035 ${d} cm + Untersparren 6 + Unterdeckbahn`, [s('gkb', 1.25), g('mw_035', 6, 5, 62.5), s('dampfbremse_2', 0.02), g('mw_035', d, 8, 70), s('unterdeckbahn', 0.05), HL, ZIEGEL]);
   });
   je([16, 20, 24], (d) => m('Steildach · Zwischensparren', 'steildach', `Zwischensparren Holzfaser flex ${d} cm + Holzfaser 8`, [s('gf', 1.25), s('proclima_intello', 0.02), g('gutex_thermoflex', d, 8, 70), s('gutex_multitherm', 8), HL, ZIEGEL]));
+  for (const [b, n, D] of [['mw_032', 'MW 032', [16, 18, 20, 22, 24]], ['hanf_040', 'Hanf/Jute 040', [16, 20]], ['zellulose_038', 'Zellulose', [20, 24]]] as [string, string, number[]][])
+    je(D, (d) => m('Steildach · Zwischensparren', 'steildach', `Zwischensparren ${n} ${d} cm + Holzfaser-Unterdeck 6`, [s('gkb', 1.25), s('dampfbremse_2', 0.02), g(b, d, 8, 70), s('wf_050_unterdeck', 6), HL, ZIEGEL]));
   je([10, 12, 14, 16, 18], (d) => m('Steildach · Aufsparren', 'steildach', `Aufsparren PIR ${d} cm auf Schalung, Sparren sichtbar`, [s('schalung', 2.4), s('dampfsperre_100', 0.05), s('bauder_pir_sf', d), HL, ZIEGEL]));
   je([16, 20, 24], (d) => m('Steildach · Aufsparren', 'steildach', `Aufsparren Holzfaser ${d} cm auf Schalung`, [s('schalung', 2.4), s('proclima_intello', 0.02), s('gutex_ultratherm', d), HL, ZIEGEL]));
   m('Steildach · Bestand', 'steildach', 'Bestand: Sparren 12 mit MW 040 8 cm, Gipskarton', [s('gkb', 1.25), g('mw_040', 8, 8, 80), s('luft_ruhend', 4), HL, ZIEGEL]);
@@ -99,6 +105,7 @@ function bauen(): Muster[] {
   // Flachdach (innen → außen)
   je([14, 16, 20, 24, 28], (d) => m('Flachdach · Warmdach', 'flachdach', `Stahlbeton 20 + Dampfsperre + EPS 035 ${d} cm + Abdichtung`, [s('putz_kalkgips', 1), s('beton_stb', 20), s('bitumen_dsp', 0.4), s('eps_035', d), s('bitumen_bahn', 1)]));
   je([10, 12, 14, 16, 20], (d) => m('Flachdach · Warmdach', 'flachdach', `Stahlbeton 20 + Dampfsperre + PIR 023 ${d} cm + Kunststoffbahn`, [s('putz_kalkgips', 1), s('beton_stb', 20), s('bitumen_dsp', 0.4), s('pur_023', d), s('fpo', 0.2)]));
+  je([16, 20, 24], (d) => m('Flachdach · Warmdach', 'flachdach', `Stahlbeton 20 + Dampfsperre + Mineralwolle 038 ${d} cm + Abdichtung`, [s('putz_kalkgips', 1), s('beton_stb', 20), s('bitumen_dsp', 0.4), s('mw_038', d), s('bitumen_bahn', 1)]));
   je([12, 16, 20], (d) => m('Flachdach · Warmdach', 'flachdach', `Stahlbeton 20 + Schaumglas ${d} cm (verklebt) + Abdichtung`, [s('putz_kalkgips', 1), s('beton_stb', 20), s('schaumglas', d), s('bitumen_bahn', 1)]));
   je([16, 20, 24], (d) => m('Flachdach · Umkehrdach', 'flachdach', `Stahlbeton 20 + Abdichtung + XPS ${d} cm + Kies 5`, [s('putz_kalkgips', 1), s('beton_stb', 20), s('bitumen_bahn', 1), s('xps_030', d), s('kies', 5)]));
   je([16, 20], (d) => m('Flachdach · Gründach', 'flachdach', `Stahlbeton 20 + PIR ${d} cm + Abdichtung + Extensivbegrünung`, [s('putz_kalkgips', 1), s('beton_stb', 20), s('bitumen_dsp', 0.4), s('pur_023', d), s('bitumen_bahn', 1), s('erdreich', 8)]));

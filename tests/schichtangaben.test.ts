@@ -44,5 +44,14 @@ test('Baustoff: es gilt, was zuerst im Text steht', () => {
   assert.equal(schichtAngaben('Innenseite', 'Haftbrücke, Gipsputz 10 mm, Dispersionsanstrich').baustoff, 'bs-putz_kalkgips');
   assert.equal(schichtAngaben('Untergrund', 'Haftbrücke auf Beton').baustoff, null);
   assert.equal(schichtAngaben('Belag', 'Schnellestrich zementär 50 mm, belegreif nach ca. 3 Tagen').baustoff, 'bs-estrich_zement');   // „ca.“ ist kein Calciumsulfat
-  assert.equal(schichtAngaben('Dämmung unter Platte', 'Schaumglasschotter 30 cm verdichtet, Trennvlies').baustoff, 'bs-schaumglas');
+  assert.equal(schichtAngaben('Dämmung unter Platte', 'Schaumglasschotter 30 cm verdichtet, Trennvlies').baustoff, 'bs-schaumglasschotter');   // λ 0,12, die Platte 0,041
+});
+
+test('Dämmstoff: Der genannte Stoff gilt vor der Art der Dämmung, die Wärmeleitstufe wählt die Sorte', () => {
+  const st = (t: string, schicht = 'Dämmung') => schichtAngaben(schicht, t).baustoff;
+  assert.equal(st('WDVS Mineralwolle 035, 16 cm, nichtbrennbar'), 'bs-mw_035'); assert.equal(st('WDVS EPS 032, 16 cm'), 'bs-eps_032'); assert.equal(st('WDVS 16 cm'), 'bs-eps_035');
+  assert.equal(st('Kerndämmung EPS 032, 12 cm'), 'bs-eps_032'); assert.equal(st('Kerndämmung 12 cm'), 'bs-mw_035'); assert.equal(st('Kerndämmung PUR/PIR 024, 12 cm'), 'bs-pur_024');
+  assert.equal(st('Zwischensparrendämmung Holzfaser, 180 mm'), 'bs-wf_038'); assert.equal(st('Zwischensparrendämmung Mineralwolle 032, 180 mm'), 'bs-mw_032'); assert.equal(st('Zwischensparrendämmung Hanf/Jute 040, 160 mm'), 'bs-hanf_040');
+  assert.equal(st('Resol/PIR 022, 12 cm'), 'bs-phenol_022'); assert.equal(st('PIR alukaschiert 023, 160 mm'), 'bs-pur_023'); assert.equal(st('Mineraldämmplatte 045, 16 cm'), 'bs-mineralschaum');
+  assert.equal(st('Calciumsilikatplatte kapillaraktiv 50 mm', 'Dämmsystem'), 'bs-calciumsilikat'); assert.equal(st('Mineralwolle-Lamelle 041, 16 cm'), 'bs-mw_lamelle_041'); assert.equal(st('Schaumglas 180 mm, vollflächig verklebt'), 'bs-schaumglas');
 });
