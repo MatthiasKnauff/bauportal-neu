@@ -2817,7 +2817,8 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .ws-versuch { border: 1px solid var(--rand); border-radius: calc(8 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); margin: calc(8 * var(--px)) 0; }
 .ws-versuch-liste { display: grid; gap: calc(4 * var(--px)); }
 .ws-versuch-liste label { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); }
-.ws-versuch-liste input { width: calc(72 * var(--px)); text-align: right; flex: none; }
+.ws-datenblatt label { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); }
+.ws-versuch-liste input, .ws-datenblatt input { width: calc(72 * var(--px)); text-align: right; flex: none; }
 .ws-leiste { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)) calc(10 * var(--px)); margin: calc(4 * var(--px)) 0; }
 .ws-leiste-u { font-size: calc(18 * var(--px)); }
 .ws-balken { position: relative; flex: 1 1 calc(160 * var(--px)); min-width: calc(120 * var(--px)); height: calc(10 * var(--px)); background: var(--still-hell); border-radius: calc(5 * var(--px)); overflow: hidden; }

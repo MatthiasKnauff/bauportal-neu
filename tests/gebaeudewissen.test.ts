@@ -1405,6 +1405,9 @@ test('Fenster: Bestand aus Verglasung und Rahmen mit amtlichem U-Wert, Tausch un
   // Tausch: U-Wert des neuen, Kosten = Fläche × Positionen je m²; der Rahmen zählt jetzt fürs verbindliche LV
   const neu = rechne(fel, [...basis, ziel('Kunststoff')], k, {}, 'kosten', 256);
   assert.deepEqual([neu.uFensterZiel!.von, neu.uFensterZiel!.bis], [0.95, 0.95]);
+  // ein U-Wert laut Datenblatt geht dem Pauschalwert und dem der Vorlage vor – ohne Tausch bleibt der von heute (26.12.2026)
+  const blatt = [...basis, belegt('uh', 'h', 'fenster_uw', 1.8, 'bestand'), belegt('un', 'h', 'fenster_uw_neu', 0.8, 'ziel')], mitBlatt = (w: string) => { const x = rechne(fel, [...blatt, ziel(w)], k, {}, 'kosten', 256); return [x.uFensterBestand!.von, x.uFensterBestand!.bis, x.uFensterZiel!.von, x.uFensterZiel!.bis]; };
+  assert.deepEqual([mitBlatt('Kunststoff'), mitBlatt('keine')], [[1.8, 1.8, 0.8, 0.8], [1.8, 1.8, 1.8, 1.8]]);
   assert.ok(neu.wahrscheinlichste!.schritte.some((s) => s.name === 'Fenster tauschen' && s.tage > 0));
   assert.ok(neu.lv.schranke.some((s) => s.startsWith('h.rahmen')) && !ohne.lv.schranke.some((s) => s.startsWith('h.rahmen')));
   const v = neu.aenderungen.find((x) => x.bauteil === 'Fenster')!.vergleich;

@@ -473,6 +473,9 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   // in feuchtes Mauerwerk wird nicht eingeblasen
   const nass = geltung(jeEigenschaft.get(`${huelle.id}\u0000schalen_trocken`) ?? [], huelle.id, 'schalen_trocken', 'bestand').gilt?.wert === 'nein';
   const kern = waende.length > 0 && !nass && hat(huelle.id, 'kerndaemmung'), luft = waende.length > 0 && hat(huelle.id, 'luftschicht_cm');
+  const datenblatt = { heute: fenster.length > 0 && hat(huelle.id, 'fenster_uw'), neu: fenster.length > 0 && hat(huelle.id, 'fenster_uw_neu') };
+  if (datenblatt.heute) nimm(huelle.id, 'fenster_uw', 'bestand', `${huelle.id}.fenster_uw`);
+  if (datenblatt.neu) nimm(huelle.id, 'fenster_uw_neu', 'ziel', `${huelle.id}.fenster_uw_neu`);
   if (kern) nimm(huelle.id, 'kerndaemmung', 'ziel', `${huelle.id}.ziel_kerndaemmung`);
   if (luft) nimm(huelle.id, 'luftschicht_cm', 'bestand', `${huelle.id}.luftschicht_cm`);
   for (const o of wandorte) nimm(ortElement(o.id), 'daemmung_cm', 'ziel', `${huelle.id}.${beiOrt('ziel_daemmung_cm', o.id)}`);
@@ -520,7 +523,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   /** Welche Fenster gleich behandelt werden: dasselbe Ziel, und an der Wand dahinter dasselbe (ein WDVS bringt die Fensterbänke mit). */
   const fensterlos = fenster.map((f): Fensterlos => ({ id: f.id, an: f.an!, ort: f.ort?.id, wandort: waende.find((w) => w.id === f.an)?.ort?.id, flaeche: hat(f.id, FLAECHE) ? FLAECHE : hat(f.id, WOHNUNGSANTEIL) ? WOHNUNGSANTEIL : null }));
   const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, haus.waende, haus.dachwaende, wandorte.map((o) => ({ ort: o.id, ...waendeBei(o.id), ungeheizt: waende.filter((w) => w.ort?.id === o.id).every((w) => w.ungeheizt) })), { kern, luft }) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn, hat(w.id, IM_PLAN), w.ort?.id)),
-    ...(fenster.length ? fensterRegeln(huelle.id, k, fensterlos) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt, hat(d.id, GEDECKT))), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k)), ...neue.flatMap((e) => neuRegeln(e.id, e.neu, huelle.id, k))]);
+    ...(fenster.length ? fensterRegeln(huelle.id, k, fensterlos, datenblatt) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt, hat(d.id, GEDECKT))), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k)), ...neue.flatMap((e) => neuRegeln(e.id, e.neu, huelle.id, k))]);
   for (const [n, w] of Object.entries(fest)) netz.setze(n, w);
   // Offene Entscheidungen streuen nicht: gerechnet wird mit der ersten Möglichkeit, bis gewählt ist (die Wahl kommt über `wahl`)
   for (const e of entscheidungen) netz.setze(e.name, e.moeglich[0]!.wert);

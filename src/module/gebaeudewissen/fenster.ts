@@ -43,7 +43,7 @@ export interface Fensterlos { id: string; an: string; ort?: string; wandort?: st
 /** Der Tausch hängt am Ziel der Fenster und an dem ihrer Wand – ohne eigene Ziele gibt es einen für das Haus. */
 export const tauschName = (f: Pick<Fensterlos, 'ort' | 'wandort'>): string => (f.ort || f.wandort ? `fenster_tausch@${f.ort ?? ''}${f.wandort ? `|${f.wandort}` : ''}` : 'fenster_tausch');
 /** Die Regeln der Fenster: Verglasung und Rahmen gelten für das ganze Haus, das Ziel auch – außer in Geschossen und Wohnungen, für die etwas Eigenes gesagt ist. */
-export function fensterRegeln(h: string, k: Katalog, fenster: Fensterlos[]): Regel<unknown>[] {
+export function fensterRegeln(h: string, k: Katalog, fenster: Fensterlos[], datenblatt: { heute?: boolean; neu?: boolean } = {}): Regel<unknown>[] {
   const hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x), wahlen = fensterWahlen(k.vorlagen.fenstertausch);
   const flaechen = fenster.map((f) => `${f.id}.flaeche`), orte = [...new Set(fenster.map((f) => f.ort))], alleOrte = orte.includes(undefined) ? orte : [undefined, ...orte], lose = [...new Map(fenster.map((f) => [tauschName(f), f])).values()];
   return [
@@ -55,8 +55,9 @@ export function fensterRegeln(h: string, k: Katalog, fenster: Fensterlos[]): Reg
       if (typeof r === 'string') { k.luecke?.(`Fenster – ${r}`); return null; }
       return r.map((l) => ({ ...l, material: String(v[hn('rahmen')]).toLowerCase() }));
     }, text: 'das Fenster im Bestand: Verglasung und Rahmen aus dem Katalog der Bestandsaufbauten' },
-    { ziel: hn('fenster_u_bestand'), aus: [hn('fenster_lagen')], rechne: (v) => (v[hn('fenster_lagen')] as Wandlage[])[0]?.uAmtlich ?? null, text: 'amtlicher Pauschalwert des Fensters (Bekanntmachung zur Datenaufnahme im Wohngebäudebestand, Tabelle 3)' },
-    ...alleOrte.map((o): Regel<unknown> => { const was = hn(beiOrt('ziel_fenster', o)); return { ziel: hn(beiOrt('fenster_u_ziel', o)), aus: [hn('fenster_u_bestand'), was], rechne: (v) => (v[was] === 'keine' ? z(v[hn('fenster_u_bestand')]) : wahlen.find((w) => w.wert === v[was])?.u ?? null), text: 'U-Wert des neuen Fensters, wie die Vorlage ihn nennt' }; }),
+    // ein U-Wert laut Datenblatt (fenster_uw, fenster_uw_neu) geht dem amtlichen Pauschalwert und dem der Vorlage vor
+    datenblatt.heute ? { ziel: hn('fenster_u_bestand'), aus: [hn('fenster_uw')], rechne: (v) => z(v[hn('fenster_uw')]), text: 'U-Wert des Fensters laut Datenblatt' } : { ziel: hn('fenster_u_bestand'), aus: [hn('fenster_lagen')], rechne: (v) => (v[hn('fenster_lagen')] as Wandlage[])[0]?.uAmtlich ?? null, text: 'amtlicher Pauschalwert des Fensters (Bekanntmachung zur Datenaufnahme im Wohngebäudebestand, Tabelle 3)' },
+    ...alleOrte.map((o): Regel<unknown> => { const was = hn(beiOrt('ziel_fenster', o)); return { ziel: hn(beiOrt('fenster_u_ziel', o)), aus: [hn('fenster_u_bestand'), was, ...(datenblatt.neu ? [hn('fenster_uw_neu')] : [])], rechne: (v) => (v[was] === 'keine' ? z(v[hn('fenster_u_bestand')]) : datenblatt.neu ? z(v[hn('fenster_uw_neu')]) : wahlen.find((w) => w.wert === v[was])?.u ?? null), text: 'U-Wert des neuen Fensters, wie die Vorlage ihn nennt' }; }),
     ...lose.map((f): Regel<unknown> => { const was = hn(beiOrt('ziel_fenster', f.ort)), wand = hn(beiOrt('ziel_daemmung_cm', f.wandort)); return { ziel: hn(tauschName(f)), aus: [hn('fenster_lagen'), was, wand], rechne: (v): Fenstertausch | 'bleibt' | null =>
       (v[was] === 'keine' ? 'bleibt' : fenstertausch(k, (v[hn('fenster_lagen')] as Wandlage[])[0]!, String(v[was]), z(v[wand]) > 0)), text: 'je m² Fenster: Einbau, Leibung und Fensterbank aus der Vorlage „Fenstertausch Bestand“, Ausbau nach dem Rahmen' }; }),
     ...(orte.some((o) => o) ? [{ ziel: hn('fenster_u_ziel_alle'), aus: [...flaechen, ...orte.map((o) => hn(beiOrt('fenster_u_ziel', o)))], rechne: (v: Record<string, unknown>) => { const ganz = flaechen.reduce((s, n) => s + z(v[n]), 0); return ganz > 0 ? fenster.reduce((s, f) => s + z(v[`${f.id}.flaeche`]) * z(v[hn(beiOrt('fenster_u_ziel', f.ort))]), 0) / ganz : null; }, text: 'U-Werte danach, nach Fläche gemittelt' } satisfies Regel<unknown>] : []),

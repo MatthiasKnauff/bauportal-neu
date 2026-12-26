@@ -170,7 +170,10 @@ await a.keyboard.press('Escape');
   const f = (await snap()).ws_bauteil.find((b) => !b.geloescht && b.werte.aufbau === fa), zeile = a.locator('.platz-mitte tbody tr').filter({ hasText: 'Kunststofffenster Uw 0,95' });
   ok(f?.werte.typ === 'fenster' && f.werte.uw == null && /0,95/.test((await zeile.locator('td').allInnerTexts()).slice(2).join(' ')), 'Fenster kommt mit dem U-Wert seines Aufbaus in den Nachweis · ' + (await zeile.innerText().catch(() => 'keine Zeile')).replace(/\s+/g, ' '));
   await zeile.click(); await a.waitForTimeout(500);
-  ok(/U-Wert 0,95 W\/\(m²K\) aus dem Gebäudemodell/.test(await a.locator('.platz-rechts').innerText()), 'die Karte sagt, woher der U-Wert kommt'); }
+  const blatt = a.locator('.platz-rechts .ws-datenblatt'), ein = blatt.locator('input'); ok(await ein.inputValue() === '0,95' && /Aus dem Gebäudemodell: „Kunststofffenster Uw 0,95“/.test(await blatt.innerText()), 'die Karte sagt, woher der U-Wert kommt');
+  // laut Datenblatt 0,80 (26.12.2026): gespeichert wird am Aufbau im Gebäudemodell, mit Beleg – nicht im Nachweis
+  await ein.fill('0,8'); await ein.press('Tab'); await a.waitForTimeout(1500); const T = await snap(), aw = T.angabe.find((x) => !x.geloescht && x.werte.traeger === fa && x.werte.eigenschaft === 'u_wert');
+  ok(T.aufbau.find((x) => x.id === fa).werte.u_wert === 0.8 && T.ws_bauteil.find((x) => x.id === f.id).werte.uw == null && aw?.werte.beleg && await ein.inputValue() === '0,80', 'U-Wert laut Datenblatt steht im Gebäudemodell, mit Beleg · ' + await ein.inputValue()); }
 // eine Decke: Niemand hat gesagt, was darüber liegt – gefragt wird hier, die Antwort steht im Gebäudemodell
 { const da = crypto.randomUUID(), db = crypto.randomUUID();
   await bef([{ objekt: 'aufbau', objektId: da, werte: { projekt: pr.id, version: gm, name: 'StB-Decke gedämmt', art: 'decke' } }]); await bef([{ objekt: 'aufbau_schicht', werte: { projekt: pr.id, version: gm, aufbau: da, material: 'Dämmung', dicke: 20, baustoff: mw, reihe: 1 } }, { objekt: 'bauteil', objektId: db, werte: { projekt: pr.id, version: gm, name: 'Decke über OG', art: 'decke', menge: 90, einheit: 'm2', aufbau: da } }]);

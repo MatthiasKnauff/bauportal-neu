@@ -26,6 +26,7 @@ import { appOeffnen } from './sprung';
 import { schichtenVon } from './aufbauwert';
 import { modellVersion } from './lvquelle';
 import { gueltigeVersion } from './projekt';
+import { belegVorgabe, belegWaehlen } from './gebaeudeeingabe';
 import { GEGEN } from '../module/gebaeudemodell/wissenmodell';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { huelleAus, huellflaeche, unbeheizt, wsZustand } from '../module/waermeschutz/huelle';
@@ -283,6 +284,27 @@ function Ausprobieren(p: { aufbau: Zeile; dicken: Record<string, number>; setze:
   );
 }
 
+/** Der U-Wert eines Fensters oder einer Tür laut Datenblatt (Plan-Dokument, Punkt 5: Der Nachweis führt keine eigenen Bauteilangaben): Er wird am Aufbau im Gebäudemodell
+ *  gespeichert, bei den Fenstern des Assistenten als Angabe zum Gebäude – mit dem gewählten Beleg. Nur ein Bauteil ohne solchen Aufbau hat ihn noch selbst. */
+function Datenblatt(p: { b: Zeile; aufbau: Zeile | undefined; u: number | null }) {
+  const eigen = () => zahlOderNull(p.b.werte.uw), a = () => (p.aufbau && !p.aufbau.geloescht ? p.aufbau : undefined), k = () => String(a()?.werte.kennung ?? '');
+  const angabe = () => (/^gw:fenster[^:]*:/.test(k()) && a()!.werte.gebaeude ? (/^gw:fenster[^:]*:bestand/.test(k()) ? { eigenschaft: 'fenster_uw', zustand: 'bestand' } : { eigenschaft: 'fenster_uw_neu', zustand: 'ziel' }) : null);
+  const ort = () => (angabe() ? 'gebaeude' : a() && !istGefuehrt(k()) ? 'aufbau' : 'nachweis');
+  const da = () => lebendeMit('angabe', 'gebaeude', String(a()?.werte.gebaeude ?? '')).filter((x) => x.werte.eigenschaft === angabe()?.eigenschaft && x.werte.zustand === angabe()?.zustand);
+  const setze = (text: string): void => {
+    const n = text.trim() === '' ? null : Number(text.replace(',', '.')), pr = String(p.b.werte.projekt ?? ''); if (n != null && !(n > 0 && n < 10)) { hinweis('Der U-Wert liegt zwischen 0 und 10 W/(m²K).', { art: 'fehler' }); return; }
+    if (ort() === 'nachweis') { feldAendern(modell('ws_bauteil'), p.b, feld('ws_bauteil', 'uw'), n); return; }
+    if (eigen() != null) feldAendern(modell('ws_bauteil'), p.b, feld('ws_bauteil', 'uw'), null);
+    if (ort() === 'aufbau') { feldAendern(modell('aufbau'), a()!, feld('aufbau', 'u_wert'), n); return; }
+    const beleg = belegVorgabe(pr), w = angabe()!; if (!beleg) { belegWaehlen(pr, () => setze(text)); return; }
+    const z = da().find((x) => x.werte.beleg === beleg), titel = 'U-Wert der Fenster laut Datenblatt';
+    if (n == null) { if (z) ausfuehrenMehrere([{ objekt: 'angabe', art: 'loeschen', objektId: z.id }], titel); return; }
+    ausfuehrenMehrere([z ? { objekt: 'angabe', art: 'aendern', objektId: z.id, werte: { zahl: n } } : { objekt: 'angabe', art: 'anlegen', objektId: neueKennung(), werte: { projekt: pr, version: a()!.werte.version ?? null, gebaeude: a()!.werte.gebaeude!, ...w, zahl: n, wort: '', einheit: 'W/(m²K)', beleg } }], titel);
+  };
+  return <div class="ws-datenblatt"><label class="klein-text"><span>U-Wert laut Datenblatt in W/(m²K)</span> <input class="feld-eingabe" inputmode="decimal" disabled={!darf(ort() === 'nachweis' ? 'ws_bauteil' : ort() === 'aufbau' ? 'aufbau' : 'angabe', 'schreiben')} value={de(p.u)} onChange={(e) => setze(e.currentTarget.value)} /></label>
+    <p class="still-text klein-text">{ort() === 'nachweis' ? 'Steht nur in diesem Nachweis.' : <>Aus dem Gebäudemodell: „{String(a()!.werte.name ?? '')}“{eigen() != null ? ', überschrieben in diesem Nachweis' : ''}. Eine Änderung gilt für {ort() === 'gebaeude' ? 'alle Fenster dieses Zustands' : 'alle Bauteile mit diesem Aufbau'}.</>}</p></div>;
+}
+
 function BauteilBauphysik(p: { b: Zeile }) {
   const [dicken, setDicken] = createSignal<Record<string, number>>({}), pr = () => String(p.b.werte.projekt ?? ''), ve = () => String(p.b.werte.version ?? '');
   const d = wsDaten(pr, ve, dicken), ohneVersuch = wsDaten(pr, ve);
@@ -295,8 +317,7 @@ function BauteilBauphysik(p: { b: Zeile }) {
   const fest = () => ({ projekt: aufbau()?.werte.projekt ?? null, version: aufbau()?.werte.version ?? null, aufbau: aufbau()?.id ?? null });
   return (
     <Show when={z()}>{(x) => <>
-      <Show when={ohneSchichten(x().typ) && aufbau() && !aufbau()!.geloescht && zahlOderNull(p.b.werte.uw) == null && x().u != null}>
-        <p class="still-text">U-Wert {de(x().u)} W/(m²K) aus dem Gebäudemodell: „{String(aufbau()!.werte.name ?? '')}“. Ein Wert laut Datenblatt oben geht vor.</p></Show>
+      <Show when={ohneSchichten(x().typ)}><Datenblatt b={p.b} aufbau={aufbau()} u={x().u} /></Show>
       <Show when={!ohneSchichten(x().typ)}>
         <Show when={aufbau() && !aufbau()!.geloescht ? aufbau() : undefined} fallback={<p class="still-text">Oben einen Aufbau aus dem Gebäudemodell wählen{schreiben() ? ' oder ' : '.'}<Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => aufbauAnlegen(p.b)}>Neuer Aufbau</button> oder <span class="ws-muster"><VorlageWahl b={p.b} /></span></Show></p>}>
           {(a) => <>

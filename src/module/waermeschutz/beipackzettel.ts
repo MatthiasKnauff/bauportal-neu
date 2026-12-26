@@ -62,7 +62,8 @@ export const wsBauteil: ObjektModell = {
     { name: 'zone', titel: 'Innentemperatur (leer: wie der Nachweis)', art: 'auswahl', alsListe: true, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'wie der Nachweis' }, ...ZONEN] },
     { name: 'flaeche', titel: 'Fläche in m² (leer: aus dem Gebäudemodell)', art: 'zahl', inListe: true, breite: 100, kartenBreite: 3, gruppe: 'Bauteil' },
     { name: 'aufbau', titel: 'Aufbau (Gebäudemodell)', art: 'verweis', ziel: 'aufbau', inListe: true, breite: 240, gruppe: 'Aufbau', wenn: { typ: TYPEN.filter((t) => t.wert !== 'fenster' && t.wert !== 'tuer').map((t) => t.wert) } },
-    { name: 'uw', titel: 'U-Wert laut Datenblatt in W/(m²K)', art: 'zahl', kartenBreite: 3, gruppe: 'Aufbau', wenn: { typ: ['fenster', 'tuer'] } },
+    // seit 26.12.2026 steht er am Gebäudemodell (Karte des Bauteils) – hier nur noch an Bauteilen, die dort keinen Aufbau haben
+    { name: 'uw', titel: 'U-Wert laut Datenblatt in W/(m²K)', art: 'zahl', verborgen: true },
     { name: 'einordnung', titel: 'Einordnung (z. B. Lage, Geschoss)', art: 'text', spalte: true, breite: 160, gruppe: 'Bauteil' },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
