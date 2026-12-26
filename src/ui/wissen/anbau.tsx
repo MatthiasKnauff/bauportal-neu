@@ -1,7 +1,7 @@
 // Assistent – der Anbau an ein Haus im Bestand (Prüfstein von Matthias, 24.12.2026: „Kernsanierung eines Einfamilienhauses mit Anbau“): Räume, Geschosse und
 // Dach genügen. Er ist ein Gebäudeteil des Hauses; was an ihm noch nicht entschieden ist, kommt wie beim Neubau als Entscheidung mit ihren Folgen. Rechnung:
 // module/gebaeudewissen/anbau.ts und neubau.ts; Bauteile und Leistungen schreibt der Generator am Server.
-import { For, Index, Show, createMemo, createSignal } from 'solid-js';
+import { For, Index, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../../kern/befehl';
 import type { Wert } from '../../kern/modell';
 import { euro0 } from '../../kern/werttext';
@@ -18,6 +18,7 @@ import { darf, neueKennung } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { gerundet } from './fragen';
 import { Teiltafel } from './neubau';
+import { Teilzeichen, istNeu, teilAngelegt, teilZeigen, zuTeil } from './teile';
 import { Huelltafel } from './huelle';
 import type { WissenRechnung } from './rechnung';
 
@@ -33,11 +34,17 @@ export function Anbauten({ w }: { w: WissenRechnung }) {
   const text = (t: Anbau) => { if (!istAufstockung(t.werte)) return `${raeume(t)}, ${dach(t)}`; const n = Number(t.werte.geschosszahl), f = w.aussagen()?.aufgestockt?.geschosse[0]?.flaeche;
     return [`${n} ${n === 1 ? 'Geschoss' : 'Geschosse'}${f ? ` mit ${n === 1 ? '' : 'je '}${zahl(f)} m²` : ''}`, dach(t), raeume(t)].filter(Boolean).join(', '); };
   // Zeigt ein Plan des geplanten Hauses mehr Geschosse, als es heute hat, wird die Aufstockung vorgeschlagen – gespeichert erst, wenn jemand sie bestätigt
+  // kommt ein Teil dazu, während das Fenster dafür offen war: ihn zeigen (Entscheidung T3 vom 26.12.2026)
+  let bekannt = new Set(w.anbauten().map((t) => t.id));
+  let erwartet = false;   // nur was aus dem Fenster hier kommt – nicht, was beim Laden oder von einem anderen Gerät dazukommt
+  createEffect(() => { const z = offen(); if (z === 'neu' || z === 'auf' || z === 'ausplan') erwartet = true; });
+  createEffect(() => { const jetzt = w.anbauten().map((t) => t.id), dazu = jetzt.find((id) => !bekannt.has(id)); bekannt = new Set(jetzt); if (dazu && erwartet) { erwartet = false; teilAngelegt(dazu); } });
   const mehr = () => { const z = w.gemessen('geschosszahl', 'ziel'), heute = w.gemessen('geschosszahl')?.wert ?? Number(w.gebaeude()?.werte.geschosszahl); return !w.aufstockung() && z?.woher === 'aus dem Plan' && heute > 0 && z.wert > heute ? z.wert - heute : 0; };
   return <section class="gw-kasten" aria-label="Anbau"><h4>Kommt etwas dazu? <span class="still-text klein-text">ein Anbau an dieses Haus oder Geschosse darauf</span></h4>
     <Show when={mehr()}>{(n) => <p class="gw-warn klein-text">Der Plan des geplanten Hauses zeigt {n()} {n() === 1 ? 'Geschoss' : 'Geschosse'} mehr als heute. <Show when={schreiben()}><button type="button" class="knopf klein still" onClick={() => setOffen('ausplan')}>Als Aufstockung übernehmen …</button></Show></p>}</Show>
-    <For each={w.anbauten()}>{(t) => <p class="gw-zeile"><b>{t.name}</b>: {text(t)} – rund {euro0(gerundet(kosten(w.d(), t.id)))}
-      <Show when={schreiben()}>{' '}<button type="button" class="verweis-knopf klein-text" onClick={() => setOffen(sicht.gebaeudeteil![t.id]!)}>ändern</button> · <button type="button" class="verweis-knopf klein-text" onClick={() => entfernen(t.id, t.name)}>entfernen</button></Show></p>}</For>
+    <For each={w.anbauten()}>{(t) => <div class="teil-kasten" classList={{ neu: istNeu(t.id) }} data-teil={t.id}><p class="gw-zeile"><Teilzeichen w={w} id={t.id} /><b>{t.name}</b>: {text(t)} – rund {euro0(gerundet(kosten(w.d(), t.id)))}<Show when={istNeu(t.id)}> <span class="teil-neu">neu angelegt</span></Show>
+      {' '}<button type="button" class="verweis-knopf klein-text" onClick={() => zuTeil(t.id)}>Maße und Bauteile ansehen</button>
+      <Show when={schreiben()}> · <button type="button" class="verweis-knopf klein-text" onClick={() => setOffen(sicht.gebaeudeteil![t.id]!)}>ändern</button> · <button type="button" class="verweis-knopf klein-text" onClick={() => entfernen(t.id, t.name)}>entfernen</button></Show></p></div>}</For>
     <Show when={schreiben()} fallback={<Show when={!w.anbauten().length}><p class="still-text">Nichts geplant.</p></Show>}><div class="reihe"><button type="button" class="knopf klein" onClick={() => setOffen('neu')}>＋ Anbau …</button>
       <Show when={!w.aufstockung()}><button type="button" class="knopf klein" onClick={() => setOffen('auf')}>＋ Aufstockung …</button></Show></div></Show>
     <Show when={offen()} keyed>{(z) => z === 'auf' || z === 'ausplan' || (typeof z === 'object' && z.werte.lage === 'aufstockung') ? <AufstockungFenster w={w} da={typeof z === 'string' ? null : z} {...(z === 'ausplan' ? { plan: mehr() } : {})} onZu={() => setOffen(null)} /> : <AnbauFenster w={w} da={z === 'neu' ? null : z as Zeile} onZu={() => setOffen(null)} />}</Show></section>;
@@ -133,8 +140,8 @@ function AnbauFenster({ w, da, onZu }: { w: WissenRechnung; da: Zeile | null; on
 
 /** Schritt 2 und Ergebnis: was am Anbau gebaut wird, nach Bereichen – je Anbau eine Tafel. */
 export function AnbauTafel({ w, e, fehlt }: { w: WissenRechnung; e: () => Durchstich; fehlt?: boolean }) {
-  return <For each={w.anbauten().map((t) => t.id)}>{(id) => { const t = createMemo(() => w.anbauten().find((x) => x.id === id)), teile = createMemo(() => e().bauteile.filter((b) => istAnbauElement(b.element) && anbauLesen(b.element).teil === id)), auf = () => istAufstockung(t()!.werte), betrag = () => Number(t()!.zeilen.find((z) => z.werte.eigenschaft === STATIK && z.werte.zustand === 'ziel')?.werte.zahl) || 0;
-    return <Show when={t() && teile().length}><section class="gw-kasten"><h4>{t()!.name} <span class="still-text klein-text">rund {euro0(gerundet(kosten(e(), id)))} netto</span></h4>
+  return <For each={w.anbauten().map((t) => t.id).filter((id) => fehlt || teilZeigen(id))}>{(id) => { const t = createMemo(() => w.anbauten().find((x) => x.id === id)), teile = createMemo(() => e().bauteile.filter((b) => istAnbauElement(b.element) && anbauLesen(b.element).teil === id)), auf = () => istAufstockung(t()!.werte), betrag = () => Number(t()!.zeilen.find((z) => z.werte.eigenschaft === STATIK && z.werte.zustand === 'ziel')?.werte.zahl) || 0;
+    return <Show when={t() && teile().length}><section class="gw-kasten teil-tafel" data-teiltafel={id}><h4><Teilzeichen w={w} id={id} />{t()!.name} <span class="still-text klein-text">rund {euro0(gerundet(kosten(e(), id)))} netto</span></h4>
       <p class="still-text klein-text">Grau ist noch nicht entschieden: Gezeigt wird der erste übliche Weg, gerechnet mit allen. {auf() ? 'Die Wandflächen folgen aus der Grundfläche nach eigenen Richtwerten (Stufe D), als Rechteck.' : 'Die Größe folgt aus den Räumen nach eigenen Richtwerten (Stufe D), als Rechteck mit der Längsseite am Haus.'}</p>
       <Show when={auf()}><p class="gw-warn klein-text"><b>Statik klären.</b> {betrag() ? `Für Verstärkungen am Haus zählt dein eigener Betrag von ${euro0(betrag())} mit – geschätzt, nicht gerechnet.` : 'Ob Wände und Fundamente die neuen Geschosse tragen, prüft die Rechnung nicht. Eine Verstärkung ist nicht enthalten – unter „ändern“ (Schritt 3) lässt sich ein eigener Betrag dafür eintragen.'}</p></Show>
       <Show when={auf() && !teile().some((b) => b.element.startsWith('neu.dachabbruch@') && b.neu?.stuecke.some((s) => s.mengen.some((m) => m.menge > 0)))}><p class="gw-warn klein-text">Was heute für ein Dach darauf ist, hat noch niemand gesagt – sein Abbruch fehlt deshalb in den Kosten.</p></Show>

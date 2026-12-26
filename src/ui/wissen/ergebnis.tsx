@@ -18,6 +18,7 @@ import { NAME, nameDer, wertText } from '../../module/gebaeudewissen/namen';
 import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
 import { AnbauTafel } from './anbau';
+import { Teilkosten } from './teile';
 import { ALTES_DACH, anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { istInnen } from '../../module/gebaeudewissen/innen';
 import { InnenErgebnis } from './innen';
@@ -104,6 +105,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
             </>}</Show>
           </section>
           <InnenErgebnis e={e} />
+          <Teilkosten w={w} e={e} />
           <AnbauTafel w={w} e={e} fehlt />
           <Show when={e().luecken.length}><p class="gw-warn klein-text">{e().nichtRechenbar > 0 ? `Nicht alle möglichen Gebäude ließen sich rechnen (${zahl(e().nichtRechenbar * 100, 1)} % fehlen in der Spanne): ` : 'Was dem Katalog für dieses Ergebnis fehlt: '}{e().luecken.join('; ')}.</p></Show>
           <Show when={e().ohnePreis.length}><p class="gw-warn klein-text">In der Positionsdatenbank fehlen Nummern, die diese Rechnung braucht: {e().ohnePreis.join(', ')} – damit lässt sich das Ergebnis nicht rechnen.</p></Show>

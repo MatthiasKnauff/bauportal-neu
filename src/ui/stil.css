@@ -4011,6 +4011,19 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .gw-zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(170 * var(--px)), 1fr)); gap: calc(10 * var(--px)); }
 .gw-zahlen div { display: flex; flex-direction: column; } .gw-zahlen b { font-size: calc(17 * var(--px)); }
 .gw-zeile { margin: calc(4 * var(--px)) 0; }
+/* Gebäudeteile im Assistenten (26.12.2026): ein farbiges Zeichen je Teil, überall dasselbe – das Haus schiefergrau, weitere Teile in vier Farben, die sonst
+   nichts bedeuten (Rot, Grün, Orange der Belegstufen, Violett und Türkis von Bauteil und Aufbau bleiben frei) */
+.teilzeichen { display: inline-block; width: calc(12 * var(--px)); height: calc(12 * var(--px)); border-radius: calc(3 * var(--px)); margin-right: calc(6 * var(--px)); vertical-align: calc(-1 * var(--px)); flex: none; background: var(--teilfarbe); }
+.tz-0 { --teilfarbe: #475569; } .tz-1 { --teilfarbe: #be185d; } .tz-2 { --teilfarbe: #1e40af; } .tz-3 { --teilfarbe: #7c4a1e; } .tz-4 { --teilfarbe: #6b6f1d; }
+.teilregister { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); margin: calc(8 * var(--px)) 0; }
+.teilreiter { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); padding: 0 calc(4 * var(--px)) 0 calc(8 * var(--px)); background: var(--flaeche); color: var(--text-still); }
+.teilreiter.an { color: var(--text); border-color: var(--text-still); }
+.teilreiter button { font: inherit; color: inherit; background: none; border: 0; min-height: calc(32 * var(--px)); padding: 0 calc(6 * var(--px)); cursor: pointer; display: inline-flex; align-items: center; }
+.teilreiter button[aria-pressed="true"] { font-weight: 700; }
+.teil-kasten { border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(4 * var(--px)) calc(10 * var(--px)); margin: calc(6 * var(--px)) 0; }
+.teil-kasten.neu { border-color: var(--akzent); box-shadow: 0 0 0 2px var(--akzent-hell); background: var(--akzent-hell); }
+.teil-neu { display: inline-block; padding: 0 calc(6 * var(--px)); border-radius: calc(4 * var(--px)); background: var(--akzent); color: var(--auf-akzent); font-size: calc(11 * var(--px)); font-weight: 700; }
+.teilkosten td { padding: calc(5 * var(--px)) calc(8 * var(--px)); } .teilkosten tfoot td { border-top: 2px solid var(--text); }
 .gw-kasten .fb-zeile { margin-top: calc(8 * var(--px)); }
 .gw-masse { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)) calc(10 * var(--px)); }
 /* „Maße vom Land holen“: Umriss von oben neben den Werten */
