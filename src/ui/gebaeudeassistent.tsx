@@ -40,8 +40,8 @@ function Zwischenstand(p: { e: Durchstich; neubau: boolean }) {
     <p class="still-text klein-text">8 von 10 möglichen Fällen liegen in der Spanne.</p></section>;
 }
 
-/** Mit einem Anbau gibt es auch im Bestand etwas zu entscheiden: seine Bauweise, Fenster, Fußboden. */
-const AnbauEntscheidungen = (p: { w: WissenRechnung; e: () => Durchstich }) => <Show when={p.w.anbauten().length}><h3 class="as-zwischen">Entscheidungen zum Anbau</h3><Entscheidungen w={p.w} e={p.e} /></Show>;
+/** Mit einem Anbau oder einer Aufstockung gibt es auch im Bestand etwas zu entscheiden: seine Bauweise, Fenster, Fußboden. */
+const AnbauEntscheidungen = (p: { w: WissenRechnung; e: () => Durchstich }) => <Show when={p.w.anbauten().length}><h3 class="as-zwischen">Entscheidungen {p.w.anbauten().every((t) => t.werte.lage === 'aufstockung') ? 'zur Aufstockung' : p.w.aufstockung() ? 'zu Anbau und Aufstockung' : 'zum Anbau'}</h3><Entscheidungen w={p.w} e={p.e} /></Show>;
 
 export function GebaeudeAssistent(p: Mitte) {
   const w: WissenRechnung = wissenRechnung(p), { gebaeude, gebaeudeDa, gebaeudeWaehlen, baujahr, neubau, d, landFenster, setLandFenster, landUebernehmen, geantwortet, warum } = w;

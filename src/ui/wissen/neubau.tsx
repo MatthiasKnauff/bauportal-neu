@@ -11,6 +11,7 @@ import { GRENZE, massVon, rangliste, type Rangfrage } from '../../module/gebaeud
 import { innenwandKennwert } from '../../module/gebaeudewissen/haeufigkeiten';
 import { LEUTE } from '../../module/bauzeitenplan/arbeiten';
 import { NAME, WERT } from '../../module/gebaeudewissen/namen';
+import { ABSCHALTBAR } from '../../module/gebaeudewissen/anbau';
 import { NEUTEILE, RICHTWERTE, fehltImNeubau, koerperArt, neuEigenschaft, programmFlaeche, programmLesen, schichtenEigenschaft, type Bereich, type Neubaustueck, type Programmzeile } from '../../module/gebaeudewissen/neubau';
 import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
 import type { Bauteilbild, Durchstich } from '../../module/gebaeudewissen/wand';
@@ -78,7 +79,7 @@ export function Teiltafel({ w, teile, sagen }: { w: WissenRechnung; teile: () =>
     <table class="tabelle nr-tabelle as-haus as-karten"><colgroup><col style={{ width: '26%' }} /><col style={{ width: '14%' }} /><col /><col style={{ width: '16%' }} /></colgroup>
       <thead><tr><th scope="col"><span>Teil</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Wie es gebaut wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
       <For each={BEREICHE}>{(bereich) => { const l = () => teile().filter((b) => teilVon(b)?.bereich === bereich); return <Show when={l().length}><tbody><tr class="as-bereich"><th scope="rowgroup" colSpan={3}>{bereich}</th><td class="zahl">{euro0(gerundet(l().reduce((s, b) => s + preisVon(b), 0)))}</td></tr>
-        <For each={l()}>{(b) => <tr><td>{teilVon(b)?.name ?? b.name}</td><td class="zahl as-menge">{mengeVon(b.neu!.stuecke)}</td><td classList={{ 'as-offen': b.neu!.offen.length > 0 }}>{b.neu!.stuecke.map((s) => s.name).join(' · ') || 'keine Anlage'}{' '}
+        <For each={l()}>{(b) => <tr><td>{teilVon(b)?.name ?? b.name}</td><td class="zahl as-menge">{mengeVon(b.neu!.stuecke)}</td><td classList={{ 'as-offen': b.neu!.offen.length > 0 }}>{b.neu!.stuecke.map((s) => s.name).join(' · ') || (ABSCHALTBAR.some((x) => b.element.startsWith(`neu.${x}@`)) ? 'zählt nicht mit' : 'keine Anlage')}{' '}
           <Show when={b.neu!.stufe}>{(s) => <Show when={s() !== 'B'} fallback={<span class="still-text klein-text">festgelegt</span>}><span class={`belegstufe stufe-${s().toLowerCase()}`} title={`${s()} – ${STUFE[s()]}`}>{s()}</span></Show>}</Show>{b.neu!.offen.length ? ' noch nicht entschieden' : ''}
           <Show when={b.neu!.stuecke.length}>{' '}<button type="button" class="verweis-knopf klein-text" onClick={() => setAuf(b)}>Schichten</button></Show></td><td class="zahl">{euro0(gerundet(preisVon(b)))}</td></tr>}</For></tbody></Show>; }}</For></table>
     <Show when={auf()} keyed>{(b) => <Schichten w={w} b={b} onZu={() => setAuf(null)} {...(sagen ? { sagen } : {})} />}</Show></>;
@@ -119,7 +120,7 @@ export function Schichten({ w, b, onZu, sagen }: { w: WissenRechnung; b: Bauteil
 const FRAGE: Record<string, string> = { dach_oben: 'Was kommt über das oberste volle Geschoss?', unter_eg: 'Mit Keller oder ohne?', [neuEigenschaft('aussenwand')]: 'Wie werden die Außenwände gebaut?', [neuEigenschaft('fenster')]: 'Woraus sind die Fenster?', [neuEigenschaft('innenwand')]: 'Wie werden die Innenwände gebaut?',
   [neuEigenschaft('decke')]: 'Wie werden die Decken gebaut?', [neuEigenschaft('kellerwand')]: 'Wie werden die Kellerwände gebaut?', [neuEigenschaft('flachdach')]: 'Wie wird das Flachdach gebaut?', [neuEigenschaft('dachtragwerk')]: 'Welcher Dachstuhl?', [neuEigenschaft('dachdeckung')]: 'Womit wird das Dach gedeckt?',
   [neuEigenschaft('treppe')]: 'Woraus ist die Treppe?', [neuEigenschaft('waermeverteilung')]: 'Fußbodenheizung oder Heizkörper?', [neuEigenschaft('boden')]: 'Welcher Fußboden?', [neuEigenschaft('heizung')]: 'Womit wird geheizt?', [neuEigenschaft('lueftung')]: 'Lüftungsanlage oder Fensterlüftung?' };
-const GESTALT = ['dach_oben', 'unter_eg'], IN_WORTEN: Record<string, string> = { ausgebaut: 'geneigtes Dach mit ausgebautem Dachgeschoss', kalt: 'geneigtes Dach, unbeheizter Dachraum', nichts: 'Flachdach', kein_keller: 'ohne Keller, auf Bodenplatte', keller_kalt: 'mit Keller, unbeheizt' };
+const GESTALT = ['dach_oben', 'unter_eg'], IN_WORTEN: Record<string, string> = { ausgebaut: 'geneigtes Dach mit ausgebautem Dachgeschoss', kalt: 'geneigtes Dach, unbeheizter Dachraum', nichts: 'Flachdach', kein_keller: 'ohne Keller, auf Bodenplatte', keller_kalt: 'mit Keller, unbeheizt', ohne: 'zählt nicht mit' };
 
 export function Entscheidungen({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   // ohne Querschnitte im Baukasten gibt es keinen Wärmeverlust: Dann wird nach Kosten und Dauer gereiht
@@ -145,7 +146,7 @@ export function Entscheidungen({ w, e }: { w: WissenRechnung; e: () => Durchstic
         <Show when={folge && uWerte().get(m.wert)}>{(x) => <small>{x()}</small>}</Show></button>; }}</For></div>
     </section>; };
   return <>
-    <Show when={rang().length} fallback={<section class="gw-kasten"><h4>Alles entschieden</h4><p class="still-text">Jeder Teil {w.neubau() ? 'des Hauses' : 'des Anbaus'} hat seinen Weg. Einzelne Schichten lassen sich in Schritt 2 noch ändern.</p></section>}>
+    <Show when={rang().length} fallback={<section class="gw-kasten"><h4>Alles entschieden</h4><p class="still-text">Jeder Teil {w.neubau() ? 'des Hauses' : w.aufstockung() ? 'der neuen Geschosse' : 'des Anbaus'} hat seinen Weg. Einzelne Schichten lassen sich in Schritt 2 noch ändern.</p></section>}>
       <For each={viel()}>{karte}</For>
       <Show when={wenig().length}><details class="as-weitere" open={!viel().length}><summary>{wenig().length} weitere {wenig().length === 1 ? 'Entscheidung' : 'Entscheidungen'}, die je unter {zahl(GRENZE * 100)} % ändern: {wenig().map((f) => name(f.eigenschaft)).join(', ')}</summary><For each={wenig()}>{karte}</For></details></Show></Show>
     <Show when={entschieden().length}><section class="gw-kasten"><h4>Schon entschieden</h4><For each={entschieden()}>{(x) => <p class="gw-zeile">{name(x.eig)}: <b>{text(x.eig, x.wert)}</b> <span class="still-text klein-text">festgelegt</span> <Show when={darfs()}><button type="button" class="verweis-knopf klein-text" onClick={() => setze(x.eig, '', `${name(x.eig)} wieder offen`)}>wieder öffnen</button></Show></p>}</For></section></Show>

@@ -50,7 +50,7 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
   positionen: Record<string, Werte | undefined>, faktor: (w: Werte) => number, stufeVon?: (b: E) => string | null): Basiszeile[] {
   const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
   return bauteile.filter((b) => b.werte.zustand !== 'bestand').map((b) => {   // Bestand kostet nichts (Zustand am Bauteil)
-    const a = aufbauten[String(b.werte.aufbau ?? '')], pr0 = a ? aufbauPreis(a, schichten, positionen, faktor) : null;
+    const a = aufbauten[String(b.werte.aufbau ?? '')], eigen = zahlOderNull(b.werte.betrag), pr0 = eigen ? { von: eigen, mittel: eigen, bis: eigen } : a ? aufbauPreis(a, schichten, positionen, faktor) : null;
     const zu = 1 + (Number(b.werte.zuschlag) || 0) / 100, pr = pr0 && { ...pr0, von: pr0.von * zu, mittel: pr0.mittel * zu, bis: pr0.bis * zu };   // Preiszuschlag am Bauteil (z. B. Denkmal)
     const stufe = stufeVon?.(b);
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),

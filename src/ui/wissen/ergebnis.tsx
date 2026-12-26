@@ -17,7 +17,7 @@ import { NAME, nameDer, wertText } from '../../module/gebaeudewissen/namen';
 import { QUELLE_FLAECHEN } from '../../module/gebaeudewissen/flaechen';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
 import { AnbauTafel } from './anbau';
-import { anbauLesen } from '../../module/gebaeudewissen/anbau';
+import { ALTES_DACH, anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { istInnen } from '../../module/gebaeudewissen/innen';
 import { InnenErgebnis } from './innen';
 import { spanne, type WissenRechnung } from './rechnung';
@@ -43,10 +43,12 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   /** Ändert sich der U-Wert gar nicht, steht er einmal da – was bleibt, sagt der Kasten darunter. */
   const anders = (heute: Durchstich['uZiel'], danach: Durchstich['uZiel']) => { const t = (b: Durchstich['uZiel']) => spanne(b, (n) => zahl(n, 2)); return t(heute) !== t(danach); };
   // was sich ändert, je Bauteil ein Kasten; was bleibt, zusammen in einer Zeile – eine Anlage steht nur da, wenn sich an ihr etwas ändert
-  const geaendert = () => e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt'), bleibend = () => e().aenderungen.filter((x) => x.vergleich.bauteil === 'bleibt' && !anlageVon(x.bauteil));
+  const geaendert = () => e().aenderungen.filter((x) => x.vergleich.bauteil !== 'bleibt'), bleibend = () => e().aenderungen.filter((x) => x.vergleich.bauteil === 'bleibt' && !anlageVon(x.bauteil) && !(w.aufstockung() && (x.bauteil === 'Dach' || x.ort === ALTES_DACH)));
   const wo = (x: Durchstich['aenderungen'][number]) => (x.ort ? `${x.bauteil} (${x.ort})` : e().aenderungen.some((y) => y.bauteil === x.bauteil && y.ort) ? `${x.bauteil} am übrigen Haus` : x.bauteil);
   /** Bauteile, an denen die Planung einen anderen Aufbau zeigt als der Bestandsplan (Leistungen „bauteil:…“ des Servers). */
   const ausDerPlanung = () => [...new Set(lebendeMit('leistung', 'version', w.version()).flatMap((l) => { const k = String(l.werte.kennung ?? ''), b = k.startsWith(WECHSEL) ? sicht.bauteil?.[k.slice(WECHSEL.length).split(':')[0]!] : undefined; return b && !b.geloescht ? [`„${String(b.werte.name ?? 'Bauteil')}“`] : []; }))].sort((a, b) => a.localeCompare(b, 'de'));
+  /** Über der obersten Decke wird es geplant warm: ausgebautes Dachgeschoss oder neue Geschosse. */
+  const imHaus = () => ausbau() || !!w.aufstockung();
   /** Nur in den Räumen wird etwas neu: Der Vergleich der Wege fürs Dach gehört nicht hierher. */
   const nurInnen = () => !geaendert().length && e().bauteile.some((b) => istInnen(b.element));
   return <>
@@ -72,7 +74,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
               </Show>
               <Show when={e().uDeckeBestand}>
                 <div><span class="still-text klein-text">Oberste Decke heute</span><b>{spanne(e().uDeckeBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K</span></div>
-                <Show when={ausbau() || anders(e().uDeckeBestand, e().uDeckeZiel)}><div><span class="still-text klein-text">Oberste Decke danach</span><b>{ausbau() ? '–' : spanne(e().uDeckeZiel, (n) => zahl(n, 2))}</b><span class="klein-text">{ausbau() ? 'liegt im beheizten Haus' : 'W/m²K'}</span></div></Show>
+                <Show when={imHaus() || anders(e().uDeckeBestand, e().uDeckeZiel)}><div><span class="still-text klein-text">Oberste Decke danach</span><b>{imHaus() ? '–' : spanne(e().uDeckeZiel, (n) => zahl(n, 2))}</b><span class="klein-text">{imHaus() ? 'liegt im beheizten Haus' : 'W/m²K'}</span></div></Show>
               </Show>
               <Show when={e().uUntenBestand}>
                 <div><span class="still-text klein-text">{keller() ? 'Kellerdecke' : 'Boden'} heute</span><b>{spanne(e().uUntenBestand, (n) => zahl(n, 2))}</b><span class="klein-text">W/m²K · amtlich pauschal</span></div>
@@ -150,7 +152,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
           <Show when={bleibend().length}><section class="gw-kasten"><h4>Was bleibt <span class="still-text klein-text">hier ist keine Maßnahme gewählt</span></h4><p class="gw-zeile">{aufzaehlen(bleibend().map(wo))}</p></section></Show>
           <Show when={verdacht().length}><SchadstoffKasten geprueft="Geprüft wird nur, was an Außenwand, Dach und Kellerdecke zurückgebaut wird – was in den Räumen zurückgebaut wird, steht in „Maßnahmen“; die Technik und was sonst im Haus sein kann, prüft niemand."
             zeilen={<For each={verdacht()}>{(x) => <Verdachtzeile titel={BEFUNDTEILE[x.teil]} x={x} onBefund={(w) => setze(befundEigenschaft(x.teil, x.schadstoff), w, { ...BEFUND_BELEG, titel: `Befund ${SCHADSTOFFE[x.schadstoff]} setzen` })} />}</For>} /></Show>
-          <Show when={!nurInnen() && dachwege()}>{(wege) => (
+          <Show when={!nurInnen() && !w.aufstockung() && dachwege()}>{(wege) => (
             <section class="gw-kasten"><h4>Dach dämmen – die beiden Wege im Vergleich <span class="still-text klein-text">Mehrkosten gegenüber „Dach bleibt"</span></h4>
               <For each={wege()}>{(w) => <p class="gw-zeile"><b>{w.titel}</b>: rund {euro0(w.mehr)} <span class="klein-text">({euro0(w.von)} bis {euro0(w.bis)}) · U-Wert danach {spanne(w.u, (n) => zahl(n, 2))} W/m²K · {zahl(Math.ceil(w.tage))} Arbeitstage</span> {dachWahl() && (w.wie === 'aussen') === (dachWahl() === 'aussen') ? <b class="gw-gut klein-text">gewählt</b>
                 : <button type="button" class="knopf klein" onClick={() => setze('dach_verfahren', w.wie === 'innen' ? schraegen()[0]?.wert ?? 'innen' : w.wie, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })}>Diesen Weg nehmen</button>}</p>}</For>

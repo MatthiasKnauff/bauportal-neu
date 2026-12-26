@@ -91,6 +91,7 @@ export const EIGENE_FOLGE: { auf: string; nach: string[]; grund: string; wahl?: 
   { auf: 'geruest', nach: ['fassade_ab', 'dach_ab'], grund: 'Gearbeitet wird vom Gerüst aus.' },
   { auf: 'fassade_ab', nach: ['fenster', 'wdvs', 'klinker', 'vhf', 'aussenputz'], grund: 'Die alte Bekleidung muss vorher herunter.' },
   { auf: 'dach_ab', nach: ['zimmer', 'dach_deck', 'dach_daemm', 'flachdach'], grund: 'Das alte Dach muss vorher herunter.' },
+  { auf: 'dach_ab', nach: ['durchbr', 'mauer', 'holz_mont', 'treppe'], grund: 'Neue Geschosse stehen erst, wenn das alte Dach herunter ist.' },
   { auf: 'flachdach', nach: ['san_roh', 'hz_roh', 'el_roh', 'lueft', 'trocken', 'putz'], grund: 'Erst muss das Dach dicht sein.', wahl: REGEL_DACH },
   // … ebenso unter einem geneigten Dach (25.12.2026: Im Neubau begannen Elektro und Innenputz vor der Dachdeckung)
   { auf: 'dach_deck', nach: ['san_roh', 'hz_roh', 'el_roh', 'lueft', 'trocken', 'putz'], grund: 'Erst muss das Dach dicht sein.', wahl: REGEL_DACH },
@@ -101,7 +102,7 @@ export const EIGENE_FOLGE: { auf: string; nach: string[]; grund: string; wahl?: 
 
 /** Position → Arbeit, die erste passende Zeile gilt: Anfang der Gruppe der Positionsdatenbank, dazu wo nötig die Kostengruppe (Anfang). */
 const ZUORDNUNG: [gruppe: string, arbeit: string, kg?: RegExp][] = [
-  ['000.06', 'schutz', /^39[348]/], ['000', 'be'], ['090', 'be'], ['099', 'schutz'], ['098', 'schutz'], ['001', 'geruest'],
+  ['000.06', 'schutz', /^39[348]/], ['000', 'be'], ['090', 'be'], ['099', 'schutz'], ['098.02.003', 'dach_ab', /^398/], ['098', 'schutz'], ['001', 'geruest'],
   ['002.03.0', 'verfuell', /^(326|33)/], ['002', 'verfuell', /^33/], ['002', 'aushub'], ['003', 'aussenanl'], ['006.02', 'pfahl'], ['006.04', 'pfahl'], ['006', 'verbau'], ['008', 'wasserh'],
   ['009', 'grundl'], ['010', 'verfuell'], ['011', 'grundl'],
   ['012.06', 'wdvs', /^335/], ['012', 'durchbr', /^(349|394|395)/], ['012.02', 'klinker', /^335/], ['012', 'innenw', /^342/], ['012', 'schornstein', /^42/], ['012', 'mauer'],

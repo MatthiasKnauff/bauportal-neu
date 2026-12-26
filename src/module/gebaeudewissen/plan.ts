@@ -41,6 +41,9 @@ export function planVon<B extends PlanZeile, G extends { id: string; werte: Wert
  *  stellt keine geschätzten daneben. */
 export const eigeneArten = (bauteile: PlanZeile[], geschosse: { id: string; werte: Werte }[], gebaeude: string, allein: boolean): Set<string> =>
   new Set(planVon(bauteile.filter((b) => !b.werte.zustand && !String(b.werte.kennung ?? '').startsWith(GW)), geschosse, gebaeude, allein).bauteile.map((b) => String(b.werte.art ?? '')));
+/** … dasselbe für eine Aufstockung: was eine Planung in den Geschossen ab dieser Ebene und als neues Dach zeigt. */
+export const artenAb = (bauteile: PlanZeile[], geschosse: { id: string; werte: Werte }[], gebaeude: string, allein: boolean) => (ab: number): Set<string> => {
+  const oben = new Set(geschosse.filter((g) => Number(g.werte.ebene) >= ab).map((g) => g.id)); return eigeneArten(bauteile.filter((b) => oben.has(String(b.werte.geschoss ?? '')) || (b.werte.art === 'dach' && !b.werte.geschoss)), geschosse, gebaeude, allein); };
 
 const zahl = (w: unknown): number | null => (typeof w === 'number' && Number.isFinite(w) && w > 0 ? w : null);
 /** Die Belege, die das ganze Gebäude zeigen – mit den älteren Ständen derselben Datei: Was der neue Stand unverändert lässt, steht am alten

@@ -185,6 +185,8 @@ export const leistung: ObjektModell = {
     { name: 'raeume', titel: 'Menge aus Räumen', art: 'mehrfach', ziel: 'raum', gruppe: 'Herkunft der Menge' },
     // an welchem Teil der Hülle die Leistung anfällt (Gerüst und Fensterbänke: Außenwände) – danach findet sie den Bereich einer Maßnahme
     { name: 'teil', titel: 'Teil der Hülle', art: 'auswahl', optionen: [{ wert: '', titel: '–' }, ...HUELLE_TEILE.filter((o) => o.wert !== 'gebaeude')], verborgen: true },
+    // was jemand selbst dafür ansetzt, statt einer Position (Verstärkung laut Statik): netto in €, eine Aussage am Gebäudeteil – hier steht, was daraus folgt
+    { name: 'betrag', titel: 'Eigener Betrag in € (netto)', art: 'zahl', verborgen: true },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Leistung' },
   ],
 };

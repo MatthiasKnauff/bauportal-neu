@@ -10,7 +10,7 @@ import type { Werte } from '../../kern/modell';
 import { SEITEN } from '../../kern/massenmodell';
 import { pruefsumme } from '../../kern/pruefsumme';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../gebaeudemodell/baukasten';
-import { DG_ANTEIL, KELLERHOEHE, schaetzen } from '../gebaeudemodell/schaetzung';
+import { DG_ANTEIL, KELLERHOEHE, nutzanteil, schaetzen } from '../gebaeudemodell/schaetzung';
 import type { Stoff } from '../waermeschutz/physik';
 import { BIBLIOTHEK, aussagenAusZeilen, geltung, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe, type Zustand } from './aussagen';
 import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
@@ -25,9 +25,9 @@ import { BAUSTOFF, waermeleitstufe } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
 import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, KERNDAEMMUNG, ortElement, type Element, type Katalog, type Preis, type Zielort } from './wand';
 import type { PlanTeil, Planmasse } from './plan';
-import { alsNeubau, imHaus, type Anbau } from './anbau';
+import { ABGESCHALTET, ALTES_DACH, imHaus, istAufstockung, mitAufstockung, ohneHinfaelliges, teilAlsNeubau, type Anbau, type Unterbau } from './anbau';
 import { innenElemente, ortsziele, type Huellteil, type Innenstand, type Ortsziel } from './innen';
-import { ALS_ANGABE, NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, entschiedenAus, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, passende, programmFlaeche, programmLesen, schichtenVon, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
+import { ALS_ANGABE, NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, entschiedenAus, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, passende, programmFlaeche, programmLesen, schichtenVon, UEBERSTAND, type Aufsatz, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
 import { HAUSMASS } from './hausmass';
 import { NICHTS_IM_PLAN, dachHuelleLesen, huelleLesen, type Gelesen } from './planwand';
 
@@ -178,15 +178,17 @@ export { HAUSMASS };
 function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigkeiten, plan?: Planmasse, fall: Annahme = {}) {
   // ein Neubau: Seine Größe ist das Flächenprogramm, gesagt ist alles für den geplanten Zustand
   const neu = istNeubau(g);
-  if (neu) g = { ...g, wohnflaeche: programmFlaeche(programmLesen(g.programm)), grundflaeche: null, bgf: null };
+  // eine Aufstockung hat die Grundfläche des Hauses darunter – ihre Räume sagen nur, was darin entsteht
+  const auf = g.auf ? JSON.parse(String(g.auf)) as Aufsatz : null;
+  if (neu) g = { ...g, wohnflaeche: auf ? null : programmFlaeche(programmLesen(g.programm)), grundflaeche: auf ? g.grundflaeche ?? null : null, bgf: null };
   const { eigene, wort, zeit, region } = gespeichertes(eigen, neu ? 'ziel' : 'bestand');
   // wie viele volle Geschosse: hier gesagt (ein Plan zeigt sie, planhaus.ts) – sonst die Angabe am Gebäude
   const volle = Number(eigene('geschosszahl')?.werte.zahl); if (volle > 0) g = { ...g, geschosszahl: volle };
   // was über dem obersten Geschoss liegt und welche Form das Dach hat: hier gesagt – sonst die Angabe am Gebäude
-  const dachGesagt = wort('dach_oben') || String(g.dach_oben ?? ''), dachOben = dachGesagt || fall.dach_oben || '', form = wort('dachform') || String(g.dachform ?? '') || ((neu || !dachGesagt) && dachOben && !['nichts', 'staffel'].includes(dachOben) ? 'sattel' : ''), steildach = ['sattel', 'walm', 'pult'].includes(form);
+  const dachGesagt = wort('dach_oben') || String(g.dach_oben ?? ''), dachOben = dachGesagt || fall.dach_oben || '', form = wort('dachform') || String(g.dachform ?? '') || ((neu || !dachGesagt || g.aufgestockt) && dachOben && !['nichts', 'staffel'].includes(dachOben) ? 'sattel' : ''), steildach = ['sattel', 'walm', 'pult'].includes(form);
   // … und wie groß das Haus ist: Die Grundfläche kann auch hier gesagt sein (aus dem 3D-Gebäudemodell des Landes)
   const ueblich = dachneigungen(h), grad = Object.fromEntries(Object.entries(ueblich).map(([f, x]) => [f, Number(x.wert)]));
-  const s = schaetzen({ ...g, dach_oben: dachOben, dachform: form, grundflaeche: Number(eigene(HAUSMASS.grund)?.werte.zahl) || g.grundflaeche || null }, grad);
+  const s = schaetzen({ ...g, ...(auf ? { wohnflaeche: null } : {}), dach_oben: dachOben, dachform: form, grundflaeche: Number(eigene(HAUSMASS.grund)?.werte.zahl) || g.grundflaeche || null }, grad);
   if ('fehlt' in s) return null;
   // was unter dem Erdgeschoss liegt: hier gesagt – sonst aus den Angaben zum Keller am Gebäude (ob er beheizt ist, sagt dort die Kellernutzung)
   const untenGesagt = g.nutzung === 'wohnung' ? '' : wort('unter_eg') || (g.keller === 'ohne' ? 'kein_keller' : ['wu', 'gemauert', 'fertig'].includes(String(g.keller)) ? ({ nutz: 'keller_kalt', wohn: 'keller_warm' }[String(g.kellernutzung)] ?? '') : ''), unten = untenGesagt || (g.nutzung === 'wohnung' ? '' : fall.unter_eg ?? '');
@@ -212,7 +214,8 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   });
   if (!waende.length) return null;
   // ein Anbau steht mit einer Längsseite am Haus: Dort hat er keine Außenwand (Rechteck 1,5 : 1)
-  if (g.anbau) for (const w of waende) { const frei = (SEITEN + 2) / (2 * SEITEN + 2); w.netto *= frei; w.fenster *= frei; }
+  // – eine Aufstockung hat Wände ringsum, außer zu den Nachbarhäusern
+  if (g.anbau) for (const w of waende) { const frei = auf ? auf.frei : (SEITEN + 2) / (2 * SEITEN + 2); w.netto *= frei; w.fenster *= frei; }
   // Hausmaße für das Dach: das Rechteck der Schätzung (Länge : Breite = 1,5 : 1) über dem größten Geschoss – der Giebel steht an der kurzen Seite
   // – steht die Grundfläche fest, das Rechteck dieser Größe
   const geschaetzt = flaechen?.boden ?? Math.max(...s.geschosse.filter((x) => x.ebene >= 0).map((x) => x.flaeche)), grund = Number(eigene(HAUSMASS.grund)?.werte.zahl) || geschaetzt, hausBreite = Math.sqrt(grund / SEITEN), hausLaenge = hausBreite * SEITEN;
@@ -239,7 +242,11 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
   // das geneigte Dach: nach der festgestellten Neigung über der Grundfläche – sonst nach dem Flächenschätzverfahren, bei anderen Gebäuden nach den Richtwerten
   const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, dachflaeche = flaechen ? (neigung ? grund / Math.cos((neigung * Math.PI) / 180) : flaechen.schraege) : s.flaechen.filter((t) => t.art === 'dach').reduce((m, t) => m + t.m2, 0);
-  return { neu, nutz: Number(g.wohnflaeche) || 0, laenge: hausLaenge, breite: hausBreite, ueblich, grad, eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, kaltgiebel, unten, waende: alleWaende, hausBreite, hausLaenge };
+  // … und steht über den Geschossen des Hauses
+  if (auf) for (const x of [...geschosse, ...alleWaende]) { x.name = x.name === 'Erdgeschoss' ? `${auf.ab}. Obergeschoss` : x.name.replace(/^(\d+)(?=\. Obergeschoss)/, (n) => String(Number(n) + auf.ab)); x.ebene += auf.ab; }
+  // einer Aufstockung müssen die Räume nicht genannt sein: Was keiner ist, zählt als Wohnraum
+  const nutz = auf ? Math.max(auf.raeume ? programmFlaeche(programmLesen(g.programm)) : 0, geschosse.reduce((m, x) => m + x.flaeche, 0) * nutzanteil(g.nutzung)) : Number(g.wohnflaeche) || 0;
+  return { neu, auf, nutz, laenge: hausLaenge, breite: hausBreite, ueblich, grad, eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, kaltgiebel, unten, waende: alleWaende, hausBreite, hausLaenge };
 }
 type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;
 
@@ -323,7 +330,7 @@ export function faelleAus(g: Werte, eigen: { id: string; werte: Werte }[], unten
 function koerperAus(l: Grundlagen, g: Werte, h: Haeufigkeiten): Baukoerper {
   const programm = programmLesen(g.programm), dach = l.dachOben === 'ausgebaut' && l.form !== 'flach' ? 'ausgebaut' as const : l.dachOben === 'kalt' && l.form !== 'flach' ? 'kalt' as const : 'flach' as const;
   return { hausart: l.hausart ?? null, geschosse: l.geschosse, waende: l.waende.map(({ ebene, name, netto, fenster }) => ({ ebene, name, netto, fenster })), dach, dachflaeche: l.flaechen ? l.dachflaeche : l.grund / Math.cos(((l.grad[l.form] ?? 0) * Math.PI) / 180), grund: l.grund, laenge: l.laenge, breite: l.breite,
-    nutz: l.nutz, innenwandJeBgf: Number(innenwandKennwert(h)?.wert) || 0, programm, ...(g.anbau ? { anbau: true } : {}), baeder: programm.filter((z) => !g.anbau || NASSRAUM.test(z.was)).reduce((s, z) => s + z.anzahl, 0), verfahren: !!l.flaechen, offen: { dach: !!l.angenommen.dach_oben, keller: !!l.angenommen.unter_eg } };
+    nutz: l.nutz, innenwandJeBgf: Number(innenwandKennwert(h)?.wert) || 0, programm, ...(g.anbau ? { anbau: true } : {}), ...(l.auf ? { auf: l.auf } : {}), baeder: programm.filter((z) => !g.anbau || NASSRAUM.test(z.was)).reduce((s, z) => s + z.anzahl, 0), verfahren: !!l.flaechen, offen: { dach: !!l.angenommen.dach_oben, keller: !!l.angenommen.unter_eg } };
 }
 /** … dazu, was die Bibliotheken über seine Größe sagen: die Flächen der Hülle (Wohngebäude) und wie viel Innenwand es je m² gibt. */
 function neuFlaechen(l: Grundlagen, huelle: string, h: Haeufigkeiten): Aussage[] {
@@ -348,7 +355,9 @@ function neuHaus(l: Grundlagen, g: Werte, huelle: string, zeilen: { id: string; 
 }
 /** Was die Rechnung dazu braucht, wenn nach den Vorlagen des Baukastens gebaut wird: die Vorlagen (wie die Wege heißen); im Neubau, welche Bauteilarten schon als
  *  eigene Bauteile dastehen; im Bestand die Räume und was in ihnen neu werden soll, dazu die Anbauten. */
-export interface Neubaustand { vorlagen?: Record<string, Neuvorlage>; arten?: Set<string>; innen?: Innenstand; /** Anbauten an ein Haus, das steht */ anbauten?: Anbau[] }
+export interface Neubaustand { vorlagen?: Record<string, Neuvorlage>; arten?: Set<string>; innen?: Innenstand; /** Anbauten an ein Haus, das steht, und Aufstockungen */ anbauten?: Anbau[]; /** was im alten Dachgeschoss abzubrechen ist, steht schon Stück für Stück da (Wände im Plan, Aufbauten der Räume) */ dachgeschossErfasst?: boolean; /** Bauteilarten, die ab dieser Ebene schon als eigene neue Bauteile dastehen (aus einer Planung) – eine Aufstockung stellt keine daneben */ artenAb?: (ab: number) => Set<string> }
+/** Was an einem Haus geplant anders ist, weil Geschosse dazukommen: die neuen – und was mit dem alten Dach geht. */
+export interface Aufgestockt { id: string; name: string; beleg: string | null; /** Ebene des ersten neuen Geschosses */ ab: number; geschosse: HausGeschoss[]; /** Teile des Rechenmodells, die abgebrochen werden (Dach, Giebel, Wände und Fenster des alten Dachgeschosses) */ geht: Set<string>; /** … und die Bauteile aus dem Plan dazu */ gehtImPlan: string[]; /** das alte Dachgeschoss geht mit seinen Räumen */ dachgeschoss: boolean; /** unter dem alten Flachdach liegt eine Rohdecke – sie bleibt */ rohdecke: number; /** Teile, die eine Planung schon als eigene Bauteile zeigt */ ausgelassen: string[] }
 
 /** Die gespeicherten Zeilen zu Annahmen, mit ihrem Beleg – was noch nicht gespeichert ist, fehlt (Kennung der Gruppe in `fehlend`). */
 function gespeicherte(gruppen: Annahmen[], zeilen: { id: string; werte: Werte }[], eigen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>) {
@@ -371,7 +380,11 @@ export const angenommenFuer = (g: Werte, huelle: string, eigen: { id: string; we
 
 /** Ein Geschoss des Hauses, wie die Angaben es hergeben – der Generator führt es im Gebäudemodell, wo noch keines dieser Ebene steht. */
 export interface HausGeschoss { ebene: number; name: string; hoehe: number; flaeche: number; /** gibt es erst geplant */ neu?: boolean; /** woher die Fläche kommt, wenn sie belegt ist */ beleg?: string }
-export interface Haus { elemente: Element[]; geschosse: HausGeschoss[]; /** das Dach, wo es heute nicht zur Hülle gehört, die der Rechenkern rechnet (kaltes Dach, Flachdach) */ dachHeute: { flaeche: number; name: string; beleg?: string } | null; aussagen: Aussage[]; /** je Wand (und fürs Dach) des Rechenmodells die Bauteile aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planTeile: Map<string, PlanTeil[]>; /** Dach, Decke und Boden, deren Fläche ohne Bauteile aus einem Plan belegt ist – mit dem Beleg */ flaechenBeleg: Map<string, string>; /** Fenster einer Wohnung, die sich im Plan nicht zuordnen lassen */ ohneOrt?: string[]; /** Neubau: Teile, die (auch) als eigene Bauteile dastehen und deshalb nicht noch einmal gerechnet werden */ ausgelassen?: string[]; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[]; /** was im Plan über die Schichten der Außenwände steht, im Wortlaut – für die Rückfragen, die er nicht eindeutig beantwortet */ wandImPlan: Gelesen['texte']; /** … und über die der Dachflächen */ dachImPlan: Gelesen['texte'] }
+/** Das oberste volle Geschoss von heute – auf ihm steht eine Aufstockung. */
+export const unterDach = (h: Pick<Haus, 'geschosse'> | null): HausGeschoss | undefined => h?.geschosse.filter((x) => !x.neu && x.name !== 'Dachgeschoss').at(-1);
+/** Steht im alten Dachgeschoss schon einzeln da, was abzubrechen ist, wird es nicht noch einmal pauschal gerechnet. `ab`: die Ebene, ab der abgebrochen wird. */
+export function mitErfasstem(rechne: (erfasst: boolean) => Haus | null, erfasst: (ab: number) => boolean): Haus | null { const h = rechne(false); return h?.aufgestockt?.dachgeschoss && erfasst(h.aufgestockt.ab) ? rechne(true) : h; }
+export interface Haus { /** auf das Haus kommen Geschosse */ aufgestockt?: Aufgestockt; elemente: Element[]; geschosse: HausGeschoss[]; /** das Dach, wo es heute nicht zur Hülle gehört, die der Rechenkern rechnet (kaltes Dach, Flachdach) */ dachHeute: { flaeche: number; name: string; beleg?: string } | null; aussagen: Aussage[]; /** je Wand (und fürs Dach) des Rechenmodells die Bauteile aus dem Plan, mit denen gerechnet wird – der Generator hängt das Geplante an sie */ planTeile: Map<string, PlanTeil[]>; /** Dach, Decke und Boden, deren Fläche ohne Bauteile aus einem Plan belegt ist – mit dem Beleg */ flaechenBeleg: Map<string, string>; /** Fenster einer Wohnung, die sich im Plan nicht zuordnen lassen */ ohneOrt?: string[]; /** Neubau: Teile, die (auch) als eigene Bauteile dastehen und deshalb nicht noch einmal gerechnet werden */ ausgelassen?: string[]; /** Belege von Annahmen, die für dieses Gebäude gelten und noch nicht gespeichert sind (Kennungen) – der Server führt sie nach */ fehlend: string[]; /** was im Plan über die Schichten der Außenwände steht, im Wortlaut – für die Rückfragen, die er nicht eindeutig beantwortet */ wandImPlan: Gelesen['texte']; /** … und über die der Dachflächen */ dachImPlan: Gelesen['texte'] }
 /** Das Haus für die Rechnung: je oberirdischem Geschoss eine Außenwand, dazu – je nach Dach – die oberste Geschossdecke oder das ausgebaute
  *  Dach. Die Größe aus der Größenschätzung (Stufe C), dazu alles, was als Aussage am Gebäude gespeichert ist (`zeilen`, mit ihren
  *  Belegen): was jemand gesagt hat, und die Annahmen aus den Bibliotheken – von diesen nur die, die für das Gebäude gerade gelten
@@ -382,6 +395,8 @@ export interface Haus { elemente: Element[]; geschosse: HausGeschoss[]; /** das 
  *  offen ist (faelleAus) – ohne Angabe der häufigste: So steht das Haus im Gebäudemodell, die angenommenen Teile sind als „angenommen“ benannt.
  *  Ein Neubau (neubau.ts) hat keinen Bestand: Er besteht aus den Teilen, die zu bauen sind. */
 export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>, bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten, plan?: Planmasse, fall?: Annahme, neubau: Neubaustand = {}): Haus | null {
+  // mit einer Aufstockung ist hinfällig, was am alten Dach geplant war
+  zeilen = ohneHinfaelliges(zeilen, neubau.anbauten); g = mitAufstockung(g, neubau.anbauten);
   const eigen = eigeneZeilen(zeilen, belege), l = grundlagen(g, eigen, h, plan, fall ?? faelleAus(g, eigen, !!bibliothek?.unten, h)[0]!.wahl), dazu = (e: keyof Annahme) => (l?.angenommen[e] ? ' (angenommen)' : '');
   if (!l) return null;
   if (l.neu) return neuHaus(l, g, huelle, zeilen, eigen, belege, h, neubau);
@@ -437,8 +452,11 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // der Giebel am kalten Dachraum bleibt, wie er ist: ein eigener Ort ohne neue Dämmung
   const giebelZiel = l.kaltgiebel ? eigene(GIEBEL, 'ziel') : undefined, giebelBeleg = String(giebelZiel?.werte.beleg ?? '');
   if (giebelZiel?.werte.wort === 'nein') wandort.set('wand.giebel', ortVon({ id: 'giebel', name: 'Giebel am kalten Dachraum', flaeche: 0, belege: [], raeume: new Set(), ziel: { wert: '0', stufe: belege.get(giebelBeleg)?.stufe ?? 'B', beleg: giebelBeleg || null } }, 'daemmung_cm'));
+  // unter einer Aufstockung gehen das Dachgeschoss und die Giebel mit dem alten Dach: Dort wird nichts mehr gedämmt oder getauscht
+  const aufstockung = (neubau.anbauten ?? []).find((t) => istAufstockung(t.werte)), alt = (teil: Huellteil): Zielort => ortVon({ id: 'altesdach', name: ALTES_DACH, flaeche: 0, belege: [], raeume: new Set(), ziel: { wert: teil === 'fenster' ? 'keine' : '0', stufe: 'B', beleg: aufstockung!.beleg ?? null } }, teil);
+  if (aufstockung) for (const w of waende) if (w.dach) wandort.set(w.id, alt('daemmung_cm'));
   const fensterEl = fenster.flatMap(({ w, id }): Element[] => {
-    const name = `Fenster ${w.name}`, el = (mehr: Partial<Element> = {}): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, ebene: w.ebene, name, ...mehr }); if (!neubau.innen) return [el()];
+    const name = `Fenster ${w.name}`, el = (mehr: Partial<Element> = {}): Element => ({ id, art: 'fenster', teilVon: huelle, an: w.id, ebene: w.ebene, name, ...mehr }); if (aufstockung && w.dach) return [el({ ort: alt('fenster') })]; if (!neubau.innen) return [el()];
     const o = ortsziele(neubau.innen, 'fenster', w.ebene), ort = o.geschoss ? { ort: ortVon(o.geschoss, 'fenster') } : {}, imPlan = planTeile.get(id), nutzbar = Math.max(wohnflaecheVon(l.geschosse.find((x) => x.ebene === w.ebene)?.flaeche ?? 0), o.bewohnt), aus: Element[] = [];
     // eine Wohnung hat die Fenster ihrer Räume, wenn der Plan sie zeigt – sonst so viel der Fensterfläche ihres Geschosses, wie sie von dessen Wohnfläche hat
     const vonPlan = (x: Ortsziel) => fenster.filter((f) => f.w.ebene === w.ebene).flatMap((f) => (f.w.plan?.fensterTeile ?? []).filter((t) => x.raeume.has(String(t.ort.raum ?? ''))));
@@ -514,13 +532,30 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // was innen neu wird: je Bereich und Teil ein Element, mit der Entscheidung dazu
   const innen = neubau.innen ? innenElemente(huelle, neubau.innen, neubau.vorlagen) : { elemente: [], aussagen: [] };
   // … und was angebaut wird: jeder Anbau für sich gerechnet wie ein Neubau, dann Teil dieses Hauses
-  const anbauten = (neubau.anbauten ?? []).flatMap((t) => { const n = alsNeubau(g, t.werte), eigenT = eigeneZeilen(t.zeilen, belege), lt = grundlagen(n, eigenT, h); if (!lt) return [];
-    const x = neuHaus(lt, n, t.id, t.zeilen, eigenT, belege, h, { vorlagen: neubau.vorlagen }); return [{ ...imHaus(huelle, t, x), fehlend: x.fehlend }]; });
+  // … oder aufgestockt: auf der Grundfläche des Geschosses darunter, mit dem Abbruch des alten Dachs. Es gibt eine Aufstockung je Haus
+  const bleibendes = l.geschosse.filter((x) => !(l.dachOben === 'ausgebaut' && x.ebene === l.oberstes) && !x.neu), unter = bleibendes.at(-1), dachgeschoss = !!aufstockung && l.dachOben === 'ausgebaut' && form !== 'flach' ? l.geschosse.at(-1)! : null;
+  const unterbau = (): Unterbau => { const flachdach = flach && !dachgeschoss, dachteile = plan?.dach ?? [], steht = dachHeute?.flaeche ?? (dachMass || dachflaeche);
+    const giebel = waende.filter((w) => w.dach), geruest = Number(eigene('daemmung_cm', 'ziel')?.werte.zahl) > 0 || eigene('kerndaemmung', 'ziel')?.werte.wort === 'ja';
+    return { flaeche: unter?.flaeche ?? l.grund, frei: l.flaechen && l.nachbarn && l.flaechen.fassade.frei > 0 ? l.flaechen.fassade[l.nachbarn as Nachbarschaft] / l.flaechen.fassade.frei : 1, ab: (unter?.ebene ?? l.oberstes) + 1,
+      // steht für die Fassade darunter schon ein Gerüst da, zählt nur das neue Stück
+      unten: { hoehe: bleibendes.filter((x) => x.ebene >= 0).reduce((m, x) => m + x.hoehe, 0), fassade: geruest ? 0 : voll.reduce((m, w) => m + w.ganz, 0) },
+      alt: { flach: flachdach, flaechen: dachteile.length ? dachteile.map((x) => ({ id: x.id, name: `Altes Dach abbrechen: ${x.name || 'Dachfläche'}`, flaeche: x.gedeckt ?? x.flaeche, text: `Dachfläche aus dem Plan ${runde(x.gedeckt ?? x.flaeche)} m²` }))
+        : [{ name: 'Altes Dach abbrechen', flaeche: steht * (flachdach ? 1 : UEBERSTAND), text: `Dachfläche ${runde(steht)} m²${flachdach ? '' : ' mit 10 % Überstand'}` }],
+      giebel: giebel.flatMap((w): Unterbau['alt']['giebel'] => (w.plan?.waende.length ? w.plan.waende.map((x) => ({ id: x.id, name: `Giebel und Drempel abbrechen: ${x.name}`, flaeche: x.flaeche })) : [{ kennung: w.id, name: 'Giebel und Drempel abbrechen', flaeche: w.netto }])),
+      dachgeschoss: dachgeschoss && !neubau.dachgeschossErfasst ? dachgeschoss.flaeche : 0, treppe: !!dachgeschoss, gedaemmt: geneigt && eigene('dach_gedaemmt')?.werte.wort === 'ja' } }; };
+  let aufgestockt: Aufgestockt | undefined;
+  const anbauten = (neubau.anbauten ?? []).filter((t) => !istAufstockung(t.werte) || t === aufstockung).flatMap((t) => { const eigenT = eigeneZeilen(t.zeilen, belege), auf = t === aufstockung ? unterbau() : undefined, n = teilAlsNeubau(g, t.werte, eigenT, auf), lt = grundlagen(n, eigenT, h); if (!lt) return [];
+    const x = neuHaus(lt, n, t.id, t.zeilen, eigenT, belege, h, { vorlagen: neubau.vorlagen, ...(auf && neubau.artenAb ? { arten: neubau.artenAb(auf.ab) } : {}) }), teilhaus = imHaus(huelle, t, x); if (!auf) return [{ ...teilhaus, fehlend: x.fehlend }];
+    aufgestockt = { id: t.id, name: t.name, beleg: t.beleg ?? null, ab: auf.ab, geschosse: x.geschosse, geht: new Set(['dach', ...waende.filter((w) => w.dach).map((w) => w.id), ...fensterEl.filter((e) => waende.some((w) => w.dach && w.id === e.an)).map((e) => e.id)]),
+      gehtImPlan: [...(plan?.dach ?? []).map((y) => y.id), ...waende.filter((w) => w.dach).flatMap((w) => [...(w.plan?.waende ?? []), ...(w.plan?.fensterTeile ?? [])].map((y) => y.id))], dachgeschoss: !!dachgeschoss, rohdecke: auf.alt.flach ? auf.flaeche : 0, ausgelassen: x.ausgelassen ?? [] };
+    // was hier nichts zu tun gibt (keine Öffnung, wo schon eine Treppe hinaufführt), steht nicht zur Wahl – abgeschaltet bleibt es sichtbar
+    const leer = new Set(teilhaus.elemente.filter((e) => e.neu!.teil.wege.every((w) => !w.teile.length && w.wert !== ABGESCHALTET && w.wert !== 'fenster')).map((e) => e.neu!.teil.teil));
+    return [{ elemente: teilhaus.elemente.filter((e) => !leer.has(e.neu!.teil.teil)), aussagen: teilhaus.aussagen.filter((y) => ![...leer].some((z) => y.eigenschaft === neuEigenschaft(z))), fehlend: x.fehlend }]; });
   return {
     elemente: [{ id: huelle, art: 'huelle', name: 'Hülle' }, ...waende.map((w): Element => ({ id: w.id, art: w.dach ? 'dachwand' : 'aussenwand', teilVon: huelle, ebene: w.ebene, name: `${w.ungeheizt ? '' : 'Außenwand '}${w.name}${w.dach ? dazu('dach_oben') : ''}`, ...(w.ungeheizt ? { ungeheizt: true } : {}), ...(wandort.has(w.id) ? { ort: wandort.get(w.id)! } : {}) })),
       ...fensterEl,
       ...(kalt ? [{ id: 'decke_oben', art: 'decke_oben' as const, teilVon: huelle, ebene: l.oberstes, name: `Oberste Geschossdecke${dazu('dach_oben')}` }] : []),
-      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && flach ? { flachdach: true } : {}) })), ...innen.elemente, ...anbauten.flatMap((x) => x.elemente)],
-    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen: [...aussagen, ...ortsaussagen.values(), ...innen.aussagen, ...anbauten.flatMap((x) => x.aussagen)], planTeile, flaechenBeleg, fehlend: [...fehlend, ...anbauten.flatMap((x) => x.fehlend)], wandImPlan: imPlan.texte, dachImPlan: dachImPlan.texte, ...(ohneOrt.length ? { ohneOrt: [...new Set(ohneOrt)] } : {}),
+      ...(geneigt || ausbau ? [{ id: 'dach', art: 'dach' as const, teilVon: huelle, name: `Dach${dazu('dach_oben')}`, ...(ausbau ? { kalt: true } : {}) }] : []), ...(untenEl ? [{ ...untenEl, name: `${untenEl.name}${dazu('unter_eg')}` }] : []), ...anlagen.map((x): Element => ({ id: x, art: x, teilVon: huelle, name: ANLAGEN[x].name, ...(x === 'photovoltaik' && (aufstockung ? aufstockung.werte.dach_oben === 'nichts' : flach) ? { flachdach: true } : {}) })), ...innen.elemente, ...anbauten.flatMap((x) => x.elemente)],
+    geschosse: l.geschosse.map((x) => (x.beleg || !formelBeleg ? x : { ...x, beleg: formelBeleg })), dachHeute, aussagen: [...aussagen, ...ortsaussagen.values(), ...innen.aussagen, ...anbauten.flatMap((x) => x.aussagen)], planTeile, flaechenBeleg, fehlend: [...fehlend, ...anbauten.flatMap((x) => x.fehlend)], wandImPlan: imPlan.texte, dachImPlan: dachImPlan.texte, ...(aufgestockt ? { aufgestockt } : {}), ...(ohneOrt.length ? { ohneOrt: [...new Set(ohneOrt)] } : {}),
   };
 }

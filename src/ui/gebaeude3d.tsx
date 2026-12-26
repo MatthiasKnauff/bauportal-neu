@@ -8,7 +8,8 @@ import type { Mitte } from './baukasten/anpassung';
 import { Ansicht3d, type Faerbung, type Netz } from './baukasten/ansicht3d';
 import { lebende, sicht, verweisname } from './unterbau/abgleich';
 import { massenmodell } from '../kern/massenmodell';
-import { anbauVon, koerperTeile } from '../module/gebaeudewissen/anbau';
+import { anbauVon, koerperTeile, ohneAltesDach } from '../module/gebaeudewissen/anbau';
+import { gewaehlterZustand } from './gebaeudeeingabe';
 import { ruf } from './unterbau/api';
 import { LeereSeite } from './baukasten/leereseite';
 
@@ -31,8 +32,8 @@ export const netzDerVersion = (version: () => string) =>
 
 /** Ohne Plan: das Massenmodell aus Geschossen und Bauteilen der Version (kern/massenmodell) – auch für die Karte in 3D. */
 export function massenDerVersion(version: string, bauteile: Zeile[]) {
-  const gs = lebende('geschoss').filter((g) => g.werte.version === version);
-  const { haus, anbauten } = koerperTeile(bauteile.map((z) => ({ kennung: String(z.werte.kennung || z.id), art: String(z.werte.art ?? ''), geschoss: z.werte.geschoss ? String(z.werte.geschoss) : null, menge: Number(z.werte.menge ?? 0), ohneUeberstand: istGefuehrt(z.werte.kennung) /* der Generator rechnet die Dachfläche ohne ihn */ })), (b) => b.kennung);
+  const { geschosse: gs, bauteile: da } = ohneAltesDach(lebende('geschoss').filter((g) => g.werte.version === version), bauteile, ['ursprung', 'bestand'].includes(gewaehlterZustand()));
+  const { haus, anbauten } = koerperTeile(da.map((z) => ({ kennung: String(z.werte.kennung || z.id), art: String(z.werte.art ?? ''), geschoss: z.werte.geschoss ? String(z.werte.geschoss) : null, menge: Number(z.werte.menge ?? 0), ohneUeberstand: istGefuehrt(z.werte.kennung) /* der Generator rechnet die Dachfläche ohne ihn */ })), (b) => b.kennung);
   return massenmodell(gs.map((g) => ({ kennung: g.id, name: String(g.werte.name ?? ''), ebene: Number(g.werte.ebene ?? 0), hoehe: Number(g.werte.hoehe ?? 0), flaeche: Number(g.werte.flaeche ?? 0) })), haus, anbauten);
 }
 
@@ -90,7 +91,7 @@ export function Gebaeude3d(p: Mitte) {
             <Show when={masse()} keyed fallback={<LeereSeite titel="Noch keine 3D-Ansicht">
               <p class="still-text">Die 3D-Ansicht entsteht aus dem Plan: „IFC einlesen“ im Menüband, oder aus den Geschossen, sobald sie Fläche und Höhe haben.</p>
             </LeereSeite>}>{(m) => <>
-              <p class="still-text klein-text mitte-3d-hinweis">Massenmodell aus Geschossen und Bauteilen (Rechteck 1,5 : 1, wie geschätzt){p.alle().some((z) => anbauVon(z.werte.kennung)) ? '. Der Anbau steht mit einer Längsseite am Haus; an welcher, ist angenommen' : ''} – die genaue Form kommt mit dem Plan („IFC einlesen“).</p>
+              <p class="still-text klein-text mitte-3d-hinweis">Massenmodell aus Geschossen und Bauteilen (Rechteck 1,5 : 1, wie geschätzt){p.alle().some((z) => anbauVon(z.werte.kennung) && z.werte.art === 'bodenplatte') ? '. Der Anbau steht mit einer Längsseite am Haus; an welcher, ist angenommen' : ''} – die genaue Form kommt mit dem Plan („IFC einlesen“).</p>
               <Ansicht3d netz={m} faerbungen={faerbungen} gewaehlt={gewaehlt} onWahl={wahl} info={info} zeigen={zeigen} umgebung={projekt() ? umgebung : undefined} /></>}</Show>
           </Show>}>
           {(n) => <Ansicht3d netz={n} faerbungen={faerbungen} gewaehlt={gewaehlt} onWahl={wahl} info={info} zeigen={zeigen} umgebung={projekt() ? umgebung : undefined} />}

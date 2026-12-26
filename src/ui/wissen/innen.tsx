@@ -7,6 +7,7 @@ import type { Vorlage } from '../../kern/befehl';
 import { euro0 } from '../../kern/werttext';
 import { RAUMHOEHE } from '../../module/gebaeudemodell/raumbuch';
 import { BLEIBT, HUELLTEILE, INNENTEILE, INNEN_RICHTWERTE, VORHABEN, innenEigenschaft, innenSchichten, innenteile, istInnen, raeumeVorschlag, umfangAus, type Huellteil, type Innenteil } from '../../module/gebaeudewissen/innen';
+import { istAufgesetzt } from '../../module/gebaeudewissen/anbau';
 import { fensterWahlen } from '../../module/gebaeudewissen/fenster';
 import { wegTitel } from '../../module/gebaeudewissen/neubau';
 import type { Bauteilbild, Durchstich } from '../../module/gebaeudewissen/wand';
@@ -33,7 +34,7 @@ export function Innen({ w }: { w: WissenRechnung }) {
   const haus = () => (gebaeude()?.werte.nutzung === 'wohnung' ? 'Die Wohnung' : 'Ganzes Haus');
   // ein Geschoss steht zur Wahl, wenn es Räume oder Außenwände hat – und es mehr als eines davon gibt
   const wandEbenen = createMemo(() => new Set(w.elemente().filter((e) => e.art === 'aussenwand' || e.art === 'dachwand').map((e) => e.ebene)));
-  const bereiche = createMemo(() => { const mit = new Set(raeume().map((r) => String(r.werte.geschoss ?? ''))), l = geschosse().filter((g) => mit.has(g.id) || (gebaeude()?.werte.nutzung !== 'wohnung' && wandEbenen().has(innen().bereiche.find((b) => b.id === g.id)?.ebene ?? undefined)));
+  const bereiche = createMemo(() => { const mit = new Set(raeume().map((r) => String(r.werte.geschoss ?? ''))), l = geschosse().filter((g) => !istAufgesetzt(g.werte) && g.werte.zustand !== 'abbruch').filter((g) => mit.has(g.id) || (gebaeude()?.werte.nutzung !== 'wohnung' && wandEbenen().has(innen().bereiche.find((b) => b.id === g.id)?.ebene ?? undefined)));
     return [{ id: '', name: haus(), art: null }, ...zonen().map((z) => ({ id: z.id, name: String(z.werte.name ?? '') || 'Wohnung', art: 'zone' as const })), ...(l.length > 1 ? l.map((g) => ({ id: g.id, name: String(g.werte.name ?? '') || 'Geschoss', art: 'geschoss' as const })) : [])]; });
   const hier = createMemo(() => bereiche().find((b) => b.id === wo()) ?? bereiche()[0]!), an = () => { const b = hier(); return b.art ? { art: b.art, id: b.id } : undefined; };
   const bereich = createMemo(() => innen().bereiche.find((b) => b.id === hier().id)!), ganz = () => innen().bereiche[0]!;
@@ -95,7 +96,7 @@ const aussage = (w: WissenRechnung, raum: string, eigenschaft: string, wert: num
 /** Eine Wohnung – oder die Räume des ganzen Hauses – aus Fläche und Zahl der Zimmer (Plan-Dokument: „Räume aus wenigen Angaben bleiben Annahmen der Stufe D“). Was
  *  in der Tabelle geändert wird, hat jemand gesagt: Es bekommt den Beleg der eigenen Angabe. */
 function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung: boolean; zone: string | null; onZu: (zone?: string) => void }) {
-  const { gebaeude, geschosse, zonen, aussagen } = w, g = () => gebaeude()!.werte, ueberErde = () => geschosse().filter((x) => Number(x.werte.ebene) >= 0 && (aussagen()?.geschosse ?? []).some((y) => y.ebene === Number(x.werte.ebene) && !y.neu));
+  const { gebaeude, geschosse, zonen, aussagen } = w, g = () => gebaeude()!.werte, ueberErde = () => geschosse().filter((x) => !istAufgesetzt(x.werte) && Number(x.werte.ebene) >= 0 && (aussagen()?.geschosse ?? []).some((y) => y.ebene === Number(x.werte.ebene) && !y.neu));
   // weiß niemand, ob das Dachgeschoss ausgebaut ist, bekommt es keine Räume: Sie stünden sonst in einem Geschoss, das es vielleicht nicht gibt
   const einzeln = wohnung || !!zone, dachOffen = () => !w.dachOben() && ueberErde().some((x) => x.werte.name === 'Dachgeschoss'), alle = () => { const l = ueberErde().filter((x) => einzeln || !dachOffen() || x.werte.name !== 'Dachgeschoss'); return l.length ? l : geschosse(); };   // eine Wohnung liegt in einem Geschoss, ein Haus in allen
   const einheiten = Number(g().einheiten) || 0, wohnflaeche = Number(g().wohnflaeche) || 0;

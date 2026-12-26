@@ -27,7 +27,7 @@ export function Ziel({ w }: { w: WissenRechnung }) {
             <Show when={kern() && (kernNicht() || w.bauart() !== 'zweischalig')}><p class="still-text klein-text">{kernNicht() || (w.bauart() ? 'Die Wand ist nicht zweischalig – hier gibt es nichts auszublasen.' : 'Das geht nur, wenn die Wand zweischalig ist. Solange die Bauart offen ist, rechnet das Ergebnis beide Möglichkeiten.')}</p></Show>
           </Show>
           {/* gefragt je Haus (Entscheidung von Matthias, 25.12.2026): Der Giebel über einem kalten Dachraum gehört nicht zur warmen Hülle */}
-          <Show when={(Number(ziel()) > 0 || (kern() && !kernNicht())) && elemente().some((e) => e.ungeheizt)}>
+          <Show when={!w.aufstockung() && (Number(ziel()) > 0 || (kern() && !kernNicht())) && elemente().some((e) => e.ungeheizt)}>
             <Wahl titel="Giebel am kalten Dachraum mitdämmen" werte={[['', 'noch offen – mitgerechnet'], ['ja', 'ja'], ['nein', 'nein']]} wert={String(eigene(GIEBEL, 'ziel')?.werte.wort ?? '')}
               onWert={(w) => setze(GIEBEL, w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Giebel wählen' })} />
           </Show>
@@ -35,16 +35,17 @@ export function Ziel({ w }: { w: WissenRechnung }) {
             <Wahl titel="Fenster tauschen" werte={[['', 'nein'], ...fensterWahlen(preise()?.vorlagen?.fenstertausch).map((o): [string, string] => [o.wert, o.text])]} wert={String(eigene('fenster', 'ziel')?.werte.wort ?? '')}
               onWert={(w) => setze('fenster', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Fenster wählen' })} />
           </Show>
-          <Show when={dachOben() === 'kalt' && ['sattel', 'walm', 'pult'].includes(dachform()) && schraegen().length}>
+          <Show when={w.aufstockung()}>{(t) => <p class="still-text klein-text gw-zeile">Dach, oberste Decke und Giebel: Mit „{t().name}“ wird das alte Dach abgebrochen – was hier dafür gewählt war, zählt nicht. Das neue Dach steht bei „{t().name}“.</p>}</Show>
+          <Show when={!w.aufstockung() && dachOben() === 'kalt' && ['sattel', 'walm', 'pult'].includes(dachform()) && schraegen().length}>
             <Wahl titel="Dachgeschoss ausbauen" werte={[['', 'nein'], ['ausgebaut', 'ja']]} wert={String(eigene('dach_oben', 'ziel')?.werte.wort ?? '')}
               onWert={(w) => setze('dach_oben', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dachausbau wählen' })} />
           </Show>
-          <Show when={daecher().length && katalog()?.dach}>
+          <Show when={!w.aufstockung() && daecher().length && katalog()?.dach}>
             <Wahl titel={ausbau() ? 'Dämmung der Dachschräge (Mineralwolle 035)' : 'Dach dämmen'} werte={[['', ausbau() ? 'noch offen' : 'nein'], ...schraegen().map((w): [string, string] => [w.wert, `${ausbau() ? '' : 'von innen, '}${zahl(w.cm)} cm zwischen den Sparren`]),
               ...(!ausbau() || dachWahl() === 'aussen' ? [['aussen', 'von außen, auf den Sparren (14 cm), neue Deckung'] as [string, string]] : [])]} wert={dachWahl() === 'innen' ? schraegen()[0]?.wert ?? '' : dachWahl()}
               onWert={(w) => setze('dach_verfahren', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })} />
           </Show>
-          <Show when={elemente().some((e) => e.art === 'decke_oben') && (!ausbau() || Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0) > 0)}>
+          <Show when={!w.aufstockung() && elemente().some((e) => e.art === 'decke_oben') && (!ausbau() || Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0) > 0)}>
             <Wahl titel="Oberste Geschossdecke dämmen (Dämmstärke insgesamt)" werte={[['0', 'keine'], ...OGD_STAERKEN.map((cm): [string, string] => [String(cm), `${cm} cm`])]} wert={String(Number(eigene('ogd_daemmung_cm', 'ziel')?.werte.zahl ?? 0))}
               onWert={(w) => setze('ogd_daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dämmung der obersten Decke wählen' })} />
           </Show>
