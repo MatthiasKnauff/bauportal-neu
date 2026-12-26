@@ -4,6 +4,7 @@ import { Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
+import { mitNeuenGeschossen } from '../module/gebaeudewissen/anbau';
 import { gebaeudeMitAussagen } from '../module/gebaeudewissen/haus';
 import { WERT } from '../module/gebaeudewissen/namen';
 import { ANLAGEN, istAnlage } from '../module/gebaeudewissen/technik';
@@ -18,7 +19,9 @@ const INDEX = () => lebende('baupreisindex').map((x): Indexwert => ({ jahr: Numb
 /** Brutto-Grundfläche eines Gebäudes, das auf dem Gerät ist (Rechnung: module/gebaeudemodell/kosten.ts). */
 export const bgfVon = (g: Zeile) => bgfAus(g.werte, lebendeMit('geschoss', 'gebaeude', g.id), (id) => sicht.beleg?.[id]?.werte.stufe);
 /** Das Gebäude, wie es das Gebäudemodell für den geplanten Zustand beschreibt – mit dem, was „Wissen“ dazu kennt. */
-export const beschrieben = (g: Zeile) => gebaeudeMitAussagen(g.werte, lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !z.werte.traeger), belegeAusZeilen(lebendeMit('beleg', 'projekt', String(g.werte.projekt ?? ''))), 'ziel');
+export const beschrieben = (g: Zeile) => {
+  const zeilen = lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !z.werte.traeger), belege = belegeAusZeilen(lebendeMit('beleg', 'projekt', String(g.werte.projekt ?? ''))), im = (zustand: 'bestand' | 'ziel') => gebaeudeMitAussagen(g.werte, zeilen, belege, zustand);
+  return mitNeuenGeschossen(im('ziel'), Number(im('bestand').geschosszahl) || 0, lebendeMit('gebaeudeteil', 'gebaeude', g.id)); };
 /** Eine Angabe zum Gebäude im Wortlaut, z. B. „Gebäudeart: Mehrfamilienhaus“ – leer, wenn nichts dazu gesagt ist (Texte für die KI). `g`: das beschriebene Gebäude. */
 export function gebaeudeAngabe(g: Werte, name: string): string {
   const w = g[name], f = modell('gebaeude').felder.find((x) => x.name === name), a = istAnlage(name) ? ANLAGEN[name] : null; if (w == null || w === '') return '';

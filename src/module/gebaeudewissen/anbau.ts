@@ -33,6 +33,12 @@ const HINFAELLIG = ['dach_oben', 'dach_verfahren', 'ogd_daemmung_cm', 'giebel_da
 export const ohneHinfaelliges = <Z extends { werte: Werte }>(zeilen: Z[], anbauten: Pick<Anbau, 'werte'>[] | undefined): Z[] => (anbauten?.some((a) => istAufstockung(a.werte)) ? zeilen.filter((z) => z.werte.zustand !== 'ziel' || !HINFAELLIG.includes(String(z.werte.eigenschaft))) : zeilen);
 /** Das Gebäude, auf das Geschosse kommen: Sein altes Dach wird abgebrochen. Nach der Dachform fragt dann niemand mehr – ohne Angabe rechnet es als Satteldach (Stufe D). */
 export const mitAufstockung = (g: Werte, anbauten: Pick<Anbau, 'werte'>[] | undefined): Werte => (anbauten?.some((a) => istAufstockung(a.werte)) ? { ...g, aufgestockt: true } : g);
+/** Das geplante Haus im Ganzen, mit den Geschossen, die daraufkommen, und dem neuen Dach (Kostenrahmen, Bauantrag). `heute`: volle Geschosse des Bestands – zeigt ein Plan
+ *  das geplante Haus, nennt er die neuen schon mit. */
+export function mitNeuenGeschossen(g: Werte, heute: number, teile: Pick<Anbau, 'werte'>[]): Werte {
+  const t = teile.find((x) => istAufstockung(x.werte))?.werte; if (!t) return g;
+  return { ...g, geschosszahl: Math.max(Number(g.geschosszahl) || 0, heute + Number(t.geschosszahl)), dach_oben: t.dach_oben ?? null, dachform: t.dachform ?? null };
+}
 /** Das Haus unter der Aufstockung. */
 export interface Unterbau { flaeche: number; frei: number; ab: number; unten: Aufsatz['unten']; alt: Aufsatz['alt'] }
 const IRGENDEIN: Unterbau = { flaeche: 100, frei: 1, ab: 1, unten: { hoehe: 0, fassade: 0 }, alt: { flach: false, flaechen: [], giebel: [], dachgeschoss: 0, treppe: false, gedaemmt: false } };
