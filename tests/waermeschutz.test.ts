@@ -1,5 +1,5 @@
 // Wärmeschutz: Regeln (Anlage 7, Soll, Stufen, Fassung), Rechenmodell aus den Aufbau-Schichten und der Nachweis je Bauteil.
-import { huelleAus, huellflaeche } from '../src/module/waermeschutz/huelle';
+import { huelleAus, huellflaeche, unbeheizt } from '../src/module/waermeschutz/huelle';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fassung, hoechstwert, massnahmen, rechenmodell, stufe, typVonArt } from '../src/module/waermeschutz/regeln';
@@ -77,4 +77,19 @@ test('Hülle des Gebäudemodells im Nachweis (Entscheidungen vom 25.12.2026): wo
   assert.deepEqual(huelle('bestand').zeilen.map((z) => [z.aufbau, z.massnahme, z.teile.join()]), [['alt', '', 'w0,weg']]);
   // die Fläche zählt den Giebel am kalten Dachraum und die Wand zum Nachbarn nicht
   assert.deepEqual([huellflaeche(bauteile.filter((x) => x.werte.aufbau === 'wdvs'), h.zeilen[0]!.kennung, 'ziel'), huellflaeche(bauteile.filter((x) => x.werte.aufbau === 'neu'), h.zeilen[1]!.kennung, 'ziel')], [10, 10]);
+});
+
+test('Hülle: Was unbeheizt ist, gehört nicht dazu – Kellerwände, Bodenplatte und Kellerfenster unter der Kellerdecke, das Dach über dem kalten Dachraum (26.12.2026)', () => {
+  const b = (id: string, w: Werte) => ({ id, werte: { einheit: 'm2', menge: 10, zustand: 'bestand', aufbau: 'a', ...w } as Werte }), G = [['kg', 'KG', -1], ['eg', 'EG', 0], ['og', 'OG', 1], ['dg', 'DG', 2]].map(([id, name, ebene]) => ({ id: String(id), werte: { name, ebene, gebaeude: 'h' } as Werte }));
+  const wand = (g: string) => b('w' + g, { art: 'aussenwand', geschoss: g }), rest = [wand('kg'), wand('eg'), b('bp', { art: 'bodenplatte', geschoss: 'kg' }), b('fk', { art: 'fenster', lage: 'aussen', geschoss: 'kg' }), b('da', { art: 'dach', geschoss: 'dg' }), b('gd', { art: 'dach', kennung: 'gw:dach:bestand', grenzt_an: 'aussenluft' })];
+  const teile = (bauteile: ReturnType<typeof b>[]) => huelleAus({ bauteile, geschosse: G, ersetzt: [], aufbau: (id) => ({ id, werte: { name: id } }), schichten: () => [], zustand: 'bestand' }).zeilen.flatMap((z) => z.teile).sort();
+  // niemand hat gesagt, was unbeheizt ist: alles zählt
+  assert.deepEqual(teile(rest), ['bp', 'da', 'fk', 'gd', 'weg', 'wkg']);
+  const kd = b('kd', { art: 'decke', geschoss: 'kg', grenzt_an: 'keller', kennung: 'gw:kellerdecke:bestand' }), od = b('od', { art: 'decke', geschoss: 'og', grenzt_an: 'dachraum', kennung: 'gw:decke_oben:bestand' });
+  assert.deepEqual(teile([...rest, kd, od]), ['kd', 'od', 'weg']);
+  // im Keller ausdrücklich gesagt: zählt; die Decke des Plans an derselben Grenze ist dieselbe wie die geführte
+  assert.deepEqual(teile([...rest, kd, od, b('wk', { art: 'aussenwand', geschoss: 'kg', grenzt_an: 'erdreich' }), b('pd', { art: 'decke', geschoss: 'eg', grenzt_an: 'keller' })]), ['kd', 'od', 'weg', 'wk']);
+  // eine Datei hängt die Decke an das Geschoss darüber: Das Erdgeschoss wird dadurch nicht kalt
+  assert.deepEqual(teile([...rest, b('pd', { art: 'decke', geschoss: 'eg', grenzt_an: 'keller' })]), ['da', 'gd', 'pd', 'weg']);
+  assert.equal(huellflaeche([wand('kg'), wand('eg')], 'huelle:a:wand', 'bestand', unbeheizt([kd], G, 'bestand')), 10);
 });

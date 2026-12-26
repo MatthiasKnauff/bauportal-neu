@@ -2,6 +2,7 @@
 // Maßnahme nach Anlage 7 an ihnen geschieht, folgt aus dem Gebäudemodell im gewählten Zustand. Der Nachweis legt keine eigenen Bauteile an – je Aufbau und Art steht eine
 // Zeile da, die der Server nachführt (server/waermefolgen.ts). Reine Rechnung, im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
+import { geschossEbene } from '../gebaeudemodell/wohnflaeche';
 import { massnahmen, typVonArt } from './regeln';
 
 type E = { id: string; werte: Werte };
@@ -10,12 +11,28 @@ export const wsZustand = (n: Werte | undefined): WsZustand => (n?.zustand === 'b
 /** So beginnt die Kennung einer Zeile, die der Hülle folgt – dahinter Aufbau und Art. */
 export const HUELLE = 'huelle:';
 export const huellKennung = (aufbau: string, typ: string): string => `${HUELLE}${aufbau}:${typ}`;
-/** Der Giebel über einem kalten Dachraum trennt kein warmes von kalt: Er wird mitgedämmt, gehört aber nicht zur Hülle (Entscheidung vom 25.12.2026). */
-const nichtWarm = (b: Werte): boolean => /^gw:wand\.giebel:/.test(String(b.kennung ?? ''));
+/** Was unbeheizt ist: ganze Geschosse, und ob das geführte Dach über einem kalten Dachraum liegt. */
+export interface Unbeheizt { geschosse: Set<string>; dach: boolean }
+const NICHTS_KALT: Unbeheizt = { geschosse: new Set(), dach: false };
+/** Welche Geschosse unbeheizt sind, sagt die Decke, die an sie grenzt: Grenzt eine an den unbeheizten Keller, sind es die Geschosse unter dem Erdgeschoss; grenzt eine an den
+ *  unbeheizten Dachraum, das Geschoss über ihr. Die Hülle verläuft dort in der Decke – Kellerwände, Bodenplatte und Dachflächen gehören nicht dazu (wie der Giebel). */
+export function unbeheizt(bauteile: { werte: Werte }[], geschosse: E[], z: WsZustand): Unbeheizt {
+  const aus: Unbeheizt = { geschosse: new Set(), dach: false }, von = new Map(geschosse.map((g) => [g.id, { gebaeude: g.werte.gebaeude ?? null, ebene: geschossEbene(g.werte) }]));
+  for (const { werte: b } of bauteile) {
+    if (b.art !== 'decke' || !stehtDa(b, z) || (b.grenzt_an !== 'keller' && b.grenzt_an !== 'dachraum')) continue;
+    if (b.grenzt_an === 'dachraum' && String(b.kennung ?? '').startsWith('gw:')) aus.dach = true;
+    const g = von.get(String(b.geschoss ?? '')); if (g?.ebene == null) continue;
+    for (const [id, x] of von) if (x.gebaeude === g.gebaeude && x.ebene != null && (b.grenzt_an === 'keller' ? x.ebene < 0 : x.ebene === g.ebene + 1)) aus.geschosse.add(id);
+  }
+  return aus;
+}
+/** Trennt ein Bauteil kein warmes von kalt? Der Giebel über einem kalten Dachraum wird mitgedämmt, gehört aber nicht zur Hülle (Entscheidung vom 25.12.2026). */
+const nichtWarm = (b: Werte, kalt: Unbeheizt): boolean => /^gw:wand\.giebel:/.test(String(b.kennung ?? '')) || (kalt.dach && b.kennung === 'gw:dach:bestand')
+  || (!b.grenzt_an && b.art !== 'decke' && kalt.geschosse.has(String(b.geschoss ?? '')));
 
 /** Woran ein Bauteil grenzt: was im Modell gesagt ist – sonst das Übliche (abgeleitet). `frage`: bei Decken sagt es niemand für uns. null: gehört nicht zur Hülle. */
-export function grenztAn(b: Werte): { an: string; abgeleitet: boolean } | 'frage' | null {
-  if (nichtWarm(b)) return null;
+export function grenztAn(b: Werte, kalt: Unbeheizt = NICHTS_KALT): { an: string; abgeleitet: boolean } | 'frage' | null {
+  if (nichtWarm(b, kalt)) return null;
   const an = String(b.grenzt_an ?? ''); if (an) return ['nachbar', 'beheizt'].includes(an) ? null : { an, abgeleitet: false };
   switch (b.art) {
     case 'aussenwand': case 'dach': return { an: 'aussenluft', abgeleitet: true };
@@ -48,11 +65,13 @@ export function massnahmeZu(typ: string, b: Werte, heute: Werte[] | null, geplan
 export interface Huellzeile { kennung: string; aufbau: string; typ: string; name: string; massnahme: string; an: string; abgeleitet: boolean; teile: string[] }
 export interface Huelle<Z extends E = E> { zeilen: Huellzeile[]; /** Decken, von denen niemand gesagt hat, was auf der anderen Seite liegt */ fragen: Z[]; /** Bauteile der Hülle ohne Aufbau: Sie lassen sich nicht rechnen */ ohneAufbau: Z[] }
 /** Die Hülle in einem Zustand. `ersetzt`: die Beziehungen „wird ersetzt durch“ (was heute dasteht → was geplant ist). */
-export function huelleAus<Z extends E>(e: { bauteile: Z[]; ersetzt: { werte: Werte }[]; aufbau: (id: string) => E | undefined; schichten: (id: string) => Werte[]; dachform?: unknown; zustand: WsZustand; neubau?: boolean }): Huelle<Z> {
-  const vor = new Map(e.ersetzt.map((z) => [String(z.werte.nach), String(z.werte.von)])), alt = new Set(vor.values()), je = new Map(e.bauteile.map((b) => [b.id, b])), aus = new Map<string, Huellzeile>(), fragen: Z[] = [], ohneAufbau: Z[] = [];
+export function huelleAus<Z extends E>(e: { bauteile: Z[]; geschosse?: E[]; ersetzt: { werte: Werte }[]; aufbau: (id: string) => E | undefined; schichten: (id: string) => Werte[]; dachform?: unknown; zustand: WsZustand; neubau?: boolean }): Huelle<Z> {
+  const vor = new Map(e.ersetzt.map((z) => [String(z.werte.nach), String(z.werte.von)])), alt = new Set(vor.values()), je = new Map(e.bauteile.map((b) => [b.id, b])), aus = new Map<string, Huellzeile>(), fragen: Z[] = [], ohneAufbau: Z[] = [], kalt = unbeheizt(e.bauteile, e.geschosse ?? [], e.zustand);
+  // dieselbe Decke zweimal: die des Plans, von der jemand gesagt hat, woran sie grenzt, und die geführte mit dem amtlichen U-Wert – gerechnet wird mit der geführten
+  const gefuehrte = new Set(e.bauteile.filter((b) => b.werte.art === 'decke' && String(b.werte.kennung ?? '').startsWith('gw:') && b.werte.aufbau && stehtDa(b.werte, e.zustand)).map((b) => String(b.werte.grenzt_an ?? '')).filter(Boolean));
   for (const b of e.bauteile) {
     if (!stehtDa(b.werte, e.zustand) || (e.zustand === 'ziel' && alt.has(b.id))) continue;
-    const g = grenztAn(b.werte); if (!g) continue;
+    const g = grenztAn(b.werte, kalt); if (!g || (g !== 'frage' && b.werte.art === 'decke' && !String(b.werte.kennung ?? '').startsWith('gw:') && gefuehrte.has(g.an))) continue;
     const auf = b.werte.aufbau ? e.aufbau(String(b.werte.aufbau)) : undefined;
     if (g === 'frage') { if (auf) fragen.push(b); continue; }
     if (!auf) { ohneAufbau.push(b); continue; }
@@ -64,8 +83,8 @@ export function huelleAus<Z extends E>(e: { bauteile: Z[]; ersetzt: { werte: Wer
   return { zeilen: [...aus.values()], fragen, ohneAufbau };
 }
 /** Die Fläche einer Zeile (m²): die Bauteile mit ihrem Aufbau, die in diesem Zustand dastehen – folgt sie der Hülle, nur die ihrer Art. null: keine. */
-export function huellflaeche(mitAufbau: { werte: Werte }[], kennung: unknown, z: WsZustand): number | null {
+export function huellflaeche(mitAufbau: { werte: Werte }[], kennung: unknown, z: WsZustand, kalt: Unbeheizt = NICHTS_KALT): number | null {
   const typ = String(kennung ?? '').startsWith(HUELLE) ? String(kennung).split(':')[2] : null, dach = (t: string | null) => (t === 'flachdach' ? 'steildach' : t);
-  const l = mitAufbau.filter((b) => String(b.werte.einheit ?? 'm2') === 'm2' && stehtDa(b.werte, z) && !nichtWarm(b.werte)).filter((b) => { if (!typ) return true; const g = grenztAn(b.werte); return !!g && g !== 'frage' && dach(artVon(b.werte, g.an)) === dach(typ); });
+  const l = mitAufbau.filter((b) => String(b.werte.einheit ?? 'm2') === 'm2' && stehtDa(b.werte, z) && !nichtWarm(b.werte, kalt)).filter((b) => { if (!typ) return true; const g = grenztAn(b.werte, kalt); return !!g && g !== 'frage' && dach(artVon(b.werte, g.an)) === dach(typ); });
   return l.length ? l.reduce((s, b) => s + (Number(b.werte.menge) || 0), 0) : null;
 }

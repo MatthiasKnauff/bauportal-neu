@@ -21,11 +21,13 @@ export const WAND_IM_PLAN = ['bauart', 'wandbaustoff', 'dicke_cm', 'zwischenraum
 const BEIM_NAMEN: [string, RegExp][] = [['fachwerk', /fachwerk/i], ['holz', /holz(ständer|tafel|rahmen)/i], ['platte', /beton-?\s?fertigteil|fertigteil\w* aus beton|großtafel/i]];
 
 const glatt = (t: string) => t.toLowerCase().replace(/[\s\-–]/g, '');
+/** Unter welchen Namen ein Text einen Baustoff des Katalogs nennt – der Katalog führt mitunter zwei zusammen („Hohlblock oder Hochlochziegel“). */
+const namenVon = (w: string): string[] => w.split(/ oder /).map(glatt);
 /** Der Baustoff des Katalogs, den ein Text nennt: genau einer, und einer, der in der Bauzeit üblich war – sonst null. Nennt der Text den genaueren Namen
  *  („Leicht-Hochlochziegel“), zählt der kürzere darin nicht. */
 export function baustoffIm(text: string, bauart: Bestandsbauart | undefined): string | null {
   const t = glatt(lesbar(text)), optionen = bauart?.find((s) => s.id === 'trag')?.optionen ?? [];
-  const treffer = [...new Set(optionen.map((o) => o.w))].flatMap((w) => w.split(/ oder /).map(glatt).filter((x) => t.includes(x)).map((x) => ({ w, x })));
+  const treffer = [...new Set(optionen.map((o) => o.w))].flatMap((w) => namenVon(w).filter((x) => t.includes(x)).map((x) => ({ w, x })));
   const eigen = [...new Set(treffer.filter((a) => !treffer.some((b) => b.x !== a.x && b.x.includes(a.x))).map((a) => a.w))];
   return eigen.length === 1 && optionen.some((o) => o.w === eigen[0] && o.ueblich) ? eigen[0]! : null;
 }
@@ -53,12 +55,12 @@ export function wandLesen(schichten: PlanSchicht[], bauarten: Record<string, Bes
 /** Der Baustoff, mit dem eine Schicht aus dem Plan rechnet, solange an ihr selbst keiner steht: der, der für dieses Haus angenommen ist – für die tragende Schicht,
  *  wenn der Plan nicht sagt, woraus sie ist („Mauerwerk“) oder denselben nennt, und für Putz. Sagt er etwas anderes, bleibt der Rechenwert offen. */
 export function stoffeZu(plan: PlanSchicht[], heute: Wandlage[]): (string | undefined)[] {
-  const k = plan.map((s) => klasse(lesbar(s.material))), trag = k.lastIndexOf('mauer'), h = heute.findIndex((l) => l.id === 'trag'), name = (l: Wandlage) => glatt(l.text.replace(/\s*[\d.,]+\s*cm$/, ''));
+  const k = plan.map((s) => klasse(lesbar(s.material))), trag = k.lastIndexOf('mauer'), h = heute.findIndex((l) => l.id === 'trag'), namen = (l: Wandlage) => namenVon(l.text.replace(/\s*[\d.,]+\s*cm$/, ''));
   if (trag < 0 || h < 0) return plan.map(() => undefined);
   const putz = (von: number, bis: number) => heute.slice(von, bis).find((l) => /putz/i.test(`${l.name} ${l.text}`))?.stoff;
   return plan.map((s, i) => {
     const t = lesbar(s.material);
-    if (i === trag) return /^\s*mauerwerk[\s\d.,cm]*$/i.test(t) || glatt(t).includes(name(heute[h]!)) ? heute[h]!.stoff : undefined;
+    if (i === trag) return /^\s*mauerwerk[\s\d.,cm]*$/i.test(t) || namen(heute[h]!).some((x) => glatt(t).includes(x)) ? heute[h]!.stoff : undefined;
     return k[i] === 'putz' && !/dämm/i.test(t) ? (i < trag ? putz(0, h) : putz(h + 1, heute.length)) : undefined;
   });
 }

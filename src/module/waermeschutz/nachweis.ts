@@ -5,7 +5,7 @@ import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { berechne, type Bauteil, type Ergebnis, type Glaser } from './physik';
 import { VORHABEN, WS_ZUSTAND, ZONEN } from './beipackzettel';
-import { huellflaeche, wsZustand } from './huelle';
+import { huellflaeche, unbeheizt, wsZustand } from './huelle';
 import { TYPEN, fassung, fehlt, hoechstwert, massnahmen, ohneSchichten, rechenmodell, sollVon, stufe, type Massnahme } from './regeln';
 import { zahlOderNull } from '../../kern/werttext';
 
@@ -60,12 +60,13 @@ export const grenzen = (g: Glaser) => g.knoten.filter((k, i, a) => i === 0 || i 
 export const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
 function datenAus(hole: Hole, e: Eintrag): Daten {
   const bt = hole('ws_bauteil', 'version', String(e.werte.version ?? ''));
+  const modell = bt.map((b) => hole('aufbau', 'id', String(b.werte.aufbau ?? ''))[0]?.werte.version).find(Boolean), kalt = unbeheizt(modell ? hole('bauteil', 'version', String(modell)) : [], modell ? hole('geschoss', 'version', String(modell)) : [], wsZustand(e.werte));
   return {
     bauteile: bt,
     schichten: (a) => hole('aufbau_schicht', 'aufbau', a).map((s) => s.werte),
     baustoff: (id) => (id ? hole('baustoff', 'id', String(id))[0]?.werte : undefined),
     // Arbeitsstand (Kopie im Wärmeschutz): die Fläche der Bauteile des Modell-Aufbaus, von dem kopiert wurde – wie in der Karte (19.12.2026, vorher „–“ im Ausdruck)
-    modellFlaeche: (a0, kennung) => huellflaeche(hole('bauteil', 'aufbau', String(hole('aufbau', 'id', a0)[0]?.werte.ursprung || a0)), kennung, wsZustand(e.werte)),
+    modellFlaeche: (a0, kennung) => huellflaeche(hole('bauteil', 'aufbau', String(hole('aufbau', 'id', a0)[0]?.werte.ursprung || a0)), kennung, wsZustand(e.werte), kalt),
     aufbauName: (a) => String(hole('aufbau', 'id', a)[0]?.werte.name ?? ''),
     aufbauU: (a) => zahlOderNull(hole('aufbau', 'id', a)[0]?.werte.u_wert),
   };
@@ -77,6 +78,9 @@ const braucht: Druckquelle['braucht'] = [
   { objekt: 'aufbau_schicht', feld: 'aufbau', aus: { objekt: 'ws_bauteil', feld: 'aufbau' } },
   { objekt: 'bauteil', feld: 'aufbau', aus: { objekt: 'ws_bauteil', feld: 'aufbau' } },
   { objekt: 'bauteil', feld: 'aufbau', aus: { objekt: 'aufbau', feld: 'ursprung' } },
+  // was unbeheizt ist, sagen die Decken und Geschosse derselben Version des Gebäudemodells
+  { objekt: 'bauteil', feld: 'version', aus: { objekt: 'aufbau', feld: 'version' } },
+  { objekt: 'geschoss', feld: 'version', aus: { objekt: 'aufbau', feld: 'version' } },
   { objekt: 'baustoff', feld: 'id', aus: { objekt: 'aufbau_schicht', feld: 'baustoff' } },
   { objekt: 'baustoff', feld: 'id', aus: { objekt: 'aufbau_schicht', feld: 'gefach_baustoff' } },
 ];

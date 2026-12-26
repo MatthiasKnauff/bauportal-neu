@@ -27,7 +27,7 @@ import { modellVersion } from './lvquelle';
 import { gueltigeVersion } from './projekt';
 import { GEGEN } from '../module/gebaeudemodell/wissenmodell';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
-import { huelleAus, huellflaeche, wsZustand } from '../module/waermeschutz/huelle';
+import { huelleAus, huellflaeche, unbeheizt, wsZustand } from '../module/waermeschutz/huelle';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { Waermeschutz3d } from './waermeschutz3d';
 
@@ -37,12 +37,13 @@ const KLASSE = ['gut', 'gut', 'warn', 'gefahr', 'gefahr'] as const;
 /** Alles, was die Ansichten eines Nachweises brauchen – je Projekt und Version. `versuch`: Dicken (je Schicht), mit denen nur gerechnet wird – nichts davon ist gespeichert. */
 export function wsDaten(projekt: () => string, version: () => string, versuch: () => Record<string, number> = () => ({})) {
   const nachweis = () => lebende('ws_nachweis').find((n) => n.werte.version === version()) as Zeile | undefined;
+  const kalt = createMemo(() => { const v = gueltigeVersion(projekt(), 'gebaeudemodell')?.id ?? ''; return unbeheizt(lebendeMit('bauteil', 'version', v), lebendeMit('geschoss', 'version', v), wsZustand(nachweis()?.werte)); });
   const daten = (): Daten => ({
     bauteile: lebende('ws_bauteil').filter((b) => b.werte.version === version()),
     schichten: (a) => lebendeMit('aufbau_schicht', 'aufbau', a).map((s) => { const v = versuch()[s.id]; return v == null ? s.werte : { ...s.werte, dicke: v }; }),
     baustoff: (id) => (id ? sicht.baustoff?.[String(id)]?.werte : undefined),
     // ein Arbeitsstand von früher: die Fläche der Bauteile des Aufbaus, aus dem er entstanden ist
-    modellFlaeche: (a0, kennung) => huellflaeche(lebendeMit('bauteil', 'aufbau', String(sicht.aufbau?.[a0]?.werte.ursprung || a0)), kennung, wsZustand(nachweis()?.werte)),
+    modellFlaeche: (a0, kennung) => huellflaeche(lebendeMit('bauteil', 'aufbau', String(sicht.aufbau?.[a0]?.werte.ursprung || a0)), kennung, wsZustand(nachweis()?.werte), kalt()),
     aufbauName: (a) => String(sicht.aufbau?.[a]?.werte.name ?? ''),
     aufbauU: (a) => zahlOderNull(sicht.aufbau?.[a]?.werte.u_wert),
   });
@@ -328,7 +329,7 @@ const AN_DECKE = ['dachraum', 'keller', 'aussenluft', 'unbeheizt', 'beheizt'];
 /** Über der Liste: für welchen Zustand gerechnet wird, was fehlt – und je Decke die Frage, was auf der anderen Seite liegt (Entscheidung von Matthias, 25.12.2026). */
 function HuelleBand(p: { projekt: string; version: string }) {
   const nachweis = () => lebende('ws_nachweis').find((n) => n.werte.version === p.version)?.werte, v = () => gueltigeVersion(p.projekt, 'gebaeudemodell')?.id ?? '';
-  const huelle = createMemo(() => huelleAus({ bauteile: lebendeMit('bauteil', 'version', v()), ersetzt: lebendeMit('beziehung', 'version', v()).filter((x) => x.werte.art === 'ersetzt'), aufbau: (id) => sicht.aufbau?.[id],
+  const huelle = createMemo(() => huelleAus({ bauteile: lebendeMit('bauteil', 'version', v()), geschosse: lebendeMit('geschoss', 'version', v()), ersetzt: lebendeMit('beziehung', 'version', v()).filter((x) => x.werte.art === 'ersetzt'), aufbau: (id) => sicht.aufbau?.[id],
     schichten: (id) => lebendeMit('aufbau_schicht', 'aufbau', id).map((x) => x.werte), dachform: lebendeMit('gebaeude', 'version', v())[0]?.werte.dachform, zustand: wsZustand(nachweis()) }));
   const antworten = (b: Zeile, w: string) => feldAendern(modell('bauteil'), b, feld('bauteil', 'grenzt_an'), w);
   return (

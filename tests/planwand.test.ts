@@ -95,3 +95,8 @@ test('Dach aus dem Plan: Die Aussage hängt mit dem Beleg des Plans am Haus, wen
   assert.deepEqual([von('ausgebaut'), von('kalt')], [[['ja', 'B'], [10, 'B'], ['Dachziegel 5 cm · Mineralwolle 10 cm · Gipskarton 1,3 cm']], [[undefined, undefined], [undefined, undefined], []]]);
   assert.equal(planmasse([dach('d1')], [], new Set()).dachflaechen, undefined);   // ein Teilplan sagt nichts über das ganze Dach
 });
+
+test('Der Rechenwert einer Schicht aus dem Plan: Führt der Katalog zwei Steine zusammen („Hohlblock oder Hochlochziegel“), genügt im Plan einer davon (26.12.2026)', () => {
+  const heute = [{ id: 'trag', name: 'Mauerwerk', text: 'Hohlblock oder Hochlochziegel 36,5 cm', stoff: 'hb', teile: [] }] as unknown as Parameters<typeof stoffeZu>[1], zu = (material: string) => stoffeZu([{ material, dicke: 36.5, beleg: null }], heute);
+  assert.deepEqual([zu('Mauerwerk Hohlblock'), zu('Hochlochziegel'), zu('Mauerwerk'), zu('Kalksandstein')], [['hb'], ['hb'], ['hb'], [undefined]]);
+});
