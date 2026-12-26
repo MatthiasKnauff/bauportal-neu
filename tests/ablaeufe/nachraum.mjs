@@ -3,13 +3,14 @@
 // Läuft nach f2.mjs und positionen.mjs (Positionsdatenbank).
 import { chromium } from 'playwright';
 import { belegVorgeben } from './_beleg.mjs';
+import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 950 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
-const bef = async (befehle, vorgang) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: befehle.map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...(vorgang ? { vorgang } : {}), ...b })) } })).json()).ergebnis;
+const bef = async (befehle, vorgang) => (await (await a.request.post(B + '/api/befehle', { data: { befehle: alsGesagt(befehle, beleg, 'bestand').map((b) => ({ id: crypto.randomUUID(), gesehen: 0, ...b, ...(vorgang ? { vorgang } : {}) })) } })).json()).ergebnis;
 await belegVorgeben(a, B);
 let S = await snap();
 const p = S.projekt.find((x) => /Musterprojekt/.test(x.werte.name));
@@ -145,7 +146,7 @@ await a.getByRole('tab', { name: 'Nach Raum', exact: true }).click(); await a.wa
 { const o = await snap(), r = o.raum.find((x) => !x.geloescht && x.werte.name === 'Bad 2'), z = o.beziehung.find((x) => !x.geloescht && x.werte.von === r.id && x.werte.rolle === 'boden' && x.werte.zustand === 'ziel');
   const { id: _i, ...w } = z.werte;
   // sein Aufbau bekommt Schichten: Abdichtung, Estrich, Fliesen
-  await a.request.post(B + '/api/befehle', { data: { befehle: [['Abdichtung: Bitumenbahn', 0.4], ['Estrich: Zementestrich 50 mm', 5], ['Belag: Bodenfliese 60/60', 1]].map(([material, dicke], i) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'aufbau_schicht', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: w.projekt, version: w.version, aufbau: w.nach, reihe: i + 1, material, dicke, teile: JSON.stringify([['012.01.001.01001', 1]]) } })) } });
+  await a.request.post(B + '/api/befehle', { data: { befehle: alsGesagt([['Abdichtung: Bitumenbahn', 0.4], ['Estrich: Zementestrich 50 mm', 5], ['Belag: Bodenfliese 60/60', 1]].map(([material, dicke], i) => ({ gesehen: 0, objekt: 'aufbau_schicht', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: w.projekt, version: w.version, aufbau: w.nach, reihe: i + 1, material, dicke, teile: JSON.stringify([['012.01.001.01001', 1]]) } })), beleg, 'bestand').map((x) => ({ id: crypto.randomUUID(), ...x })) } });
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'beziehung', art: 'anlegen', objektId: crypto.randomUUID(), werte: { ...w, zustand: 'bestand' } },
     { id: crypto.randomUUID(), gesehen: 0, objekt: 'angabe', art: 'anlegen', objektId: crypto.randomUUID(), werte: { projekt: w.projekt, version: w.version, traeger: r.id, traeger_art: 'raum', eigenschaft: 'gibt_es', wort: 'ja', zustand: 'bestand', beleg: w.beleg } }] } }); await a.waitForTimeout(900);
   const bad2 = a.getByRole('region', { name: 'Raum Bad 2' }); await bad2.getByRole('button', { name: 'Schichten: Boden' }).click();

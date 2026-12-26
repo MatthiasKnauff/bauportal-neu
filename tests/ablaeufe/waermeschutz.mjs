@@ -2,6 +2,7 @@
 // Aufbauten des Gebäudemodells, Schichten mit Baustoff, U-Wert, Tauwasser, fRsi, Maßnahme nach Anlage 7, PDF. Läuft nach f2.mjs
 import { chromium } from 'playwright';
 import { belegVorgeben } from './_beleg.mjs';
+import { alsGesagt, pruefbeleg } from './_sagen.mjs';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 900 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -9,10 +10,10 @@ const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) proces
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click();
 await a.locator('.st-raster').waitFor();
 await belegVorgeben(a, B); await a.locator('.st-raster').waitFor();
-const bef = async (b, art = 'anlegen') => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: b.map((x) => ({ id: crypto.randomUUID(), gesehen: 0, art, objektId: crypto.randomUUID(), ...x })) } }); if (!r.ok()) console.log(await r.text()); };
+const bef = async (b, art = 'anlegen') => { const r = await a.request.post(B + '/api/befehle', { data: { befehle: alsGesagt(b.map((x) => ({ gesehen: 0, art, objektId: crypto.randomUUID(), ...x })), vorbereitet).map((x) => ({ id: crypto.randomUUID(), ...x })) } }); if (!r.ok()) console.log(await r.text()); };
 const snap = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const pr = (await snap()).projekt.find((p) => /Musterprojekt/.test(p.werte.name));
-const gm = crypto.randomUUID(), wv = crypto.randomUUID(), auf = crypto.randomUUID(), mw = crypto.randomUUID(), ks = crypto.randomUUID(), putz = crypto.randomUUID(), nord = crypto.randomUUID(), alt = crypto.randomUUID(), altAuf = crypto.randomUUID(), beleg = crypto.randomUUID();
+const vorbereitet = await pruefbeleg(a, B, pr.id, 'Vorbereitung'), gm = crypto.randomUUID(), wv = crypto.randomUUID(), auf = crypto.randomUUID(), mw = crypto.randomUUID(), ks = crypto.randomUUID(), putz = crypto.randomUUID(), nord = crypto.randomUUID(), alt = crypto.randomUUID(), altAuf = crypto.randomUUID(), beleg = crypto.randomUUID();
 await bef([{ objekt: 'baustoff', objektId: mw, werte: { name: 'Mineralwolle WLG 035', kategorie: 'Dämmstoffe', lambda: 0.035, rho: 30, mu: 1, c: 1030 } },
   { objekt: 'baustoff', objektId: ks, werte: { name: 'Kalksandstein 1800', kategorie: 'Mauerwerk', lambda: 0.99, rho: 1800, mu: 15, c: 1000 } },
   { objekt: 'baustoff', objektId: putz, werte: { name: 'Kalkgipsputz', kategorie: 'Putze & Mörtel', lambda: 0.7, rho: 1400, mu: 10, c: 1000 } },

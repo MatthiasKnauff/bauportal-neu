@@ -101,12 +101,13 @@ export async function versionPruefen(c: PoolClient, projekt: string, version: st
 }
 
 // Vorschauen warten 30 Minuten auf die Bestätigung
-const plaene = new Map<string, { wer: string; befehle: Befehl[]; bis: number; danach?: () => Promise<void> }>();
-/** danach: läuft nach der Übernahme (z. B. den eingespielten Katalogstand festhalten). */
-export function merken(wer: string, plan: { je: Record<string, Zahl>; hinweise: string[]; liste: Befehl[]; eintraege?: number }, danach?: () => Promise<void>): Vorschau {
+const plaene = new Map<string, { wer: string; befehle: Befehl[]; bis: number; danach?: () => Promise<void>; programm: boolean }>();
+/** danach: läuft nach der Übernahme (z. B. den eingespielten Katalogstand festhalten). programm: überträgt Zeilen, wie sie sind (altes Bauportal) – auch
+ *  Felder, die sonst aus Aussagen errechnet werden; sie stehen dann als „Werte von früher“ da, bis jemand Beleg und Zustand dafür wählt. */
+export function merken(wer: string, plan: { je: Record<string, Zahl>; hinweise: string[]; liste: Befehl[]; eintraege?: number }, danach?: () => Promise<void>, programm = false): Vorschau {
   const token = randomUUID();
   for (const [k, p] of plaene) if (p.bis < Date.now()) plaene.delete(k);
-  plaene.set(token, { wer, befehle: plan.liste, bis: Date.now() + 30 * 60000, danach });
+  plaene.set(token, { wer, befehle: plan.liste, bis: Date.now() + 30 * 60000, danach, programm });
   return { token, je: plan.je, hinweise: plan.hinweise, befehle: plan.liste.length, eintraege: plan.eintraege ?? 0 };
 }
 
@@ -116,7 +117,7 @@ export function uebernahmeRouten(app: FastifyInstance, e: { db: Db; register: Mo
     const plan = plaene.get(token);
     if (!plan || plan.wer !== req.benutzer!.id || plan.bis < Date.now()) throw new Ablehnung('Die Vorschau ist abgelaufen – bitte noch einmal beginnen');
     plaene.delete(token);
-    if (plan.befehle.length) await vorgangAusfuehren(e.db, e.register, req.benutzer!, plan.befehle);
+    if (plan.befehle.length) await vorgangAusfuehren(e.db, e.register, req.benutzer!, plan.befehle, plan.programm);
     await plan.danach?.();
     e.nachBefehlen();
     return { ok: true, befehle: plan.befehle.length };

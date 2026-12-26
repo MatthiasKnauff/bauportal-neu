@@ -258,7 +258,7 @@ function arbeitsstandEnde(b: Zeile, k: Zeile, zurueck: boolean) {
     alt.slice(neu.length).forEach((s) => befehle.push({ objekt: 'aufbau_schicht', art: 'loeschen', objektId: s.id }));
   }
   befehle.push({ objekt: 'ws_bauteil', art: 'aendern', objektId: b.id, werte: { aufbau: ur } }, ...neu.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })), { objekt: 'aufbau', art: 'loeschen', objektId: k.id });
-  ausfuehrenMehrere(befehle, zurueck ? `Schichten von „${String(k.werte.name ?? '')}“ ins Gebäudemodell` : 'Arbeitsstand im Wärmeschutz verworfen', true);
+  ausfuehrenMehrere(befehle, zurueck ? `Schichten von „${String(k.werte.name ?? '')}“ ins Gebäudemodell` : 'Arbeitsstand im Wärmeschutz verworfen');
   if (zurueck) hinweis('Ins Gebäudemodell übernommen – Kosten und Ausschreibung rechnen jetzt damit.');
 }
 

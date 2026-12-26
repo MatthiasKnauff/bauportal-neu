@@ -279,15 +279,17 @@ export async function arbeitAusfuehren(db: Db, register: Modulregister, wer: Abs
 }
 
 /** Mehrere Befehle als ein Vorgang: alle oder keiner. Der erste Befehl trägt die Kennung des Vorgangs. Am Ende läuft, was Regeln dorthin
- *  gestellt haben (amEnde) – jede Arbeit einmal; ihre Folgebefehle können selbst wieder Arbeit ans Ende stellen. */
-export async function vorgangAusfuehren(db: Db, register: Modulregister, wer: Absender, befehle: Befehl[]): Promise<Protokolliert> {
+ *  gestellt haben (amEnde) – jede Arbeit einmal; ihre Folgebefehle können selbst wieder Arbeit ans Ende stellen.
+ *  programm: Das Programm überträgt Zeilen, wie sie sind (Kopie einer Version, Übernahme aus dem alten Bauportal) – keine Eingabe; Regeln
+ *  sehen seine Befehle wie Folgebefehle (`folge`). */
+export async function vorgangAusfuehren(db: Db, register: Modulregister, wer: Absender, befehle: Befehl[], programm = false): Promise<Protokolliert> {
   return alsBenutzer(db, wer, async (c) => {
     const offen: Offen = new Map(), vorab: Vorab = new Map();
     gemerkt.set(c, new Map());
     try {
       let erster!: Protokolliert;
       await liesVorab(c, register, befehle, vorab);
-      for (const [i, b] of befehle.entries()) { const p = await fuehreAus(c, register, wer, b, offen, vorab); if (i === 0) erster = p; }
+      for (const [i, b] of befehle.entries()) { const p = await fuehreAus(c, register, wer, b, offen, vorab, programm); if (i === 0) erster = p; }
       await amEndeAusfuehren(c, register, wer, offen, vorab);
       return erster;
     } finally { gemerkt.delete(c); }

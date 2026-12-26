@@ -1329,6 +1329,9 @@ test('„gibt es“ je Zustand (Entscheidung 7 vom 23.12.2026): das Feld „Zust
   assert.equal(tun('abbruch'), 'bestand:ja ziel:nein');
   assert.equal(tun('bestand'), 'bestand:ja');
   assert.equal(tun(''), 'ziel:ja');
+  // der Plan sagt „Abbruch“, vor Ort heißt es „Bestand“: Es bleibt – das steht dann ausdrücklich da, sonst gälte weiter der Plan
+  angaben.clear(); for (const [id, z, w] of [['p1', 'bestand', 'ja'], ['p2', 'ziel', 'nein']] as const) angaben.set(id, { id, geloescht: false, werte: { eigenschaft: 'gibt_es', wort: w, zustand: z, beleg: 'plan' } });
+  assert.equal(tun('bestand'), 'bestand:ja bestand:ja ziel:ja ziel:nein');
   // ein neues Bauteil, als Bestand eingetragen: Was sonst über es gesagt wird, gilt für den Bestand – auch wenn „Geplant“ gewählt ist
   const neu = alsAussagen(m, { objekt: 'bauteil', art: 'anlegen', objektId: 'x', werte: { projekt: 'p', version: 'v', name: 'Wand', zustand: 'bestand', menge: 4 } }, { ...bestand, aussagen: () => [] }, { beleg: 'ort', zustand: 'ziel' });
   assert.deepEqual(neu.befehle.filter((b) => b.objekt === 'angabe').map((b) => [b.werte?.eigenschaft, b.werte?.zahl ?? b.werte?.wort, b.werte?.zustand]), [['gibt_es', 'ja', 'bestand'], ['menge', 4, 'bestand']]);

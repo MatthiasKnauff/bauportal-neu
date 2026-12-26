@@ -9,7 +9,10 @@ export const GW = 'gw:';
 export const ABBRUCH = 'abbruch:';
 /** … aus einem Bauteil, das bleibt und sich ändert: seine Leistungen (bauteilwechsel.ts) */
 export const WECHSEL = 'bauteil:';
-export const istGefuehrt = (kennung: unknown): boolean => { const k = String(kennung ?? ''); return k.startsWith(GW) || k.startsWith(RAUMBUCH) || k.startsWith(ABBRUCH) || k.startsWith(WECHSEL); };
+const GEFUEHRT = [GW, RAUMBUCH, ABBRUCH, WECHSEL];
+export const istGefuehrt = (kennung: unknown): boolean => { const k = String(kennung ?? ''); return GEFUEHRT.some((x) => k.startsWith(x)); };
+/** Stellschraube `festWenn` für die errechneten Felder: an einer geführten Zeile nicht einzugeben. */
+export const FEST_GEFUEHRT = { feld: 'kennung', beginnt: GEFUEHRT };
 
 /** Der geplante Aufbau einer Wand, die im Plan ihre eigenen Schichten hat, heißt wie der für das ganze Haus und nennt dahinter den Aufbau, an den er kommt:
  *  Verschieden ist die Wand dahinter, die Arbeit ist dieselbe – im LV stehen solche Aufbauten zusammen. */
