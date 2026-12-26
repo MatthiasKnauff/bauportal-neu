@@ -5,7 +5,7 @@ import { For, Index, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../../kern/befehl';
 import type { Wert } from '../../kern/modell';
 import { euro0 } from '../../kern/werttext';
-import { ABGESCHALTET, ABSCHALTBAR, STATIK, anbauLesen, istAnbauElement, istAufstockung, type Anbau } from '../../module/gebaeudewissen/anbau';
+import { ABGESCHALTET, ABSCHALTBAR, STATIK, STATIK_LV, anbauLesen, istAnbauElement, istAufstockung, type Anbau } from '../../module/gebaeudewissen/anbau';
 import { HAUSMASS } from '../../module/gebaeudewissen/hausmass';
 import { unterDach } from '../../module/gebaeudewissen/haus';
 import { FEHLT_AM_ANBAU, FEHLT_AN_AUFSTOCKUNG, neuEigenschaft, programmFlaeche, programmLesen, schichtenEigenschaft, type Programmzeile } from '../../module/gebaeudewissen/neubau';
@@ -70,10 +70,11 @@ function AufstockungFenster({ w, da, plan, onZu }: { w: WissenRechnung; da: Zeil
   const vorschlag = String(w.eigene('dach_oben', 'ziel')?.werte.wort ?? '');
   const [name, setName] = createSignal(String(da?.werte.name ?? '') || 'Aufstockung'), [geschosse, setGeschosse] = createSignal(String(Number(da?.werte.geschosszahl) || plan || 1)), [flaeche, setFlaeche] = createSignal(zahl(eigene || unter?.flaeche || 0));
   const [dach, setDach] = createSignal(String(da?.werte.dach_oben ?? '') || (plan && DAECHER_AUF.some(([x]) => x === vorschlag) ? vorschlag : 'nichts')), [zeilen, setZeilen] = createSignal<Raumzeile[]>(alsZeilen(vor)), [betrag, setBetrag] = createSignal(gesagt(STATIK) ? zahl(Number(gesagt(STATIK)!.werte.zahl)) : '');
+  const [imLv, setImLv] = createSignal(gesagt(STATIK_LV)?.werte.wort === 'ja');
   const [ohne, setOhne] = createSignal<string[]>(ABSCHALTBAR.filter((x) => gesagt(neuEigenschaft(x))?.werte.wort === ABGESCHALTET)), eigen = () => Math.abs(lies(flaeche()) - (unter?.flaeche ?? 0)) >= 0.05;
   // was mit dem alten Dach geht – gesagt, bevor es gespeichert wird
   const bewohnt = () => w.dachOben() === 'ausgebaut' || !!haus?.geschosse.some((x) => x.name === 'Dachgeschoss' && !x.neu), raeumeOben = () => { const oben = new Set(w.geschosse().filter((x) => /dach/i.test(String(x.werte.name ?? '')) && x.werte.zustand).map((x) => x.id)); return w.raeume().filter((r) => oben.has(String(r.werte.geschoss))).map((r) => String(r.werte.name ?? '') || 'Raum'); };
-  const anfang = JSON.stringify([name(), geschosse(), flaeche(), dach(), zeilen(), betrag(), ohne()]);
+  const anfang = JSON.stringify([name(), geschosse(), flaeche(), dach(), zeilen(), betrag(), ohne(), imLv()]);
   const ok = () => {
     if (!lies(geschosse()) || !lies(flaeche())) { hinweis('Bitte die Zahl der Geschosse und ihre Fläche nennen.', { art: 'fehler' }); return; }
     const programm = alsProgramm(zeilen()), id = da?.id ?? neueKennung(), kopf = { projekt: g.werte.projekt ?? null, version: w.version() };
@@ -82,13 +83,13 @@ function AufstockungFenster({ w, da, plan, onZu }: { w: WissenRechnung; da: Zeil
     const angabe = (eig: string, wert: string | number | null, beleg: string, einheit = ''): Vorlage[] => { const alt = gesagt(eig), inhalt = typeof wert === 'number' ? { zahl: wert, wort: '', einheit } : { wort: wert, zahl: null, einheit: '' };
       if (wert == null) return alt ? [{ objekt: 'angabe', art: 'loeschen', objektId: alt.id }] : []; if (alt && (typeof wert === 'number' ? Number(alt.werte.zahl) === wert : alt.werte.wort === wert)) return [];
       return [alt ? { objekt: 'angabe', art: 'aendern', objektId: alt.id, werte: { ...inhalt, beleg } } : { objekt: 'angabe', art: 'anlegen', objektId: neueKennung(), werte: { ...kopf, traeger: id, traeger_art: 'gebaeudeteil', eigenschaft: eig, zustand: 'ziel', beleg, ...inhalt } }]; };
-    const angaben = [...angabe(HAUSMASS.grund, eigen() ? lies(flaeche()) : null, b.id, 'm²'), ...ABSCHALTBAR.flatMap((x) => { const alt = gesagt(neuEigenschaft(x))?.werte.wort; return ohne().includes(x) ? angabe(neuEigenschaft(x), ABGESCHALTET, b.id) : alt === ABGESCHALTET ? angabe(neuEigenschaft(x), null, b.id) : []; }), ...angabe(STATIK, lies(betrag()) || null, s.id, '€')];
+    const angaben = [...angabe(HAUSMASS.grund, eigen() ? lies(flaeche()) : null, b.id, 'm²'), ...ABSCHALTBAR.flatMap((x) => { const alt = gesagt(neuEigenschaft(x))?.werte.wort; return ohne().includes(x) ? angabe(neuEigenschaft(x), ABGESCHALTET, b.id) : alt === ABGESCHALTET ? angabe(neuEigenschaft(x), null, b.id) : []; }), ...angabe(STATIK, lies(betrag()) || null, s.id, '€'), ...angabe(STATIK_LV, lies(betrag()) && imLv() ? 'ja' : null, b.id)];
     const belege = [...b.befehle, ...(lies(betrag()) ? s.befehle : [])];
     if (da) { const neu = Object.fromEntries(Object.entries(werte).filter(([k, x]) => (da.werte[k] ?? (typeof x === 'string' ? '' : null)) !== x)), alle: Vorlage[] = [...(Object.keys(neu).length ? [{ objekt: 'gebaeudeteil', art: 'aendern' as const, objektId: da.id, werte: neu }] : []), ...angaben]; if (alle.length) ausfuehrenMehrere([...belege, ...alle], 'Aufstockung ändern'); }
     else eingabeFuerZustand('ziel', () => ausfuehrenMehrere([...belege, { objekt: 'gebaeudeteil', art: 'anlegen', objektId: id, werte: { ...kopf, gebaeude: g.id, lage: 'aufstockung', ...werte } }, ...angaben], 'Aufstockung anlegen'), b.id);
     onZu();
   };
-  return <Dialog titel={da ? 'Aufstockung ändern' : 'Aufstockung auf dieses Haus'} breit onAbbrechen={onZu} geaendert={() => anfang !== JSON.stringify([name(), geschosse(), flaeche(), dach(), zeilen(), betrag(), ohne()])}
+  return <Dialog titel={da ? 'Aufstockung ändern' : 'Aufstockung auf dieses Haus'} breit onAbbrechen={onZu} geaendert={() => anfang !== JSON.stringify([name(), geschosse(), flaeche(), dach(), zeilen(), betrag(), ohne(), imLv()])}
     knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>OK</button></>}>
     <div class="as-felder"><label class="feld as-feld"><span>Bezeichnung</span><input type="text" style={{ width: '190px' }} value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
       <label class="feld as-feld"><span>Geschosse dazu</span><input type="text" inputmode="numeric" style={{ width: '90px' }} value={geschosse()} onInput={(e) => setGeschosse(e.currentTarget.value)} /><small>ohne ausgebautes Dach</small></label>
@@ -99,6 +100,7 @@ function AufstockungFenster({ w, da, plan, onZu }: { w: WissenRechnung; da: Zeil
     <h4 class="as-zwischen">Zählt von selbst mit <span class="still-text klein-text">angenommen – Haken weg, wenn es das hier nicht braucht</span></h4>
     <For each={ABSCHALTBAR}>{(x) => <label class="as-haken"><input type="checkbox" checked={!ohne().includes(x)} onChange={(e) => setOhne((l) => (e.currentTarget.checked ? l.filter((y) => y !== x) : [...l, x]))} /> {SCHALTER[x][0]} <span class="still-text klein-text">{bewohnt() && x !== 'notdach' ? TREPPE_DA[x] : SCHALTER[x][1]}</span></label>}</For>
     <div class="as-felder"><label class="feld as-feld"><span>Verstärkung laut Statik, eigener Betrag in € netto</span><input type="text" inputmode="decimal" style={{ width: '140px' }} value={betrag()} onInput={(e) => setBetrag(e.currentTarget.value)} /><small>{lies(betrag()) ? 'zählt mit, als geschätzt gekennzeichnet' : 'leer: nicht enthalten – das steht am Ergebnis'}</small></label></div>
+    <Show when={lies(betrag())}><label class="as-haken"><input type="checkbox" checked={imLv()} onChange={(e) => setImLv(e.currentTarget.checked)} /> auch als Position ins LV <span class="still-text klein-text">mit deinem Betrag als Schätzpreis</span></label></Show>
     <h4 class="as-zwischen">Räume (freiwillig) <span class="still-text klein-text">„Bad“ und „Küche“ bekommen ihre Anschlüsse; was du nicht nennst, zählt als Wohnraum</span></h4>
     <Raumliste zeilen={zeilen()} setze={setZeilen} leer />
     <p class="still-text klein-text">Bauweise, Fenster und Fußboden entscheidest du in Schritt 4 – bis dahin rechnet das Bauportal mit allen üblichen Wegen. Wärmeerzeuger, Hausanschluss und Zählerschrank hat das Haus schon.</p>

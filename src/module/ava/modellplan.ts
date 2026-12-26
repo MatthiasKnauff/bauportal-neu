@@ -108,7 +108,8 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
         const bei = (b: string) => { const id = String(bts.find((x) => x.id === b)!.werte.aufbau); return kurz8((id !== aid && stelle && je.get(id)!.find((x) => x.werte.kennung === stelle)?.id) || s); };
         return z.herkunft.flatMap((b) => [`${kurz8(b)}.${bei(b)}`, ...(gruppe ? [`${kurz8(b)}~${abdruck(gruppe)}`] : [])]); };
       // weder Schichten noch Positionen: eine Position für den ganzen Aufbau (trägt er selbst Positionen, stehen die darunter – sonst käme dieselbe Leistung zweimal)
-      if (!S.length && !teileLesen(a.werte.teile).length) for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: an, einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: '', herkunft: be.map((b) => b.id) });
+      if (!S.length && !teileLesen(a.werte.teile).length) for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: an, einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: '', herkunft: be.map((b) => b.id),
+        ...(preis && be.length === 1 && Number(be[0]!.werte.betrag) > 0 ? { ep: Number(be[0]!.werte.betrag) } : {}) });
       // Positionen aus dem Baukasten: Menge = Bauteilmenge × Faktor, Text und Einheit von der Position
       const ausTeilen = (k: string, teile: Teil[], vor: string) => {
         for (const [code, f] of teile) for (const [e, be] of jeEinheit) {

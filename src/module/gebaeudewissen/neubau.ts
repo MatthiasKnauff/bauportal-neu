@@ -29,7 +29,7 @@ export interface Baukoerper {
   programm: Programmzeile[]; baeder: number; /** die Flächen kommen aus dem Flächenschätzverfahren (mit Beleg) */ verfahren: boolean; /** Dach und Keller sind noch nicht entschieden */ offen: { dach: boolean; keller: boolean }; /** er steht mit einer Längsseite an einem Haus oder darauf (anbau.ts): Das Programm nennt seine Räume */ anbau?: boolean; /** er steht auf einem Haus */ auf?: Aufsatz;
 }
 /** Was eine Aufstockung vom Haus darunter weiß: ihr erstes Geschoss, die Fassade darunter (fürs Gerüst; 0, wo schon eines steht) und das alte Dach, das abgebrochen wird. */
-export interface Aufsatz { /** Anteil der freien Außenwände am Umfang (Nachbarhäuser) */ frei: number; ab: number; unten: { hoehe: number; fassade: number }; ohne: string[]; /** eigener Betrag für die Statik, € netto */ betrag: number; /** das Programm nennt Räume */ raeume: boolean;
+export interface Aufsatz { /** Anteil der freien Außenwände am Umfang (Nachbarhäuser) */ frei: number; ab: number; unten: { hoehe: number; fassade: number }; ohne: string[]; /** eigener Betrag für die Statik, € netto */ betrag: number; /** … auch als Position ins LV */ imLv?: boolean; /** das Programm nennt Räume */ raeume: boolean;
   alt: { flach: boolean; flaechen: { id?: string; name: string; flaeche: number; text: string }[]; giebel: { id?: string; kennung?: string; name: string; flaeche: number }[]; /** m² eines ausgebauten Dachgeschosses, das entkernt wird */ dachgeschoss: number; /** eine Treppe führt schon hinauf */ treppe: boolean; gedaemmt: boolean } }
 
 export type Bereich = 'Baustelle' | 'Rohbau' | 'Hülle' | 'Ausbau' | 'Technik';
@@ -38,7 +38,7 @@ export interface Menge { koerper: string | null; name: string; ebene: number | n
   /** … ein Bauteil, das abgebrochen wird: seine Kennung in der Datenbank (aus dem Plan) oder beim Generator, und der Teil der Hülle */ abbruch?: { id?: string; kennung?: string; teil: 'dach' };
   /** … was an dieser Raumfläche heute ist, wenn es jemand gesagt hat: Dann zählt nur, was sich ändert – und der Rückbau dazu */ heute?: Raumstand; /** … was daraus je m² zu leisten ist: was geht, was liegen bleibt; `ohne`: Rückbau, für den der Baukasten keine Position hat */ leisten?: { teile: Teil[]; geht: string[]; ohne: string[]; bleibt: string[] } }
 /** Eine Vorlage des Baukastens über Mengen. `waehle`: je Schicht (Muster im Namen) die passende Option, wo es nicht die erste übliche ist – null: es gibt keine passende. */
-export interface Vorlagenteil { /** ein Betrag statt einer Vorlage: was jemand selbst dafür ansetzt (netto) */ betrag?: { euro: number; name: string }; v: string; m: Menge[]; waehle?: [schicht: RegExp, wahl: (s: VorlageSchicht) => Option | null][] }
+export interface Vorlagenteil { /** ein Betrag statt einer Vorlage: was jemand selbst dafür ansetzt (netto) */ betrag?: { euro: number; name: string; /** steht auch im LV, unter diesem Namen */ imLv?: string }; v: string; m: Menge[]; waehle?: [schicht: RegExp, wahl: (s: VorlageSchicht) => Option | null][] }
 /** Ein Weg, einen Teil zu bauen; ohne eigenen Titel heißt er wie seine erste Vorlage. */
 export interface Neuweg { wert: string; titel?: string; teile: Vorlagenteil[] }
 export interface Neuteil { teil: string; name: string; bereich: Bereich; wege: Neuweg[] }
@@ -142,7 +142,7 @@ export function neuteile(b: Baukoerper): Neuteil[] {
       w('394.01', a.alt.giebel.map((x) => ({ koerper: null, name: x.name, ebene: null, menge: x.flaeche, text: `Wandfläche ${de(x.flaeche)} m²`, abbruch: { ...(x.id ? { id: x.id } : { kennung: x.kennung! }), teil: 'dach' as const } })), [[/^wand/i, mit(/bis 24 cm/)]]),
       w('394.04', eins(null, 'Altes Dachgeschoss entkernen', a.alt.dachgeschoss, `Geschossfläche ${de(a.alt.dachgeschoss)} m²`))] }] },
     schaltbar({ ...teil('notdach'), wege: [weg('398.02', eins(null, 'Notdach (angenommen)', b.grund, `Grundfläche ${de(b.grund)} m²`))] }),
-    ...(a.betrag > 0 ? [{ ...teil('statik'), wege: [{ wert: 'betrag', titel: 'eigener Betrag, geschätzt', teile: [{ ...w('395.S', eins(null, 'Verstärkung am Haus laut Statik (geschätzt)', 1, 'eigener Betrag')), betrag: { euro: a.betrag, name: 'Eigener Betrag, geschätzt' } }] }] }] : []),
+    ...(a.betrag > 0 ? [{ ...teil('statik'), wege: [{ wert: 'betrag', titel: 'eigener Betrag, geschätzt', teile: [{ ...w('395.S', eins(null, 'Verstärkung am Haus laut Statik (geschätzt)', 1, 'eigener Betrag')), betrag: { euro: a.betrag, name: 'Eigener Betrag, geschätzt', ...(a.imLv ? { imLv: 'Verstärkung am Haus laut Statik' } : {}) } }] }] }] : []),
   ];
   const teile: Neuteil[] = [
     ...aufsatz,
@@ -216,7 +216,7 @@ export const QUELLE_NEUBAU = 'Übliche Wege des Bauteil-Baukastens – noch nich
 export const neubauAnnahmen = (huelle: string, teile: Neuteil[]): Aussage[] => teile.flatMap((t) => t.wege.map((w): Aussage => ({ id: `${huelle}.${neuEigenschaft(t.teil)}=${w.wert}`, element: huelle, eigenschaft: neuEigenschaft(t.teil), wert: w.wert, stufe: 'D', quelle: QUELLE_NEUBAU, zustand: 'ziel', gewicht: 1 / t.wege.length })));
 
 /** Was ein Weg baut, durchgerechnet: je Vorlage ihre Schichten mit Positionen und die Mengen, über die sie geht. */
-export interface Neubaustueck { vorlage: string; name: string; einheit: string; mengen: Menge[]; schichten: Wandlage[]; /** Schichten, die jemand anders gewählt hat als üblich */ anders?: string[]; /** ein eigener Betrag statt Positionen, € netto */ betrag?: number }
+export interface Neubaustueck { vorlage: string; name: string; einheit: string; mengen: Menge[]; schichten: Wandlage[]; /** Schichten, die jemand anders gewählt hat als üblich */ anders?: string[]; /** ein eigener Betrag statt Positionen, € netto */ betrag?: number; imLv?: string }
 /** Die Schichten einer Vorlage: gewählt, nach dem Haus bestimmt (Größe des Geräts) oder die erste übliche Option. null: Keine Option passt – das wird gemeldet. */
 export function neuSchichten(k: Katalog, t: Vorlagenteil, gewaehlt: string[] | undefined): Wandlage[] | null {
   const v = k.vorlagen.bau?.[t.v]; if (!v) { k.luecke?.(`Vorlage ${t.v} fehlt im Baukasten`); return null; }
@@ -235,7 +235,7 @@ const abweichend = (d: VorlageDaten, gewaehlt: string[] | undefined): string[] =
 export interface Neuelement { teil: Neuteil; schichten: Record<string, string[]>; titel: string[]; schluessel: string }
 export const wegTitel = (w: Neuweg, vorlagen: Record<string, Neuvorlage> | undefined): string => w.titel ?? vorlagen?.[w.wert]?.name ?? w.wert;
 export const neuelement = (teil: Neuteil, schichten: Record<string, string[]>, vorlagen: Record<string, Neuvorlage> | undefined): Neuelement => ({ teil, schichten, titel: teil.wege.map((w) => wegTitel(w, vorlagen)),
-  schluessel: JSON.stringify([teil.teil, teil.wege.map((w) => [w.wert, w.teile.map((t) => [t.v, t.m, schichten[t.v] ?? null, t.betrag?.euro ?? 0])])]) });
+  schluessel: JSON.stringify([teil.teil, teil.wege.map((w) => [w.wert, w.teile.map((t) => [t.v, t.m, schichten[t.v] ?? null, t.betrag?.euro ?? 0, t.betrag?.imLv ?? ''])])]) });
 /** Wie der Rechenkern den gewählten Weg eines Teils nennt. */
 export const neuName = (huelle: string, teil: string): string => `${huelle}.ziel_${neuEigenschaft(teil)}`;
 
@@ -253,7 +253,7 @@ export function neuRegeln(id: string, e: Neuelement, huelle: string, k: Katalog)
   return [
     { ziel: `${id}.weg`, aus: [name], rechne: (v): Neubaustueck[] | null => {
       const w = teil.wege.find((x) => x.wert === v[name]); if (!w) return null;
-      const l = w.teile.map((t) => { if (t.betrag) return { vorlage: t.v, name: t.betrag.name, einheit: 'psch', mengen: t.m, schichten: [], betrag: t.betrag.euro }; const s = neuSchichten(k, t, schichten[t.v]), n = k.vorlagen.bau?.[t.v]; return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m.map((m) => (m.heute ? { ...m, leisten: ausVergleich(k, m.heute, n.name, s) } : m)), schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; });
+      const l = w.teile.map((t) => { if (t.betrag) return { vorlage: t.v, name: t.betrag.name, einheit: 'psch', mengen: t.m, schichten: [], betrag: t.betrag.euro, ...(t.betrag.imLv ? { imLv: t.betrag.imLv } : {}) }; const s = neuSchichten(k, t, schichten[t.v]), n = k.vorlagen.bau?.[t.v]; return s && n ? { vorlage: t.v, name: n.name, einheit: n.einheit, mengen: t.m.map((m) => (m.heute ? { ...m, leisten: ausVergleich(k, m.heute, n.name, s) } : m)), schichten: s, anders: abweichend(n.daten, schichten[t.v]) } : null; });
       return l.some((x) => !x) ? null : l as Neubaustueck[]; }, text: 'der gewählte Weg aus den Vorlagen des Bauteil-Baukastens' },
     { ziel: `${id}.teile`, aus: [`${id}.weg`], rechne: (v): Teilelement[] | null => {
       const je = (v[`${id}.weg`] as Neubaustueck[]).flatMap((x) => { const menge = x.mengen.reduce((s, m) => s + (m.leisten ? 0 : m.menge), 0); return [...(menge > 0 ? x.schichten.flatMap((s) => s.teile).map(([code, f]) => ({ menge: menge * f, preis: k.preis(code) })) : []), ...x.mengen.flatMap((m) => (m.leisten?.teile ?? []).map(([code, f]) => ({ menge: m.menge * f, preis: k.preis(code) })))]; });

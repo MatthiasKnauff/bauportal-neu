@@ -24,6 +24,8 @@ export const ANBAU_VORLAGEN = [...NEUBAU_VORLAGEN, '334.17', '363.20', '394.01',
 export const istAufstockung = (t: Werte): boolean => t.lage === 'aufstockung' && Number(t.geschosszahl) > 0 && !!t.dach_oben;
 /** Der eigene Betrag für Verstärkungen am Haus – eine Aussage am Gebäudeteil, Stufe D. */
 export const STATIK = 'statik_betrag';
+/** … und ob er auch als Position ins LV geht – nur, wenn jemand es ausdrücklich will (Entscheidung von Matthias, 26.12.2026). */
+export const STATIK_LV = 'statik_im_lv';
 /** Wie der Ort heißt, an dem nichts mehr gedämmt oder getauscht wird, weil er mit dem alten Dach geht. */
 export const ALTES_DACH = 'altes Dach';
 /** Was an einer Aufstockung von selbst mitzählt und sich abschalten lässt. */
@@ -45,7 +47,7 @@ const IRGENDEIN: Unterbau = { flaeche: 100, frei: 1, ab: 1, unten: { hoehe: 0, f
 /** Eine Aufstockung in den Worten des Neubaus. `eigen`: was an ihr gesagt ist. Welche Wege es gibt, hängt nicht am Haus darunter: Für die Annahmen (annahmenAus) genügt es ohne `haus`. */
 export function aufstockungAlsNeubau(g: Werte, t: Werte, eigen: { werte: Werte }[], haus: Unterbau = IRGENDEIN): Werte {
   const gesagt = (eig: string) => eigen.find((z) => z.werte.eigenschaft === eig && z.werte.zustand === 'ziel')?.werte, flaeche = Number(gesagt(HAUSMASS.grund)?.zahl) || haus.flaeche, raeume = programmLesen(t.programm);
-  const auf: Aufsatz = { frei: haus.frei, ab: haus.ab, unten: haus.unten, alt: haus.alt, ohne: ABSCHALTBAR.filter((x) => gesagt(neuEigenschaft(x))?.wort === ABGESCHALTET), betrag: Number(gesagt(STATIK)?.zahl) || 0, raeume: raeume.length > 0 };
+  const auf: Aufsatz = { frei: haus.frei, ab: haus.ab, unten: haus.unten, alt: haus.alt, ohne: ABSCHALTBAR.filter((x) => gesagt(neuEigenschaft(x))?.wort === ABGESCHALTET), betrag: Number(gesagt(STATIK)?.zahl) || 0, imLv: gesagt(STATIK_LV)?.wort === 'ja', raeume: raeume.length > 0 };
   return { ...alsNeubau(g, t), // ohne Räume steht hier nur, dass es ein Neubau ist – wie viel davon Wohnfläche wird, folgt aus der Grundfläche (haus.ts)
     programm: raeume.length ? t.programm! : JSON.stringify([{ was: 'Fläche', zimmer: 0, anzahl: 1, flaeche }]), grundflaeche: flaeche, auf: JSON.stringify(auf) };
 }

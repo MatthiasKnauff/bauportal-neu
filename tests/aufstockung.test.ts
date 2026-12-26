@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import type { Werte } from '../src/kern/modell';
 import type { BelegDaten } from '../src/module/gebaeudewissen/aussagen';
 import { ANBAU_VORLAGEN, STATIK, istAufstockung, ohneHinfaelliges, teilAlsNeubau, type Anbau } from '../src/module/gebaeudewissen/anbau';
-import { mitNeuenGeschossen, ohneAltesDach } from '../src/module/gebaeudewissen/anbau';
+import { STATIK_LV, mitNeuenGeschossen, ohneAltesDach } from '../src/module/gebaeudewissen/anbau';
+import { bauteileInsLv } from '../src/module/ava/modellplan';
 import { geometrie, sollAus } from '../src/module/gebaeudewissen/generator';
 import { BANK_BREIT, BANK_SCHMAL, GERUEST, HAUSMASS, OGD, annahmeWerte, annahmenAus, eigeneZeilen, hausAus, katalogAus, vorlagenAus, type KatPos } from '../src/module/gebaeudewissen/haus';
 import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
@@ -94,4 +95,12 @@ test('Aufstockung im Bild (3D, IFC): heute das alte Dach ohne die neuen Geschoss
 test('Kostenrahmen und Bauantrag beschreiben das Haus mit den neuen Geschossen und dem neuen Dach – ein Plan, der sie schon zeigt, zählt sie nicht doppelt', () => {
   const t = [{ werte: { lage: 'aufstockung', geschosszahl: 1, dach_oben: 'nichts', dachform: 'flach' } as Werte }], g: Werte = { geschosszahl: 2, dach_oben: 'ausgebaut', dachform: 'sattel' };
   assert.deepEqual(mitNeuenGeschossen(g, 2, t), { geschosszahl: 3, dach_oben: 'nichts', dachform: 'flach' }); assert.equal(mitNeuenGeschossen({ ...g, geschosszahl: 3 }, 2, t).geschosszahl, 3); assert.equal(mitNeuenGeschossen(g, 2, []), g);
+});
+
+test('Statik im LV nur auf ausdrücklichen Wunsch: angehakt hat die Leistung einen Aufbau, im LV steht eine Position „1 psch“ mit dem eigenen Betrag', () => {
+  const haus: Werte = { nutzung: 'efh', geschosszahl: 2, grundflaeche: 80, dach_oben: 'kalt', dachform: 'sattel', keller: 'ohne' }, teil: Werte = { name: 'Aufstockung', lage: 'aufstockung', geschosszahl: 1, dach_oben: 'nichts', dachform: 'flach', programm: '' };
+  const von = (sagt: Sagt[]) => { const { soll } = rechne(haus, teil, sagt), l = soll.leistungen.find((x) => x.kg === '395')!; return { l, a: soll.aufbauten.find((x) => x.kennung === l.aufbau) }; };
+  assert.equal(von([[STATIK, 25000]]).a, undefined);
+  const { l, a } = von([[STATIK, 25000], [STATIK_LV, 'ja']]); assert.equal(a!.werte.name, 'Verstärkung am Haus laut Statik'); assert.equal(a!.schichten.length, 0);
+  const lv = bauteileInsLv([{ id: 'l', werte: { ...l.werte, aufbau: 'a' } }], { a: { id: 'a', werte: a!.werte } }, [], {}, {}, () => null).filter((z) => z.art === 'normal'); assert.deepEqual(lv.map((z) => [z.kurztext, z.menge, z.einheit, z.ep]), [['Verstärkung am Haus laut Statik', 1, 'psch', 25000]]);
 });

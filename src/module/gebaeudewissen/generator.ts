@@ -279,6 +279,8 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   for (const [v, s] of new Map(neueTeile.flatMap(({ b, n }) => n.stuecke.filter((x) => !x.betrag).map((x) => [nr(b, x), x] as const))))
     // der Zusatz unterscheidet ihn in der Liste vom Aufbau des ganzen Bauteils, der genauso hieße (Entscheidung von Matthias, 25.12.2026)
     aufbau(k('neu.vorlage', v), { name: `${heisst(s)} (Leistung)`, art: s.mengen[0]?.koerper ? koerperArt(s.mengen[0].koerper).art : 'sonstiges', einheit: einheit(s.einheit) }, s.schichten.map((l, i) => schicht(l.id, `${l.name}: ${l.text}`, i + 1, { teile: json(l.teile) })));
+  // ein eigener Betrag hat nur dann einen Aufbau, wenn er ins LV soll: ohne Schichten und Positionen steht er dort als eine Position
+  for (const { b, n } of neueTeile) for (const s of n.stuecke) if (s.betrag && s.imLv) aufbau(k('neu.vorlage', nr(b, s)), { name: s.imLv, art: 'sonstiges', einheit: einheit(s.einheit) }, []);
   for (const [id, { m, stuecke }] of koerper) {
     const { art, lage, grenzt_an, einheit: e } = koerperArt(id), vorlagen = stuecke.map((x) => nr(x.b, x.s)).join('+'), kAufbau = k('neu.bau', art, vorlagen), offen = [...new Map(stuecke.filter((x) => x.n.offen.length > 1).map((x) => [x.b.element, x])).values()], dach = stuecke.some((x) => /^neu\.oberste_decke/.test(x.b.element));
     // der Aufbau eines Bauteils folgt aus den Entscheidungen zu allen Teilen, die an ihm gebaut werden (Decke: Rohdecke und Bekleidung)
@@ -297,7 +299,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     const kg = s.vorlage.slice(0, 3), art = m.koerper ? koerperArt(m.koerper).art : '';
     // was abgebrochen wird, steht schon da: als Bauteil des Bestands oder aus dem Plan – daran hängt sein Rückbau. Ein eigener Betrag hat keine Positionen
     const weg = m.abbruch, an = weg?.kennung ? k(weg.kennung, 'bestand') : m.koerper ? k(`neu.${m.koerper}`, 'ziel') : null;
-    leistung(k(b.element, 'herstellen', s.vorlage, m.koerper ?? '', ...(weg?.id ? [weg.id] : [])), s.betrag ? null : k('neu.vorlage', nr(b, s)), kg, an, { ...(s.betrag ? { betrag: s.betrag } : {}), name: `${m.name}: ${heisst(s)}`, ...(m.raeume?.length ? { raeume: m.raeume.join(',') } : {}), art: kg === '392' ? 'geruest' : weg || (kg === '394' && s.vorlage !== '394.09') ? 'rueckbau' : /^39/.test(kg) ? '' : 'herstellen',
+    leistung(k(b.element, 'herstellen', s.vorlage, m.koerper ?? '', ...(weg?.id ? [weg.id] : [])), s.betrag && !s.imLv ? null : k('neu.vorlage', nr(b, s)), kg, an, { ...(s.betrag ? { betrag: s.betrag } : {}), name: `${m.name}: ${heisst(s)}`, ...(m.raeume?.length ? { raeume: m.raeume.join(',') } : {}), art: kg === '392' ? 'geruest' : weg || (kg === '394' && s.vorlage !== '394.09') ? 'rueckbau' : /^39/.test(kg) ? '' : 'herstellen',
       teil: weg?.teil ?? { aussenwand: 'aussenwand', fenster: 'fenster', dach: 'dach', bodenplatte: 'unten', heizung: 'technik', lueftung: 'technik' }[art] ?? '', menge: rund(m.menge), einheit: einheit(s.einheit), rechenweg: m.text }, { ...(weg?.id ? { bauteilId: weg.id } : {}), belege: beleg(m) });
   }
   // die Fenster des alten Dachgeschosses gehen mit seinen Wänden: Sie kosten nichts für sich
