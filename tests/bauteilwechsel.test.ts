@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Werte } from '../src/kern/modell';
-import { bauteilwechsel, wechselHerstellen, wechselRueckbau } from '../src/module/gebaeudewissen/bauteilwechsel';
+import { bauteilwechsel, neueAussendaemmung, wechselHerstellen, wechselRueckbau } from '../src/module/gebaeudewissen/bauteilwechsel';
 
 const auf = (...l: [string, number | null, boolean?][]) => ({ name: 'Wand', fest: [], schichten: l.map(([material, dicke, mit], i) => ({ id: `s${i}`, werte: { material, dicke, reihe: i + 1, ...(mit ? { teile: '[["P",1]]' } : {}) } as Werte })) });
 const kurz = (a: ReturnType<typeof auf>, b: ReturnType<typeof auf>) => { const w = bauteilwechsel(a, b), t = (l: typeof w.kommt) => l.map((s) => String(s.werte.material)); return [t(w.geht), t(w.kommt), w.ganz]; };
@@ -30,4 +30,11 @@ test('Bauteilwechsel: Rückbau mit der Variante für das alte WDVS, Herstellen n
   assert.deepEqual(wechselRueckbau({ art: 'aussenwand', einheit: 'm2' }, alt, w, V).map((x) => x.teile), [[['EPS20', 1]]]);
   assert.deepEqual(wechselHerstellen(w), [{ stelle: 'neu0', text: 'Klinkerriemchen', teile: [] }]);
   assert.deepEqual(wechselRueckbau({ art: 'aussenwand', einheit: 'm2' }, heute, bauteilwechsel(heute, auf(['EPS 035', 16], ['Mauerwerk', 36.5], ['Innenputz', 1.5])), V).map((x) => x.teile), [[['AP', 1]]]);
+});
+test('Bauteilwechsel: neue Dämmung außen – ihre Dicke bestimmt die Fensterbänke; Dämmung innen und eine ersetzte Wand brauchen keine', () => {
+  const cm = (nach: ReturnType<typeof auf>, von = heute) => neueAussendaemmung(nach, bauteilwechsel(von, nach));
+  assert.equal(cm(auf(['Oberputz', 1], ['EPS 035', 16], ['Außenputz', 2], ['Mauerwerk', 36.5], ['Innenputz', 1.5])), 16);
+  assert.equal(cm(auf(['Außenputz', 2], ['Mauerwerk', 36.5], ['Holzfaser', 6], ['Lehmputz', 1.5])), 0);
+  assert.equal(cm(auf(['EPS 035', 16], ['Stahlbeton', 20])), 0);
+  assert.equal(cm(heute), 0);
 });

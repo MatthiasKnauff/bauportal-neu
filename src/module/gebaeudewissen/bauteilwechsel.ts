@@ -50,6 +50,12 @@ export function wechselRueckbau(b: Werte, von: Vergleichsaufbau, w: Bauteilwechs
 }
 /** Was herzustellen ist, je m²: die neuen Schichten mit ihren Positionen. Eine Schicht ohne Position steht auch da – sonst fehlte sie in den Kosten, ohne dass es jemand sieht. */
 export const wechselHerstellen = (w: Bauteilwechsel): Leistungsschicht[] => w.kommt.map((s, i) => ({ stelle: `neu${i}`, text: String(s.werte.material ?? '').trim() || 'Schicht', teile: teileLesen(s.werte.teile) }));
+/** Wie dick außen vor dem Kern neu gedämmt wird, in cm – daran hängt die Ausladung der Fensterbänke; 0: außen kommt keine Dämmung. */
+export function neueAussendaemmung(nach: Vergleichsaufbau, w: Bauteilwechsel): number {
+  if (w.ganz) return 0;
+  const folge = geordnet(nach), kern = folge.findIndex((s) => !w.kommt.includes(s));
+  return folge.slice(0, Math.max(0, kern)).filter((s) => DAEMM.test(String(s.werte.material ?? ''))).reduce((x, s) => x + (Number(s.werte.dicke) || 0), 0);
+}
 /** Zu welcher Kostengruppe das Neue gehört, wenn das Tragende bleibt: Bekleidung außen oder innen, Beläge – sonst die des Bauteils. */
 export function wechselKg(b: Werte, nach: Vergleichsaufbau, w: Bauteilwechsel): string | null {
   if (w.ganz) return null;

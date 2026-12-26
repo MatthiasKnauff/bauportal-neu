@@ -16,8 +16,8 @@ import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, wechselVon } from '../module/gebaeudemodell/raumbuch';
 import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { ABBRUCH, WECHSEL, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
-import { VORLAGE_FASSADE, bauteilwechsel, wechselHerstellen, wechselKg, wechselRueckbau } from '../module/gebaeudewissen/bauteilwechsel';
-import { GERUEST } from '../module/gebaeudewissen/haus';
+import { VORLAGE_FASSADE, bauteilwechsel, neueAussendaemmung, wechselHerstellen, wechselKg, wechselRueckbau } from '../module/gebaeudewissen/bauteilwechsel';
+import { BANK_HOEHE, bankFuer, GERUEST } from '../module/gebaeudewissen/haus';
 import { VORLAGEN_ABBRUCH, abbruchVon } from '../module/gebaeudewissen/abbruch';
 import { befundAn, befundeJeTraeger, schadstoffregelnAus } from '../module/gebaeudewissen/schadstoffe';
 import { VORLAGEN_RUECKBAU_RAUM, inFolge, raumleistungen, schichtEigenschaftLesen, schichtwahlen, type Leistungsschicht } from '../module/gebaeudewissen/raumvergleich';
@@ -211,6 +211,19 @@ export async function wechselNachfuehren(c: Pick<PoolClient, 'query'>, version: 
     const netto = aussen.reduce((s, b) => s + Number(b.menge), 0), auf = oeffnungen.reduce((s, o) => s + (o.einheit === 'm2' ? Number(o.menge) || 0 : (Number(o.laenge) || 0) * (Number(o.hoehe) || 0) * (Number(o.menge) || 1)), 0), rund = (x: number) => Math.round(x * 100) / 100, text = (x: number) => rund(x).toLocaleString('de-DE');
     soll.push({ kennung: `${WECHSEL}geruest`, kg: '392', beleg: null, aufbau: null, eigen: { kennung: `${WECHSEL}geruest`, name: 'Fassadengerüst', einheit: 'm2', schichten: [{ stelle: 'geruest', text: 'Fassadengerüst', teile: [[GERUEST, 1]] }] },
       werte: { name: 'Fassadengerüst', art: 'geruest', menge: rund(netto + auf), einheit: 'm2', rechenweg: `${aussen.length === 1 ? 'Außenwand' : `${aussen.length} Außenwände`} ${text(netto)} m² + Öffnungen ${text(auf)} m²`, bauteil: null, raum: null, teil: 'aussenwand' } });
+  }
+  // Kommt außen Dämmung dazu, passen die Fensterbänke nicht mehr: neue an den Fenstern, die bleiben (ein neues Fenster bringt seine mit) – je Ausladung eine Leistung
+  const daemmt = new Map(bauteile.flatMap((x) => { const neu = aufbau(x.nach), cm = x.b.art === 'aussenwand' ? neueAussendaemmung(neu, bauteilwechsel(aufbau(x.von), neu, (id) => stoffe.get(id) ?? null)) : 0; return cm > 0 ? [[x.b.id, cm] as const] : []; }));
+  if (daemmt.size) {
+    const fenster = await lies("select * from o_bauteil where version = $1 and not geloescht and wand = any($2) and art = 'fenster' and zustand = 'bestand' order by id", [version, [...daemmt.keys()]]);
+    const stufen = new Map((await lies('select id, stufe from o_beleg where id = any($1)', [[...new Set(fenster.flatMap((f) => Object.values(belegeJeFeld(f))))]])).map((z) => [z.id, z.stufe as Stufe])), text = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+    for (const code of new Set([...daemmt.values()].map(bankFuer))) {
+      const hier = fenster.filter((f) => bankFuer(daemmt.get(String(f.wand))!) === code).map((f) => { const breit = Number(f.laenge) || 0, n = f.einheit === 'm2' ? 1 : Number(f.menge) || 1; return { f, gemessen: breit > 0, m: breit > 0 ? breit * n : (f.einheit === 'm2' ? Number(f.menge) || 0 : (Number(f.flaeche) || 0) * n) / BANK_HOEHE }; }).filter((x) => x.m > 0);
+      if (!hier.length) continue;
+      const menge = Math.round(hier.reduce((s, x) => s + x.m, 0) * 100) / 100, kennung = `${WECHSEL}fensterbank:${code}`;
+      soll.push({ kennung, kg: '334', beleg: hier.every((x) => x.gemessen) ? schwaechster(hier.map((x) => belegeJeFeld(x.f).laenge), (b) => stufen.get(b)) : null, aufbau: null, eigen: { kennung, name: 'Fensterbank außen', einheit: 'm', schichten: [{ stelle: 'fensterbank', text: 'Fensterbank außen', teile: [[code, 1]] }] },
+        werte: { name: 'Fensterbänke außen', art: 'anschluss', menge, einheit: 'm', rechenweg: `Breite der Fenster in den gedämmten Wänden: ${hier.map((x) => text(x.m)).join(' + ')} m`, bauteil: null, raum: null, teil: 'aussenwand' } });
+    }
   }
   const l = await leistungenNachfuehren(c, version, (bauteile[0]?.b.projekt ?? null) as string | null, WECHSEL, soll);
   return [...l.vorher, ...l.leistungen, ...l.nachher];

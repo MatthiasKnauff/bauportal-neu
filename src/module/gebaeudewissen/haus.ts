@@ -33,6 +33,10 @@ import { NICHTS_IM_PLAN, dachHuelleLesen, huelleLesen, type Gelesen } from './pl
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
 export const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BANK_BREIT = '022.03.001.02001';
+/** Die Fensterbank außen zur Dämmstärke: ab mehr als 14 cm die mit der größeren Ausladung. */
+export const bankFuer = (cm: number) => (cm > 14 ? BANK_BREIT : BANK_SCHMAL);
+/** Fensterfläche ÷ Höhe = Breite, wo der Plan die Breite nicht nennt (eigener Richtwert). */
+export const BANK_HOEHE = 1.3;
 // Die Außenwand rechnet aus zwei Bauteilvorlagen des Katalogs – ihre Schichten, Varianten und Positionen kommen von dort:
 export const VORLAGE_WDVS = '335.01', VORLAGE_RUECKBAU = '394.07';   // „WDVS EPS“ und „Rückbau WDVS/Fassade“
 // … die Fenster aus zwei weiteren: „Fenstertausch Bestand“ (je Stück) und „Fenster ausbauen“
@@ -128,7 +132,7 @@ export function katalogAus(d: Katalogdaten, zeit: Bauzeit | null, befunde: Befun
   // Zeitansatz der ersten Position einer Schicht der Vorlage – der Rückhalt, falls die Positionen eines Schritts keinen eigenen haben
   const zeitVon = (v: VorlageDaten, schicht: RegExp) => q.get(v.schichten.find((x) => schicht.test(x.name))?.optionen.find((o) => o.teile.length)?.teile[0]?.[0] ?? '')?.stunden ?? 0;
   const innen = mitTag(DACH_INNEN), aussen = mitTag(DACH_AUSSEN);
-  return { stoffe: d.baustoffe, ...(d.markt ? { markt: d.markt } : {}), bestand, schadstoffe: d.bestand.schadstoffe ?? [], befunde, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (cm > 14 && breit ? breit : schmal),
+  return { stoffe: d.baustoffe, ...(d.markt ? { markt: d.markt } : {}), bestand, schadstoffe: d.bestand.schadstoffe ?? [], befunde, preis, vorlagen, ...(innen && aussen ? { dach: { innen, aussen: { cm: 14, ...aussen } } } : {}), deckendaemmung: (cm) => q.get(OGD[cm] ?? '') ?? null, geruest, fensterbank: (cm) => (bankFuer(cm) === BANK_BREIT && breit ? breit : schmal),
     // Gerüst: zwei Drittel des Zeitansatzes für den Aufbau, ein Drittel für den Abbau (Annahme)
     leistungen: { geruestAuf: { schluessel: 'ga', name: 'Gerüst stellen', leistungswert: jeTag(geruest.stunden, 2 / 3) }, rueckbau: { schluessel: 'r', name: 'Altes WDVS zurückbauen', leistungswert: jeTag(zeitVon(vorlagen.rueckbauFassade, /fassade/i)) }, wdvs: { schluessel: 'w', name: 'Dämmung ansetzen, armieren, putzen', leistungswert: jeTag(zeitVon(vorlagen.wdvs, /dämm/i) || 0.88) },
       fensterbank: { schluessel: 'f', name: 'Fensterbänke setzen', leistungswert: jeTag(schmal.stunden) }, geruestAb: { schluessel: 'gb', name: 'Gerüst abbauen', leistungswert: jeTag(geruest.stunden, 1 / 3) },
@@ -402,7 +406,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     const f = w.plan?.fenster, fb = w.plan?.fensterBeleg;
     // die Fensterbänke: so lang wie die Fenster breit sind – kennt der Plan die Breiten nicht, aus der Fläche bei 1,30 m Höhe (eigener Richtwert)
     const breiten = (w.plan?.fensterTeile ?? []).map((x) => Number(x.ort.laenge) || 0), gemessen = breiten.length > 0 && breiten.every((x) => x > 0);
-    if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), gemessen ? belegt(w.id, 'fensterbank_m', runde(breiten.reduce((s, x) => s + x, 0)), fb, ': Summe der Fensterbreiten') : belegt(w.id, 'fensterbank_m', runde(f / 1.3), fb, ': Fensterfläche ÷ 1,30 m Höhe'));
+    if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), gemessen ? belegt(w.id, 'fensterbank_m', runde(breiten.reduce((s, x) => s + x, 0)), fb, ': Summe der Fensterbreiten') : belegt(w.id, 'fensterbank_m', runde(f / BANK_HOEHE), fb, ': Fensterfläche ÷ 1,30 m Höhe'));
   }
   if (geneigt || ausbau) { flaecheAus('dach', plan?.dach, dachflaeche); const t = planTeile.get('dach');   // steht es über, wird mehr gedeckt als gedämmt
     if (t?.some((x) => x.gedeckt)) { const beleg = schwaechster(t.map((x) => x.beleg), (id) => belege.get(id)?.stufe)!; ausPlan.push(belegt('dach', GEDECKT, cm2(t.reduce((m, x) => m + (x.gedeckt ?? x.flaeche), 0)), beleg)); } }
