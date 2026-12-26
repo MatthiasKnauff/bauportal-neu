@@ -409,7 +409,7 @@ export function ObjektAnsicht(p: {
             </div>
           </Show>
           <Show when={spSatz()?.id ?? '-'} keyed>{(_satz) =>
-          <Tabelle ziehen={baumZiehen ? zeileZiehen : undefined} modell={mTabelle} zeilen={tabellenZeilen()} sort={sort} onSort={setSort} onReihe={setReihe} gewaehlt={gewaehlt()} leer={leer()} steuer={(s) => (tabelle = s)} zelle={a.zelle}
+          <Tabelle ziehen={baumZiehen ? zeileZiehen : undefined} modell={mTabelle} zeilen={tabellenZeilen()} sort={sort} onSort={setSort} onReihe={setReihe} gewaehlt={gewaehlt()} leer={leer()} steuer={(s) => (tabelle = s)} zelle={a.zelle} vorName={a.vorName}
             spaltenSatz={spSatz()} excel={excelBedienung()} gruppenKopf={a.tabelle?.gruppenKopf} zeilenNummern={a.tabelle?.zeilenNummern} festeSpalten={a.tabelle?.festeSpalten}
             ohneFilterzeile={a.tabelle?.ohneFilterzeile} filter={entwurf()} onFilter={(feld, text) => setEntwurf({ ...entwurf(), [feld]: text })} onFilterFest={spalteFest} filterWerte={(f) => lebend().map((z) => anzeige(f, roh(z).werte[f.name]))}
             onZelle={darf(m.name, 'schreiben') ? (z, f, w) => feldAendern(m, z, f, w) : undefined}

@@ -108,6 +108,8 @@ export interface Anpassung {
   rechenSpalten?: { feld: Feld; wert: (z: Zeile) => Wert }[];
   /** Eigene Darstellung einer Tabellenzelle; ohne Rückgabe gilt die übliche. */
   zelle?: (f: Feld, z: Zeile) => JSX.Element | undefined;
+  /** Ein weiteres Zeichen vor dem Namen eines Eintrags in der Tabelle, hinter dem Objektzeichen (z. B. zu welchem Gebäudeteil ein Bauteil gehört). */
+  vorName?: (z: Zeile) => JSX.Element;
   /** Zusätzliche Punkte im Kontextmenü einer Zeile (insgesamt bleiben es höchstens 9). */
   /** Mehrere wählen (Haken, schwebende Leiste unten): die Befehle des Moduls für die Gewählten – dazu kommen Excel und Papierkorb. */
   auswahl?: (h: AuswahlHilfen) => AuswahlBefehl[];

@@ -74,11 +74,13 @@ export function koerperTeile<B extends { art: string; menge: number }>(bauteile:
  *  Was ein Plan zeigt, führt der Generator nicht; dort zählen die Geschosse aus dem Plan. `bauteile`: die des Gebäudes. */
 export const anbauFlaeche = (teile: { id: string; werte: Werte }[], bauteile: { werte: Werte }[]): number => teile.filter((t) => istAnbau(t.werte)).reduce((s, t) => s + Number(t.werte.geschosszahl) * bauteile.filter((b) => b.werte.art === 'bodenplatte' && anbauVon(b.werte.kennung) === t.id).reduce((x, b) => x + (Number(b.werte.menge) || 0), 0), 0);
 /** Ein Geschoss, das erst mit der Aufstockung entsteht (Kennung `gw:geschoss:<Ebene>@<Gebäudeteil>`) – auf seiner Ebene kann heute noch das alte Dachgeschoss stehen. */
-export const istAufgesetzt = (geschoss: Werte): boolean => /^gw:geschoss:-?\d+@/.test(String(geschoss.kennung ?? ''));
+export const istAufgesetzt = (geschoss: Werte): boolean => aufgesetztVon(geschoss) !== null;
+/** … und zu welcher Aufstockung es gehört (null: zum Haus). */
+export const aufgesetztVon = (geschoss: Werte | undefined): string | null => /^gw:geschoss:-?\d+@(.+)$/.exec(String(geschoss?.kennung ?? ''))?.[1] ?? null;
 /** Das Haus mit einer Aufstockung im Bild: heute mit dem alten Dach und ohne die neuen Geschosse – geplant mit ihnen und ohne das, was abgebrochen wird. Beide zugleich stünden
  *  ineinander. Ohne Aufstockung bleibt alles, wie es ist. */
 export function ohneAltesDach<G extends { werte: Werte }, B extends { werte: Werte }>(geschosse: G[], bauteile: B[], heute: boolean): { geschosse: G[]; bauteile: B[] } {
-  const auf = new Set(geschosse.flatMap((g) => /^gw:geschoss:-?\d+@(.+)$/.exec(String(g.werte.kennung ?? ''))?.[1] ?? [])); if (!auf.size) return { geschosse, bauteile };
+  const auf = new Set(geschosse.flatMap((g) => aufgesetztVon(g.werte) ?? [])); if (!auf.size) return { geschosse, bauteile };
   const neu = (w: Werte) => auf.has(String(w.kennung ?? '').split('@')[1]?.split(':')[0] ?? '');
   return heute ? { geschosse: geschosse.filter((g) => !neu(g.werte)), bauteile: bauteile.filter((b) => !neu(b.werte)) } : { geschosse: geschosse.filter((g) => g.werte.zustand !== 'abbruch'), bauteile: bauteile.filter((b) => b.werte.zustand !== 'abbruch') };
 }

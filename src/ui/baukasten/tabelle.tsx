@@ -120,6 +120,7 @@ export function Tabelle(p: {
   /** Dateien vom Rechner auf eine Zeile ziehen (z. B. auf einen Plan: abgelegt in seinem Ordner) – die Zeile ist beim Ziehen markiert */
   zeileDateien?: (z: Zeile, dateien: File[]) => void;
   zelle?: (f: Feld, z: Zeile) => JSX.Element | undefined;
+  vorName?: (z: Zeile) => JSX.Element;          // ein weiteres Zeichen vor dem Namen des Eintrags (Anzeigefeld), hinter dem Objektzeichen
   leer: string;
   fuss?: JSX.Element;                           // z. B. Summenzeile
   steuer?: (s: TabellenSteuer) => void;
@@ -139,6 +140,7 @@ export function Tabelle(p: {
   festeSpalten?: string[];                      // diese Spalten (vorn) bleiben beim waagerechten Rollen stehen
   excel?: ExcelBedienung;                       // Bedienung wie in Excel: Bereiche markieren, kopieren/einfügen (auch aus Excel), ausfüllen, Kontextmenü
 }) {
+  const vorZeichen = (f: Feld, z: Zeile) => <><Objektzeichen objekt={f.name === p.modell.anzeigeFeld ? p.modell.name : f.art === 'verweis' && z.werte[f.name] ? f.ziel : undefined} />{f.name === p.modell.anzeigeFeld ? p.vorName?.(z) : undefined}</>;
   const ZEILENHOEHE = () => masz(p.zeilenHoehe ?? ZEILE_AB_WERK);
   const m = p.modell;
   const spalten = spaltenFuer(m, p.spaltenSatz);
@@ -474,7 +476,7 @@ export function Tabelle(p: {
                       <i class="fuellgriff" title="Ziehen: nach unten ausfüllen (Zahlen und Nummern zählen hoch) · Doppelklick: bis zur letzten Zeile" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); ziehen = 'fuellen'; }}
                         onDblClick={(e) => { e.stopPropagation(); ziehen = null; setFuellZiel(null); const bis = sortiert().length - 1; if (bis > bereich()!.r2) ausfuellen('unten', true, bis); }} />
                     </Show>
-                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} /><Show when={hatStufe(z, f.name)} fallback={<><Objektzeichen objekt={f.name === p.modell.anzeigeFeld ? p.modell.name : f.art === 'verweis' && z.werte[f.name] ? f.ziel : undefined} />{anzeige(f, z.werte[f.name])}</>}><WertMitBeleg zeile={z} feld={f.name} vor={<Objektzeichen objekt={f.name === p.modell.anzeigeFeld ? p.modell.name : f.art === 'verweis' && z.werte[f.name] ? f.ziel : undefined} />}>{anzeige(f, z.werte[f.name])}</WertMitBeleg></Show></>)}>
+                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} /><Show when={hatStufe(z, f.name)} fallback={<>{vorZeichen(f, z)}{anzeige(f, z.werte[f.name])}</>}><WertMitBeleg zeile={z} feld={f.name} vor={vorZeichen(f, z)}>{anzeige(f, z.werte[f.name])}</WertMitBeleg></Show></>)}>
                       <input ref={(el) => fokus(el, () => { if (inArbeit()?.start === undefined) el.select?.(); })} type="text" placeholder={f.art === 'datum' ? 'TT.MM.JJJJ' : undefined} inputMode={f.art === 'zahl' ? 'decimal' : undefined} value={inArbeit()?.start ?? zeigen(f, z.werte[f.name])}
                         aria-label={f.titel} aria-invalid={!!inArbeit()?.fehler} title={inArbeit()?.fehler} classList={{ falsch: !!inArbeit()?.fehler }}
                         onKeyDown={(e) => eingabeTaste(e, z, f)} onBlur={(e) => fertig(z, f, e.currentTarget)} onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} />

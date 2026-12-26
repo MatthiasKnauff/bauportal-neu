@@ -4015,6 +4015,7 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
    nichts bedeuten (Rot, Grün, Orange der Belegstufen, Violett und Türkis von Bauteil und Aufbau bleiben frei) */
 .teilzeichen { display: inline-block; width: calc(12 * var(--px)); height: calc(12 * var(--px)); border-radius: calc(3 * var(--px)); margin-right: calc(6 * var(--px)); vertical-align: calc(-1 * var(--px)); flex: none; background: var(--teilfarbe); }
 .tz-0 { --teilfarbe: #475569; } .tz-1 { --teilfarbe: #be185d; } .tz-2 { --teilfarbe: #1e40af; } .tz-3 { --teilfarbe: #7c4a1e; } .tz-4 { --teilfarbe: #6b6f1d; }
+.teillegende .teilzeichen { vertical-align: 0; } .wert-beleg > .teilzeichen { align-self: center; }
 .teilregister { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); margin: calc(8 * var(--px)) 0; }
 .teilreiter { display: inline-flex; align-items: center; gap: calc(4 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); padding: 0 calc(4 * var(--px)) 0 calc(8 * var(--px)); background: var(--flaeche); color: var(--text-still); }
 .teilreiter.an { color: var(--text); border-color: var(--text-still); }
