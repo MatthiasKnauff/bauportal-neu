@@ -25,7 +25,7 @@ const MIT_DACH = ['', 'ausgebaut', 'kalt'], FLACH = ['', 'nichts', 'staffel'];
 
 
 /** Gebäudearten – wie bisher als Kacheln (grafische Gebäudeauswahl): Zeichen, Name und wofür sie steht */
-const NUTZUNGEN = [
+export const NUTZUNGEN = [
   { wert: '', titel: 'noch offen' },
   { wert: 'efh', titel: 'Ein-/Zweifamilienhaus', zeichen: '🏠', beschreibung: 'auch Doppel-, Reihenhaus' },
   { wert: 'mfh', titel: 'Mehrfamilienhaus', zeichen: '🏢', beschreibung: 'Wohnungen, Wohnanlage' },

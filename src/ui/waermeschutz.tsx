@@ -7,7 +7,7 @@ import type { Zeile } from '../kern/befehl';
 import type { Wert, Werte } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
-import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile } from '../module/waermeschutz/nachweis';
+import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile, vomGebaeude } from '../module/waermeschutz/nachweis';
 import { AUFBAU_ART, fassung, ohneSchichten, sollVon } from '../module/waermeschutz/regeln';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, modell, neueKennung, feldVon } from './unterbau/api';
@@ -69,19 +69,22 @@ function NFeld(p: { d: Ws; name: string; erbe?: { wert: Wert; von: string } }) {
 
 function Grundlagen(p: Mitte) {
   const d = ausMitte(p), S = () => sollVon(d.g().soll);
+  const da = createMemo(() => { const geb = lebendeMit('gebaeude', 'version', gueltigeVersion(d.projekt(), 'gebaeudemodell')?.id ?? ''); return vomGebaeude({ projekt: sicht.projekt?.[d.projekt()]?.werte, gebaeude: geb, angaben: geb.flatMap((g) => lebendeMit('angabe', 'gebaeude', g.id)), belege: lebendeMit('beleg', 'projekt', d.projekt()) }); });
+  const erbe = (f: 'nutzung' | 'gebaeudeklasse', von: string) => (da()[f] ? { wert: da()[f], von } : undefined), jahr = () => Number(d.nachweis()?.werte.baujahr || da().baujahr) || 0;
   return (
     <div class="kos-seite">
       <div class="kos-zwei">
         <section class="kos-karte"><h3>Grundlagen</h3>
           <NFeld d={d} name="vorhaben" erbe={{ wert: 'aenderung', von: 'Vorgabe' }} />
-          <NFeld d={d} name="nutzung" /><NFeld d={d} name="gebaeudeklasse" /><NFeld d={d} name="baujahr" />
+          <NFeld d={d} name="nutzung" erbe={erbe('nutzung', 'Gebäudemodell')} /><NFeld d={d} name="gebaeudeklasse" erbe={erbe('gebaeudeklasse', 'Projekt')} /><NFeld d={d} name="baujahr" erbe={Number(da().baujahr) ? { wert: Number(da().baujahr), von: 'Gebäudemodell' } : undefined} />
+          <Show when={!d.nachweis()?.werte.baujahr && da().baujahr && !Number(da().baujahr)}><p class="still-text">Baujahr laut Gebäudemodell: {da().baujahr}</p></Show>
           <NFeld d={d} name="zustand" erbe={{ wert: 'ziel', von: 'Vorgabe' }} />
           <NFeld d={d} name="zone" erbe={{ wert: '19', von: 'Vorgabe' }} />
           <NFeld d={d} name="antrag_datum" erbe={d.eingereicht() ? { wert: d.eingereicht(), von: 'Bauantrag eingereicht' } : undefined} />
           <NFeld d={d} name="flaeche_aw" />
           <p class="still-text"><b>{d.fassung().text}</b>
             {d.g().vorhaben === 'neubau' ? ' · Neubau: Der Gesamtnachweis (Referenzgebäude, §§ 15 ff.) ist nicht Teil dieses Bauteilnachweises – die U-Werte hier dienen als Angabe.' : ''}
-            {Number(d.nachweis()?.werte.baujahr) > 1983 ? ' · Bauteile nach dem 31.12.1983 errichtet: bei manchen Maßnahmen entfällt die Anforderung (Anlage 7, Fußnoten 2 und 5).' : ''}</p>
+            {jahr() > 1983 ? ' · Bauteile nach dem 31.12.1983 errichtet: bei manchen Maßnahmen entfällt die Anforderung (Anlage 7, Fußnoten 2 und 5).' : ''}</p>
         </section>
         <section class="kos-karte"><h3>Anforderung</h3>
           <NFeld d={d} name="soll" erbe={{ wert: 'gm7', von: 'Vorgabe' }} />

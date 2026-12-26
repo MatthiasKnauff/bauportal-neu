@@ -6,6 +6,7 @@ import { fassung, hoechstwert, massnahmen, rechenmodell, stufe, typVonArt } from
 import { zehnProzent, zeilen, type Daten } from '../src/module/waermeschutz/nachweis';
 import type { Werte } from '../src/kern/modell';
 import { neuesBauteil } from '../src/module/waermeschutz/beipackzettel';
+import { DRUCKQUELLEN as WS_DRUCK, vomGebaeude } from '../src/module/waermeschutz/nachweis';
 
 test('Wärmeschutz: Höchstwerte nach Anlage 7 und anderen Maßstäben, fünf Stufen, Fassung nach Antragsdatum', () => {
   assert.equal(hoechstwert({ typ: 'wand', massnahme: '1b' }, 'gm7', '19'), 0.24);
@@ -92,4 +93,15 @@ test('Hülle: Was unbeheizt ist, gehört nicht dazu – Kellerwände, Bodenplatt
   // eine Datei hängt die Decke an das Geschoss darüber: Das Erdgeschoss wird dadurch nicht kalt
   assert.deepEqual(teile([...rest, b('pd', { art: 'decke', geschoss: 'eg', grenzt_an: 'keller' })]), ['da', 'gd', 'pd', 'weg']);
   assert.equal(huellflaeche([wand('kg'), wand('eg')], 'huelle:a:wand', 'bestand', unbeheizt([kd], G, 'bestand')), 10);
+});
+
+test('Wärmeschutz: Gebäudeart, Baujahr und Gebäudeklasse kommen aus Gebäudemodell und Projekt, solange am Nachweis nichts steht (26.12.2026)', () => {
+  const Z = (id: string, werte: Record<string, unknown>) => ({ id, werte: werte as Werte }), b = [Z('b', { projekt: 'p', stufe: 'B', quelle: 'Bauakte' })], g = Z('g', { version: 'm', nutzung: 'mfh' });
+  const jahr = (w: object) => [Z('j', { gebaeude: 'g', eigenschaft: 'baujahr', zustand: 'bestand', beleg: 'b', ...w })];
+  assert.deepEqual(vomGebaeude({ projekt: { gebaeudeklasse: '3' }, gebaeude: [g], angaben: jahr({ zahl: 1962 }), belege: b }), { gebaeudeklasse: '3', nutzung: 'Mehrfamilienhaus', baujahr: '1962' });
+  assert.equal(vomGebaeude({ gebaeude: [g], angaben: jahr({ wort: '1958–1968' }), belege: b }).baujahr, '1958–1968');
+  assert.deepEqual(vomGebaeude({ gebaeude: [g, Z('g2', { nutzung: 'buero' })], angaben: jahr({ zahl: 1962 }), belege: b }), { gebaeudeklasse: '', nutzung: '', baujahr: '' }, 'zwei Gebäude: nichts geraten');
+  const da: Record<string, ReturnType<typeof Z>[]> = { ws_bauteil: [Z('w', { version: 'n', aufbau: 'a', typ: 'wand', name: 'AW' })], aufbau: [Z('a', { version: 'm', name: 'Wand' })], gebaeude: [g], angabe: jahr({ zahl: 1962 }), beleg: b, projekt: [Z('p', { gebaeudeklasse: '3' })] };
+  const hole = (o: string, f: string, w: string) => (da[o] ?? []).filter((x) => (f === 'id' ? x.id : x.werte[f]) === w), blatt = (n: object) => WS_DRUCK['waermeschutz.deckblatt']!.tabellen!(hole as never, { id: 'n1', werte: { projekt: 'p', version: 'n', ...n } } as never)[0]!.zeilen.map((x) => x.zellen.join(': '));
+  assert.ok(['Nutzung: Mehrfamilienhaus', 'Gebäudeklasse: 3', 'Baujahr: 1962'].every((x) => blatt({}).includes(x))); assert.ok(blatt({ baujahr: 1970 }).includes('Baujahr: 1970'), 'was am Nachweis steht, geht vor');
 });

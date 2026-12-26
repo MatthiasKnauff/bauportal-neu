@@ -1,5 +1,8 @@
 // Wärmeschutz – der Nachweis gerechnet (wie bisher Prüfung und PDF): je Bauteil Rechenmodell aus dem Aufbau, Ergebnis der Bauphysik,
 // Höchstwert nach dem Soll, Bewertung; dazu Fassung und 10-%-Regel. Dieselbe Rechnung in der Oberfläche und im Ausdruck (Druckquellen).
+import { NUTZUNGEN as GEBAEUDEARTEN } from '../gebaeudemodell/beipackzettel';
+import { belegeAusZeilen } from '../gebaeudewissen/aussagen';
+import { eigeneZeilen, gespeichertes } from '../gebaeudewissen/haus';
 import { datumText, heuteIso } from '../../kern/datum';
 import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
@@ -30,6 +33,15 @@ export const typTitel = (t: string) => TYPEN.find((x) => x.wert === t)?.titel ??
 export const grundlagen = (n: Werte | undefined) => ({ vorhaben: String(n?.vorhaben || 'aenderung'), zone: String(n?.zone || '19'), soll: String(n?.soll || 'gm7'),
   flaecheAw: zahlOderNull(n?.flaeche_aw), antrag: String(n?.antrag_datum ?? ''), eingereicht: String(n?.eingereicht ?? '') });
 
+type Eintraege = { id: string; werte: Werte }[];
+/** Was Projekt und Gebäudemodell zu den Grundlagen schon wissen (26.12.2026): Gebäudeklasse aus dem Projekt, Gebäudeart und Baujahr vom Gebäude – sie gelten, solange am
+ *  Nachweis nichts anderes steht. Bei mehreren Gebäuden ist nicht klar, welches gemeint ist: dann nichts. Ein ungefähres Baujahr ist die Baualtersklasse. */
+export function vomGebaeude(d: { projekt?: Werte; gebaeude: Eintraege; angaben: Eintraege; belege: Eintraege }): Record<'nutzung' | 'gebaeudeklasse' | 'baujahr', string> {
+  const g = d.gebaeude.length === 1 ? d.gebaeude[0]! : null, w = g && gespeichertes(eigeneZeilen(d.angaben.filter((a) => a.werte.gebaeude === g.id && !a.werte.traeger), belegeAusZeilen(d.belege)));
+  return { gebaeudeklasse: String(d.projekt?.gebaeudeklasse ?? ''), nutzung: GEBAEUDEARTEN.find((x) => x.wert && x.wert === g?.werte.nutzung)?.titel ?? '',
+    baujahr: w ? String(Number(w.eigene('baujahr')?.werte.zahl) || w.wort('baujahr') || '') : '' };
+}
+
 export function zeilen(n: Werte | undefined, d: Daten): Zeile[] {
   const g = grundlagen(n);
   return [...d.bauteile].sort((a, b) => String(a.werte.kurz ?? '').localeCompare(String(b.werte.kurz ?? ''), 'de', { numeric: true })).map((b) => {
@@ -58,9 +70,10 @@ export const grenzen = (g: Glaser) => g.knoten.filter((k, i, a) => i === 0 || i 
 // ---------- Ausdruck ----------
 /** Zahl im Nachweis: deutsch mit n Nachkommastellen, fehlt sie: „–“ */
 export const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
+/** Die Version des Gebäudemodells, auf deren Aufbauten der Nachweis zeigt. */
+const modellVersion = (hole: Hole, e: Eintrag) => String(hole('ws_bauteil', 'version', String(e.werte.version ?? '')).map((b) => hole('aufbau', 'id', String(b.werte.aufbau ?? ''))[0]?.werte.version).find(Boolean) ?? '');
 function datenAus(hole: Hole, e: Eintrag): Daten {
-  const bt = hole('ws_bauteil', 'version', String(e.werte.version ?? ''));
-  const modell = bt.map((b) => hole('aufbau', 'id', String(b.werte.aufbau ?? ''))[0]?.werte.version).find(Boolean), kalt = unbeheizt(modell ? hole('bauteil', 'version', String(modell)) : [], modell ? hole('geschoss', 'version', String(modell)) : [], wsZustand(e.werte));
+  const bt = hole('ws_bauteil', 'version', String(e.werte.version ?? '')), modell = modellVersion(hole, e), kalt = unbeheizt(modell ? hole('bauteil', 'version', String(modell)) : [], modell ? hole('geschoss', 'version', String(modell)) : [], wsZustand(e.werte));
   return {
     bauteile: bt,
     schichten: (a) => hole('aufbau_schicht', 'aufbau', a).map((s) => s.werte),
@@ -81,6 +94,11 @@ const braucht: Druckquelle['braucht'] = [
   // was unbeheizt ist, sagen die Decken und Geschosse derselben Version des Gebäudemodells
   { objekt: 'bauteil', feld: 'version', aus: { objekt: 'aufbau', feld: 'version' } },
   { objekt: 'geschoss', feld: 'version', aus: { objekt: 'aufbau', feld: 'version' } },
+  // Gebäudeart, Baujahr, Gebäudeklasse, wenn am Nachweis nichts steht
+  { objekt: 'projekt', feld: 'id', wert: 'projekt' },
+  { objekt: 'gebaeude', feld: 'version', aus: { objekt: 'aufbau', feld: 'version' } },
+  { objekt: 'angabe', feld: 'gebaeude', aus: { objekt: 'gebaeude', feld: 'id' } },
+  { objekt: 'beleg', feld: 'projekt', wert: 'projekt' },
   { objekt: 'baustoff', feld: 'id', aus: { objekt: 'aufbau_schicht', feld: 'baustoff' } },
   { objekt: 'baustoff', feld: 'id', aus: { objekt: 'aufbau_schicht', feld: 'gefach_baustoff' } },
 ];
@@ -94,12 +112,14 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     braucht,
     tabellen: (hole, e): DruckTabelle[] => {
       const g = grundlagen(e.werte), z = zeilen(e.werte, datenAus(hole, e)), S = sollVon(g.soll), zehn = zehnProzent(z, e.werte);
+      const modell = modellVersion(hole, e), geb = modell ? hole('gebaeude', 'version', modell) : [];
+      const da = vomGebaeude({ projekt: hole('projekt', 'id', String(e.werte.projekt ?? ''))[0]?.werte, gebaeude: geb, angaben: geb.flatMap((x) => hole('angabe', 'gebaeude', x.id)), belege: hole('beleg', 'projekt', String(e.werte.projekt ?? '')) }), sagt = (f: keyof typeof da) => String(e.werte[f] || da[f]);
       const no = z.filter((x) => x.ok === false).length, of = z.filter((x) => x.ok == null).length;
       return [{ spalten: [{ titel: '' }, { titel: '' }], zeilen: [
         { zellen: ['Vorhaben', (VORHABEN.find((v) => v.wert === g.vorhaben)?.titel ?? '').split(' (')[0]!] },
-        ...(e.werte.nutzung ? [{ zellen: ['Nutzung', String(e.werte.nutzung)] }] : []),
-        ...(e.werte.gebaeudeklasse ? [{ zellen: ['Gebäudeklasse', String(e.werte.gebaeudeklasse)] }] : []),
-        ...(e.werte.baujahr ? [{ zellen: ['Baujahr', String(e.werte.baujahr)] }] : []),
+        ...(sagt('nutzung') ? [{ zellen: ['Nutzung', sagt('nutzung')] }] : []),
+        ...(sagt('gebaeudeklasse') ? [{ zellen: ['Gebäudeklasse', sagt('gebaeudeklasse')] }] : []),
+        ...(sagt('baujahr') ? [{ zellen: ['Baujahr', sagt('baujahr')] }] : []),
         { zellen: ['Zustand', `${WS_ZUSTAND.find((x) => x.wert === wsZustand(e.werte))!.titel} (Gebäudemodell)`] },
         { zellen: ['Innentemperatur', ZONEN.find((x) => x.wert === g.zone)?.titel ?? ''] },
         { zellen: ['Rechtsgrundlage', fassungVon(hole, e).text] },
