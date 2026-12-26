@@ -74,148 +74,152 @@
     {
       "id": "positionen",
       "titel": "Positionsdatenbank",
-      "beschreibung": "70929 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
-      "version": 10,
+      "beschreibung": "71030 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
+      "version": 11,
       "stand": "2026-12",
       "quelle": "Positionsdatenbank des bisherigen Bauportals (eigene Texte und Kalkulation, Preisstand 2026-11, Baupreisindex 141,7)",
       "teile": [
         {
           "datei": "positionen/positionen-1-01.json",
-          "sha256": "2084675d8060b0b99825f1c949fd5614f350efb19d993f5592b99098c751019a"
+          "sha256": "05d91a654d7b8ae842b916155819774bec80b10c04ebd86f9e0aea9a960ee580"
         },
         {
           "datei": "positionen/positionen-1-02.json",
-          "sha256": "a48aa22ed92ffe86f0989fbb7ae409c98cc262c4e1eb96826dfa5788be51b46c"
+          "sha256": "ad469843b3770f3877d9a5ef3cac7c54c6832d625f8a9bd0bc6de3ad06094565"
         },
         {
           "datei": "positionen/positionen-1-03.json",
-          "sha256": "7c4d0aee8aca40a24e7dd81d1c4f05b83743641a2830025bf81c2642cffa6aa3"
+          "sha256": "4cd05d7601a184aab46f6235658152b8518360cabd6130985dd51a1ac3037c18"
         },
         {
           "datei": "positionen/positionen-1-04.json",
-          "sha256": "8e7d4c63203a58d79d0567361fe89769d7038c0840c3ce68dac3a18bf2e6561f"
+          "sha256": "60ecb3063473d9e41ae03c2c8e37663fafd5efeda1972ee96cce5603c2e080f3"
         },
         {
           "datei": "positionen/positionen-1-05.json",
-          "sha256": "2726236eedd5c34447048202a81444e870d39a1a8a8f8a51d324cfbb462be141"
+          "sha256": "52eb9ae86a6449b77026e87b9c451970406783fed179ef643d6efc382dd699bf"
         },
         {
           "datei": "positionen/positionen-1-06.json",
-          "sha256": "1ed8b0d04361b33c6836bd7a83492127fff9f14edffdd0d15ba266180a1a85e0"
+          "sha256": "d80d6bac0ef547312894a72c394de8bd520ec93c15f3904d4dfa2269ea83f6b7"
         },
         {
           "datei": "positionen/positionen-1-07.json",
-          "sha256": "bae3a3a3e4b106d935f82ed2eddce18edf6de537706e87de88dddcce6e70eb41"
+          "sha256": "8a92a83ba033467c42ea1ee7618870fc7ccbd00ba406ed3190fb06f333fc75c1"
         },
         {
           "datei": "positionen/positionen-1-08.json",
-          "sha256": "2fbbab55a82abd331d264602a3c4ff260b316c475fc7e8b84ea3b4df42851a12"
+          "sha256": "576651e612a388d564810ff34b8d87c9c189f0d22aa541a4a3f7b1244d4057cb"
         },
         {
           "datei": "positionen/positionen-1-09.json",
-          "sha256": "d87ea79f26a464abf6e9c715df6cddb634608d1adaaffdf41c72803cb727a8e6"
+          "sha256": "917f5f390136bcf1045c8a7304e865ebd1ea6ed2b9ad37a5977162b6229987a0"
         },
         {
           "datei": "positionen/positionen-1-10.json",
-          "sha256": "b71d3140c4b14bca043289b128e5058aa8e491260bfd410c0ed676fbeed7fedf"
+          "sha256": "ff08da593b887f7decf635c9226e6fabd76b64251e68800e81ccd21816dbef3c"
         },
         {
           "datei": "positionen/positionen-1-11.json",
-          "sha256": "c6e3aa603b179144b43380e9d3537aabcec7c77578bcf4b1d3809d29f9fe2d05"
+          "sha256": "550d4e94988f709cceedea966980373c3fa34ce05d59b7d2fed14833eea999d4"
         },
         {
           "datei": "positionen/positionen-1-12.json",
-          "sha256": "9856b6af664ed62ff4b422b0bfa2e55abe96a0f322a31a486ae80476d15453a3"
+          "sha256": "7092206fa3e86904741def5759596bc8ed9ff17ad049dab115af767a8be70fe6"
         },
         {
           "datei": "positionen/positionen-1-13.json",
-          "sha256": "571623458167566b512a399ac5dc44f26e7dc85d51a27421d8b2306ab6d70dcc"
+          "sha256": "bee9df45e255e2e9bb638c69e769d4d920610ce032dbe908998fa956dfc38f7e"
         },
         {
           "datei": "positionen/positionen-1-14.json",
-          "sha256": "538f6be8e8a2d20bfd6b3201de3dd99e25b53f19384c411b6a258c6c072c4d7e"
+          "sha256": "092027bc977617e10fb8885e8dfc00046dafe7994e7edbc28ca2bd016be2670e"
         },
         {
           "datei": "positionen/positionen-1-15.json",
-          "sha256": "239c673c39a3134c7eea828b4ce5b4b08404825ba90e943f44279063008dc759"
+          "sha256": "6ac19de0738e2dbe2ddaa25db532a5cfb7ecb9d99c62baae4a8a27bf0d378057"
         },
         {
           "datei": "positionen/positionen-1-16.json",
-          "sha256": "028108f8abe83214c70bd25871ffbbfad43c9eb8d02b690b6e7dd8a9db12fd00"
+          "sha256": "3de3b652887ccdba1ba0ce75889560f6a09f78c0b593d57a76cba2a91ee724d0"
         },
         {
           "datei": "positionen/positionen-1-17.json",
-          "sha256": "b3966ee3842ff2ff78e98438c5c19bae22f7bd80e201eef002f19e6198a890ff"
+          "sha256": "07075afb66db90853670e62856ed043319c0c1f5fae6d1531d446e0e96807f55"
         },
         {
           "datei": "positionen/positionen-1-18.json",
-          "sha256": "c1d1e9e480f7482860b2e1e2c25ca0b05d1f291deae9a7f4a99004a31fef4554"
+          "sha256": "e77102d9ab5e6f05e399e07fce46e66840fa2ffe8f90331586b7afb1242c60fb"
         },
         {
           "datei": "positionen/positionen-1-19.json",
-          "sha256": "0a85de9e7bb9811da3b4a79fe9839f32d1d59b5b842b019f6f545c5c2d18faa2"
+          "sha256": "937665ade1213320c327440a6d21b2e02e794d733fa4e954462a9539722a0da5"
         },
         {
           "datei": "positionen/positionen-1-20.json",
-          "sha256": "32724f22af6cd65d3b20c879101bae07563d51c23f3356891e3131fb2fa765fb"
+          "sha256": "04902bdb6f0c92dab48747f87676447a6e274ce72e2d1815376cbbbc83153edc"
         },
         {
           "datei": "positionen/positionen-1-21.json",
-          "sha256": "2280d5c8b770da7276ec871a168cbef96c63f7825ed5aca001d79ffccba609cf"
+          "sha256": "d7d6859c83751a2a9a02893d92b3db313d1c50a82e0ef31672589678c6c41e58"
         },
         {
           "datei": "positionen/positionen-1-22.json",
-          "sha256": "b409fa4ad14457cd63ff4c5825570daed0745810b255316311b99a18f3a958cc"
+          "sha256": "37f8284fb8d64c5abdf037d7dd4b2b19d483bca426e446003d85b35d117d15e5"
         },
         {
           "datei": "positionen/positionen-1-23.json",
-          "sha256": "a8f377e64ee2da356e23fe8aba096aaade1d853726f5424c4e9e7eda437a83ee"
+          "sha256": "f6f18757e66aa28c8ff4a1f424ea4c1144f592454e7ad637bb4873f451d78f09"
         },
         {
           "datei": "positionen/positionen-1-24.json",
-          "sha256": "2c7f0557e9af202154ff314bc8a641773b12fb02b596839ad7db74b4a7aca5e5"
+          "sha256": "3806c6459d1bf36406d4094fff2c69b460fc75069ff26aef369fc0a8a3c146fd"
         },
         {
           "datei": "positionen/positionen-1-25.json",
-          "sha256": "413d3097cf2e8d9c2c3e5c869a25a5ec5cb87a9e3032a8cb5e75104e1de0f467"
+          "sha256": "d1f3d34593b3dcc075c1b6d78de4a8a9ad5585800db2134c91036624f01c2e12"
         },
         {
           "datei": "positionen/positionen-1-26.json",
-          "sha256": "bb51a9f35713d61b9e773a2b0777f2d6aa7172cc98c3523f1a3225cd7f5e58ea"
+          "sha256": "3e708d5d4715e5aae08a799920e588521fdfa9d0a9ae2191f9dc528c1f9ff360"
         },
         {
           "datei": "positionen/positionen-1-27.json",
-          "sha256": "d79766c1ab122d47af8d05fb0dac0679a2b49a5711a29a27008da2427e69f54f"
+          "sha256": "03c875ff33e78c651d23176ab26b842ce7a23af0a9b12325bc25ad47ae187d8e"
         },
         {
           "datei": "positionen/positionen-1-28.json",
-          "sha256": "eb473c2f9834081fa985407a58e97457663be74058934f1e3351d189e97a99ff"
+          "sha256": "cae98abbca910911807771e702b438c22c948ac11b60a6f6580c5f29284de20b"
         },
         {
           "datei": "positionen/positionen-1-29.json",
-          "sha256": "845801138b3e712fd2e45605f0b9d9d916b650773e7d215fb1eae4e5a0407f2f"
+          "sha256": "5a48dc7d8e81ebd862ed70bba9fc180b15d421e2e41bae1b309d7a99024e36e0"
+        },
+        {
+          "datei": "positionen/positionen-1-30.json",
+          "sha256": "36c4d609d69eb3865a1a17636db58df42aa0e9e20e670d6bea1bfb3b03169608"
         }
       ]
     },
     {
       "id": "bauteilvorlagen",
       "titel": "Bauteil-Baukasten",
-      "beschreibung": "501 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis. Rückbau je Schicht: Jede Rückbau-Variante sagt, welche Schichten sie mit abdeckt. Fassung 4: je Option der 39 Hüll-Vorlagen ihr Querschnitt (Baustoff, Dicke, Stelle von außen nach innen), an Fenstern und Haustüren der U-Wert – daraus rechnet der Neubau den Wärmeschutz. Preise und Positionen wie Fassung 3. Braucht die Positionsdatenbank ab Fassung 9.",
-      "version": 4,
+      "beschreibung": "501 Bauteilvorlagen nach DIN 276 (3. Ebene) mit Schichten zur Auswahl – jede Option hängt mit Mengenfaktor an Positionen der Positionsdatenbank; Preis = Σ Faktor × Einheitspreis. Rückbau je Schicht: Jede Rückbau-Variante sagt, welche Schichten sie mit abdeckt. Fassung 4: je Option der 39 Hüll-Vorlagen ihr Querschnitt (Baustoff, Dicke, Stelle von außen nach innen), an Fenstern und Haustüren der U-Wert – daraus rechnet der Neubau den Wärmeschutz. Preise und Positionen wie Fassung 3. Fassung 5: mehr Dämmstoffe und Dicken nach dem Marktangebot; die üblichen Optionen und ihre Preise wie Fassung 4. Braucht die Positionsdatenbank ab Fassung 11 und die Baustoffe ab Fassung 3.",
+      "version": 5,
       "stand": "2026-12",
       "quelle": "Bauteil-Baukasten des bisherigen Bauportals (eigene Aufbauten aus der Positionsdatenbank, GK3)",
-      "datei": "bauteilvorlagen/bauteilvorlagen-4.json",
-      "sha256": "2c7ea886382576afb4014409c598446a2e1bac35a455f47f67031e9c1f823132"
+      "datei": "bauteilvorlagen/bauteilvorlagen-5.json",
+      "sha256": "02126453086bd780c7a9eb9e2cacfd9c4530d4ed15633afb94d5642b3faf70aa"
     },
     {
       "id": "baustoffe",
       "titel": "Baustoffe (Wärmeschutz)",
-      "beschreibung": "493 Baustoffe mit λ, Rohdichte, μ und Wärmekapazität – für U-Wert, Tauwasser und sommerlichen Wärmeschutz.",
-      "version": 2,
+      "beschreibung": "514 Baustoffe mit λ, Rohdichte, μ und Wärmekapazität – für U-Wert, Tauwasser und sommerlichen Wärmeschutz. Fassung 3: Dämmstoffe an das Marktangebot angeglichen, mit Brandverhalten und Anwendung.",
+      "version": 3,
       "stand": "2026-12",
-      "quelle": "Baustoff-Datenbank des bisherigen Bauportals (App Wärmeschutz, Stand 2026-11-12): DIN 4108-4:2020-11, DIN EN ISO 10456, DIN EN ISO 6946 und Herstellerangaben; Dämmung im Bestand ohne bekannten Stoff: Bekanntmachung zur Datenaufnahme im Wohngebäudebestand (8.10.2020)",
-      "datei": "baustoffe/baustoffe-2.json",
-      "sha256": "04d273b80cdd322a9a39f100032a46f7f435ef1c155445746291553083137f22"
+      "quelle": "Baustoff-Datenbank des bisherigen Bauportals (App Wärmeschutz, Stand 2026-11-12): DIN 4108-4:2020-11, DIN EN ISO 10456, DIN EN ISO 6946 und Herstellerangaben; Dämmung im Bestand ohne bekannten Stoff: Bekanntmachung zur Datenaufnahme im Wohngebäudebestand (8.10.2020); Dämmstoffe nach dem Marktangebot Dezember 2026: Preislisten und Datenblätter der Hersteller, Zulassungen des DIBt, Deutsche Umwelthilfe",
+      "datei": "baustoffe/baustoffe-3.json",
+      "sha256": "4e86314939a267b6b37915ee75e4ef8a6cffc1c164f9425908fe573393671d5e"
     },
     {
       "id": "bestandsaufbauten",
