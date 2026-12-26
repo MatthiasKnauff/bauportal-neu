@@ -14,6 +14,9 @@ const zus = { projekt: p.id, version: v }, liste = [{ objekt: 'version', art: 'a
 const aufbau = (name, art, ...s) => { const x = id(); liste.push({ objekt: 'aufbau', art: 'anlegen', objektId: x, vorgang: x, werte: { ...zus, name, art, einheit: 'm2' } });
   s.forEach(([material, dicke], i) => { const y = id(); liste.push({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: y, vorgang: y, werte: { ...zus, aufbau: x, material, dicke, reihe: i + 1 } }); }); return x; };
 const wand = aufbau('AW Plan', 'aussenwand', ['Außenputz', 1.5], ['EPS 035', 18], ['Kalksandstein', 17.5], ['Innenputz', 1.5]), unklar = aufbau('AW unklar', 'aussenwand', ['Mauerwerk', 24], ['Putz', 1.5]);
+// Bauteile, von denen der Plan nur die Größe nennt (26.12.2026): sie bekommen die übliche Ausführung vorgeschlagen, nie vorab angehakt
+const teil = (name, werte) => { const x = id(); liste.push({ objekt: 'bauteil', art: 'anlegen', objektId: x, werte: { ...zus, name, ...werte } }); return x; };
+const fe = [1, 2].map((i) => teil(`Fenster ${i}`, { art: 'fenster', lage: 'aussen', einheit: 'stk', menge: 1, laenge: 1.3, hoehe: 1.4 })), da = teil('Dachfläche', { art: 'dach', lage: 'aussen', einheit: 'm2', menge: 80 });
 const r = await bef(liste); ok(r.every((x) => !x.fehler), 'Version mit zwei Aufbauten ' + (r.find((x) => x.fehler)?.fehler ?? ''));
 await a.reload(); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
@@ -21,11 +24,14 @@ await a.locator('.platz-links .versionswahl .auswahlliste-knopf').click(); await
 await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click(); await a.waitForTimeout(800);
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Vorlagen vorschlagen' }).click();
 const d = a.getByRole('dialog', { name: /Aufbauten dem Baukasten zuordnen/ }); await d.waitFor({ timeout: 20000 }); await a.waitForTimeout(400); await a.screenshot({ path: '/tmp/pruef/planvorlagen.png' });
-const zeilen = d.locator('tbody tr'), t = (await zeilen.first().innerText()).replace(/\s+/g, ' ');
+const zeilen = d.locator('table').first().locator('tbody tr'), ohne = d.getByRole('heading', { name: 'Bauteile ohne Aufbau' }).locator('xpath=following-sibling::table').locator('tbody tr'), t = (await zeilen.first().innerText()).replace(/\s+/g, ' ');
 ok(await zeilen.count() === 1 && /AW Plan/.test(t) && /331\.01/.test(t) && !/Vorschlag der KI/.test(t), 'ohne KI: ein Vorschlag für die erkannte Wand, keiner für „Mauerwerk“ · ' + t.slice(0, 260));
 ok(!(await S()).aufbau.find((x) => x.id === wand).werte.vorlage, 'vor dem Übernehmen steht nichts im Gebäudemodell');
 if (!await zeilen.locator('input[type=checkbox]').isChecked()) await zeilen.locator('input[type=checkbox]').click();
+const ot = (await ohne.allInnerTexts()).map((x) => x.replace(/\s+/g, ' ')); ok(ot.length === 2 && ot.some((x) => /2 Stück/.test(x) && /334\.06/.test(x)) && ot.some((x) => /80 m²/.test(x) && /361\.02.*363\.01/.test(x)) && !await ohne.locator('input:checked').count(), 'Fenster und Dach ohne Aufbau: Vorschlag nach der Größe, nicht angehakt · ' + ot.join(' | '));
+for (const h of await ohne.locator('input[type=checkbox]').all()) await h.click();
 await d.getByRole('button', { name: 'Angehakte übernehmen' }).click(); await a.waitForTimeout(1800);
+{ const o = await S(), au = (x) => o.aufbau.find((y) => y.id === o.bauteil.find((z) => z.id === x).werte.aufbau); ok(au(fe[0])?.werte.vorlage === '334.06' && au(fe[0]).id === au(fe[1]).id && au(da)?.werte.vorlage === '361.02+363.01' && o.aufbau_schicht.filter((y) => y.werte.aufbau === au(da).id && y.werte.teile).length >= 3, 'die Fenster teilen sich einen Aufbau, das Dach hat Dachstuhl und Deckung mit Positionen'); }
 const o = await S(), sch = o.aufbau_schicht.filter((x) => !x.geloescht && x.werte.aufbau === wand).sort((x, y) => x.werte.reihe - y.werte.reihe).map((x) => `${x.werte.material}|${x.werte.dicke}|${x.werte.teile ? 'mit' : 'ohne'}`);
 ok(o.aufbau.find((x) => x.id === wand).werte.vorlage === '331.01' && !o.aufbau.find((x) => x.id === unklar).werte.vorlage && sch.some((x) => /Dämmung|dämmung/.test(x) && /\|18\|mit/.test(x)) && sch.some((x) => /Tragschicht.*\|17\.5\|mit/.test(x)) && sch.some((x) => x === 'Außenputz|1.5|ohne'), 'übernommen: Positionen aus der Vorlage, die Dicken aus dem Plan bleiben · ' + sch.join(' · '));
 // … mit KI bekommt auch das Übrige einen Vorschlag – nur das: Was nach Baustoff und Dicke schon zugeordnet ist, wird nicht mehr gefragt (Nachbau der Büro-KI)

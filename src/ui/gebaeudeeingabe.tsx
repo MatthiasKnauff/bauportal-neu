@@ -15,7 +15,7 @@ import { RAUMBUCH, type RaumTeile } from '../module/gebaeudemodell/raumbuch';
 import type { Vergleichsaufbau } from '../module/gebaeudewissen/raumvergleich';
 import { beziehungenAlsAussagen, darstellung } from '../module/gebaeudewissen/darstellung';
 import { alsAussagen, istEingabe, werteVonFrueher } from '../module/gebaeudewissen/eingabe';
-import { METHODEN, STUFEN } from '../module/gebaeudemodell/wissenmodell';
+import { METHODEN, STUFEN, STUFE_DER_METHODE } from '../module/gebaeudemodell/wissenmodell';
 import { ableitenMit, ausfuehren, ausfuehrenMehrere, eingabeUebersetzen, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { neueKennung, zustand } from './unterbau/api';
 import { springeZu } from './sprung';
@@ -102,7 +102,7 @@ export function belegWahl(projekt: string) {
         <label>Quelle<input type="text" value={quelle()} placeholder="z. B. Ortstermin 14.12." onInput={(e) => setQuelle(e.currentTarget.value)} /></label>
         <div><span class="feld-titel">Wie ermittelt</span>
           <div class="chips" role="radiogroup" aria-label="Wie ermittelt"><For each={METHODEN.filter((m) => !['berechnet', 'statistik', 'annahme'].includes(m.wert))}>{(m) =>
-            <button type="button" role="radio" class="chip" aria-checked={methode() === m.wert} classList={{ aktiv: methode() === m.wert }} onClick={() => setMethode(m.wert)}>{m.titel}</button>}</For></div></div>
+            <button type="button" role="radio" class="chip" aria-checked={methode() === m.wert} classList={{ aktiv: methode() === m.wert }} onClick={() => { setMethode(m.wert); setStufe(STUFE_DER_METHODE[m.wert] ?? stufe()); }}>{m.titel}</button>}</For></div></div>
         <div><span class="feld-titel">Belegstufe</span>
           <div class="chips" role="radiogroup" aria-label="Belegstufe"><For each={STUFEN}>{(s) =>
             <button type="button" role="radio" class="chip" aria-checked={stufe() === s.wert} classList={{ aktiv: stufe() === s.wert }} onClick={() => setStufe(s.wert)}>{s.titel}</button>}</For></div></div>

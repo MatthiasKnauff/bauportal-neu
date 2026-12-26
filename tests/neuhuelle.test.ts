@@ -10,7 +10,7 @@ import { zusammenlegen } from '../src/module/gebaeudewissen/faelle';
 import { rangliste } from '../src/module/gebaeudewissen/fragen';
 import { sollAus } from '../src/module/gebaeudewissen/generator';
 import { haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
-import { mitPlan, vorlageZumPlan, type Kandidat } from '../src/module/gebaeudemodell/vorlagenwahl';
+import { mitPlan, vorlageZumPlan, vorlagenOhneAufbau, type Kandidat } from '../src/module/gebaeudemodell/vorlagenwahl';
 import { BANK_BREIT, BANK_SCHMAL, GERUEST, OGD, annahmeWerte, annahmenAus, eigeneZeilen, faelleAus, hausAus, katalogAus, vorlagenAus, type KatPos } from '../src/module/gebaeudewissen/haus';
 import { NEUBAU_VORLAGEN } from '../src/module/gebaeudewissen/neubau';
 import { huellverlust, neuhuelle, querschnitt } from '../src/module/gebaeudewissen/neuhuelle';
@@ -115,8 +115,25 @@ test('Vorlage zu einem Aufbau aus dem Plan (Entscheidung vom 25.12.2026): nach B
   const knapp = [plan[0]!, { material: 'EPS 035', dicke: 18 }, plan[2]!, plan[3]!], k = vorlageZumPlan(knapp, [wdvs])!, { schichten } = ausVorlage({ code: '331.01', einheit: 'm²' }, wdvs.daten, k.wahl);
   const aus = mitPlan(schichten, wdvs.daten, knapp, k);
   assert.deepEqual(aus.map((w) => [w.material, w.dicke, !!w.teile]), [['Tragschicht: Kalksand-Plansteine d = 24 cm', 24, true], ['Wärmedämmung außen: WDVS EPS, 20 cm', 18, true], ['Innenseite: Gipsputz 15 mm', 1.5, true], ['Außenputz', 1.5, false]]);
+  // ein anderer Dämmstoff ist nicht dasselbe (26.12.2026): Gibt es ihn in der Vorlage, wird er genommen; gibt es ihn nicht, ist der Vorschlag nicht eindeutig
+  const mw = plan.map((x, i) => (i === 1 ? { material: 'Mineralwolle WDVS', dicke: 20 } : x)), mitMw: Kandidat = { ...wdvs, daten: { ...wdvs.daten, schichten: wdvs.daten.schichten.map((x, i) => (i === 1 ? { ...x, optionen: [...x.optionen, o('MW 20', 'WDVS Mineralwolle 035, 20 cm', [{ s: 'bs-mw_fassade_035', d: 20 }])] } : x)) } };
+  assert.deepEqual([vorlageZumPlan(mw, [wdvs])!.eindeutig, vorlageZumPlan(mw, [mitMw])!.eindeutig, vorlageZumPlan(mw, [mitMw])!.wahl], [false, true, [1, 2, 0]]);
+  // zeigt der Plan keine Dämmung unter der Platte, gilt die Variante ohne – nicht die übliche mit XPS
+  const platte: Kandidat = { code: '322.04', name: 'Bodenplatte', einheit: 'm²', daten: { fest: [], schichten: [{ name: 'Dämmung unter Platte', o: 20, optionen: [o('XPS 10', 'XPS 10 cm', [{ s: 'bs-xps_035', d: 10 }], true), o('PE-Folie', 'ohne Dämmung, PE-Folie', [])] }, { name: 'Platte', o: 40, optionen: [o('BP 20', 'Stahlbeton 20 cm', [{ s: 'bs-beton_stb1', d: 20 }], true)] }] } };
+  const bp = vorlageZumPlan([{ material: 'Stahlbeton', dicke: 20 }], [platte])!; assert.deepEqual([bp.wahl, Math.round(bp.anteil * 100), bp.eindeutig], [[1, 0], 100, false]);
   // kein Vorschlag: „Mauerwerk“ nennt keinen Stein, ein Ziegeldach ist kein abgedichtetes Flachdach, ein Estrich fehlt der Vorlage
   assert.equal(vorlageZumPlan([{ material: 'Mauerwerk', dicke: 24 }, { material: 'Putz', dicke: 1.5 }], [wdvs]), null);
   assert.equal(vorlageZumPlan([{ material: 'Dachziegel', dicke: 2 }, { material: 'Mineralwolle', dicke: 20 }], [flach]), null);
   assert.equal(vorlageZumPlan([{ material: 'Zementestrich', dicke: 6 }, { material: 'Kalksandstein', dicke: 24 }], [wdvs]), null);
+});
+
+test('Bauteile, von denen der Plan nur die Größe nennt: Fenster nach ihrer Größe, Türen nach ihrer Lage, das Dach nach dem, was darunter liegt', () => {
+  const t = (werte: Werte) => ({ werte }), f = (laenge: number | null, hoehe: number | null, mehr: Werte = {}) => t({ art: 'fenster', lage: 'aussen', einheit: 'stk', laenge, hoehe, ...mehr });
+  const teile = [f(1, 1), f(1.2, 1.4), f(1.3, 1.4), f(2, 1.4), f(1, 2.2), f(null, null), f(0.8, 0.6, { name: 'unten' }), t({ art: 'tuer', lage: 'aussen', einheit: 'stk' }), t({ art: 'tuer', lage: 'innen', einheit: 'stk', raum: 'Bad' }), t({ art: 'tuer', lage: 'innen', einheit: 'stk', raum: 'Badminton' }),
+    t({ art: 'dach', einheit: 'm2', menge: 80 }), t({ art: 'aussenwand', einheit: 'm2' })];
+  const o = { raumName: (z: { werte: Werte }) => String(z.werte.raum ?? ''), imKeller: (z: { werte: Werte }) => z.werte.name === 'unten' };
+  const kurz = (dach: string | null) => Object.fromEntries(vorlagenOhneAufbau(teile, { ...o, dach }).map((g) => [g.codes.join('+'), g.teile.length]));
+  // 1,0 m² klein; 1,68 und 1,82 m² mittel; 2,8 m² groß; 2,20 m hoch eine Fenstertür; ohne Maße kein Vorschlag
+  assert.deepEqual(kurz('ausgebaut'), { '334.05': 1, '334.06': 2, '334.07': 1, '334.08': 1, '334.14': 1, '334.10': 1, '344.02': 1, '344.01': 1, '361.02+363.01+364.03': 1 });
+  assert.equal(kurz('flach')['361.04+363.09'], 1); assert.equal(kurz('kalt')['361.02+363.01'], 1); assert.equal(kurz(null)['361.02+363.01'], 1);
 });

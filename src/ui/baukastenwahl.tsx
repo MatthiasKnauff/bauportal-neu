@@ -34,6 +34,15 @@ export function vorlageBefehle(a: Zeile, v: Werte, d: VorlageDaten, wahl: number
 /** Vorlage auf einen Aufbau anwenden – ein Schritt im Protokoll. */
 export const vorlageUebernehmen = (a: Zeile, v: Werte, d: VorlageDaten, wahl: number[]) => ausfuehrenMehrere(vorlageBefehle(a, v, d, wahl), `Aufbau aus dem Baukasten (${String(v.code)})`);
 
+/** Ein neuer Aufbau aus mehreren Vorlagen, die zusammen ein Bauteil sind (Dachstuhl und Deckung): ihre Schichten in der Reihenfolge des Querschnitts, jede mit ihren Positionen. */
+export function aufbauAusVorlagen(zus: { projekt: Werte[string]; version: Werte[string] }, vorlagen: { v: Werte; d: VorlageDaten }[], art: string): { id: string; befehle: Vorlage[] } {
+  if (vorlagen.length === 1) return aufbauAusVorlage(zus, vorlagen[0]!.v, vorlagen[0]!.d, standardWahl(vorlagen[0]!.d), art);
+  const id = neueKennung(), fest = vorlagen.flatMap((x) => x.d.fest);
+  const schichten = vorlagen.flatMap(({ v, d }) => { const wahl = standardWahl(d); return d.schichten.flatMap((s, i) => ausVorlage(v, { fest: [], schichten: [s] }, [wahl[i]!], baustoffNachKennung).schichten.map((w) => ({ w, o: s.o ?? 100 }))); }).sort((a, b) => a.o - b.o);
+  return { id, befehle: [{ objekt: 'aufbau', art: 'anlegen', objektId: id, werte: { ...zus, ...ausVorlage(vorlagen[0]!.v, { fest: [], schichten: [] }, []).aufbau, teile: fest.length ? JSON.stringify(fest) : null, vorlage: vorlagen.map((x) => String(x.v.code ?? '')).join('+'), name: vorlagen.map((x) => String(x.v.name ?? '')).join(' · '), art } },
+    ...schichten.map(({ w }, i): Vorlage => ({ objekt: 'aufbau_schicht', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, aufbau: id, ...w, reihe: i + 1 } }))] };
+}
+
 /** Der Aufbau einer Version für eine Vorlage mit dieser Wahl ihrer Optionen: der vorhandene mit denselben Schichten (die Räume teilen sich ihn) –
  *  sonst die Befehle, die ihn anlegen. Was von der üblichen Wahl abweicht, steht im Namen: Sonst hießen zwei verschiedene Böden gleich. */
 export function aufbauAusVorlage(zus: { projekt: Werte[string]; version: Werte[string] }, v: Werte, d: VorlageDaten, wahl: number[], art: string): { id: string; befehle: Vorlage[] } {

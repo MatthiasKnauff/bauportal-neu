@@ -690,11 +690,15 @@ test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand 
     await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: ort, werte: { projekt: p, quelle: 'Aufmaß', methode: 'gemessen', stufe: 'A' } });
     await tun(db, leitung, { objekt: 'angabe', art: 'anlegen', werte: { projekt: p, version: v, traeger: w1.id, traeger_art: 'bauteil', eigenschaft: 'menge', zahl: 23.5, zustand: 'bestand', beleg: ort } });
     await tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', werte: { projekt: p, version: v, name: 'Vordach (von Hand)', art: 'sonstiges' } });
+    // … und eine Schicht des Aufbaus durch eine eigene ersetzt (so übernimmt das Bauportal eine Vorlage)
+    await tun(db, leitung, { objekt: 'aufbau_schicht', art: 'loeschen', objektId: o.aufbau_schicht!.find((x) => x.werte.aufbau === auf.id && x.werte.material === 'Mauerwerk')!.id });
+    await tun(db, leitung, { objekt: 'aufbau_schicht', art: 'anlegen', werte: { projekt: p, version: v, aufbau: auf.id, material: 'Kalksandstein', dicke: 36.5, reihe: 2 } });
     // Neuer Stand derselben Datei: w1 und w2 mit anderer Menge, w3 entfällt, w4 neu (Entscheidungen 2 und 48)
     const plan2 = { ...plan1, bauteile: [wand('w1', 'Außenwand Nord', 25), wand('w2', 'Außenwand Süd', 24), wand('w4', 'Außenwand West', 30), fenster] };
     const b = await planen(db, register, wer, p, v, plan2, wie('stand2', { loestAb: stand1.id }));
     assert.deepEqual([b.je.bauteil!.neu, b.je.bauteil!.entfernt, b.je.bauteil!.geaendert, b.je.bauteil!.unveraendert], [1, 1, 2, 1], 'w4 neu, w3 entfällt, über w1 und w2 wird Neues gesagt, das Fenster bleibt');
     assert.equal(b.je.geschoss!.unveraendert, 2);
+    assert.ok(!b.liste.some((x) => x.objekt === 'aufbau_schicht'), 'die herausgenommene Schicht kommt mit dem neuen Stand nicht wieder');
     assert.equal(b.liste.filter((x) => x.objekt === 'angabe' || x.objekt === 'beziehung').filter((x) => [w1.id, f1.id].includes(String(x.werte?.traeger ?? x.werte?.von))).length, 1, 'gesagt wird nur, was sich geändert hat: die Menge von w1');
     await vorgangAusfuehren(db, register, wer, b.liste);
     o = await lies();

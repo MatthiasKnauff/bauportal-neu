@@ -232,8 +232,12 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     // daraus als aus dem Plan übernommen (Stufe B, Entscheidung 5).
     const artTitel = (art: string) => BAUTEILARTEN.find((x) => x.wert === art)?.titel ?? art;
     const ab = aufbautenAusPlan(d.bauteile, artTitel, baukasten, schichten);
+    // Eine Schicht, die jemand aus einem Aufbau herausgenommen hat (etwa, weil ihm eine Vorlage zugeordnet wurde), bringt die Datei nicht wieder: Sie sagt zu diesem Aufbau
+    // nichts Neues – andere Schichten sind ein anderer Aufbau (26.12.2026, vorher standen die Schichten der Vorlage und die des Plans doppelt da)
+    const entfernt = new Set((await c.query(`select s.kennung from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau and not a.geloescht where s.version = $1 and s.geloescht and s.kennung <> ''
+      and not exists (select 1 from o_aufbau_schicht t where t.aufbau = s.aufbau and t.kennung = s.kennung and not t.geloescht)`, [version])).rows.map((x) => String((x as Zeile).kennung)));
     await bausteine('aufbau', ab.eintraege);
-    await bausteine('aufbau_schicht', ab.schichten(() => ort.aufbau!));
+    await bausteine('aufbau_schicht', ab.schichten(() => ort.aufbau!).filter((x) => !entfernt.has(x.kennung)));
     const vorher = await bausteine('bauteil', d.bauteile.map((b) => {
       const tragend = b.tragend === true ? 'ja' : b.tragend === false ? 'nein' : '';
       const ohneDicke = (b.schichten ?? []).every((s) => !s.dicke);   // nur ein Material, keine Schichten
