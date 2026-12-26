@@ -154,3 +154,26 @@ test('Eine Decke, die der Plan mit Fußboden zeigt, bekommt je Teil eine Vorlage
   // ohne Estrich ist es keine Decke mit Fußboden; eine dicke Schicht, die keine Vorlage kennt, lässt den Vorschlag ausfallen
   assert.equal(vorlagenZurDecke(plan.slice(4), V, 'decke'), null); assert.equal(vorlagenZurDecke([...plan, { material: 'Mineralwolle', dicke: 12 }], V, 'decke'), null);
 });
+
+test('Holzbalkendecke mit Fußboden aus dem Plan: Balken mit Beplankung, Fußboden, Bekleidung darunter; die Balkenhöhe wird nicht zur Dämmdicke (27.12.2026)', () => {
+  const o = (k: string, t: string, lagen: Querlage[], std?: boolean) => ({ k, t, teile: [[`x${k}`, 1]] as [string, number][], lagen, ...(std ? { std: true } : {}) });
+  const vorlage = (code: string, name: string, ...schichten: Kandidat['daten']['schichten']): Kandidat => ({ code, name, einheit: 'm²', daten: { fest: [], schichten } });
+  const zwischen = (b: number): Querlage[] => [{ s: 'bs-mw_035', d: 10, holz: { s: 'bs-holz_nadel', b, a: 62.5 } }];
+  const V = [vorlage('351.02', 'StB-Decke', { name: 'Decke', o: 40, optionen: [o('18', 'd = 18 cm', [{ s: 'bs-beton_stb1', d: 18 }], true)] }),
+    vorlage('351.04', 'Holzbalkendecke Neubau', { name: 'Balkenlage', o: 38, optionen: [o('20', 'KVH 100 × 200 mm, gedämmt', zwischen(10), true), o('24', 'KVH 120 × 240 mm, gedämmt', zwischen(12))] },
+      { name: 'Beplankung', o: 42, optionen: [o('R', 'Rauspundboden 24 mm', [{ s: 'bs-schalung', d: 2.4 }], true), o('O', 'OSB/4-Platten 22 mm', [{ s: 'bs-osb', d: 2.2 }])] }),
+    vorlage('353.02', 'Estrich + Parkett', { name: 'Dämmung', o: 50, optionen: [o('T', 'Trittschalldämmung 30 mm', [{ s: 'bs-trittschall_mw', d: 3 }], true)] }, { name: 'Estrich', o: 60, optionen: [o('CT', 'Zementestrich 50 mm', [{ s: 'bs-estrich_zement', d: 5 }], true)] }, { name: 'Parkett', o: 90, optionen: [o('P', 'Fertigparkett', [], true)] }),
+    vorlage('354.02', 'Abgehängte GK-Decke', { name: 'Bekleidung', o: 30, optionen: [o('A', 'GKB 12,5 mm', [{ s: 'bs-gkb', d: 1.25 }], true)] }), vorlage('354.08', 'Holzbalkendecke unterseitig bekl.', { name: 'Bekleidung', o: 30, optionen: [o('B', 'Federschiene, 1 × 12,5 mm GKB', [{ s: 'bs-gkb', d: 1.25 }], true)] })];
+  const plan = [{ material: 'Parkett', dicke: 1.5 }, { material: 'Zementestrich', dicke: 5 }, { material: 'Trittschalldämmung', dicke: 3 }, { material: 'OSB', dicke: 2.2 }, { material: 'Holzbalken', dicke: 24 }, { material: 'Lattung', dicke: 3 }, { material: 'Gipskarton', dicke: 1.25 }];
+  const l = vorlagenZurDecke(plan, V, 'decke')!;
+  assert.deepEqual(l.map((t) => [t.code, t.wahl, t.stellen, t.eindeutig]), [['353.02', [0, 0, 0], [0, 1, 2], false], ['351.04', [1, 1], [3, 4], false], ['354.08', [0], [5, 6], false]]);
+  assert.deepEqual(l[2]!.nichtInVorlage, ['Lattung']); assert.deepEqual(vorlagenZurDecke([...plan].reverse(), V, 'decke')?.map((t) => t.code), ['354.08', '351.04', '353.02']);
+  // übernommen: 10 cm Dämmung zwischen den Balken aus der Vorlage, der Rest der gezeichneten Höhe ist Luft – liegt oben, wenn der Plan oben anfängt
+  const roh = V[1]!.daten, neu: Werte[] = [{ material: 'Beplankung: OSB/4-Platten 22 mm', dicke: 2.2 }, { material: 'Balkenlage: KVH 120 × 240 mm, gedämmt', dicke: 10, baustoff: 'mw', gefach_baustoff: 'holz', gefach_breite: 12, gefach_abstand: 62.5 }], stueck = l[1]!.stellen.map((j) => ({ ...plan[j]! }));
+  assert.deepEqual(mitPlan(neu, roh, stueck, l[1]!, 'luft').map((w) => [w.material, w.dicke, w.baustoff ?? null, w.gefach_breite ?? null]), [['Beplankung: OSB/4-Platten 22 mm', 2.2, null, null], ['Luft zwischen den Balken', 14, 'luft', 12], ['Balkenlage: KVH 120 × 240 mm, gedämmt', 10, 'mw', 12]]);
+  // sagt der Plan selbst, was zwischen den Balken liegt, gilt das
+  assert.deepEqual(mitPlan(neu, roh, [stueck[0]!, { ...stueck[1]!, baustoff: 'zellulose', gefach_baustoff: 'holz' }], l[1]!, 'luft').map((w) => [w.dicke, w.baustoff ?? null]), [[2.2, null], [24, 'zellulose']]);
+  // Beton auf Balken ist eine Verbunddecke, keine von beiden; ohne Bekleidung darunter bleibt es bei zwei Vorlagen
+  assert.equal(vorlagenZurDecke([...plan.slice(0, 4), { material: 'Stahlbeton', dicke: 8 }, ...plan.slice(4)], V, 'decke'), null);
+  assert.deepEqual(vorlagenZurDecke(plan.slice(0, 5), V, 'decke')?.map((t) => t.code), ['353.02', '351.04']);
+});

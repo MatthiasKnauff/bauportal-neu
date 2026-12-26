@@ -91,25 +91,38 @@ export function vorlageZumPlan(schichten: Planlage[], vorlagen: Kandidat[], teil
 }
 
 /** Ein Teil einer Decke, die der Plan als Ganzes zeigt: seine Vorlage und die Schichten des Plans (Stellen), für die sie steht. */
-export interface Vorlagenteil extends Vorlagenvorschlag { stellen: number[] }
+export interface Vorlagenteil extends Vorlagenvorschlag { stellen: number[]; /** Schicht der Vorlage, die für die Balkenlage steht: Der Plan nennt deren Höhe, die Vorlage die Dämmung dazwischen; `vor`: Die Luft darüber kommt in der Reihenfolge des Plans zuerst */ balken?: { schicht: number; vor: boolean } }
+/** Balken als tragende Schicht einer Decke – im Plan mit ihrer Höhe gezeichnet. */
+const BALKEN = /balken|\bKVH\b|\bBSH\b/i, BALKEN_AB = 12;
+/** Was auf den Balken liegt und mit ihnen in einer Vorlage steht. */
+const BEPLANKUNG: [RegExp, string][] = [[/\bOSB\b/i, 'bs-osb'], [/schalung|rauspund/i, 'bs-schalung'], [/spanplatte/i, 'bs-spanplatte']];
+/** Die Vorlagen einer Holzbalkendecke, für den Vergleich mit der Höhe der Balken aus dem Wortlaut („120 × 240 mm“) statt der Dämmung dazwischen. */
+const mitBalken = (l: Kandidat[]): Kandidat[] => l.flatMap((v) => { const hoehe = (o: Option) => { const m = /\d+ × (\d+) mm/.exec(o.t ?? ''); return m && o.lagen?.some((x) => x.holz) ? Number(m[1]) / 10 : null; }, i = v.daten.schichten.findIndex((s) => s.optionen.some((o) => hoehe(o)));
+  return i < 0 ? [] : [{ ...v, daten: { ...v.daten, schichten: v.daten.schichten.map((s, k) => (k !== i ? s : { ...s, optionen: s.optionen.map((o) => ({ ...o, lagen: hoehe(o) ? [{ s: 'bs-holz_nadel', d: hoehe(o)! }] : [] })) })) } }]; });
 /** Woran der Belag im Plan zu erkennen ist – im Baukasten ist er eine Schicht mit denselben Worten. */
 const BELAG: [RegExp, RegExp][] = [[/fliese|feinsteinzeug|keramik/i, /fliese|feinsteinzeug/i], [/parkett|dielen/i, /parkett|dielen/i], [/lino|pvc|vinyl|kautschuk|designbelag/i, /lino|pvc|vinyl|kautschuk|designbelag/i], [/teppich|textil/i, /teppich|tufting|nadelvlies/i], [/belag/i, /./]];
 /** Eine Decke oder Bodenplatte, die der Plan mit Fußboden zeigt (26.12.2026): Der Baukasten führt Rohdecke, Fußboden und Unterseite als eigene Vorlagen – zusammen sind sie
  *  der Aufbau. Zerlegt wird an der tragenden Schicht; der Fußboden liegt dort, wo der Estrich ist. Findet ein Teil mit dicken Schichten keine Vorlage, gibt es keinen
- *  Vorschlag. Nie eindeutig: Den Belag nennt der Plan selten, und derselbe Fußboden kann schon an den Räumen stehen. Reihenfolge der Teile wie im Plan. */
+ *  Vorschlag. Nie eindeutig: Den Belag nennt der Plan selten, und derselbe Fußboden kann schon an den Räumen stehen. Reihenfolge der Teile wie im Plan.
+ *  Trägt eine Balkenlage (27.12.2026), gehört die Beplankung darauf zur Rohdecke, und die Unterseite ist die einer Holzbalkendecke. Beton auf Balken ist keins von beiden. */
 export function vorlagenZurDecke(schichten: Planlage[], vorlagen: Kandidat[], art: string): Vorlagenteil[] | null {
   const plan = schichten.map((s, i) => ({ s, i, g: gruppe(s.baustoff || schichtAngaben('Wand', s.material).baustoff) })).filter((x) => x.s.material.trim());
-  const estrich = plan.findIndex((x) => x.g === 'estrich'), platte = plan.reduce((m, x, j) => (x.g === 'beton' && (m < 0 || (x.s.dicke ?? 0) > (plan[m]!.s.dicke ?? 0)) ? j : m), -1); if (estrich < 0 || platte < 0) return null;
-  const boden = art === 'bodenplatte', davor = plan.slice(0, platte), danach = plan.slice(platte + 1), obenVorn = estrich < platte, oben = obenVorn ? davor : danach, unten = obenVorn ? danach : davor;
+  const estrich = plan.findIndex((x) => x.g === 'estrich'), beton = plan.reduce((m, x, j) => (x.g === 'beton' && (m < 0 || (x.s.dicke ?? 0) > (plan[m]!.s.dicke ?? 0)) ? j : m), -1), balken = art === 'decke' ? plan.findIndex((x) => BALKEN.test(x.s.material) && (x.s.dicke ?? 0) >= BALKEN_AB) : -1;
+  if (estrich < 0 || (beton < 0) === (balken < 0)) return null;
+  const holz = balken >= 0, platte = holz ? balken : beton, boden = art === 'bodenplatte', davor = plan.slice(0, platte), danach = plan.slice(platte + 1), obenVorn = estrich < platte, ueber = obenVorn ? davor : danach, unten = obenVorn ? danach : davor;
+  // was zwischen Balken und Estrich liegt und Beplankung ist, gehört zur Rohdecke
+  const planke = (x: typeof plan[number]) => BEPLANKUNG.find(([r]) => r.test(x.s.material))?.[1], decke = holz ? ueber.filter((x) => planke(x) && (obenVorn ? x.i > plan[estrich]!.i : x.i < plan[estrich]!.i)) : [], oben = ueber.filter((x) => !decke.includes(x));
+  const rohLagen = [{ ...plan[platte]!, s: holz ? { ...plan[platte]!.s, baustoff: 'bs-holz_nadel' } : plan[platte]!.s }, ...decke.map((x) => ({ ...x, s: { ...x.s, baustoff: x.s.baustoff || planke(x)! } }))].sort((a, b) => a.i - b.i);
   const mit = (r: RegExp) => vorlagen.filter((v) => r.test(v.code)), dick = (l: typeof plan) => l.some((x) => gewicht(x.s.dicke) > 3);
   // `lose`: Schichten, die der Baukasten nur mit Worten führt (Belag, Kies unter der Platte) – sie zählen im Vergleich nicht mit und gehören zu dieser Stelle der Vorlage
   const suche = (l: typeof plan, v: Kandidat[], lose: (x: typeof plan[number]) => boolean = () => false, stelle = 0): Vorlagenteil | null => {
     const an = l.flatMap((x, j) => (lose(x) ? [] : [j])), x = vorlageZumPlan(an.map((j) => l[j]!.s), v, true); if (!x) return null;
     const schicht = v.find((y) => y.code === x.code)!.daten.schichten, si = schicht.findIndex((y) => y.o === stelle), los = l.flatMap((y, j) => (lose(y) ? [j] : [])), dazu = los.length && si >= 0;
     return { ...x, eindeutig: false, stellen: l.map((y) => y.i), uebrig: [...x.uebrig.map((j) => an[j]!), ...(dazu ? los.slice(1) : los)].sort((a, b) => a - b), paare: [...x.paare.map(([a, j]): [number, number] => [a, an[j]!]), ...(dazu ? [[si, los[0]!] as [number, number]] : [])],
-      ...(dazu ? { nichtImPlan: x.nichtImPlan.filter((t) => !t.startsWith(`${schicht[si]!.name}: `)), anders: [...x.anders, `${l[los[0]!]!.s.material} → ${schicht[si]!.optionen[x.wahl[si]!]!.t || schicht[si]!.optionen[x.wahl[si]!]!.k}`] } : {}) }; };
+      ...(dazu ? { nichtImPlan: x.nichtImPlan.filter((t) => !t.startsWith(`${schicht[si]!.name}: `)), anders: [...x.anders, `${l[los[0]!]!.s.material} → ${schicht[si]!.optionen[x.wahl[si]!]!.t || schicht[si]!.optionen[x.wahl[si]!]!.k}`] } : { nichtInVorlage: [...x.nichtInVorlage, ...los.map((j) => l[j]!.s.material)] }) }; };
   // die Dämmung unter einer Bodenplatte gehört zu ihrer Vorlage, unter einer Decke ist sie eine eigene
-  const roh = boden ? suche(obenVorn ? [plan[platte]!, ...unten] : [...unten, plan[platte]!], mit(/^322/), (x) => /kies|schotter|frostschutz|sauberkeit|magerbeton/i.test(x.s.material), 5) : suche([plan[platte]!], mit(/^351/)); if (!roh) return null;
+  const roh = boden ? suche(obenVorn ? [plan[platte]!, ...unten] : [...unten, plan[platte]!], mit(/^322/), (x) => /kies|schotter|frostschutz|sauberkeit|magerbeton/i.test(x.s.material), 5) : suche(rohLagen, holz ? mitBalken(mit(/^351/)) : mit(/^351/)); if (!roh) return null;
+  if (holz) roh.balken = { schicht: roh.paare.find(([, j]) => rohLagen[j]!.i === plan[platte]!.i)![0], vor: obenVorn };
   const heiz = /heiz/i.test(plan[estrich]!.s.material), belag = BELAG.find(([r]) => oben.some((x) => x.g !== 'estrich' && r.test(x.s.material))), istBelag = (x: typeof plan[number]) => !!belag && x.g !== 'estrich' && belag[0].test(x.s.material);
   const passend = mit(boden ? /^324/ : /^353/).flatMap((v): Kandidat[] => { const s = v.daten.schichten, b = s.findIndex((x) => x.o === 90), e = s.findIndex((x) => x.o === 60);
     // nur Beläge und Estriche, die zum Wort im Plan passen; die übliche Option bleibt vorn, wenn sie dazugehört
@@ -121,15 +134,26 @@ export function vorlagenZurDecke(schichten: Planlage[], vorlagen: Kandidat[], ar
   // die Wahl zählt in der Vorlage, wie sie im Baukasten steht – nicht in der für den Vergleich gekürzten
   const voll = vorlagen.find((v) => v.code === f0.code)!.daten.schichten, kurz = passend.find((v) => v.code === f0.code)!.daten.schichten, fuss: Vorlagenteil = { ...f0, wahl: f0.wahl.map((w, i) => voll[i]!.optionen.findIndex((o) => { const k = kurz[i]!.optionen[w] as (Option & { an?: Option }) | undefined; return o === (k?.an ?? k); })) };
   let teile = [roh, fuss];
-  if (!boden && unten.length) { const u = suche(unten, mit(/^354/)); if (u) teile.push(u); else if (dick(unten)) return null; else teile = [{ ...roh, stellen: (obenVorn ? [plan[platte]!, ...unten] : [...unten, plan[platte]!]).map((x) => x.i), uebrig: unten.map((_, j) => (obenVorn ? j + 1 : j)), nichtInVorlage: unten.map((x) => x.s.material), paare: roh.paare.map(([i, j]): [number, number] => [i, obenVorn ? j : j + unten.length]) }, fuss]; }
+  if (!boden && unten.length) {
+    // unter Balken eine Bekleidung für Balken, unter Beton eine für Beton; die Lattung steckt in der Position der Bekleidung
+    const u = suche(unten, mit(/^354/).filter((v) => /holzbalken/i.test(v.name) === holz), (x) => holz && /latt|schiene|unterkonstruktion|folie|bremse/i.test(x.s.material)), ab = obenVorn ? 0 : unten.length;
+    if (u) teile.push(u); else if (dick(unten)) return null;
+    else teile = [{ ...roh, stellen: (obenVorn ? [...rohLagen, ...unten] : [...unten, ...rohLagen]).map((x) => x.i), uebrig: [...roh.uebrig.map((j) => j + ab), ...unten.map((_, j) => (obenVorn ? j + rohLagen.length : j))].sort((a, b) => a - b), nichtInVorlage: [...roh.nichtInVorlage, ...unten.map((x) => x.s.material)], paare: roh.paare.map(([i, j]): [number, number] => [i, j + ab]) }, fuss];
+  }
   return teile.sort((x, y) => x.stellen[0]! - y.stellen[0]!);
 }
 
 /** Die Schichten einer übernommenen Vorlage mit dem, was der Plan zu ihnen sagt (Dicke, Baustoff, λ, Gefach) – der Plan geht vor. Schichten des Plans, die die Vorlage
- *  nicht kennt (eine Luftschicht), bleiben an ihrer Stelle stehen, ohne Positionen. `neu`: aus `ausVorlage`; `plan`: die Schichten des Aufbaus in ihrer Reihenfolge. */
-export function mitPlan(neu: Werte[], d: VorlageDaten, plan: Werte[], v: Pick<Vorlagenvorschlag, 'paare' | 'uebrig'>): Werte[] {
+ *  nicht kennt (eine Luftschicht), bleiben an ihrer Stelle stehen, ohne Positionen. Von Balken nennt der Plan die Höhe: Die Dämmung dazwischen kommt aus der Vorlage, der
+ *  Rest der Höhe ist Luft (`luft`: ihr Eintrag im Katalog „Baustoffe“) – außer der Plan sagt selbst, was dazwischen liegt. `neu`: aus `ausVorlage`; `plan`: die Schichten des Aufbaus in ihrer Reihenfolge. */
+export function mitPlan(neu: Werte[], d: VorlageDaten, plan: Werte[], v: Pick<Vorlagenteil, 'paare' | 'uebrig' | 'balken'>, luft: string | null = null): Werte[] {
   const alt = plan.filter((w) => String(w.material ?? '').trim()), zu = new Map(v.paare.map(([i, j]) => [`${d.schichten[i]!.name}: `, j])), felder = (w: Werte) => Object.fromEntries(WAERME_FELDER.filter((f) => w[f] != null && w[f] !== '').map((f) => [f, w[f]!]));
-  const aus = neu.map((n) => { const j = [...zu].find(([name]) => String(n.material).startsWith(name))?.[1]; return { j: j ?? null, w: { ...n, ...(j == null ? {} : felder(alt[j]!)) } as Werte }; });
+  const lage = v.balken ? `${d.schichten[v.balken.schicht]!.name}: ` : null;
+  const aus = neu.flatMap((n): { j: number | null; w: Werte }[] => { const j = [...zu].find(([name]) => String(n.material).startsWith(name))?.[1] ?? null;
+    if (j != null && lage && String(n.material).startsWith(lage) && !alt[j]!.gefach_baustoff) { const rest = Number(alt[j]!.dicke ?? 0) - Number(n.dicke ?? 0); if (rest <= 0) return [{ j, w: n }];
+      const gefach = Object.fromEntries((['gefach_baustoff', 'gefach_breite', 'gefach_abstand'] as const).filter((f) => n[f] != null).map((f) => [f, n[f]!])), hohl = { j, w: { material: 'Luft zwischen den Balken', dicke: rest, ...(luft ? { baustoff: luft } : {}), ...gefach } as Werte };
+      return v.balken!.vor ? [hohl, { j, w: n }] : [{ j, w: n }, hohl]; }
+    return [{ j, w: { ...n, ...(j == null ? {} : felder(alt[j]!)) } as Werte }]; });
   // was nur der Plan zeigt, steht dort, wo er es zeigt: vor der ersten Schicht, die im Plan weiter innen liegt
   for (const j of v.uebrig) { const vor = aus.findIndex((x) => x.j != null && x.j > j); aus.splice(vor < 0 ? aus.length : vor, 0, { j, w: { material: alt[j]!.material!, ...felder(alt[j]!) } }); }
   return aus.map((x, i) => ({ ...x.w, reihe: i + 1 }));
