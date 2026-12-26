@@ -10,7 +10,7 @@ import { zusammenlegen } from '../src/module/gebaeudewissen/faelle';
 import { rangliste } from '../src/module/gebaeudewissen/fragen';
 import { sollAus } from '../src/module/gebaeudewissen/generator';
 import { haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
-import { mitPlan, vorlageZumPlan, vorlagenOhneAufbau, type Kandidat } from '../src/module/gebaeudemodell/vorlagenwahl';
+import { mitPlan, vorlageZumPlan, vorlagenOhneAufbau, vorlagenZurDecke, type Kandidat } from '../src/module/gebaeudemodell/vorlagenwahl';
 import { BANK_BREIT, BANK_SCHMAL, GERUEST, OGD, annahmeWerte, annahmenAus, eigeneZeilen, faelleAus, hausAus, katalogAus, vorlagenAus, type KatPos } from '../src/module/gebaeudewissen/haus';
 import { NEUBAU_VORLAGEN } from '../src/module/gebaeudewissen/neubau';
 import { huellverlust, neuhuelle, querschnitt } from '../src/module/gebaeudewissen/neuhuelle';
@@ -136,4 +136,21 @@ test('Bauteile, von denen der Plan nur die Größe nennt: Fenster nach ihrer Gr�
   // 1,0 m² klein; 1,68 und 1,82 m² mittel; 2,8 m² groß; 2,20 m hoch eine Fenstertür; ohne Maße kein Vorschlag
   assert.deepEqual(kurz('ausgebaut'), { '334.05': 1, '334.06': 2, '334.07': 1, '334.08': 1, '334.14': 1, '334.10': 1, '344.02': 1, '344.01': 1, '361.02+363.01+364.03': 1 });
   assert.equal(kurz('flach')['361.04+363.09'], 1); assert.equal(kurz('kalt')['361.02+363.01'], 1); assert.equal(kurz(null)['361.02+363.01'], 1);
+});
+
+test('Eine Decke, die der Plan mit Fußboden zeigt, bekommt je Teil eine Vorlage: Fußboden, Rohdecke, Unterseite (26.12.2026)', () => {
+  const o = (k: string, t: string, lagen: Querlage[], std?: boolean) => ({ k, t, teile: [[`x${k}`, 1]] as [string, number][], lagen, ...(std ? { std: true } : {}) });
+  const vorlage = (code: string, name: string, ...schichten: Kandidat['daten']['schichten']): Kandidat => ({ code, name, einheit: 'm²', daten: { fest: [], schichten } });
+  const daemm = { name: 'Dämmung', o: 50, optionen: [o('EPS', 'EPS 40 mm + Trittschall 30 mm', [{ s: 'bs-eps_035', d: 4 }, { s: 'bs-trittschall_mw', d: 3 }], true)] }, estrich = { name: 'Estrich', o: 60, optionen: [o('CT', 'Zementestrich 50 mm', [{ s: 'bs-estrich_zement', d: 5 }], true), o('CTH', 'Heizestrich 65 mm', [{ s: 'bs-estrich_zement', d: 6.5 }])] };
+  const V = [vorlage('351.02', 'StB-Decke', { name: 'Decke', o: 40, optionen: [o('18', 'd = 18 cm', [{ s: 'bs-beton_stb1', d: 18 }], true), o('20', 'd = 20 cm', [{ s: 'bs-beton_stb1', d: 20 }])] }),
+    vorlage('353.01', 'Estrich + Fliesen', daemm, estrich, { name: 'Fliesen', o: 90, optionen: [o('F', 'Feinsteinzeug 30 × 60', [], true)] }), vorlage('353.02', 'Estrich + Parkett', daemm, estrich, { name: 'Parkett', o: 90, optionen: [o('P', 'Fertigparkett', [], true), o('Q', 'Fertigparkett 4 mm', [])] }),
+    vorlage('354.01', 'Deckenputz', { name: 'Putz', o: 30, optionen: [o('G', 'Gipsputz 10 mm', [{ s: 'bs-putz_kalkgips', d: 1 }], true)] })];
+  const plan = [{ material: 'Parkett', dicke: 1.5 }, { material: 'Zementestrich', dicke: 6 }, { material: 'Trittschalldämmung', dicke: 3 }, { material: 'EPS 035', dicke: 4 }, { material: 'Stahlbeton', dicke: 20 }, { material: 'Innenputz', dicke: 1 }];
+  const kurz = (l: ReturnType<typeof vorlagenZurDecke>) => l?.map((t) => [t.code, t.wahl, t.stellen, t.eindeutig]);
+  assert.deepEqual(kurz(vorlagenZurDecke(plan, V, 'decke')), [['353.02', [0, 0, 0], [0, 1, 2, 3], false], ['351.02', [1], [4], false], ['354.01', [0], [5], false]]);
+  // umgekehrt gezeichnet dasselbe, ohne Belag die übliche Vorlage, mit Heizestrich dessen Option
+  assert.deepEqual(vorlagenZurDecke([...plan].reverse(), V, 'decke')?.map((t) => t.code), ['354.01', '351.02', '353.02']);
+  assert.deepEqual(vorlagenZurDecke(plan.slice(1).map((x, i) => (i ? x : { ...x, material: 'Heizestrich' })), V, 'decke')?.[0]!.wahl, [0, 1, 0]);
+  // ohne Estrich ist es keine Decke mit Fußboden; eine dicke Schicht, die keine Vorlage kennt, lässt den Vorschlag ausfallen
+  assert.equal(vorlagenZurDecke(plan.slice(4), V, 'decke'), null); assert.equal(vorlagenZurDecke([...plan, { material: 'Mineralwolle', dicke: 12 }], V, 'decke'), null);
 });

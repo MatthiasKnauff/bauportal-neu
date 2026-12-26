@@ -8,7 +8,7 @@ import { schichtAngaben } from './schichtangaben';
 /** Eine Schicht aus dem Plan. `baustoff`: Kennung im Katalog, wenn sie schon einen hat. */
 export interface Planlage { material: string; dicke: number | null; baustoff?: string | null }
 export interface Kandidat { code: string; name: string; einheit: string; daten: VorlageDaten }
-/** `paare`: Stelle der Schicht in der Vorlage → Stelle im Plan (nur, wo die Option aus einer Lage besteht: Dort bleibt die Dicke aus dem Plan). */
+/** `paare`: Stelle der Schicht in der Vorlage → Stelle im Plan (besteht die Option aus mehreren Lagen: die dickste; dort bleibt die Dicke aus dem Plan). */
 export interface Vorlagenvorschlag { code: string; name: string; einheit: string; wahl: number[]; anteil: number; /** sie bringt nichts mit, was nicht im Plan steht, dämmt mit demselben Stoff, und keine andere passt annähernd so gut */ eindeutig: boolean; gleich: string[]; anders: string[]; nichtInVorlage: string[]; nichtImPlan: string[]; paare: [number, number][]; /** Stellen im Plan ohne Entsprechung – diese Schichten bleiben stehen */ uebrig: number[] }
 
 /** Ab hier wird vorgeschlagen; so weit muss die zweitbeste zurückliegen, damit die beste „eindeutig“ heißt; so weit darf eine Dicke abweichen (Anteil). */
@@ -17,7 +17,7 @@ const GRUPPEN: [RegExp, string][] = [[/^bs-porenbeton/, 'porenbeton'], [/^bs-bet
 const gruppe = (k: string | null | undefined): string | null => (k ? GRUPPEN.find(([r]) => r.test(k))?.[1] ?? k : null);
 /** Der Stoff ohne seine Sorte: Mineralwolle bleibt Mineralwolle, ob Fassadenplatte oder Filz – EPS ist ein anderer Dämmstoff (Preis, Brandverhalten). */
 const familie = (k: string): string => k.split('_')[0]!;
-const andererDaemmstoff = (p: { k: string | null }, l: { s: string }): boolean => gruppe(l.s) === 'daemmung' && !!p.k && familie(p.k) !== familie(l.s);
+const andererDaemmstoff = (p: { k: string | null }, l: { s: string }): boolean => gruppe(l.s) === 'daemmung' && gruppe(p.k) === 'daemmung' && !!p.k && familie(p.k) !== familie(l.s);
 const cm = (n: number | null) => (n == null ? '' : ` ${n.toLocaleString('de-DE', { maximumFractionDigits: 1 })} cm`);
 /** Sind zwei Schichten dieselbe – eine von heute und eine geplante? Gleich dick und derselbe Stoff; „Mauerwerk“ allein passt zu jedem Stein (26.12.2026). */
 export function dieselbeSchicht(a: Planlage, b: Planlage): boolean {
@@ -33,15 +33,17 @@ const gewicht = (d: number | null) => Math.max(1, Math.min(d ?? 1, 20));
 
 /** Wie gut eine Lage der Vorlage zu einer Schicht des Plans passt: 0 gar nicht, 1 gleich. */
 function passt(p: Planlage & { k: string | null }, l: { s: string; d: number }): number {
-  if (!p.k || gruppe(p.k) !== gruppe(l.s)) return 0;
-  const stoff = p.k === l.s ? 1 : andererDaemmstoff(p, l) ? 0.75 : gruppe(p.k) === 'daemmung' ? 0.95 : 0.9;
+  // die Trittschallplatte unter dem Estrich führt der Baukasten auch als EPS (WLG 040)
+  const tritt = gruppe(p.k) === 'trittschall' && l.s === 'bs-eps_040' && l.d <= 5;
+  if (!p.k || (gruppe(p.k) !== gruppe(l.s) && !tritt)) return 0;
+  const stoff = p.k === l.s || tritt ? 1 : andererDaemmstoff(p, l) ? 0.75 : gruppe(p.k) === 'daemmung' ? 0.95 : 0.9;
   if (p.dicke == null) return stoff * 0.7;
   const ab = Math.abs(p.dicke - l.d) / Math.max(p.dicke, l.d);
   return gewicht(p.dicke) > 3 && ab > DICKE ? 0 : stoff * (1 - ab);
 }
 
 function vergleiche(plan: (Planlage & { k: string | null })[], v: Kandidat): Vorlagenvorschlag & { haupt: boolean; offenDick: number; fremd: boolean } {
-  const frei = new Set(plan.map((_, i) => i)), std = standardWahl(v.daten), wahl = [...std], gleich: string[] = [], anders: string[] = [], nichtImPlan: string[] = [], paare: [number, number][] = [];
+  const frei = new Set(plan.map((_, i) => i)), std = standardWahl(v.daten), wahl = [...std], gleich: string[] = [], anders: string[] = [], nichtImPlan: string[] = [], paare: [number, number][] = [], daneben: number[] = [];
   const hauptlage = plan.reduce((m, p, i) => (gewicht(p.dicke) > gewicht(plan[m]!.dicke) || (gewicht(p.dicke) === gewicht(plan[m]!.dicke) && gruppe(p.k) !== 'daemmung' && gruppe(plan[m]!.k) === 'daemmung') ? i : m), 0);
   // an einer Wand (Plan: von außen nach innen) steht, was innen liegt, hinter der dicksten Schicht – der Putz außen ist nicht der Innenputz
   const seite = (o: number | undefined, j: number) => !v.code.startsWith('33') || o == null || o === 50 || gewicht(plan[j]!.dicke) > 3 || (o > 50 ? j >= hauptlage : j <= hauptlage);
@@ -70,20 +72,57 @@ function vergleiche(plan: (Planlage & { k: string | null })[], v: Kandidat): Vor
     wahl[i] = b.o; const o = s.optionen[b.o]!, lagen = [...o.lagen!].sort((x, y) => y.d - x.d);
     for (const [j, n, w] of b.paar) { const p = plan[j]!; if (andererDaemmstoff(p, lagen[n]!)) fremd = true; frei.delete(j); getroffen.add(j); treffer += w * gewicht(p.dicke);
       (w > 0.97 ? gleich : anders).push(w > 0.97 ? `${p.material}${/\d\s*cm/.test(p.material) ? '' : cm(p.dicke)}` : `${p.material}${/\d\s*cm/.test(p.material) ? '' : cm(p.dicke)} → ${o.t || o.k}`);
-      if (lagen.length === 1) paare.push([i, j]); }
+    }
+    // Fasst die Vorlage zusammen, was der Plan einzeln zeigt (Dämmung und Trittschall), trägt die dickste Schicht die Positionen; die übrigen bleiben mit ihrer Dicke stehen
+    if (!lagen.some((l) => l.zwischen)) { const [haupt, ...rest] = [...b.paar].sort((x, y) => x[1] - y[1]); if (haupt![1] === 0) { paare.push([i, haupt![0]]); daneben.push(...rest.map((x) => x[0])); } }
     for (let n = 0; n < lagen.length; n++) if (!b.paar.some((x) => x[1] === n)) zuviel += gewicht(lagen[n]!.d);
   }
   for (const [i, s] of v.daten.schichten.entries()) if (!folge.some((x) => x.i === i) && s.optionen[wahl[i]!]?.teile.length) nichtImPlan.push(`${s.name}: ${s.optionen[wahl[i]!]!.t || s.optionen[wahl[i]!]!.k}`);
   const imPlan = plan.reduce((m, p) => m + gewicht(p.dicke), 0), nichtInVorlage = [...frei].map((j) => `${plan[j]!.material}${/\d\s*cm/.test(plan[j]!.material) ? '' : cm(plan[j]!.dicke)}`);
-  return { code: v.code, name: v.name, einheit: v.einheit, wahl, anteil: imPlan + zuviel > 0 ? treffer / (imPlan + zuviel) : 0, eindeutig: false, gleich, anders, nichtInVorlage, nichtImPlan, paare, uebrig: [...frei], haupt: getroffen.has(hauptlage), offenDick: [...frei].filter((j) => gewicht(plan[j]!.dicke) > 3).length, fremd };
+  return { code: v.code, name: v.name, einheit: v.einheit, wahl, anteil: imPlan + zuviel > 0 ? treffer / (imPlan + zuviel) : 0, eindeutig: false, gleich, anders, nichtInVorlage, nichtImPlan, paare, uebrig: [...frei, ...daneben].sort((x, y) => x - y), haupt: getroffen.has(hauptlage), offenDick: [...frei].filter((j) => gewicht(plan[j]!.dicke) > 3).length, fremd };
 }
 
 /** Der beste Vorschlag für einen Aufbau aus dem Plan – null, wenn keine Vorlage nahe genug kommt: lieber keine Zuordnung als eine falsche.
- *  Hat eine dicke Schicht des Plans in der Vorlage keine Entsprechung (der Estrich auf der Rohdecke), wird nicht vorgeschlagen. Fehlt der Vorlage etwas aus dem Plan und bringt sie zugleich anderes mit, ist es ein anderes Bauteil (Ziegeldach gegen abgedichtetes Flachdach). */
-export function vorlageZumPlan(schichten: Planlage[], vorlagen: Kandidat[]): Vorlagenvorschlag | null {
+ *  Hat eine dicke Schicht des Plans in der Vorlage keine Entsprechung (der Estrich auf der Rohdecke), wird nicht vorgeschlagen. Fehlt der Vorlage etwas aus dem Plan und bringt sie zugleich anderes mit, ist es ein anderes Bauteil (Ziegeldach gegen abgedichtetes Flachdach) – außer bei einem `teil` einer Decke: Sockelleiste und Anstrich zeichnet niemand. */
+export function vorlageZumPlan(schichten: Planlage[], vorlagen: Kandidat[], teil = false): Vorlagenvorschlag | null {
   const plan = schichten.filter((s) => s.material.trim()).map((s) => ({ ...s, k: s.baustoff || schichtAngaben('Wand', s.material).baustoff })); if (!plan.length) return null;
-  const l = vorlagen.map((v) => vergleiche(plan, v)).filter((x) => x.haupt && x.anteil >= AB && x.offenDick === 0 && !(x.nichtInVorlage.length && x.nichtImPlan.length)).sort((a, b) => b.anteil - a.anteil || a.code.localeCompare(b.code)), [erste, zweite] = l; if (!erste) return null;
+  const l = vorlagen.map((v) => vergleiche(plan, v)).filter((x) => x.haupt && x.anteil >= AB && x.offenDick === 0 && (teil || !(x.nichtInVorlage.length && x.nichtImPlan.length))).sort((a, b) => b.anteil - a.anteil || a.code.localeCompare(b.code)), [erste, zweite] = l; if (!erste) return null;
   const { haupt: _, offenDick: _d, fremd, ...aus } = erste; return { ...aus, eindeutig: !fremd && !erste.nichtImPlan.length && (!zweite || erste.anteil - zweite.anteil >= ABSTAND) };
+}
+
+/** Ein Teil einer Decke, die der Plan als Ganzes zeigt: seine Vorlage und die Schichten des Plans (Stellen), für die sie steht. */
+export interface Vorlagenteil extends Vorlagenvorschlag { stellen: number[] }
+/** Woran der Belag im Plan zu erkennen ist – im Baukasten ist er eine Schicht mit denselben Worten. */
+const BELAG: [RegExp, RegExp][] = [[/fliese|feinsteinzeug|keramik/i, /fliese|feinsteinzeug/i], [/parkett|dielen/i, /parkett|dielen/i], [/lino|pvc|vinyl|kautschuk|designbelag/i, /lino|pvc|vinyl|kautschuk|designbelag/i], [/teppich|textil/i, /teppich|tufting|nadelvlies/i], [/belag/i, /./]];
+/** Eine Decke oder Bodenplatte, die der Plan mit Fußboden zeigt (26.12.2026): Der Baukasten führt Rohdecke, Fußboden und Unterseite als eigene Vorlagen – zusammen sind sie
+ *  der Aufbau. Zerlegt wird an der tragenden Schicht; der Fußboden liegt dort, wo der Estrich ist. Findet ein Teil mit dicken Schichten keine Vorlage, gibt es keinen
+ *  Vorschlag. Nie eindeutig: Den Belag nennt der Plan selten, und derselbe Fußboden kann schon an den Räumen stehen. Reihenfolge der Teile wie im Plan. */
+export function vorlagenZurDecke(schichten: Planlage[], vorlagen: Kandidat[], art: string): Vorlagenteil[] | null {
+  const plan = schichten.map((s, i) => ({ s, i, g: gruppe(s.baustoff || schichtAngaben('Wand', s.material).baustoff) })).filter((x) => x.s.material.trim());
+  const estrich = plan.findIndex((x) => x.g === 'estrich'), platte = plan.reduce((m, x, j) => (x.g === 'beton' && (m < 0 || (x.s.dicke ?? 0) > (plan[m]!.s.dicke ?? 0)) ? j : m), -1); if (estrich < 0 || platte < 0) return null;
+  const boden = art === 'bodenplatte', davor = plan.slice(0, platte), danach = plan.slice(platte + 1), obenVorn = estrich < platte, oben = obenVorn ? davor : danach, unten = obenVorn ? danach : davor;
+  const mit = (r: RegExp) => vorlagen.filter((v) => r.test(v.code)), dick = (l: typeof plan) => l.some((x) => gewicht(x.s.dicke) > 3);
+  // `lose`: Schichten, die der Baukasten nur mit Worten führt (Belag, Kies unter der Platte) – sie zählen im Vergleich nicht mit und gehören zu dieser Stelle der Vorlage
+  const suche = (l: typeof plan, v: Kandidat[], lose: (x: typeof plan[number]) => boolean = () => false, stelle = 0): Vorlagenteil | null => {
+    const an = l.flatMap((x, j) => (lose(x) ? [] : [j])), x = vorlageZumPlan(an.map((j) => l[j]!.s), v, true); if (!x) return null;
+    const schicht = v.find((y) => y.code === x.code)!.daten.schichten, si = schicht.findIndex((y) => y.o === stelle), los = l.flatMap((y, j) => (lose(y) ? [j] : [])), dazu = los.length && si >= 0;
+    return { ...x, eindeutig: false, stellen: l.map((y) => y.i), uebrig: [...x.uebrig.map((j) => an[j]!), ...(dazu ? los.slice(1) : los)].sort((a, b) => a - b), paare: [...x.paare.map(([a, j]): [number, number] => [a, an[j]!]), ...(dazu ? [[si, los[0]!] as [number, number]] : [])],
+      ...(dazu ? { nichtImPlan: x.nichtImPlan.filter((t) => !t.startsWith(`${schicht[si]!.name}: `)), anders: [...x.anders, `${l[los[0]!]!.s.material} → ${schicht[si]!.optionen[x.wahl[si]!]!.t || schicht[si]!.optionen[x.wahl[si]!]!.k}`] } : {}) }; };
+  // die Dämmung unter einer Bodenplatte gehört zu ihrer Vorlage, unter einer Decke ist sie eine eigene
+  const roh = boden ? suche(obenVorn ? [plan[platte]!, ...unten] : [...unten, plan[platte]!], mit(/^322/), (x) => /kies|schotter|frostschutz|sauberkeit|magerbeton/i.test(x.s.material), 5) : suche([plan[platte]!], mit(/^351/)); if (!roh) return null;
+  const heiz = /heiz/i.test(plan[estrich]!.s.material), belag = BELAG.find(([r]) => oben.some((x) => x.g !== 'estrich' && r.test(x.s.material))), istBelag = (x: typeof plan[number]) => !!belag && x.g !== 'estrich' && belag[0].test(x.s.material);
+  const passend = mit(boden ? /^324/ : /^353/).flatMap((v): Kandidat[] => { const s = v.daten.schichten, b = s.findIndex((x) => x.o === 90), e = s.findIndex((x) => x.o === 60);
+    // nur Beläge und Estriche, die zum Wort im Plan passen; die übliche Option bleibt vorn, wenn sie dazugehört
+    const nur = (k: number, r: (t: string) => boolean) => s[k]?.optionen.filter((o) => r(`${o.t ?? ''} ${o.k}`)) ?? [], bl = nur(b, (t) => !belag || belag[1].test(t)), 
+      es = nur(e, (t) => /heiz/i.test(t) === heiz).map((o) => (/über Rohr/i.test(o.t ?? '') ? { ...o, lagen: o.lagen?.map((l) => ({ ...l, d: l.d + 2 })), an: o } : o));   // der Plan zeichnet den Heizestrich mit dem Rohr (rund 2 cm), der Baukasten nennt die Dicke darüber
+    return bl.length && es.length ? [{ ...v, daten: { ...v.daten, schichten: s.map((x, i) => (i === b ? { ...x, optionen: bl } : i === e ? { ...x, optionen: es } : x)) } }] : []; });
+  // „Dämmung“ ohne Stoff ist unter einem Estrich nichts Falsches: Vorgeschlagen wird die übliche, sichtbar als „ähnlich“
+  const f0 = suche(oben.map((x) => (!x.g && /dämm/i.test(x.s.material) ? { ...x, s: { ...x.s, baustoff: 'bs-eps_ohne' } } : x)), passend, istBelag, 90); if (!f0) return null;
+  // die Wahl zählt in der Vorlage, wie sie im Baukasten steht – nicht in der für den Vergleich gekürzten
+  const voll = vorlagen.find((v) => v.code === f0.code)!.daten.schichten, kurz = passend.find((v) => v.code === f0.code)!.daten.schichten, fuss: Vorlagenteil = { ...f0, wahl: f0.wahl.map((w, i) => voll[i]!.optionen.findIndex((o) => { const k = kurz[i]!.optionen[w] as (Option & { an?: Option }) | undefined; return o === (k?.an ?? k); })) };
+  let teile = [roh, fuss];
+  if (!boden && unten.length) { const u = suche(unten, mit(/^354/)); if (u) teile.push(u); else if (dick(unten)) return null; else teile = [{ ...roh, stellen: (obenVorn ? [plan[platte]!, ...unten] : [...unten, plan[platte]!]).map((x) => x.i), uebrig: unten.map((_, j) => (obenVorn ? j + 1 : j)), nichtInVorlage: unten.map((x) => x.s.material), paare: roh.paare.map(([i, j]): [number, number] => [i, obenVorn ? j : j + unten.length]) }, fuss]; }
+  return teile.sort((x, y) => x.stellen[0]! - y.stellen[0]!);
 }
 
 /** Die Schichten einer übernommenen Vorlage mit dem, was der Plan zu ihnen sagt (Dicke, Baustoff, λ, Gefach) – der Plan geht vor. Schichten des Plans, die die Vorlage

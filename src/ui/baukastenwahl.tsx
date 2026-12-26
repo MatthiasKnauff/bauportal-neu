@@ -5,7 +5,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { alleCodes, ausVorlage, waermeBehalten, optionText, preisVon, standardWahl, teileDerWahl, vorlageLesen, type Preis, type VorlageDaten } from '../module/gebaeudemodell/baukasten';
-import { mitPlan, type Vorlagenvorschlag } from '../module/gebaeudemodell/vorlagenwahl';
+import { mitPlan, type Vorlagenteil, type Vorlagenvorschlag } from '../module/gebaeudemodell/vorlagenwahl';
 import { kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -29,6 +29,18 @@ export function vorlageBefehle(a: Zeile, v: Werte, d: VorlageDaten, wahl: number
     { objekt: 'aufbau', art: 'aendern', objektId: a.id, werte: { ...aufbau, ...(String(a.werte.name ?? '').trim() ? {} : { name: String(v.name ?? '') }) } },
     ...alt.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
     ...(plan ? mitPlan(schichten, d, alt.map((s) => s.werte), plan) : waermeBehalten(schichten, alt.map((s) => s.werte))).map((w) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w } })),
+  ];
+}
+/** Ein Aufbau aus dem Plan, der im Baukasten aus mehreren Vorlagen besteht (Rohdecke, Fußboden, Unterseite): die Schichten jeder Vorlage an ihrer Stelle im Plan. */
+export function vorlagenBefehle(a: Zeile, l: { v: Werte; d: VorlageDaten; teil: Vorlagenteil }[]): Vorlage[] {
+  const alt = lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)), fest = l.flatMap((x) => x.d.fest), zus = { projekt: a.werte.projekt ?? null, version: a.werte.version ?? null, aufbau: a.id };
+  const estrich = l.findIndex((x) => /^(324|353)/.test(x.teil.code)), abwaerts = estrich < l.findIndex((x) => /^(322|351)/.test(x.teil.code));   // im Plan von oben nach unten oder umgekehrt
+  const neu = l.flatMap(({ v, d, teil }) => { const folge = d.schichten.map((s, i) => ({ s, i })).sort((x, y) => ((x.s.o ?? 50) - (y.s.o ?? 50)) * (abwaerts ? -1 : 1));
+    return mitPlan(folge.flatMap(({ s, i }) => ausVorlage(v, { fest: [], schichten: [s] }, [teil.wahl[i]!], baustoffNachKennung).schichten), d, teil.stellen.map((j) => alt[j]!.werte), teil); });
+  return [
+    { objekt: 'aufbau', art: 'aendern', objektId: a.id, werte: { ...ausVorlage(l[0]!.v, { fest: [], schichten: [] }, []).aufbau, teile: fest.length ? JSON.stringify(fest) : null, vorlage: l.map((x) => x.teil.code).join('+') } },
+    ...alt.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),
+    ...neu.map((w, i) => ({ objekt: 'aufbau_schicht', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...zus, ...w, reihe: i + 1 } })),
   ];
 }
 /** Vorlage auf einen Aufbau anwenden – ein Schritt im Protokoll. */

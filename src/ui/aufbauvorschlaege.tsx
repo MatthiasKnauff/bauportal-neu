@@ -6,19 +6,19 @@ import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
-import { vorlageZumPlan, vorlagenOhneAufbau, type Kandidat, type OhneAufbau, type Vorlagenvorschlag } from '../module/gebaeudemodell/vorlagenwahl';
+import { vorlageZumPlan, vorlagenOhneAufbau, vorlagenZurDecke, type Kandidat, type OhneAufbau, type Vorlagenteil, type Vorlagenvorschlag } from '../module/gebaeudemodell/vorlagenwahl';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { Haken } from './baukasten/haken';
 import { kiAn, kiFragenJson } from './baukasten/ki';
-import { aufbauAusVorlagen, vorlageBefehle } from './baukastenwahl';
+import { aufbauAusVorlagen, vorlageBefehle, vorlagenBefehle } from './baukastenwahl';
 import { beschrieben } from './kostenrahmen';
 import { vorlageHolen } from './raumbuch';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { hinweis } from './unterbau/meldungen';
 
-interface Vorschlag { aufbau: Zeile; code: string; name: string; einheit: string; p: number; grund: string; an: boolean; /** nach Baustoff und Dicke gefunden – ohne: Vorschlag der KI */ plan?: Vorlagenvorschlag }
+interface Vorschlag { aufbau: Zeile; code: string; name: string; einheit: string; p: number; grund: string; an: boolean; /** nach Baustoff und Dicke gefunden – ohne: Vorschlag der KI */ plan?: Vorlagenvorschlag; /** eine Decke mit Fußboden: mehrere Vorlagen zusammen */ teile?: Vorlagenteil[] }
 /** Bauteile ohne Aufbau mit der Ausführung, die für sie vorgeschlagen wird – nie vorab angehakt: Der Plan sagt nicht, woraus sie sind. */
 interface Teilvorschlag extends OhneAufbau<Zeile> { vorlagen: { code: string; name: string; einheit: string }[]; an: boolean }
 const [offen, setOffen] = createSignal<{ vorschlaege: Vorschlag[]; teile: Teilvorschlag[]; ohne: number } | null>(null);
@@ -42,8 +42,9 @@ export async function aufbauVorschlaege(projekt: string, version: string): Promi
     const kg = kostengruppeNummer(a.werte.art, '', '')?.slice(0, 2); if (!kg) continue;
     const lagen = lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)).map((s) => ({ material: z(s.werte.material), dicke: s.werte.dicke == null || s.werte.dicke === '' ? null : Number(s.werte.dicke), baustoff: s.werte.baustoff ? z(lebende('baustoff').find((b) => b.id === s.werte.baustoff)?.werte.kennung) || null : null }));
     const keller = imKeller(a), p = vorlageZumPlan(lagen, kandidaten.filter((v) => v.code.startsWith(kg) && (kg !== '33' || /^Kellerwand/.test(v.name) === keller)));
-    if (p) vs.push({ aufbau: a, code: p.code, name: p.name, einheit: p.einheit, p: p.anteil, an: p.eindeutig, plan: p,
-      grund: [p.gleich.length && `gleich: ${p.gleich.join(', ')}`, p.anders.length && `ähnlich: ${p.anders.join(', ')}`, p.nichtInVorlage.length && `bleibt ohne Preis stehen: ${p.nichtInVorlage.join(', ')}`, p.nichtImPlan.length && `steht nicht im Plan, käme dazu: ${p.nichtImPlan.join(', ')}`].filter(Boolean).join(' · ') });
+    if (p) { vs.push({ aufbau: a, code: p.code, name: p.name, einheit: p.einheit, p: p.anteil, an: p.eindeutig, plan: p, grund: woran([p]) }); continue; }
+    const teile = a.werte.art === 'decke' || a.werte.art === 'bodenplatte' ? vorlagenZurDecke(lagen, kandidaten, z(a.werte.art)) : null;
+    if (teile) vs.push({ aufbau: a, code: teile.map((t) => t.code).join(' + '), name: teile.map((t) => t.name).join(' + '), einheit: teile[0]!.einheit, p: Math.min(...teile.map((t) => t.anteil)), an: false, teile, grund: `${woran(teile)} · Fußboden und Decke in einem Aufbau, wie im Plan: Dann gehört er nicht noch einmal an die Räume` });
   }
   const rest = aufbauten.filter((a) => !vs.some((v) => v.aufbau.id === a.id));
   if (rest.length && kiAn(projekt)) vs.push(...await vonKi(projekt, rest, vorlagen));
@@ -51,6 +52,9 @@ export async function aufbauVorschlaege(projekt: string, version: string): Promi
   if (!vs.length && !teile.length) { hinweis('Keine Vorlage passt nahe genug – „Aus dem Baukasten …“ an der Aufbaukarte geht von Hand.'); return; }
   setOffen({ vorschlaege: vs, teile, ohne: aufbauten.length - vs.length });
 }
+
+const woran = (l: Vorlagenvorschlag[]): string => { const alle = (f: (p: Vorlagenvorschlag) => string[], wort: string) => { const t = l.flatMap(f); return t.length ? `${wort}: ${t.join(', ')}` : ''; };
+  return [alle((p) => p.gleich, 'gleich'), alle((p) => p.anders, 'ähnlich'), alle((p) => p.nichtInVorlage, 'bleibt ohne Preis stehen'), alle((p) => p.nichtImPlan, 'steht nicht im Plan, käme dazu')].filter(Boolean).join(' · '); };
 
 /** Was nach Baustoff und Dicke nicht zuzuordnen war, der KI vorlegen. */
 async function vonKi(projekt: string, aufbauten: Zeile[], vorlagen: Werte[]): Promise<Vorschlag[]> {
@@ -84,12 +88,16 @@ export function AufbauVorschlaegeFenster(): JSX.Element {
     const gewaehlt = o.vorschlaege.filter((v) => v.an), teile = o.teile.filter((v) => v.an), n = gewaehlt.length + teile.length; if (!n) return;
     try {
       const befehle = [];
-      for (const v of gewaehlt) { const vl = await vorlageHolen(v.code); if (!vl) continue; const d = vorlageLesen(vl.aufbau); befehle.push(...vorlageBefehle(v.aufbau, vl, d, v.plan?.wahl ?? standardWahl(d), v.plan)); }
+      const oben = (code: string, n: number) => (n > 1 ? lebendeMit('kostengruppe', 'nummer', `${code.slice(0, 2)}0`)[0]?.id : undefined);   // mehrere Kostengruppen der dritten Ebene: ihre gemeinsame der zweiten
+      for (const v of gewaehlt.filter((x) => x.teile)) {
+        const l = await Promise.all(v.teile!.map(async (teil) => ({ teil, v: await vorlageHolen(teil.code) }))); if (l.some((x) => !x.v)) continue;
+        const kg = oben(v.code, l.length); befehle.push(...vorlagenBefehle(v.aufbau, l.map((x) => ({ teil: x.teil, v: x.v!, d: vorlageLesen(x.v!.aufbau) }))), ...(kg ? lebendeMit('bauteil', 'aufbau', v.aufbau.id).map((b) => ({ objekt: 'bauteil', art: 'aendern' as const, objektId: b.id, werte: { kostengruppe: kg } })) : []));
+      }
+      for (const v of gewaehlt.filter((x) => !x.teile)) { const vl = await vorlageHolen(v.code); if (!vl) continue; const d = vorlageLesen(vl.aufbau); befehle.push(...vorlageBefehle(v.aufbau, vl, d, v.plan?.wahl ?? standardWahl(d), v.plan)); }
       for (const t of teile) {
         const l = await Promise.all(t.codes.map((c) => vorlageHolen(c))); if (l.some((v) => !v)) continue;
         const b = t.teile[0]!, neu = aufbauAusVorlagen({ projekt: b.werte.projekt ?? null, version: b.werte.version ?? null }, l.map((v) => ({ v: v!, d: vorlageLesen(v!.aufbau) })), z(b.werte.art));
-        // Dachstuhl, Deckung und Bekleidung in einem Bauteil gehören zu mehreren Kostengruppen der dritten Ebene – dann gilt ihre gemeinsame der zweiten (360 Dächer)
-        const kg = t.codes.length > 1 ? lebendeMit('kostengruppe', 'nummer', `${t.codes[0]!.slice(0, 2)}0`)[0]?.id : undefined;
+        const kg = oben(t.codes[0]!, t.codes.length);   // Dachstuhl, Deckung und Bekleidung: 360 Dächer
         befehle.push(...neu.befehle, ...t.teile.map((x) => ({ objekt: 'bauteil', art: 'aendern' as const, objektId: x.id, werte: { aufbau: neu.id, ...(kg ? { kostengruppe: kg } : {}) } })));
       }
       if (!befehle.length) { hinweis('Die Vorlagen ließen sich nicht lesen.', { art: 'fehler' }); return; }
@@ -107,7 +115,7 @@ export function AufbauVorschlaegeFenster(): JSX.Element {
           <tbody><For each={o().vorschlaege}>{(v, i) => <tr>
             <td><Haken wert={v.an} onWert={() => schalten(i())} titel="" hinweis={`${z(v.aufbau.werte.name)} übernehmen`} /></td>
             <td>{z(v.aufbau.werte.name)}<div class="still-text klein-text">{BAUTEILARTEN.find((b) => b.wert === v.aufbau.werte.art)?.titel ?? ''}</div></td>
-            <td>{v.code} {v.name}<div class="still-text klein-text">je {v.einheit}</div></td><td>{Math.round(v.p * 100)} %<div class="still-text klein-text">{v.plan ? '' : 'Vorschlag der KI'}</div></td><td class="still-text klein-text">{v.grund}</td></tr>}</For></tbody></table></Show>
+            <td>{v.code} {v.name}<div class="still-text klein-text">je {v.einheit}</div></td><td>{Math.round(v.p * 100)} %<div class="still-text klein-text">{v.plan || v.teile ? '' : 'Vorschlag der KI'}</div></td><td class="still-text klein-text">{v.grund}</td></tr>}</For></tbody></table></Show>
         <Show when={o().teile.length}><h4>Bauteile ohne Aufbau</h4>
           <p class="still-text">Der Plan nennt nur ihre Größe, nicht, woraus sie sind. Vorgeschlagen ist die übliche Ausführung des Baukastens. Ohne Aufbau haben sie keinen Preis.</p>
           <table class="ang-tabelle"><thead><tr><th /><th>Bauteile</th><th>Menge</th><th>Vorlage aus dem Baukasten</th><th>Woran</th></tr></thead>
