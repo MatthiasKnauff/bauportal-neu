@@ -68,6 +68,9 @@ export function koerperTeile<B extends { art: string; menge: number }>(bauteile:
   for (const [a, l] of je) if (!l.some((b) => b.art === 'bodenplatte')) { haus.push(...l); je.delete(a); }
   return { haus, anbauten: [...je.values()].map((l) => ({ grund: l.find((b) => b.art === 'bodenplatte')?.menge ?? 0, bauteile: l })) };
 }
+/** Brutto-Grundfläche der Anbauten in m²: Ein Anbau hat keine eigenen Geschosse im Gebäudemodell – sie ist seine Bodenplatte mal seine Geschosse. Geschätzt, wie seine Größe überhaupt.
+ *  Was ein Plan zeigt, führt der Generator nicht; dort zählen die Geschosse aus dem Plan. `bauteile`: die des Gebäudes. */
+export const anbauFlaeche = (teile: { id: string; werte: Werte }[], bauteile: { werte: Werte }[]): number => teile.filter((t) => istAnbau(t.werte)).reduce((s, t) => s + Number(t.werte.geschosszahl) * bauteile.filter((b) => b.werte.art === 'bodenplatte' && anbauVon(b.werte.kennung) === t.id).reduce((x, b) => x + (Number(b.werte.menge) || 0), 0), 0);
 /** Ein Geschoss, das erst mit der Aufstockung entsteht (Kennung `gw:geschoss:<Ebene>@<Gebäudeteil>`) – auf seiner Ebene kann heute noch das alte Dachgeschoss stehen. */
 export const istAufgesetzt = (geschoss: Werte): boolean => /^gw:geschoss:-?\d+@/.test(String(geschoss.kennung ?? ''));
 /** Das Haus mit einer Aufstockung im Bild: heute mit dem alten Dach und ohne die neuen Geschosse – geplant mit ihnen und ohne das, was abgebrochen wird. Beide zugleich stünden

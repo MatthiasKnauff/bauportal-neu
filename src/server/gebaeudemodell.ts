@@ -15,6 +15,7 @@ import { Ablehnung, einmal, kennzeichen, regelAnmelden, type Nacharbeit } from '
 import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, wechselVon } from '../module/gebaeudemodell/raumbuch';
 import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { anbauFlaeche } from '../module/gebaeudewissen/anbau';
 import { ABBRUCH, WECHSEL, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { VORLAGE_FASSADE, bauteilwechsel, neueAussendaemmung, wechselHerstellen, wechselKg, wechselRueckbau } from '../module/gebaeudewissen/bauteilwechsel';
 import { BANK_HOEHE, bankFuer, GERUEST } from '../module/gebaeudewissen/haus';
@@ -35,11 +36,13 @@ export async function projektgroessen(db: Db, wer: Absender): Promise<Record<str
     const gebaeude = (await c.query(`select id, projekt, nutzung, bgf from o_gebaeude where version in ${versionen} and not geloescht order by projekt, id`)).rows;
     const geschosse = (await c.query(`select gebaeude, flaeche, zustand, _stand from o_geschoss where version in ${versionen} and not geloescht`)).rows;
     const stufen = new Map((await c.query('select id, stufe from o_beleg where not geloescht')).rows.map((b) => [String(b.id), b.stufe]));
+    const teile = (await c.query(`select id, gebaeude, lage, geschosszahl, dach_oben, programm from o_gebaeudeteil where version in ${versionen} and lage = 'anbau' and not geloescht`)).rows as Werte[], platten = teile.length ? (await c.query(`select kennung, art, menge from o_bauteil where version in ${versionen} and art = 'bodenplatte' and kennung like 'gw:neu.%@%' and not geloescht`)).rows as Werte[] : [];
+    const anbau = (id: string) => anbauFlaeche(teile.filter((t) => t.gebaeude === id).map((t) => ({ id: String(t.id), werte: t })), platten.map((b) => ({ werte: b })));
     const je = new Map<string, { werte: Werte }[]>();
     for (const g of geschosse) { const l = je.get(String(g.gebaeude)) ?? []; l.push({ werte: { flaeche: g.flaeche, zustand: g.zustand }, ...kennzeichen(g) }); je.set(String(g.gebaeude), l); }
     const aus: Record<string, Projektgroesse> = {};
     for (const g of gebaeude) {
-      const b = bgfAus({ bgf: g.bgf }, je.get(String(g.id)) ?? [], (id) => stufen.get(id)), x = aus[String(g.projekt)] ??= { art: String(g.nutzung ?? ''), m2: 0, geschaetzt: false };
+      const b = bgfAus({ bgf: g.bgf }, je.get(String(g.id)) ?? [], (id) => stufen.get(id), anbau(String(g.id))), x = aus[String(g.projekt)] ??= { art: String(g.nutzung ?? ''), m2: 0, geschaetzt: false };
       x.m2 += b.m2; x.geschaetzt ||= b.geschaetzt;
     }
     return aus;

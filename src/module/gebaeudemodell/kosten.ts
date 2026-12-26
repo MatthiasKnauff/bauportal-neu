@@ -19,11 +19,12 @@ export interface Kostenrahmen {
 
 const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
 /** Brutto-Grundfläche eines Gebäudes: eingetragen, sonst die Summe seiner Geschosse – geschätzt, sobald eines davon nur geschätzt ist (der
- *  Generator hat es aus den Angaben geführt). Was abgebrochen wird, zählt nicht. `stufe`: die Belegstufe zu einer Belegkennung. */
-export function bgfAus(g: Werte, geschosse: Pick<Zeile, 'werte' | 'herkunft' | 'beleg'>[], stufe: (beleg: string) => unknown): { m2: number; geschaetzt: boolean } {
+ *  Generator hat es aus den Angaben geführt). Was abgebrochen wird, zählt nicht. `stufe`: die Belegstufe zu einer Belegkennung ·
+ *  `anbau`: m² der Anbauten, die der Assistent rechnet (anbauFlaeche) – immer geschätzt. */
+export function bgfAus(g: Werte, geschosse: Pick<Zeile, 'werte' | 'herkunft' | 'beleg'>[], stufe: (beleg: string) => unknown, anbau = 0): { m2: number; geschaetzt: boolean } {
   const eigen = zahl(g.bgf); if (eigen != null) return { m2: eigen, geschaetzt: false };
   const gs = geschosse.filter((x) => x.werte.zustand !== 'abbruch');
-  return { m2: gs.reduce((s, x) => s + (zahl(x.werte.flaeche) ?? 0), 0), geschaetzt: gs.some((x) => nurGeschaetzt(x, 'flaeche', stufe)) };
+  return { m2: gs.reduce((s, x) => s + (zahl(x.werte.flaeche) ?? 0), anbau), geschaetzt: anbau > 0 || gs.some((x) => nurGeschaetzt(x, 'flaeche', stufe)) };
 }
 /** Größe und Gebäudeart eines Projekts (gültige Version seines Gebäudemodells) – für den Vergleich mit eigenen Projekten. */
 export interface Projektgroesse { art: string; m2: number; geschaetzt: boolean }

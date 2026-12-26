@@ -4,7 +4,7 @@ import { Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
-import { mitNeuenGeschossen } from '../module/gebaeudewissen/anbau';
+import { anbauFlaeche, mitNeuenGeschossen } from '../module/gebaeudewissen/anbau';
 import { gebaeudeMitAussagen } from '../module/gebaeudewissen/haus';
 import { WERT } from '../module/gebaeudewissen/namen';
 import { ANLAGEN, istAnlage } from '../module/gebaeudewissen/technik';
@@ -17,7 +17,8 @@ const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
 
 const INDEX = () => lebende('baupreisindex').map((x): Indexwert => ({ jahr: Number(x.werte.jahr), quartal: String(x.werte.quartal ?? ''), wohn: Number(x.werte.wohn), buero: Number(x.werte.buero), gewerbe: Number(x.werte.gewerbe) }));
 /** Brutto-Grundfläche eines Gebäudes, das auf dem Gerät ist (Rechnung: module/gebaeudemodell/kosten.ts). */
-export const bgfVon = (g: Zeile) => bgfAus(g.werte, lebendeMit('geschoss', 'gebaeude', g.id), (id) => sicht.beleg?.[id]?.werte.stufe);
+export const bgfVon = (g: Zeile) => bgfAus(g.werte, lebendeMit('geschoss', 'gebaeude', g.id), (id) => sicht.beleg?.[id]?.werte.stufe,
+  anbauFlaeche(lebendeMit('gebaeudeteil', 'gebaeude', g.id), lebendeMit('bauteil', 'gebaeude', g.id)));
 /** Das Gebäude, wie es das Gebäudemodell für den geplanten Zustand beschreibt – mit dem, was „Wissen“ dazu kennt. */
 export const beschrieben = (g: Zeile) => {
   const zeilen = lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !z.werte.traeger), belege = belegeAusZeilen(lebendeMit('beleg', 'projekt', String(g.werte.projekt ?? ''))), im = (zustand: 'bestand' | 'ziel') => gebaeudeMitAussagen(g.werte, zeilen, belege, zustand);

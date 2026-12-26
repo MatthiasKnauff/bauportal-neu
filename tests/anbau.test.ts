@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { bgfAus } from '../src/module/gebaeudemodell/kosten';
+import { anbauFlaeche } from '../src/module/gebaeudewissen/anbau';
 import type { Werte } from '../src/kern/modell';
 import type { BelegDaten } from '../src/module/gebaeudewissen/aussagen';
 import { ANBAU_VORLAGEN, alsNeubau, anbauLesen, imHaus, istAnbau, istAnbauElement } from '../src/module/gebaeudewissen/anbau';
@@ -61,4 +63,10 @@ test('Anbau: Was nicht zusammenpasst, ist keine Variante – auf Holzwänden lie
   assert.ok(!wege([['neu_flachdach', '361.04']], 'aussenwand').some(([w]) => w === '331.07'));
   // wer beides so entschieden hat, bekommt es so
   assert.equal(menge(rechne(teil, [['neu_aussenwand', '331.07'], ['neu_flachdach', '361.04']]), 'flachdach')[0]![0], '361.04');
+});
+
+test('Brutto-Grundfläche: Ein Anbau zählt mit Bodenplatte mal Geschosse und gilt als geschätzt; eine eingetragene Fläche geht vor', () => {
+  const t = [{ id: 'aaaa-1', werte: { lage: 'anbau', geschosszahl: 2, dach_oben: 'nichts', programm: JSON.stringify([{ was: 'Zimmer', zimmer: 0, anzahl: 1, flaeche: 30 }]) } as Werte }], b = [{ werte: { art: 'bodenplatte', menge: 25, kennung: 'gw:neu.platte@aaaa-1:ziel' } as Werte }, { werte: { art: 'bodenplatte', menge: 80, kennung: 'gw:neu.platte:ziel' } as Werte }];
+  assert.equal(anbauFlaeche(t, b), 50); assert.equal(anbauFlaeche([], b), 0);
+  assert.deepEqual(bgfAus({}, [{ werte: { flaeche: 80 } }], () => 'A', 50), { m2: 130, geschaetzt: true }); assert.deepEqual(bgfAus({ bgf: 200 }, [], () => 'A', 50), { m2: 200, geschaetzt: false });
 });
