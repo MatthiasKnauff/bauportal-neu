@@ -114,7 +114,7 @@ test('Vorlage zu einem Aufbau aus dem Plan (Entscheidung vom 25.12.2026): nach B
   // die Dicke aus dem Plan bleibt, auch wo die Option eine andere hat; was die Vorlage nicht kennt, bleibt ohne Positionen stehen
   const knapp = [plan[0]!, { material: 'EPS 035', dicke: 18 }, plan[2]!, plan[3]!], k = vorlageZumPlan(knapp, [wdvs])!, { schichten } = ausVorlage({ code: '331.01', einheit: 'm²' }, wdvs.daten, k.wahl);
   const aus = mitPlan(schichten, wdvs.daten, knapp, k);
-  assert.deepEqual(aus.map((w) => [w.material, w.dicke, !!w.teile]), [['Tragschicht: Kalksand-Plansteine d = 24 cm', 24, true], ['Wärmedämmung außen: WDVS EPS, 20 cm', 18, true], ['Innenseite: Gipsputz 15 mm', 1.5, true], ['Außenputz', 1.5, false]]);
+  assert.deepEqual(aus.map((w) => [w.material, w.dicke, !!w.teile]), [['Außenputz', 1.5, false], ['Wärmedämmung außen: WDVS EPS, 20 cm', 18, true], ['Tragschicht: Kalksand-Plansteine d = 24 cm', 24, true], ['Innenseite: Gipsputz 15 mm', 1.5, true]], 'von außen nach innen, wie im Plan');
   // ein anderer Dämmstoff ist nicht dasselbe (26.12.2026): Gibt es ihn in der Vorlage, wird er genommen; gibt es ihn nicht, ist der Vorschlag nicht eindeutig
   const mw = plan.map((x, i) => (i === 1 ? { material: 'Mineralwolle WDVS', dicke: 20 } : x)), mitMw: Kandidat = { ...wdvs, daten: { ...wdvs.daten, schichten: wdvs.daten.schichten.map((x, i) => (i === 1 ? { ...x, optionen: [...x.optionen, o('MW 20', 'WDVS Mineralwolle 035, 20 cm', [{ s: 'bs-mw_fassade_035', d: 20 }])] } : x)) } };
   assert.deepEqual([vorlageZumPlan(mw, [wdvs])!.eindeutig, vorlageZumPlan(mw, [mitMw])!.eindeutig, vorlageZumPlan(mw, [mitMw])!.wahl], [false, true, [1, 2, 0]]);

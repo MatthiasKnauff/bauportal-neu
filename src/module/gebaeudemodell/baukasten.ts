@@ -76,7 +76,9 @@ export const einheitBauteil = (e: string) => EINHEIT[e] ?? e;
  *  (Katalog „Bestandsaufbauten“) haben keine Positionen, nennen aber Dicke und Baustoff selbst: Sie bleiben, mit genau diesen Angaben.
  *  baustoffId: Kennung im Katalog „Baustoffe“ → Eintrag (ohne: keine Baustoffe, z. B. ohne eingespielten Katalog). */
 export function ausVorlage(v: Werte, d: VorlageDaten, wahl: number[], baustoffId: (kennung: string) => string | null = () => null): { aufbau: Werte; schichten: Werte[] } {
-  const schichten = d.schichten.flatMap((s, i) => {
+  // Wand und Dach von außen nach innen, wie im Plan – so rechnet der Wärmeschutz das Tauwasser; der Baukasten nennt das Tragende zuerst und dazu je Schicht ihre Stelle (26.12.2026)
+  const folge = d.schichten.map((s, i) => ({ s, i })); if (/^3[36]/.test(String(v.code ?? '')) && folge.every((x) => x.s.o != null)) folge.sort((x, y) => x.s.o! - y.s.o! || x.i - y.i);
+  const schichten = folge.flatMap(({ s, i }) => {
     const o = s.optionen[wahl[i] ?? 0];
     if (!o || (!o.teile.length && o.d == null)) return [];
     // Dicke und Baustoff: was die Option selbst nennt (Bestand, Querschnitt aus einer Lage), sonst aus dem Optionstext (21.12.2026) – λ, ρ, μ kommen dann vom Baustoff

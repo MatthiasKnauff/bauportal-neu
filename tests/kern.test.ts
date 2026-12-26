@@ -718,6 +718,15 @@ test('IFC: erster Plan legt an, neuer Planstand ändert nur, was nicht von Hand 
     o = await lies();
     assert.deepEqual(['w1', 'w2', 'w4', 'f1', 'w9'].map((k) => o.bauteil!.find((x) => x.werte.kennung === k)!.werte.zustand), ['bestand', 'abbruch', 'abbruch', 'abbruch', ''], 'bleibt · Abbruch · neu');
     assert.equal(o.bauteil!.find((x) => x.werte.name === 'Vordach (von Hand)')!.werte.zustand, '');
+    // zeigt die Planung an derselben Wand einen anderen Aufbau, folgen daraus Leistungen (26.12.2026): Das Mauerwerk bleibt, der Putz geht, Dämmung und Putz kommen
+    { const plan4 = { ...plan3, bauteile: [{ ...wand('w1', 'Außenwand Nord', 25), schichten: [{ material: 'Oberputz', dicke: 1 }, { material: 'EPS 035', dicke: 16 }, { material: 'Kalksandstein', dicke: 36.5 }] }, wand('w9', 'Außenwand Anbau', 12)] };
+      const e = await planen(db, register, wer, p, v, plan4, wie('planung2', { zustand: 'ziel', name: 'Planung.ifc', loestAb: (await lies()).beleg!.find((x) => x.werte.kennung === 'ifc:planung')!.id })); await vorgangAusfuehren(db, register, wer, e.liste);
+      const s = await lies(), da = s.leistung!.filter((x) => !x.geloescht && String(x.werte.kennung).startsWith('bauteil:')), schichten = (l: typeof da[number]) => s.aufbau_schicht!.filter((x) => !x.geloescht && x.werte.aufbau === l.werte.aufbau).sort((x, y) => Number(x.werte.reihe) - Number(y.werte.reihe)).map((x) => x.werte.material);
+      assert.deepEqual(da.map((l) => [l.werte.art, l.werte.menge, schichten(l)]).sort(), [['geruest', 25, ['Fassadengerüst']], ['herstellen', 25, ['Oberputz', 'EPS 035']], ['rueckbau', 25, ['Rückbau: Putz']]]);
+      // die Planung zeigt wieder den Aufbau von heute: Nichts ist zu tun
+      const zurueck = await planen(db, register, wer, p, v, { ...plan3, bauteile: [{ ...wand('w1', 'Außenwand Nord', 25), schichten: [{ material: 'Putz', dicke: 1.5 }, { material: 'Mauerwerk', dicke: 36.5 }] }, wand('w9', 'Außenwand Anbau', 12)] }, wie('planung3', { zustand: 'ziel', name: 'Planung.ifc', loestAb: s.beleg!.find((x) => x.werte.kennung === 'ifc:planung2')!.id })); await vorgangAusfuehren(db, register, wer, zurueck.liste);
+      assert.equal((await lies()).leistung!.filter((x) => !x.geloescht && String(x.werte.kennung).startsWith('bauteil:')).length, 0);
+      o = await lies(); }
     // nur ein Teil des Gebäudes: Dann bleibt, was fehlt
     assert.ok(!(await planen(db, register, wer, p, v, { ...plan3, bauteile: [wand('w9', 'Außenwand Anbau', 12)] }, wie('teil', { zustand: 'ziel', umfang: 'teil' }))).liste.some((x) => x.objekt === 'angabe' && x.werte?.eigenschaft === 'zustand'));
 

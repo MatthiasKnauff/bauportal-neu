@@ -6,7 +6,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
 import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, schwaechster, type Aussage, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
-import { ABBRUCH, ANGENOMMEN, GW, belegstufe, ohneQuelle } from '../module/gebaeudewissen/gefuehrt';
+import { ABBRUCH, ANGENOMMEN, GW, WECHSEL, belegstufe, ohneQuelle } from '../module/gebaeudewissen/gefuehrt';
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
 import { folgtAus, wirktAuf, type Bezug, type Modellsicht } from '../module/gebaeudewissen/abhaengig';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
@@ -180,7 +180,7 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
       ...g().moeglich.map((x) => ({ a: x, s: x.gewicht != null ? `${Math.round(x.gewicht * 100)} %` : 'möglich' })), ...g().vorschlag.map((x) => ({ a: x, s: 'Vorschlag der KI' }))]; };
     // eine Zeile, die das Programm führt (aus dem Raumbuch, vom Generator): An ihr selbst ist nichts gesagt – ihr Wert ist errechnet, der Beleg der
     // schwächste seiner Eingänge; geändert wird er dort, wo er herkommt
-    const kennung = String(p.zeile.werte.kennung ?? ''), woher = kennung.startsWith(RAUMBUCH) ? 'den Räumen (Raumbuch)' : kennung.startsWith(GW) ? 'den Angaben zum Gebäude' : kennung.startsWith(ABBRUCH) ? 'dem Bauteil, das entfällt' : '';
+    const kennung = String(p.zeile.werte.kennung ?? ''), woher = kennung.startsWith(RAUMBUCH) ? 'den Räumen (Raumbuch)' : kennung.startsWith(GW) ? 'den Angaben zum Gebäude' : kennung.startsWith(ABBRUCH) ? 'dem Bauteil, das entfällt' : kennung.startsWith(WECHSEL) ? 'dem Vergleich von Bestand und Planung' : '';
     const schwach = () => { const id = woher ? p.zeile.beleg?.[f.name] : undefined, b = id ? sicht.beleg?.[id] : undefined; return b && !b.geloescht ? b : undefined; };
     // Abhängigkeiten (Konzept, Ebene 5; Entwurf vom 23.12.2026): woraus ein errechneter Wert folgt, und worauf ein Wert wirkt
     const bezuege = createMemo(() => { const m = modellsicht(String(p.zeile.werte.version ?? ''));

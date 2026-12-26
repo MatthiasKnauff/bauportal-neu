@@ -15,11 +15,13 @@ import { Ablehnung, einmal, kennzeichen, regelAnmelden, type Nacharbeit } from '
 import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, wechselVon } from '../module/gebaeudemodell/raumbuch';
 import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
-import { ABBRUCH, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { ABBRUCH, WECHSEL, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { VORLAGE_FASSADE, bauteilwechsel, wechselHerstellen, wechselKg, wechselRueckbau } from '../module/gebaeudewissen/bauteilwechsel';
+import { GERUEST } from '../module/gebaeudewissen/haus';
 import { VORLAGEN_ABBRUCH, abbruchVon } from '../module/gebaeudewissen/abbruch';
 import { befundAn, befundeJeTraeger, schadstoffregelnAus } from '../module/gebaeudewissen/schadstoffe';
 import { VORLAGEN_RUECKBAU_RAUM, inFolge, raumleistungen, schichtEigenschaftLesen, schichtwahlen, type Leistungsschicht } from '../module/gebaeudewissen/raumvergleich';
-import { GIBT_ES, aussagenAusZeilen, belegeAusZeilen, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
+import { GIBT_ES, aussagenAusZeilen, belegeAusZeilen, geltung, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
@@ -179,13 +181,48 @@ export async function abbruchNachfuehren(c: Pick<PoolClient, 'query'>, version: 
   }));
   return [...l.vorher, ...l.leistungen, ...l.nachher];
 }
+/** Was sich an einem Bauteil ändert, das bleibt (Konzept: „durch den Vergleich zweier Gebäudezustände“): Hat es heute einen anderen Aufbau als geplant, steht je Bauteil
+ *  eine Leistung zum Zurückbauen und eine zum Herstellen da (bauteilwechsel.ts). Führt das Gebäudewissen an ihm schon etwas Geplantes, gilt das – es zählte sonst doppelt. */
+export async function wechselNachfuehren(c: Pick<PoolClient, 'query'>, version: string): Promise<Befehl[]> {
+  type Z = Werte & { id: string };
+  const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Z[], alsZeile = (z: Z) => ({ id: String(z.id), werte: z as Werte });
+  const beziehungen = await lies(`select z.* from o_beziehung z where z.version = $1 and not z.geloescht and z.art = 'hat_aufbau' and z.von_art = 'bauteil' and exists (select 1 from o_beziehung x where x.von = z.von and not x.geloescht and x.art = 'hat_aufbau' and x.nach is distinct from z.nach)
+    and not exists (select 1 from o_beziehung y where y.von = z.von and not y.geloescht and y.art = 'ersetzt')`, [version]);
+  const belege = belegeAusZeilen(beziehungen.length ? (await lies('with recursive k as (select * from o_beleg where id = any($1) and not geloescht union select b.* from o_beleg b join k on b.id = k.loest_ab where not b.geloescht) select * from k', [[...new Set(beziehungen.map((z) => z.beleg))]])).map(alsZeile) : []);
+  const gesagt = beziehungenAlsAussagen(BAUTEIL, beziehungen.map(alsZeile), belege), je = (id: string, zustand: 'bestand' | 'ziel') => String(geltung(gesagt, id, 'aufbau', zustand).gilt?.wert ?? '');
+  const bauteile = (beziehungen.length ? await lies("select * from o_bauteil where id = any($1) and not geloescht and zustand = 'bestand' order by id", [[...new Set(beziehungen.map((z) => z.von))]]) : []).filter((b) => !istGefuehrt(b.kennung))
+    .map((b) => ({ b, von: je(b.id, 'bestand'), nach: je(b.id, 'ziel') })).filter((x) => x.von && x.nach && x.von !== x.nach);
+  const ids = [...new Set(bauteile.flatMap((x) => [x.von, x.nach]))], namen = new Map(ids.length ? (await lies('select id, name, teile from o_aufbau where id = any($1)', [ids])).map((z) => [z.id, z]) : []);
+  const schichten = ids.length ? await lies('select id, aufbau, material, dicke, reihe, teile, baustoff from o_aufbau_schicht where aufbau = any($1) and not geloescht order by reihe, id', [ids]) : [], stoffe = new Map(ids.length ? (await lies('select id, kennung from o_baustoff where id = any($1)', [[...new Set(schichten.map((s) => s.baustoff).filter(Boolean))]])).map((z) => [z.id, String(z.kennung ?? '') || null]) : []);
+  const aufbau = (id: string) => ({ name: String(namen.get(id)?.name ?? ''), fest: teileLesen(namen.get(id)?.teile), schichten: schichten.filter((s) => s.aufbau === id).map(alsZeile) });
+  const vorlagen = bauteile.length ? await rueckbauVorlagen(c, [...VORLAGEN_ABBRUCH, VORLAGE_FASSADE]) : [], befund = await befundFragen(c, version);
+  const soll = bauteile.flatMap(({ b, von, nach }): SollLeistung[] => {
+    const alt = aufbau(von), neu = aufbau(nach), w = bauteilwechsel(alt, neu, (id) => stoffe.get(id) ?? null), einheit = String(b.einheit || 'm2'), name = String(b.name ?? 'Bauteil');
+    const zeile = (art: 'herstellen' | 'rueckbau', kg: string, l: Leistungsschicht[], ganz: string | null): SollLeistung => { const gleich = createHash('sha1').update(JSON.stringify([art, einheit, l])).digest('hex').slice(0, 16);
+      return { kennung: `${WECHSEL}${b.id}:${art}`, kg, beleg: belegeJeFeld(b).menge ?? null, aufbau: ganz, ...(ganz ? {} : { eigen: { kennung: WECHSEL + gleich, name: l[0]?.text ?? (art === 'rueckbau' ? 'Rückbau' : 'Herstellen'), einheit, schichten: l } }),
+        werte: { name: `${name} – ${art === 'rueckbau' ? (w.ganz ? 'zurückbauen' : 'zum Teil zurückbauen') : w.ganz ? 'ersetzen' : 'neue Schichten herstellen'}`, art, menge: b.menge ?? null, einheit, rechenweg: `Menge von „${name}“`, bauteil: b.id, raum: b.raum ?? null, teil: b.art === 'aussenwand' || b.art === 'dach' ? b.art : '' } }; };
+    const rueckbau = wechselRueckbau(b, alt, w, vorlagen, befund(von)), kommt = wechselHerstellen(w);
+    return [...(rueckbau.length ? [zeile('rueckbau', '394', rueckbau, null)] : []), ...(kommt.length || w.ganz ? [zeile('herstellen', wechselKg(b, neu, w) ?? kostengruppeNummer(b.art, b.lage, b.tragend) ?? '', kommt, w.ganz ? nach : null)] : [])];
+  });
+  // außen an der Wand gearbeitet wird vom Gerüst: über die Wände mit ihren Öffnungen, einmal – außer das Gebäudewissen stellt schon eines
+  const aussen = bauteile.filter((x) => soll.some((l) => l.kennung === `${WECHSEL}${x.b.id}:herstellen` && (l.kg === '335' || l.kg.startsWith('33')) && l.kg !== '336') && x.b.art === 'aussenwand' && x.b.einheit === 'm2' && Number(x.b.menge) > 0).map((x) => x.b);
+  if (aussen.length && !(await lies("select id from o_leistung where version = $1 and not geloescht and art = 'geruest' and kennung like 'gw:%' limit 1", [version])).length) {
+    const oeffnungen = await lies("select wand, menge, einheit, laenge, hoehe, flaeche from o_bauteil where version = $1 and not geloescht and wand = any($2) and art in ('fenster', 'tuer') and zustand <> 'abbruch'", [version, aussen.map((b) => b.id)]);
+    const netto = aussen.reduce((s, b) => s + Number(b.menge), 0), auf = oeffnungen.reduce((s, o) => s + (o.einheit === 'm2' ? Number(o.menge) || 0 : (Number(o.laenge) || 0) * (Number(o.hoehe) || 0) * (Number(o.menge) || 1)), 0), rund = (x: number) => Math.round(x * 100) / 100, text = (x: number) => rund(x).toLocaleString('de-DE');
+    soll.push({ kennung: `${WECHSEL}geruest`, kg: '392', beleg: null, aufbau: null, eigen: { kennung: `${WECHSEL}geruest`, name: 'Fassadengerüst', einheit: 'm2', schichten: [{ stelle: 'geruest', text: 'Fassadengerüst', teile: [[GERUEST, 1]] }] },
+      werte: { name: 'Fassadengerüst', art: 'geruest', menge: rund(netto + auf), einheit: 'm2', rechenweg: `${aussen.length === 1 ? 'Außenwand' : `${aussen.length} Außenwände`} ${text(netto)} m² + Öffnungen ${text(auf)} m²`, bauteil: null, raum: null, teil: 'aussenwand' } });
+  }
+  const l = await leistungenNachfuehren(c, version, (bauteile[0]?.b.projekt ?? null) as string | null, WECHSEL, soll);
+  return [...l.vorher, ...l.leistungen, ...l.nachher];
+}
 const RAUM = gebaeudemodell.objekte.find((m) => m.name === 'raum')!;
+const BAUTEIL = gebaeudemodell.objekte.find((m) => m.name === 'bauteil')!;
 const RAUMBUCH_FELDER = ['boden', 'wand', 'wand_rest', 'decke', 'fliesen', 'flaeche', 'hoehe', 'umfang', 'nummer', 'name', 'zustand', 'geschoss', 'zone'];
 
 /** Das Raumbuch einer Version nachführen – einmal, am Ende des Vorgangs. */
 export const raumbuchArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'raumbuch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v)))).flat() });
-/** Der Rückbau der Bauteile, die entfallen – einmal, am Ende des Vorgangs, wenn an einem solchen Bauteil oder an seinen Schichten etwas anders ist. */
-export const abbruchArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'abbruch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => abbruchNachfuehren(c, v)))).flat() });
+/** Der Rückbau der Bauteile, die entfallen, und was sich an denen ändert, die bleiben – einmal, am Ende des Vorgangs, wenn an einem solchen Bauteil oder an seinen Schichten etwas anders ist. */
+export const abbruchArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'abbruch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.flatMap((v) => [abbruchNachfuehren(c, v), wechselNachfuehren(c, v)]))).flat() });
 export function gebaeudemodellRegelnAnmelden(): void {
   // Beleg je Wert: Der Kern trägt nur die Kennung – hier steht, was sie bedeutet. Ein Beleg an einem Wert des Gebäudemodells muss ein Beleg
   // desselben Projekts sein (sonst zeigte ein Wert auf nichts oder auf die Unterlagen eines anderen Bauherrn).
@@ -253,8 +290,11 @@ export function gebaeudemodellRegelnAnmelden(): void {
   regelAnmelden('beleg', 'raumbuch', { amEnde: (b) => (b.art === 'aendern' && 'stufe' in (b.werte ?? {}) ? { schluessel: `raumbuch:beleg:${b.objektId}`, tun: async (c) => {
     const versionen = (await c.query("select distinct version from o_angabe where beleg = $1 and not geloescht and traeger_art = 'raum' union select distinct version from o_beziehung where beleg = $1 and not geloescht and von_art = 'raum'", [b.objektId])).rows as { version: string }[];
     return (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v.version)))).flat(); } } : null) });
-  regelAnmelden('bauteil', 'abbruch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
-    return w.version && (w.zustand === 'abbruch' || vorher?.zustand === 'abbruch') && !istGefuehrt(w.kennung) ? abbruchArbeit(w.version) : null; } });
+  // … wenn gesagt wird, welchen Aufbau ein Bauteil in einem Zustand hat, oder das Gebäudewissen an ihm etwas Geplantes führt (nicht mehr führt)
+  regelAnmelden('beziehung', 'abbruch', { amEnde: (_b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
+    return w.version && w.von_art === 'bauteil' && (w.art === 'hat_aufbau' || w.art === 'ersetzt') ? abbruchArbeit(w.version) : null; } });
+  regelAnmelden('bauteil', 'abbruch', { amEnde: (b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
+    return w.version && (w.zustand === 'abbruch' || vorher?.zustand === 'abbruch' || (w.zustand === 'bestand' && ['menge', 'einheit', 'name', 'art'].some((k) => k in (b.werte ?? {})))) && !istGefuehrt(w.kennung) ? abbruchArbeit(w.version) : null; } });
   // … oder wenn das Gebäudewissen seinen Ausbau nicht mehr führt (das Fenster wird doch nicht ersetzt), das Bauteil aber trotzdem entfällt
   regelAnmelden('leistung', 'abbruch', { amEnde: (b, vorher, werte) => { const w = { ...(vorher ?? {}), ...(werte ?? {}) };
     return b.art !== 'aendern' && w.version && w.art === 'rueckbau' && String(w.kennung ?? '').startsWith('gw:') ? abbruchArbeit(w.version) : null; } });

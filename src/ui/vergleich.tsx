@@ -5,7 +5,8 @@
 import { For, Show, createEffect, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
-import { ERBT_VON, ZUSTAENDE, schwaechster, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { ERBT_VON, ZUSTAENDE, geltung, schwaechster, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { flaechenVon } from '../module/gebaeudewissen/raumansicht';
 import { RAUMBUCH, mengeAus, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
 import type { Mitte } from './baukasten/anpassung';
@@ -30,6 +31,13 @@ export function aenderungen(bauteile: Zeile[], version: unknown, z: Zustand): Po
   const aus: Posten[] = [];
   for (const b of bauteile) {
     const im = imZustand(b.werte.zustand, z);
+    // ein Bauteil, das bleibt, aber geplant einen anderen Aufbau hat als davor: der alte entfällt, der neue kommt (dieselbe Regel führt die Leistungen – bauteilwechsel.ts)
+    if (im === 'bleibt' && ERBT_VON[z] && !istGefuehrt(b.werte.kennung) && new Set(lebendeMit('beziehung', 'von', b.id).flatMap((x) => (x.werte.art === 'hat_aufbau' ? [x.werte.nach] : []))).size > 1) {
+      const gesagt = alleAussagen('bauteil', b.id), alt = geltung(gesagt, b.id, 'aufbau', ERBT_VON[z]).gilt, neu = geltung(gesagt, b.id, 'aufbau', z).gilt;
+      if (alt && neu && alt.wert !== neu.wert) for (const [wie, g] of [['entfällt', alt], ['neu', neu]] as const) aus.push({ im: wie, raumId: String(b.werte.raum ?? ''), geschossId: String(b.werte.geschoss ?? ''), id: b.id, was: `${String(b.werte.name ?? '')}: Aufbau`, wo: geschoss(b.werte.geschoss),
+        menge: b.werte.menge != null && b.werte.menge !== '' ? `${mengeText(b.werte.menge)} ${EINHEIT[String(b.werte.einheit ?? '')] ?? ''}` : '', aufbau: String(sicht.aufbau?.[String(g.wert)]?.werte.name ?? ''), zeile: b, feld: 'aufbau', beleg: g.beleg ?? '' });
+      continue;
+    }
     // die Sammelzeilen aus dem Raumbuch (je Aufbau eine, über alle Räume) stehen hier je Raum – sonst zählte dieselbe Fläche doppelt
     if ((im !== 'neu' && im !== 'entfällt') || String(b.werte.kennung ?? '').startsWith(RAUMBUCH)) continue;
     const a = sicht.aufbau?.[String(b.werte.aufbau ?? '')];
@@ -58,7 +66,7 @@ export function Vergleich(p: Mitte) {
       <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); p.onWahl(x.id); p.detailsZeigen?.(); }}>{x.was}</button></td>
       <td>{x.wo}</td>
       <td class="zahl"><Postenmenge x={x} /></td>
-      <td>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td>
+      <td>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" {...(x.beleg ? { beleg: x.beleg } : {})} />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td>
     </tr>}</For>
   </tbody></Show>;
 

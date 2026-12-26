@@ -19,6 +19,15 @@ const gruppe = (k: string | null | undefined): string | null => (k ? GRUPPEN.fin
 const familie = (k: string): string => k.split('_')[0]!;
 const andererDaemmstoff = (p: { k: string | null }, l: { s: string }): boolean => gruppe(l.s) === 'daemmung' && !!p.k && familie(p.k) !== familie(l.s);
 const cm = (n: number | null) => (n == null ? '' : ` ${n.toLocaleString('de-DE', { maximumFractionDigits: 1 })} cm`);
+/** Sind zwei Schichten dieselbe – eine von heute und eine geplante? Gleich dick und derselbe Stoff; „Mauerwerk“ allein passt zu jedem Stein (26.12.2026). */
+export function dieselbeSchicht(a: Planlage, b: Planlage): boolean {
+  if ((a.dicke ?? null) !== (b.dicke ?? null)) return false;
+  const text = (s: Planlage) => s.material.replace(/^[^:]+: /, '').toLowerCase().replace(/[\d.,]+ ?(cm|mm)/g, '').replace(/[^a-zäöüß]/g, ''), k = (s: Planlage) => s.baustoff || schichtAngaben('Wand', s.material).baustoff || null, nurStein = (s: Planlage) => !k(s) && /^(tragschicht: )?mauerwerk[\s\d.,cm]*$/i.test(s.material.trim());
+  if (text(a) === text(b)) return true;
+  const x = k(a), y = k(b), stein = ['ziegel', 'ks', 'porenbeton', 'leichtbeton'];
+  if ((nurStein(a) && stein.includes(gruppe(y) ?? '')) || (nurStein(b) && stein.includes(gruppe(x) ?? ''))) return true;
+  return !!x && !!y && gruppe(x) === gruppe(y) && (gruppe(x) !== 'daemmung' || familie(x) === familie(y));
+}
 /** Dünnes (Putz, Folie) wiegt wenig, das Tragende und die Dämmung viel. */
 const gewicht = (d: number | null) => Math.max(1, Math.min(d ?? 1, 20));
 
@@ -78,13 +87,13 @@ export function vorlageZumPlan(schichten: Planlage[], vorlagen: Kandidat[]): Vor
 }
 
 /** Die Schichten einer übernommenen Vorlage mit dem, was der Plan zu ihnen sagt (Dicke, Baustoff, λ, Gefach) – der Plan geht vor. Schichten des Plans, die die Vorlage
- *  nicht kennt (eine Luftschicht), bleiben dahinter stehen, ohne Positionen. `neu`: aus `ausVorlage`; `plan`: die Schichten des Aufbaus in ihrer Reihenfolge. */
+ *  nicht kennt (eine Luftschicht), bleiben an ihrer Stelle stehen, ohne Positionen. `neu`: aus `ausVorlage`; `plan`: die Schichten des Aufbaus in ihrer Reihenfolge. */
 export function mitPlan(neu: Werte[], d: VorlageDaten, plan: Werte[], v: Pick<Vorlagenvorschlag, 'paare' | 'uebrig'>): Werte[] {
-  const alt = plan.filter((w) => String(w.material ?? '').trim()), zu = new Map(v.paare.map(([i, j]) => [`${d.schichten[i]!.name}: `, alt[j]!]));
-  const mit = neu.map((n) => { const w = [...zu].find(([name]) => String(n.material).startsWith(name))?.[1], aus: Werte = { ...n };
-    if (w) for (const f of WAERME_FELDER) if (w[f] !== null && w[f] !== undefined && w[f] !== '') aus[f] = w[f]!;
-    return aus; });
-  return [...mit, ...v.uebrig.map((j): Werte => ({ material: alt[j]!.material!, ...Object.fromEntries(WAERME_FELDER.filter((f) => alt[j]![f] != null && alt[j]![f] !== '').map((f) => [f, alt[j]![f]!])) }))].map((w, i) => ({ ...w, reihe: i + 1 }));
+  const alt = plan.filter((w) => String(w.material ?? '').trim()), zu = new Map(v.paare.map(([i, j]) => [`${d.schichten[i]!.name}: `, j])), felder = (w: Werte) => Object.fromEntries(WAERME_FELDER.filter((f) => w[f] != null && w[f] !== '').map((f) => [f, w[f]!]));
+  const aus = neu.map((n) => { const j = [...zu].find(([name]) => String(n.material).startsWith(name))?.[1]; return { j: j ?? null, w: { ...n, ...(j == null ? {} : felder(alt[j]!)) } as Werte }; });
+  // was nur der Plan zeigt, steht dort, wo er es zeigt: vor der ersten Schicht, die im Plan weiter innen liegt
+  for (const j of v.uebrig) { const vor = aus.findIndex((x) => x.j != null && x.j > j); aus.splice(vor < 0 ? aus.length : vor, 0, { j, w: { material: alt[j]!.material!, ...felder(alt[j]!) } }); }
+  return aus.map((x, i) => ({ ...x.w, reihe: i + 1 }));
 }
 
 // ---------- Bauteile, von denen der Plan nur Lage und Größe nennt (Fenster, Türen, Dachflächen) ----------
