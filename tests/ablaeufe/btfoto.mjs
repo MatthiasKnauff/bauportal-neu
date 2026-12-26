@@ -10,7 +10,7 @@ await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Bautag
 const vorher = await a.locator('#abschnitt-fotos img').count();
 const zeile = a.locator('#abschnitt-mangel li').first();
 const [fc] = await Promise.all([a.waitForEvent('filechooser'), zeile.getByRole('button', { name: 'Foto zu diesem Eintrag' }).click()]);
-await fc.setFiles('/tmp/pruef/btb-handy.png'); await a.waitForTimeout(1500);
+await fc.setFiles('/tmp/pruef/foto-quelle.png'); await a.waitForTimeout(1500);
 ok(await zeile.locator('.bt-mini img').count() === 1, 'Foto klein in der Zeile des Mangels');
 ok(await a.locator('#abschnitt-fotos img').count() === vorher + 1, 'und unter „Bilder“');
 const s = (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
@@ -18,7 +18,7 @@ ok(s.foto.some((f) => !f.geloescht && f.werte.eintrag), 'Foto gespeichert mit Be
 await zeile.locator('.bt-mini').click(); await a.waitForTimeout(300);
 ok(await a.locator('.platz-rechts img').count() >= 1, 'Klick zeigt es rechts groß');
 // Foto auf eine Zeile ziehen: hängt dann an diesem Eintrag
-{ const b64 = (await import('node:fs')).readFileSync('/tmp/pruef/btb-handy.png').toString('base64');
+{ const b64 = (await import('node:fs')).readFileSync('/tmp/pruef/foto-quelle.png').toString('base64');
   const z2 = a.locator('#abschnitt-mangel li').nth(1);
   const dt = await a.evaluateHandle((d) => { const t = new DataTransfer(); const bin = Uint8Array.from(atob(d), (c) => c.charCodeAt(0)); t.items.add(new File([bin], 'gezogen.png', { type: 'image/png' })); return t; }, b64);
   await z2.dispatchEvent('dragover', { dataTransfer: dt }); await z2.dispatchEvent('drop', { dataTransfer: dt }); await a.waitForTimeout(1500);

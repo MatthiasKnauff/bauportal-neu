@@ -70,7 +70,9 @@ await M.getByRole('button', { name: 'Genehmigen' }).click(); await a.waitForTime
 ok(/Entschieden/.test(await M.innerText()) && /genehmigt/.test(await M.innerText()), 'genehmigt');
 await a.locator('.platz-links').getByText('Monat & Urlaub', { exact: true }).click(); await a.waitForTimeout(500);
 const konto = await M.locator('.kos-karte', { hasText: 'Zeitkonto' }).innerText();
-ok(/geplant\s+3/.test(konto) && /übrig\s+27/.test(konto), 'genehmigt: im Kalender eingetragen, geplant 3, übrig 27 – ' + konto.replace(/\s+/g, ' '));
+// wie viele der drei Tage schon vorbei sind, hängt vom Tag ab, an dem der Ablauf läuft
+const vorbei = [21, 22, 23].filter((n) => new Date().getDate() >= n).length;
+ok(new RegExp(`genommen\\s+${vorbei}\\s`).test(konto) && new RegExp(`geplant\\s+${3 - vorbei}\\s`).test(konto) && /übrig\s+27/.test(konto), `genehmigt: im Kalender eingetragen, genommen ${vorbei}, geplant ${3 - vorbei}, übrig 27 – ` + konto.replace(/\s+/g, ' '));
 ok(/Urlaub/.test(await zelle(22).innerText()), 'Kalender zeigt Urlaub: ' + (await zelle(22).innerText()).replace(/\s+/g, ' '));
 await a.screenshot({ path: '/tmp/pruef/zeiten-monat.png' });
 // Büroleitung: Arbeitszeitmodell
