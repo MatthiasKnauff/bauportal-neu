@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { Objektlegende, hatObjektzeichen } from './baukasten/objektzeichen';
 import { BelegVorgabe, Eigenschaftskarte, WerteVonFrueher, Zustandswahl, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { BaustoffVerwendung } from './baustoffverwendung';
 import { personenVon } from '../kern/personen';
@@ -669,7 +670,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
 // Gebäudemodell, Bauteile, Geschosse, Räume, Aufbauten: der Zustand des Gebäudes über der Liste – sie zeigt, was es in diesem Zustand gibt, und in der Spalte „Im Zustand“,
 // was sich gegenüber dem Zustand davor ändert (Entscheidungen zum Entwurf, 23.12.2026)
 for (const o of ['bauteil', 'geschoss', 'raum', 'aufbau']) { const vor = ANPASSUNG[o] ?? {};   // überall derselbe Baustein (Entscheidung 23.12.2026: Feld „Zustand“ wie beim Bauteil)
-  ANPASSUNG[o] = { ...vor, oben: (zus) => <>{vor.oben?.(zus)}<Zustandswahl /></>, nurFolgt: () => (vor.nurFolgt?.(), gewaehlterZustand()),
+  ANPASSUNG[o] = { ...vor, oben: (zus) => <>{vor.oben?.(zus)}<Zustandswahl legende={hatObjektzeichen(o)} /></>, nurFolgt: () => (vor.nurFolgt?.(), gewaehlterZustand()),
     nur: (w) => (vor.nur?.(w) ?? true) && imZustand(w.zustand) !== null,
     rechenSpalten: [...(vor.rechenSpalten ?? []), { feld: { name: 'im_zustand', titel: 'Im Zustand', art: 'text', inListe: true, breite: 120 }, wert: (z) => imZustand(z.werte.zustand) ?? '' }],
     zelle: (f, z) => (f.name === 'im_zustand' ? <span class={`im-zustand ${imZustand(z.werte.zustand) === 'neu' ? 'neu' : imZustand(z.werte.zustand) === 'entfällt' ? 'weg' : ''}`}>{imZustand(z.werte.zustand)}</span> : vor.zelle?.(f, z)) }; }
@@ -846,13 +847,13 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
   'gebaeudemodell.wissen': { mitte: (m) => <GebaeudeAssistent {...m} />, ohneNeu: true, ohneDetails: true },
   // Maßnahmen (Entwurf „Maßnahme und Leistung“, 23.12.2026): rechts die Karte der Maßnahme – oder der angeklickten Leistung, des Bauteils, des Raums
-  'gebaeudemodell.massnahmen': { mitte: (m) => <Massnahmen {...m} />, ohneDrucken: true, detailsHinweis: 'Eine Maßnahme oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
+  'gebaeudemodell.massnahmen': { mitte: (m) => <Massnahmen {...m} />, oben: () => <div class="legendenzeile"><Objektlegende /></div>, ohneDrucken: true, detailsHinweis: 'Eine Maßnahme oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
     detailsFremd: (id, heftzwecke, zu) => { for (const o of ['leistung', 'bauteil', 'raum']) { const z = sicht[o]?.[id]; if (z && !z.geloescht) return <Detailkarte modell={modell(o)} {...karteVon(o)} zeile={z} heftzwecke={heftzwecke()} onZu={zu} />; } return undefined; } },
   // Vergleich zweier Zustände (Entscheidung zum Entwurf, 23.12.2026): rechts die Karte des Bauteils – oder des Raums, dessen Boden, Wand oder Decke sich ändert
   'gebaeudemodell.vergleich': { mitte: (m) => <Vergleich {...m} />, ohneNeu: true, ohneDrucken: true, detailsHinweis: 'Eine Zeile anklicken – hier steht dann die Karte des Bauteils oder des Raums.',
     detailsFremd: (id, heftzwecke, zu) => { const r = sicht.raum?.[id]; return r && !r.geloescht ? <Detailkarte modell={modell('raum')} {...karteVon('raum')} zeile={r} heftzwecke={heftzwecke()} onZu={zu} /> : undefined; } },
   // Nach Raum (Entwurf „Bad“, 23.12.2026): ein Raum mit allem, was zu ihm gehört; rechts die Karte des Raums – oder des angeklickten Bauteils, der angeklickten Leistung
-  'gebaeudemodell.nachraum': { mitte: (m) => <NachRaum {...m} />, oben: () => <Zustandswahl />, ohneDrucken: true,
+  'gebaeudemodell.nachraum': { mitte: (m) => <NachRaum {...m} />, oben: () => <Zustandswahl legende />, ohneDrucken: true,
     detailsHinweis: 'Einen Raum oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
     details: (_z, heftzwecke, standard) => { const id = raumBauteil(), o = id && sicht.leistung?.[id] ? 'leistung' : 'bauteil', b = id ? sicht[o]?.[id] : undefined;
       return b && !b.geloescht ? <Detailkarte modell={modell(o)} {...karteVon(o)} zeile={b} heftzwecke={heftzwecke()} onZu={() => setRaumBauteil(null)} /> : standard(); } },

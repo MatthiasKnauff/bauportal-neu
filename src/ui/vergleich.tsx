@@ -2,6 +2,7 @@
 // einer Sanierungsmaßnahme durch den Vergleich zweier Gebäudezustände“): was sich vom Zustand davor zum gewählten Zustand ändert – was
 // entfällt und was neu ist. Bauteile nach ihrem Feld „Zustand“ (wie in der Spalte „Im Zustand“), Boden, Wand und Decke der Räume aus dem
 // Vergleich der Aussagen beider Zustände (module/gebaeudewissen/raumansicht.ts). Nichts hiervon wird eingegeben.
+import { Objektzeichen } from './baukasten/objektzeichen';
 import { For, Show, createEffect, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
@@ -63,10 +64,10 @@ export function Vergleich(p: Mitte) {
   const gruppe = (titel: string, klasse: string, liste: () => Posten[]) => <Show when={liste().length}><tbody>
     <tr class="nr-gruppe"><th colspan="4" scope="rowgroup"><span class={`im-zustand ${klasse}`}>{titel}</span> <span class="still-text">· {liste().length}</span></th></tr>
     <For each={liste()}>{(x) => <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === x.id }} onClick={() => { p.onWahl(x.id); p.detailsZeigen?.(); }}>
-      <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); p.onWahl(x.id); p.detailsZeigen?.(); }}>{x.was}</button></td>
+      <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); p.onWahl(x.id); p.detailsZeigen?.(); }}><Objektzeichen objekt={x.raum ? undefined : 'bauteil'} />{x.was}</button></td>
       <td>{x.wo}</td>
       <td class="zahl"><Postenmenge x={x} /></td>
-      <td>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" {...(x.beleg ? { beleg: x.beleg } : {})} />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td>
+      <td><Show when={x.aufbau}><Objektzeichen objekt="aufbau" /></Show>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" {...(x.beleg ? { beleg: x.beleg } : {})} />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td>
     </tr>}</For>
   </tbody></Show>;
 

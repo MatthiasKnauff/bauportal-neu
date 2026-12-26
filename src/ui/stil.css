@@ -4100,6 +4100,13 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .ek-zeile { display: flex; align-items: center; gap: 8px; } .ek-zeile small { margin-left: auto; color: var(--text-still); white-space: nowrap; }
 
 /* Zustandswahl über den Listen des Gebäudemodells und die Spalte „Im Zustand“ */
+/* Objektzeichen: vor dem Namen eines Bauteils oder Aufbaus, und die Mini-Legende über der Liste */
+.objektzeichen { display: inline-flex; flex: none; align-items: center; justify-content: center; width: calc(18 * var(--px)); height: calc(18 * var(--px)); margin-right: calc(6 * var(--px)); border-radius: calc(5 * var(--px)); vertical-align: middle; position: relative; top: calc(-1 * var(--px)); } .wert-beleg > .objektzeichen { align-self: center; }
+.objektzeichen svg { width: calc(12 * var(--px)); height: calc(12 * var(--px)); }
+.oz-bauteil { background: #ede9fe; color: #5b21b6; } .oz-aufbau { background: #cffafe; color: #155e75; }
+.legendenzeile { display: flex; padding: calc(4 * var(--px)) calc(8 * var(--px)); }
+.objektlegende > span { display: inline-flex; align-items: center; }
+.objektlegende { display: inline-flex; gap: calc(12 * var(--px)); margin-left: auto; font-size: calc(12 * var(--px)); color: var(--text-still); white-space: nowrap; }
 .zustandswahl { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); padding: calc(6 * var(--px)) calc(8 * var(--px)); }
 .im-zustand { display: inline-block; padding: 0 8px; border-radius: 999px; background: var(--still); font-size: .9em; }
 .im-zustand.neu { background: #fde4e1; color: #8f1c13; }

@@ -1,5 +1,6 @@
 // Baustein „Detailkarte“ (Platz rechts): alle Felder eines Objekts, erzeugt aus dem Datenmodell.
 // Jede Änderung eines Feldes ist ein Befehl – sofort wirksam, mit Rückgängig.
+import { Objektzeichen } from './objektzeichen';
 import { Belegstufe } from './belegstufe';
 import { hatKette, loeschAssistent } from './loeschassistent';
 import { Kartenrahmen } from './kartenrahmen';
@@ -251,7 +252,7 @@ export function Detailkarte(p: {
     </Show>
   </>;
   return (
-    <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={p.kopfTitel?.(p.zeile) || titel() || p.modell.titel} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
+    <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={<><Objektzeichen objekt={p.modell.name} />{p.kopfTitel?.(p.zeile) || titel() || p.modell.titel}</>} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
       ohneKopf={p.ohneKopf || p.gruppenAlsKarten} ohneRahmen={p.ohneRahmen || p.gruppenAlsKarten} breit={p.breit} ohneInhaltRand={p.gruppenAlsKarten} klasse={p.gruppenAlsKarten ? 'karten-seite' : undefined} schliessenZeichen={p.symbole?.schliessen}
       knoepfe={p.kopfKnoepfe}
       unterKopf={<Show when={p.blaettern && p.blaettern.anzahl > 1}>{(_) => { const b = () => p.blaettern!; return (

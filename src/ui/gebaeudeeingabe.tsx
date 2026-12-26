@@ -2,6 +2,7 @@
 // einem Baustein eingetragen wird, geht als Aussage mit Beleg an den Server – das Feld errechnet danach das Programm. Welcher Beleg gilt, ist
 // je Projekt gewählt („Eingaben gelten als …“); ist keiner gewählt, geht bei der ersten Eingabe die Karte „Woher weißt du das?“ auf.
 // Die Übersetzung selbst ist reine Rechnung (module/gebaeudewissen/eingabe.ts); hier hängt sie an den Stellschrauben des Abgleichs.
+import { Objektlegende } from './baukasten/objektzeichen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
@@ -49,11 +50,13 @@ export function setGewaehlterZustand(z: Zustand): void { setZustandRoh(z); merke
 // ---------- Zustandswahl über den Listen (Entwurf, Frage 2 und 3: fünf Knöpfe je App; Spalte „Im Zustand“) ----------
 export const KURZ: Record<Zustand, string> = { ursprung: 'Wie gebaut', bestand: 'Bestand heute', ziel: 'Geplant', ausfuehrung: 'Ausführung', fertig: 'Fertiggestellt' };
 /** Die fünf Zustände des Gebäudes zum Umschalten – kurze Namen, der volle beim Darüberfahren. */
-export function Zustandswahl() {
+/** `legende` (Stellschraube): dahinter, was die Zeichen vor Bauteil und Aufbau heißen – wo die Liste darunter sie zeigt. */
+export function Zustandswahl(p: { legende?: boolean }) {
   return <div class="zustandswahl" role="radiogroup" aria-label="Zustand des Gebäudes">
     <span class="still-text klein-text">Zustand</span>
     <For each={Object.keys(KURZ) as Zustand[]}>{(z) =>
       <button type="button" role="radio" class="chip" title={ZUSTAENDE[z]} aria-checked={gewaehlterZustand() === z} classList={{ aktiv: gewaehlterZustand() === z }} onClick={() => setGewaehlterZustand(z)}>{KURZ[z]}</button>}</For>
+    <Show when={p.legende}><Objektlegende /></Show>
   </div>;
 }
 /** Was ein Bauteil im gewählten Zustand ist – gegenüber dem Zustand davor: bleibt, neu, entfällt; null: Es gibt es dort (noch oder schon)

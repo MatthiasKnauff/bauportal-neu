@@ -4,6 +4,7 @@
 // Belegstufe. Über der Liste der Zustand: „Im Zustand“ sagt bleibt, neu, entfällt – bei den Flächen aus dem Vergleich mit dem Zustand davor
 // (Konzept: „Ermittlung des Umfangs einer Sanierungsmaßnahme durch den Vergleich zweier Gebäudezustände“).
 // Die Ansicht zeigt nur, was im Gebäudemodell steht; eingetragen wird über die Karte rechts (Aussage mit Beleg, gebaeudeeingabe.tsx).
+import { Objektzeichen } from './baukasten/objektzeichen';
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
@@ -64,10 +65,10 @@ export function NachRaum(p: Mitte) {
         const kopf = () => [ortName(r), r.werte.flaeche != null && r.werte.flaeche !== '' ? `${mengeText(r.werte.flaeche)} m²` : '', r.werte.hoehe ? `Höhe ${mengeText(r.werte.hoehe)} m` : ''].filter(Boolean).join(' · ');
         const bauteilZeile = (b: Zeile) => { const im = imZustand(b.werte.zustand, gewaehlterZustand()), aufbau = sicht.aufbau?.[String(b.werte.aufbau ?? '')];
           return <tr class="nr-zeile" classList={{ gewaehlt: gewaehlt() && raumBauteil() === b.id }} onClick={() => waehlen(r, b.id)}>
-            <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); waehlen(r, b.id); }}>{String(b.werte.name ?? '')}</button></td>
+            <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); waehlen(r, b.id); }}><Objektzeichen objekt="bauteil" />{String(b.werte.name ?? '')}</button></td>
             <td><Show when={im} keyed>{(x) => <span class={imKlasse(x)}>{x}</span>}</Show></td>
             <td class="zahl">{b.werte.menge != null && b.werte.menge !== '' ? `${mengeText(b.werte.menge)} ${EINHEIT[String(b.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={b} feld="menge" /></td>
-            <td>{aufbau && !aufbau.geloescht ? <>{String(aufbau.werte.name ?? '')}<Belegstufe zeile={b} feld="aufbau" /></> : <>{String(b.werte.abmessung ?? '')}<Belegstufe zeile={b} feld="abmessung" /></>}</td>
+            <td>{aufbau && !aufbau.geloescht ? <><Objektzeichen objekt="aufbau" />{String(aufbau.werte.name ?? '')}<Belegstufe zeile={b} feld="aufbau" /></> : <>{String(b.werte.abmessung ?? '')}<Belegstufe zeile={b} feld="abmessung" /></>}</td>
           </tr>; };
         return <section class="nr-raum" classList={{ gewaehlt: gewaehlt() && !raumBauteil() }} aria-label={`Raum ${String(r.werte.name ?? '')}`}>
           <header class="nr-kopf" onClick={() => waehlen(r, null)}>
@@ -87,7 +88,7 @@ export function NachRaum(p: Mitte) {
                       <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); waehlen(r, null, f.teil); }}>{f.titel}</button></td>
                       <td><span class={imKlasse(f.im)}>{f.im}</span></td>
                       <td class="zahl">{m == null ? '' : `${mengeText(Math.round(m * 100) / 100)} m²`}<Show when={m != null && s()} keyed>{(x) => <Belegstufe zeile={r} feld={x.feld} beleg={x.beleg} />}</Show></td>
-                      <td><div class="nr-aufbau"><span>{String(a?.werte.name ?? '')}<Belegstufe zeile={r} feld={f.teil} beleg={f.beleg ?? ''} /></span>
+                      <td><div class="nr-aufbau"><span><Show when={a}><Objektzeichen objekt="aufbau" /></Show>{String(a?.werte.name ?? '')}<Belegstufe zeile={r} feld={f.teil} beleg={f.beleg ?? ''} /></span>
                         <Show when={w?.von && w.nach ? { raum: r, teil: f.teil, von: w.von, nach: w.nach } : null}>{(x) => <button type="button" class="knopf klein nr-schichten" aria-label={`Schichten: ${f.titel}`} title="Was bleibt, was wird erneuert – Schicht für Schicht" onClick={(e) => { e.stopPropagation(); setSchichten(x()); }}>Schichten …</button>}</Show></div></td>
                     </tr>; }}</For>
                 </tbody></Show>

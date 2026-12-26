@@ -2,6 +2,7 @@
 // Bearbeiten direkt in der Zelle wie im bisherigen Bauportal: Zelle anklicken und tippen (oder F2); Doppelklick öffnet den
 // Eintrag (onDoppelklick, z. B. im Schwebefenster). Tastatur, Kontextmenü.
 // Im Dokument stehen nur die sichtbaren Zeilen – die Tabelle bleibt auch mit tausenden Einträgen schnell.
+import { Objektzeichen } from './objektzeichen';
 import { dateienVomRechner } from './dateienziehen';
 import { hinweis } from '../unterbau/meldungen';
 import { tasteAusFenster } from './tasten';
@@ -473,7 +474,7 @@ export function Tabelle(p: {
                       <i class="fuellgriff" title="Ziehen: nach unten ausfüllen (Zahlen und Nummern zählen hoch) · Doppelklick: bis zur letzten Zeile" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); ziehen = 'fuellen'; }}
                         onDblClick={(e) => { e.stopPropagation(); ziehen = null; setFuellZiel(null); const bis = sortiert().length - 1; if (bis > bereich()!.r2) ausfuellen('unten', true, bis); }} />
                     </Show>
-                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} /><Show when={hatStufe(z, f.name)} fallback={anzeige(f, z.werte[f.name])}><WertMitBeleg zeile={z} feld={f.name}>{anzeige(f, z.werte[f.name])}</WertMitBeleg></Show></>)}>
+                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} /><Show when={hatStufe(z, f.name)} fallback={<><Objektzeichen objekt={f.name === p.modell.anzeigeFeld ? p.modell.name : f.art === 'verweis' && z.werte[f.name] ? f.ziel : undefined} />{anzeige(f, z.werte[f.name])}</>}><WertMitBeleg zeile={z} feld={f.name} vor={<Objektzeichen objekt={f.name === p.modell.anzeigeFeld ? p.modell.name : f.art === 'verweis' && z.werte[f.name] ? f.ziel : undefined} />}>{anzeige(f, z.werte[f.name])}</WertMitBeleg></Show></>)}>
                       <input ref={(el) => fokus(el, () => { if (inArbeit()?.start === undefined) el.select?.(); })} type="text" placeholder={f.art === 'datum' ? 'TT.MM.JJJJ' : undefined} inputMode={f.art === 'zahl' ? 'decimal' : undefined} value={inArbeit()?.start ?? zeigen(f, z.werte[f.name])}
                         aria-label={f.titel} aria-invalid={!!inArbeit()?.fehler} title={inArbeit()?.fehler} classList={{ falsch: !!inArbeit()?.fehler }}
                         onKeyDown={(e) => eingabeTaste(e, z, f)} onBlur={(e) => fertig(z, f, e.currentTarget)} onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} />
