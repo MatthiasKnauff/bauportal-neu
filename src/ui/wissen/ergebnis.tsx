@@ -140,7 +140,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                 </Match>
                 <Match when={x.bauteil === 'Heizung'}>
                   <p class="klein-text gw-zeile"><b>Rückbau</b>: {(e().bauteile.find((b) => b.art === 'heizung')?.rueckbau ?? []).map((r) => r.variante).join(' · ')}</p>
-                  <p class="still-text klein-text">Womit heute geheizt wird, ist angenommen, bis jemand nachgesehen hat – nach der Erhebung des IWU von 2016 für Wohngebäude, Baualter, Landesteil und Hausart zusammengerechnet. Die neue Anlage kommt aus der Bauteilvorlage {ANLAGEN.heizung.vorlagen[neueAnlage('heizung')]} des Baukastens, je Schicht die übliche Variante. Die Leistung gehört aus einer Heizlastberechnung; ohne Wahl rechnet die erste übliche.
+                  <p class="still-text klein-text">Womit heute geheizt wird, ist angenommen, bis jemand nachgesehen hat – nach dem Zensus 2022 für die Umgebung der Baustelle (Energieträger im Quadratkilometer), auf die Wärmeerzeuger verteilt nach der Erhebung des IWU von 2016; ohne Umgebung nach der Erhebung allein, für Baualter, Landesteil und Hausart zusammengerechnet. Die neue Anlage kommt aus der Bauteilvorlage {ANLAGEN.heizung.vorlagen[neueAnlage('heizung')]} des Baukastens, je Schicht die übliche Variante. Die Leistung gehört aus einer Heizlastberechnung; ohne Wahl rechnet die erste übliche.
                     Nicht enthalten sind Heizkörper, Fußbodenheizung und Leitungen im Haus. Ob die Anlage im Bestand zulässig, förderfähig und schalltechnisch möglich ist, prüft die Rechnung nicht.</p>
                 </Match>
                 <Match when={anlageVon(x.bauteil)}>{(art) =>

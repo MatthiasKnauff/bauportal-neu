@@ -12,7 +12,7 @@ import { NACH_BESTAND, beziehungenAlsAussagen, wieHeute } from '../module/gebaeu
 import { GW, geometrie, sollAus, type Belege } from '../module/gebaeudewissen/generator';
 import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
-import { haeufigkeitenAus } from '../module/gebaeudewissen/haeufigkeiten';
+import { haeufigkeitenAus, mitUmgebung } from '../module/gebaeudewissen/haeufigkeiten';
 import { VARIANTEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, mitErfasstem, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Annahmen, type Katalogdaten, type Neubaustand } from '../module/gebaeudewissen/haus';
 import { NEUBAU_VORLAGEN, istNeubau } from '../module/gebaeudewissen/neubau';
 import { HUELLTEILE, INNEN_VORLAGEN, innenAus } from '../module/gebaeudewissen/innen';
@@ -143,6 +143,8 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   // … und welche Bauteilarten eines Neubaus schon als eigene Bauteile dastehen: Die stellt das Programm nicht noch einmal daneben
   const eigene = neubauten.length || anbauTeile.some((t) => t.lage === 'aufstockung') ? (await lies("select id, art, zustand, geschoss from o_bauteil where version = $1 and not geloescht and coalesce(kennung, '') not like $2", [version, GW + '%'])).map((z) => ({ id: String(z.id), werte: z as Werte })) : [];
   const kataloge = huellen.length ? await katalogdatenLesen(c, [...(neubauten.length ? NEUBAU_VORLAGEN : []), ...(mitInnen ? INNEN_VORLAGEN : []), ...(anbauTeile.length ? ANBAU_VORLAGEN : [])]) : null, kg = huellen.length ? await kostengruppen(c) : new Map<string, string>();
+  // die Umgebung der Baustelle (Zensus 2022), wie sie am Projekt steht – je Projekt einmal gelesen
+  const umgebungen = new Map(huellen.length ? (await lies('select id, umgebung from o_projekt where id = any($1)', [[...new Set(huellen.map((h) => h.projekt))]])).map((p): [string, unknown] => [String(p.id), p.umgebung]) : []);
 
   const befehle: Befehl[] = [], zuletzt: Befehl[] = [];   // zuletzt: Aufbauten gehen erst, wenn kein Bauteil mehr auf sie zeigt
   const kopf = { herkunft: GENERATOR };
@@ -162,7 +164,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   const weg = new Set<string>(); let offenGeblieben = false;   // weg: was es geplant nicht mehr gibt, mit einer Aussage des Generators
   for (const h of huellen) {
     const id = String(h.id), zeilen = [...jeGebaeude.get(id) ?? []], eigen = eigeneZeilen(zeilen, belege), neubau = istNeubau(h.gebaeude as Werte);
-    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null, befundeAus(eigen), neubau), bibliotheken = katalog?.bestand ?? null, haeufigkeiten = kataloge!.daten.haeufigkeiten;
+    const katalog = katalogAus(kataloge!.daten, gespeichertes(eigen).zeit ?? null, befundeAus(eigen), neubau), bibliotheken = katalog?.bestand ?? null, haeufigkeiten = mitUmgebung(kataloge!.daten.haeufigkeiten, umgebungen.get(String(h.projekt)));
     // Die Annahmen aus den Bibliotheken stehen als Aussagen am Gebäude (Entscheidung 38): Was für das Gebäude gerade folgt und noch nicht
     // dasteht, kommt dazu – mit dem Beleg der Bibliothek. Nichts davon geht: Was nicht mehr folgt, bleibt daneben stehen und zählt nicht.
     const annahmen = (traeger: string, gruppen: Annahmen[], stehen: { id: string; werte: Werte }[], anbau = false) => { for (const gr of gruppen) {
@@ -339,6 +341,10 @@ export function gebaeudewissenRegelnAnmelden(): void {
   // … und den Anbauten: Ein Gebäudeteil mit Raumprogramm wird gebaut wie ein Neubau
   regelAnmelden('gebaeudeteil', 'wissen', { amEnde: (_b, vorher, werte) => { const w = { ...vorher, ...werte }; return w.programm || vorher?.programm || w.lage === 'aufstockung' || vorher?.lage === 'aufstockung' ? nachfuehren(w.version) : null; } });
   regelAnmelden('gebaeude', 'bauteile', { amEnde: (_b, vorher, werte) => nachfuehren(werte?.version ?? vorher?.version) });
+  // … und der Umgebung der Baustelle (Zensus 2022 am Projekt): womit Häuser dort heizen, ob sie frei stehen
+  regelAnmelden('projekt', 'umgebung', { amEnde: (b) => (b.art === 'aendern' && 'umgebung' in (b.werte ?? {}) ? { schluessel: `gebaeudewissen:umgebung:${b.objektId}`, tun: async (c) => {
+    const versionen = (await c.query('select distinct version from o_gebaeude where projekt = $1 and not geloescht and version is not null order by version', [b.objektId])).rows as { version: string }[];
+    const aus: Befehl[] = []; for (const v of versionen) aus.push(...await bauteileNachfuehren(c, v.version)); return aus; } } : null) });
   // … und den Außenwänden, Fenstern und Dachflächen, die als Bauteile dastehen (aus einem Plan): Mit ihren Maßen wird gerechnet. Was das Programm selbst
   // führt, stößt nichts an.
   regelAnmelden('bauteil', 'wissen', { amEnde: (_b, vorher, werte) => { const w = { ...vorher, ...werte };

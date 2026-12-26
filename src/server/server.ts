@@ -69,6 +69,7 @@ import { nachschlagRouten } from './nachschlagen';
 import { allplanRouten, baudatenImportRouten } from './baudatenimport';
 import { wetterRouten } from './wetter';
 import { katasterRouten } from './kataster';
+import { zensusRouten } from './zensus';
 import { zeitenRouten } from './zeiten';
 import { vorortRouten } from './vorort';
 import { diktatRouten } from './diktat';
@@ -506,6 +507,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   wetterRouten(app, { db, nurAngemeldet });
   orteRouten(app, { db, nurAngemeldet });
   katasterRouten(app, { db, nurAngemeldet });
+  zensusRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   zeitenRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   vorortRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   diktatRouten(app, { db, nurAngemeldet });

@@ -16,13 +16,15 @@ const MAUERMASSE = [24, 30, 36.5, 49];   // übliche Wanddicken zum Anklicken, n
 const LUFT = [4, 5, 6, 7, 8, 10];
 const DREMPEL = [0, 0.3, 0.5, 0.8, 1, 1.25, 1.5, 1.8];
 export function Angaben({ w }: { w: WissenRechnung }) {
-  const { gebaeude, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, setze, setLandFenster, landZeilen, landWert, groesseAus, landEntfernen, vorOrt, bestand, haeufigkeiten, haeuser, elemente, ausPlan, mitFenster, rahmen, dachOben, daecher, keller, kellerFrage, decken, anlagen, wohnhaus, geschaetzt } = w;
+  const { gebaeude, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, setze, setLandFenster, landZeilen, landWert, groesseAus, landEntfernen, vorOrt, bestand, haeufigkeiten, haeuser, elemente, ausPlan, mitFenster, rahmen, dachOben, daecher, keller, kellerFrage, decken, anlagen, wohnhaus, geschaetzt, umgebung } = w;
   const hausart = () => (['efh', 'mfh'] as const).find((x) => x === gebaeude()?.werte.nutzung), haeuserArt = () => ({ efh: 'Ein-/Zweifamilienhäusern', mfh: 'Mehrfamilienhäusern', '': 'Wohngebäuden' })[hausart() ?? ''];
   const stoffe = (was: 'dach' | 'decke') => [...new Set((bestand()?.oben?.[was][0]?.optionen ?? []).map((o) => o.w))].map((x): [string, string] => [x, x]);
   return <>
         <section class="gw-kasten"><h4>Was über das Haus bekannt ist</h4>
           <Wahl titel="Baujahr" werte={[...BAUALTER.map((k): [string, string] => [k.name, k.name]), ...(baujahr() && !BAUALTER.some((k) => k.name === baujahr()) ? [[baujahr(), /^\d+$/.test(baujahr()) ? baujahr() : `${baujahr()} (bisherige, gröbere Angabe)`] as [string, string]] : [])]} wert={baujahr()} onWert={(w) => setze('baujahr', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Baujahr setzen' })} />
           <Wahl titel="Landesteil" werte={[['nord', 'Nord (auch NRW)'], ['sued', 'Süd'], ['ost', 'Ost']]} wert={region()} onWert={(w) => setze('landesteil', w, { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal', titel: 'Landesteil setzen' })} />
+          <Show when={umgebung()}>{(u) => <p class="still-text klein-text" data-umgebung>{(() => { const x = u(); return 'grund' in x ? `Umgebung der Baustelle: ${x.grund} Die Heizung ist dann nach der Erhebung des IWU für den Landesteil angenommen.`
+            : `Umgebung der Baustelle (Zensus 2022, ${x.fundstelle}): Von ${x.wovon} heizen ${x.anteile.filter(([, a]) => a >= 0.5).map(([k, a]) => `${Math.round(a)} % mit ${k}`).join(', ')}. Daraus folgt, womit dieses Haus wahrscheinlich heizt, bis jemand nachgesehen hat.`; })()}</p>}</Show>
           <Show when={gebaeude()!.werte.nutzung !== 'wohnung'}>
             <div class="fb-zeile"><span class="fb-titel">Maße des Hauses</span><div class="gw-masse">
               <Show when={landZeilen().length} fallback={<><span>{ausPlan() ? 'aus dem eingelesenen Plan' : `geschätzt aus ${groesseAus()} und Geschossen`}</span>

@@ -5,6 +5,7 @@
 // kennt nur Wohngebäude; für anderes gibt es keine solche.
 import type { Werte } from '../../kern/modell';
 import { NUR_WENN, type Aussage, type Stufe } from './aussagen';
+import { ENERGIE_TITEL, ZENSUS_BAUJAHR, ZENSUS_ENERGIE, ZENSUS_TYP, ZENSUS_WERK, umgebungLesen, zaehlungenLesen, type Energie } from '../../kern/zensus';
 
 /** Landesteile der Erhebung: Nord = SH, NI, HB, HH, NW · Süd = BW, BY, HE, SL, RP · Ost = neue Länder mit Berlin. */
 export type Region = 'nord' | 'sued' | 'ost';
@@ -22,6 +23,44 @@ export const haeufigkeitenAus = (eintraege: Werte[]): Haeufigkeiten => eintraege
 /** Die Zahlen eines Merkmals unter genau diesen Bedingungen. */
 const unter = (h: Haeufigkeiten, merkmal: string, o: { jahr?: number; landesteil?: string; hausart?: string } = {}) => h.filter((x) => x.merkmal === merkmal && x.landesteil === (o.landesteil ?? '') && x.hausart === (o.hausart ?? '')
   && (o.jahr == null ? x.von == null : x.von != null && x.von <= o.jahr && o.jahr <= x.bis!));
+
+// ---------- Die Umgebung des Hauses: Zensus 2022 im Gitter von 1 km (Entscheidung von Matthias, 26.12.2026) ----------
+// Womit geheizt wird und ob Häuser frei stehen, hängt am Ort: Am Essener Hauptbahnhof hängen 60 von 100 Wohngebäuden an der Fernwärme, zwei Kilometer
+// weiter 2. Die Erhebung des IWU kennt dafür nur drei Landesteile. Der Auszug der Zelle (am Projekt, kern/zensus.ts) tritt deshalb zu den Häufigkeiten;
+// seine Zahlen sind Anzahlen von Gebäuden, keine Prozente.
+export const UMGEBUNG_ENERGIE = 'zensus_energie', UMGEBUNG_BAUWEISE = 'zensus_bauweise', BAUWEISE_LAND = 'zensus_bauweise_land';
+/** Die Häufigkeiten, dazu was die Zelle der Baustelle zählt: je Baujahr-Klasse und Hausart die Energieträger, bei Ein- und Zweifamilienhäusern die Bauweise. */
+export function mitUmgebung(h: Haeufigkeiten, auszug: unknown): Haeufigkeiten {
+  const u = umgebungLesen(auszug);
+  if (!u) return h;
+  const fundstelle = `Gitterzelle ${u.zelle.replace(/^N(\d+)E(\d+)$/, 'N $1, E $2')}`, je = new Map<string, Haeufigkeit>();
+  const zaehlen = (merkmal: string, wert: string, hausart: string, klasse: [number, number] | null, n: number) => { const k = [merkmal, wert, hausart, klasse?.[0]].join('|'), x = je.get(k);
+    if (x) x.anteil += n; else je.set(k, { merkmal, wert, anteil: n, von: klasse?.[0] ?? null, bis: klasse?.[1] ?? null, landesteil: '', hausart, werk: ZENSUS_WERK, fundstelle, quelle: `${ZENSUS_WERK} (${fundstelle})`, stufe: 'C' }); };
+  for (const x of zaehlungenLesen(u.z)) { const typ = ZENSUS_TYP[x.typ], klasse = ZENSUS_BAUJAHR[x.baujahr];
+    if (!typ || !klasse) continue;
+    zaehlen(UMGEBUNG_ENERGIE, ZENSUS_ENERGIE[x.energie]!, typ.hausart, klasse, x.n);
+    if (typ.bauweise) zaehlen(UMGEBUNG_BAUWEISE, typ.bauweise, typ.hausart, klasse, x.n);
+  }
+  for (const [wert, n] of Object.entries(u.de)) if (n > 0) zaehlen(BAUWEISE_LAND, wert, 'efh', null, n);
+  return [...h, ...je.values()];
+}
+/** Ab so vielen Häusern gilt eine Auszählung (eigene Festlegung, ohne Quelle – Entscheidung von Matthias, 26.12.2026); darunter wird gröber gezählt. */
+export const MINDESTENS = 30;
+const HAEUSER: Record<string, string> = { efh: 'Ein- und Zweifamilienhäusern', mfh: 'Mehrfamilienhäusern' };
+const klasseText = ([von, bis]: [number, number]) => (von === 0 ? `bis ${bis}` : bis === 9999 ? `ab ${von}` : `${von} bis ${bis}`);
+/** Was die Zelle zu einem Merkmal zählt – so fein wie möglich: Häuser dieser Art und Bauzeit, sonst dieser Art, sonst (`alle`) alle Wohngebäude der Zelle.
+ *  Jede Stufe braucht MINDESTENS Häuser. Null: kein Auszug, oder die Zelle zählt zu wenige. */
+function ausUmgebung(h: Haeufigkeiten, merkmal: string, jahr: number | undefined, hausart: Hausart, alle: boolean): { je: Map<string, number>; fundstelle: string; wovon: string } | null {
+  const l = h.filter((x) => x.merkmal === merkmal), klasse = jahr == null ? undefined : ZENSUS_BAUJAHR.find(([von, bis]) => von <= jahr && jahr <= bis);
+  const stufen: [(x: Haeufigkeit) => boolean, string][] = [...(klasse ? [[(x: Haeufigkeit) => x.hausart === hausart && x.von === klasse[0], `${HAEUSER[hausart]} der Baujahre ${klasseText(klasse)}`] as [(x: Haeufigkeit) => boolean, string]] : []),
+    [(x) => x.hausart === hausart, HAEUSER[hausart]!], ...(alle ? [[() => true, 'Wohngebäuden'] as [(x: Haeufigkeit) => boolean, string]] : [])];
+  for (const [passt, wovon] of stufen) {
+    const je = new Map<string, number>(); let n = 0;
+    for (const x of l) if (passt(x)) { je.set(String(x.wert), (je.get(String(x.wert)) ?? 0) + x.anteil); n += x.anteil; }
+    if (n >= MINDESTENS) return { je, fundstelle: l[0]!.fundstelle, wovon: `${n} ${wovon}` };
+  }
+  return null;
+}
 
 /** Baualtersklassen der amtlichen Datenaufnahme im Wohngebäudebestand (Bekanntmachung vom 8.10.2020). Sie sind feiner als die der Erhebung
  *  (Katalog „Baualtersklassen“); jede liegt ganz in einer von dort. */
@@ -80,13 +119,30 @@ function zusammen(h: Haeufigkeiten, merkmal: string, wert: string | number, je: 
   return ([['jahr', je.jahr], ['landesteil', je.landesteil], ['hausart', je.hausart]] as const).reduce((p, [k, w]) => { const x = w == null ? null : lies({ [k]: w }); return x == null ? p : (p * x) / alle; }, alle);
 }
 /** Die Quelle einer zusammengerechneten Zahl: das Werk mit allen Fundstellen des Merkmals, und dass es eine eigene Rechnung ist. */
-const gerechnet = (h: Haeufigkeiten, merkmal: string, womit: string) => { const l = h.filter((x) => x.merkmal === merkmal); return `${l[0]?.werk ?? ''} (${[...new Set(l.map((x) => x.fundstelle))].join(', ')}), eigene Rechnung: ${womit} zusammen, als wirkten sie unabhängig`; };
+const werkMitFundstellen = (h: Haeufigkeiten, merkmal: string) => { const l = h.filter((x) => x.merkmal === merkmal); return `${l[0]?.werk ?? ''} (${[...new Set(l.map((x) => x.fundstelle))].join(', ')})`; };
+const gerechnet = (h: Haeufigkeiten, merkmal: string, womit: string) => `${werkMitFundstellen(h, merkmal)}, eigene Rechnung: ${womit} zusammen, als wirkten sie unabhängig`;
 /** Hat jemand gezählt? Dann ist es Statistik, sonst nur eine Annahme (Belegstufe D des Katalogs). */
 export const istStatistik = (h: Haeufigkeiten, quelle: string): boolean => h.some((x) => x.stufe === 'C' && !!x.werk && quelle.startsWith(x.werk));
-/** Vorwissen zum Wärmeerzeuger eines Wohngebäudes. Stand 2016: Seither sind Wärmepumpen dazugekommen und Ölkessel weniger geworden. */
+/** Der Zensus zählt den Energieträger, nicht das Gerät: Welche Wärmeerzeuger der Erhebung des IWU zu einem Energieträger gehören (eigene Zuordnung –
+ *  Etagenheizungen und Flüssiggas zum Gas, Öfen zu Holz und Kohle). Innerhalb eines Energieträgers verteilt das IWU. */
+const ERZEUGER_ZU: Record<Energie, string[]> = { gas: ['gaskessel', 'etagenheizung', 'fluessiggas'], heizoel: ['oelkessel'], holz: ['holzkessel', 'oefen'], biomasse: ['andere_heizung'], umwelt: ['waermepumpe'], strom: ['stromheizung'], kohle: ['oefen'], fernwaerme: ['fernwaerme'] };
+/** Vorwissen zum Wärmeerzeuger eines Wohngebäudes. Kennt das Projekt seine Umgebung (Zensus 2022, Stand Mai 2022), sagt sie den Energieträger – gezählt für
+ *  Häuser dieser Art und Bauzeit im Quadratkilometer der Baustelle; die Erhebung des IWU verteilt ihn auf die Geräte. Sonst die Erhebung allein (Stand 2016:
+ *  Seither sind Wärmepumpen dazugekommen und Ölkessel weniger geworden). */
 export function vorwissenHeizung(h: Haeufigkeiten, element: string, baujahr: number, region: Region, hausart: Hausart): Aussage[] {
-  const quelle = gerechnet(h, 'heizung', 'Baualter, Landesteil und Hausart');
-  return verteilt(element, 'heizung', unter(h, 'heizung').map((x) => ({ ...x, quelle, anteil: zusammen(h, 'heizung', x.wert, { jahr: baujahr, landesteil: region, hausart }) })));
+  const erhebung = gerechnet(h, 'heizung', 'Baualter, Landesteil und Hausart'), iwu = unter(h, 'heizung').map((x) => ({ ...x, quelle: erhebung, anteil: zusammen(h, 'heizung', x.wert, { jahr: baujahr, landesteil: region, hausart }) }));
+  const u = ausUmgebung(h, UMGEBUNG_ENERGIE, baujahr, hausart, true);
+  if (!u) return verteilt(element, 'heizung', iwu);
+  const je = new Map<string, number>();
+  for (const [energie, n] of u.je) { const dort = iwu.filter((x) => ERZEUGER_ZU[energie as Energie]?.includes(String(x.wert))), summe = dort.reduce((s, x) => s + x.anteil, 0);
+    for (const x of dort) je.set(String(x.wert), (je.get(String(x.wert)) ?? 0) + n * (summe > 0 ? x.anteil / summe : 1 / dort.length)); }
+  const quelle = `${ZENSUS_WERK}, ${u.fundstelle}: Energieträger der Heizung von ${u.wovon} (Stand Mai 2022) – auf die Wärmeerzeuger verteilt nach ${werkMitFundstellen(h, 'heizung')}, eigene Rechnung`;
+  return verteilt(element, 'heizung', iwu.map((x) => ({ wert: x.wert, anteil: je.get(String(x.wert)) ?? 0, quelle, stufe: x.stufe })));
+}
+/** Womit in der Umgebung geheizt wird, in % – für die Anzeige neben der Annahme: [Energieträger, Anteil], der häufigste zuerst. */
+export function energieDerUmgebung(h: Haeufigkeiten, baujahr: number | undefined, hausart: Hausart): { wovon: string; fundstelle: string; anteile: [string, number][] } | null {
+  const u = ausUmgebung(h, UMGEBUNG_ENERGIE, baujahr, hausart, true), n = u ? [...u.je.values()].reduce((s, x) => s + x, 0) : 0;
+  return u ? { wovon: u.wovon, fundstelle: u.fundstelle, anteile: [...u.je].map(([k, x]): [string, number] => [ENERGIE_TITEL[k as Energie] ?? k, (100 * x) / n]).sort((a, b) => b[1] - a[1]) } : null;
 }
 /** Vorwissen zu Lüftung, Solarthermie und Photovoltaik eines Wohngebäudes – zusammengerechnet wie beim Wärmeerzeuger. */
 export function vorwissenAnlagen(h: Haeufigkeiten, element: string, baujahr: number, region: Region, hausart: Hausart): Record<'lueftung' | 'solarthermie' | 'photovoltaik', Aussage[]> {
@@ -107,4 +163,16 @@ export const dachneigungen = (h: Haeufigkeiten): Record<string, Haeufigkeit> => 
 export const INNENWAND = 'innenwand_je_bgf';
 export const innenwandKennwert = (h: Haeufigkeiten): Haeufigkeit | undefined => h.find((x) => x.merkmal === INNENWAND);
 /** Vorwissen, wie viele Nachbarhäuser direkt angrenzen – danach richtet sich, wie viel Außenwand ein Haus hat. */
-export const vorwissenNachbarn = (h: Haeufigkeiten, element: string, hausart: Hausart): Aussage[] => verteilt(element, 'nachbarn', unter(h, 'nachbarn', { hausart }));
+export function vorwissenNachbarn(h: Haeufigkeiten, element: string, hausart: Hausart, baujahr?: number): Aussage[] {
+  const iwu = unter(h, 'nachbarn', { hausart }), anteil = (wert: string) => iwu.find((x) => x.wert === wert)?.anteil ?? 0;
+  // die Umgebung: Der Zensus zählt bei Ein- und Zweifamilienhäusern freistehende, Doppelhaushälften und Reihenhäuser – zu Mehrfamilienhäusern sagt er dazu nichts
+  const u = hausart === 'efh' && iwu.length ? ausUmgebung(h, UMGEBUNG_BAUWEISE, baujahr, hausart, false) : null;
+  if (!u) return verteilt(element, 'nachbarn', iwu);
+  // Ein Reihenhaus hat ein Nachbarhaus (am Ende) oder zwei. Wie viele am Ende stehen, zählt niemand – gerechnet aus beiden Quellen für ganz Deutschland:
+  // Die Erhebung nennt, wie viele Häuser genau ein Nachbarhaus haben; ohne die Doppelhaushälften des Zensus bleiben die Reihenendhäuser.
+  const land = (wert: string) => h.find((x) => x.merkmal === BAUWEISE_LAND && x.wert === wert)?.anteil ?? 0, alle = land('frei') + land('doppel') + land('reihe');
+  const ende = alle > 0 ? Math.max(0, anteil('eins') - (100 * land('doppel')) / alle) : 0, mitte = anteil('zwei'), amEnde = ende + mitte > 0 ? ende / (ende + mitte) : 0;
+  const reihe = u.je.get('reihe') ?? 0, stufe = iwu[0]!.stufe;
+  const quelle = `${ZENSUS_WERK}, ${u.fundstelle}: Bauweise von ${u.wovon} (Stand Mai 2022) – Reihenhäuser auf End- und Mittelhäuser verteilt nach ${iwu[0]!.quelle}, eigene Rechnung`;
+  return verteilt(element, 'nachbarn', [['frei', u.je.get('frei') ?? 0], ['eins', (u.je.get('doppel') ?? 0) + reihe * amEnde], ['zwei', reihe * (1 - amEnde)]].map(([wert, n]) => ({ wert: wert as string, anteil: n as number, quelle, stufe })));
+}

@@ -360,6 +360,16 @@ export const haeufigkeit: Nachschlag = {
 
 // Streuung der Angebotspreise: wie weit Angebote um das mittlere Angebot liegen – für ein ganzes Gewerk, für einzelne Positionen nach ihrer Größe, und
 // wo das günstigste liegt (Plan-Dokument, Punkt 13). Daraus wird die Spanne der Kosten im Gebäudewissen.
+/** Zensus 2022 im Gitter von 1 km (kern/zensus.ts): je Zelle, wie viele beheizte Wohngebäude welchen Baujahrs und welcher Art womit heizen. Liegt nur am Server;
+ *  ein Projekt bekommt den Auszug seiner Zelle (server/zensus.ts). */
+export const zensus: Nachschlag = {
+  name: 'zensus', titel: 'Gitterzelle', titelMehrzahl: 'Gitterzellen des Zensus 2022', anzeigeFeld: 'code', gliederung: [], suche: ['code'],
+  felder: [
+    { name: 'code', titel: 'Gitterzelle (Nord- und Ostwert in km, EPSG:3035)', art: 'text', inListe: true, breite: 260, gruppe: 'Zelle' },
+    { name: 'n', titel: 'Beheizte Gebäude mit Wohnraum', art: 'zahl', inListe: true, breite: 200, gruppe: 'Zelle' },
+    { name: 'z', titel: 'Zählungen', art: 'langtext', verborgen: true },
+  ],
+};
 export const preisstreuung: Nachschlag = {
   name: 'preisstreuung', titel: 'Wert', titelMehrzahl: 'Werte zur Preisstreuung', anzeigeFeld: 'name', gliederung: ['name'], suche: ['name', 'wert_titel', 'gilt'],
   felder: [
@@ -423,7 +433,7 @@ export const kataloge: Beipackzettel = {
   beschreibung: 'Gewerke nach VOB/C, Kostengruppen nach DIN 276, Gebäudekennwerte mit Baupreisindex und später die Positionsdatenbank – Nachschlagelisten für alle Apps, auf Knopfdruck aktualisierbar.',
   braucht: [],
   objekte: [gewerk, kostengruppe, gebaeudekennwert, vergleichsprojekt, baupreisindex, baustoff, vorbemerkung, eigenePosition, erfahrungspreis, importkatalog, korbPosition, baudatenFavorit],
-  nachschlagen: [position, bauteilvorlage, importposition, katalogposition, bestandsaufbau, haeufigkeit, preisstreuung],
+  nachschlagen: [position, bauteilvorlage, importposition, katalogposition, bestandsaufbau, haeufigkeit, preisstreuung, zensus],
   ansichten: [
     { id: 'positionen', titel: 'Positionen', abschnitt: 'Kataloge', zeichen: 'liste', nachschlag: 'katalogposition', hilfe: 'Alle Kataloge in einer Liste wie bisher: die Positionsdatenbank des Bauportals, eingelesene Kataloge (GAEB, sirAdos, LV) und die eigenen Positionen des Büros – mit Kurz- und Langtext, Einheit, Kostengruppe und Preisspanne (netto, auf heute umgerechnet). Links nach Katalog, Leistungsbereich und Gruppe; oben suchen, in der Filterzeile der Tabelle filtern (Enter macht den Filter fest, links lässt er sich mit UND, ODER, NICHT verknüpfen). Mit „＋ In den Korb“ gesammelt, steht eine Position in der Ausschreibung unter Kopierquelle „Katalog-Korb“.' },
     { id: 'eigene', titel: 'Eigene Positionen', abschnitt: 'Kataloge', zeichen: 'liste', objekt: 'eigene_position', baum: ['bereich'], hilfe: 'Positionen des Büros: aus der Positionsdatenbank übernommen („In eigene Positionen übernehmen“ in der Karte einer Position) und angepasst, von Hand angelegt oder aus GAEB-Dateien und LVs eingelesen. Im LV über die Kopierquelle „Eigene Positionen“. Rechts in der Karte die eigenen Preise: Aufträge und der Median der Angebote aus den Vergaben (letzte 5 Jahre) und von Hand notierte.' },
@@ -444,5 +454,5 @@ export const kataloge: Beipackzettel = {
     { id: 'haeufigkeiten', titel: 'Baualtersklassen', abschnitt: 'Kataloge', zeichen: 'bausteine', nachschlag: 'haeufigkeit', hilfe: 'Wie oft es im Wohngebäudebestand eine Bauart, eine nachträgliche Dämmung und ihre Dicke, eine Verglasung oder eine Heizung gibt – nach Baujahr, Landesteil und Hausart. Jede Zahl mit Fundstelle, Stand und Fehlerangabe (Standardfehler des Berichts: In rund zwei von drei Fällen liegt der wahre Wert in diesem Bereich). Daraus nimmt das Gebäudemodell seine Annahmen, solange niemand nachgesehen hat: Die Häufigkeit sagt, was wahrscheinlich ist, sie beweist nichts. Der Katalog kommt über den Katalog-Kanal (Verwaltung → Updates).' },
     { id: 'preisstreuung', titel: 'Streuung der Angebotspreise', abschnitt: 'Kataloge', zeichen: 'liste', nachschlag: 'preisstreuung', hilfe: 'Wie weit Angebote um das mittlere Angebot streuen – gemessen an den Angeboten eigener Projekte: für die Summe eines Gewerks, für einzelne Positionen nach ihrer Größe, und wo das günstigste Angebot liegt. Im Gebäudemodell wird daraus die Spanne der Kosten. Es sind Angebots-, keine Abrechnungspreise; ob der Katalogpreis selbst in der Mitte liegt, ist damit nicht gesagt.' }],
   kataloge: [{ id: 'gewerke', titel: 'Gewerke nach VOB/C', objekt: 'gewerk' }, { id: 'kostengruppen', titel: 'Kostengruppen nach DIN 276', objekt: 'kostengruppe' }, { id: 'gebaeudekennwerte', titel: 'Gebäudekennwerte (NHK 2010)', objekt: 'gebaeudekennwert' }, { id: 'baustoffe', titel: 'Baustoffe (Wärmeschutz)', objekt: 'baustoff' }, { id: 'baupreisindex', titel: 'Baupreisindex', objekt: 'baupreisindex' }, { id: 'vorbemerkungen', titel: 'Vorbemerkungen (Muster)', objekt: 'vorbemerkung' }, { id: 'positionen', titel: 'Positionsdatenbank', nachschlag: 'position' }, { id: 'bauteilvorlagen', titel: 'Bauteil-Baukasten', nachschlag: 'bauteilvorlage' },
-    { id: 'bestandsaufbauten', titel: 'Bestandsaufbauten nach Baualter', nachschlag: 'bestandsaufbau' }, { id: 'baualtersklassen', titel: 'Baualtersklassen (Häufigkeiten im Bestand)', nachschlag: 'haeufigkeit' }, { id: 'preisstreuung', titel: 'Streuung der Angebotspreise', nachschlag: 'preisstreuung' }],
+    { id: 'bestandsaufbauten', titel: 'Bestandsaufbauten nach Baualter', nachschlag: 'bestandsaufbau' }, { id: 'baualtersklassen', titel: 'Baualtersklassen (Häufigkeiten im Bestand)', nachschlag: 'haeufigkeit' }, { id: 'preisstreuung', titel: 'Streuung der Angebotspreise', nachschlag: 'preisstreuung' }, { id: 'zensus', titel: 'Zensus 2022 (Gebäude nach Baujahr, Typ und Energieträger)', nachschlag: 'zensus' }],
 };

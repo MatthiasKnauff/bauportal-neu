@@ -5685,6 +5685,54 @@ test('Ein neuer Katalog und ein neues Programm stoßen eine Neuberechnung an: wa
   } finally { await weg(); }
 });
 
+test('Umgebung der Baustelle (Zensus 2022, 26.12.2026): Der Server holt den Auszug der Gitterzelle ans Projekt – einmal je Anschrift; die Annahme zur Heizung folgt ihm, die bisherige bleibt daneben stehen; ein neuer Katalog frischt die Auszüge auf', async () => {
+  const { umgebungHolen, umgebungenAuffrischen } = await import('../src/server/zensus');
+  const { umgebungLesen } = await import('../src/kern/zensus');
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const katalog = async (name: string, eintraege: Werte[]) => { await db.query('delete from kern_nachschlag where name = $1', [name]);
+      for (const [i, w] of eintraege.entries()) await db.query("insert into kern_nachschlag (name, schluessel, reihe, pfad, werte, such) values ($1, $2, $3, '{}', $4, to_tsvector(''))", [name, String(w.code), i, JSON.stringify(w)]); };
+    await katalog('bauteilvorlage', [{ code: VORLAGE_WDVS, aufbau: JSON.stringify(vorlageWdvs) }, { code: VORLAGE_RUECKBAU, aufbau: JSON.stringify(vorlageRueckbau) }]);
+    await katalog('haeufigkeit', HAEUFIG);
+    await katalog('bestandsaufbau', Object.entries(reich).map(([bauart, r], i) => ({ code: `B${i}`, bauteil: 'Außenwand', bauart, aufbau: JSON.stringify(r) })));
+    await katalog('position', positionsnummern({ wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau }).map((code, i): Werte => ({ code, kurz: `Position ${code}`, grundtext: /^WDVS/.test(code) ? 'Dämmplatten aus EPS WLS 032' : '', einheit: 'm2', ep_von: 8 + i, ep_mittel: 10 + i, ep_bis: 13 + i, stunden: 0.2, genauigkeit: 'A' })));
+    for (const [kennung, w] of Object.entries({ vz: stoff('Vollziegel', 0.81), hb: stoff('Hohlblock', 0.5), ks: stoff('Kalksand-Lochstein', 0.56), verblender: stoff('Verblender', 0.96), ...RECHENWERTE })) await tun(db, leitung, { objekt: 'baustoff', art: 'anlegen', werte: { ...w, kennung } });
+    const [p, v, g, beleg] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string], z = { projekt: p, version: v };
+    // der Standort steht am Projekt (wie aus der Übernahme): Gesucht wird dann nichts – er liegt in der Zelle N3148E4111
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus Z', lat: 51.4068778, lon: 6.9908713 } }); await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Bestand' } });
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'anlegen', objektId: g, werte: { ...z, name: 'Haus Z', nutzung: 'efh', wohnflaeche: 180, geschosszahl: 2, dach_oben: 'nichts', dachform: 'flach', keller: 'ohne' } });
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: beleg, werte: { projekt: p, quelle: 'Test', methode: 'plan', stufe: 'B' } });
+    await vorgangAusfuehren(db, register, leitung, Object.entries({ baujahr: '1958–1968', bauart: 'einschalig', wandbaustoff: 'Hohlblock', dicke_cm: 30, gedaemmt: 'nein' }).map(([eigenschaft, w]) => bef({ objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { ...z, gebaeude: g, eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand: 'bestand', beleg } })));
+    // womit geheizt wird: je Beleg die Annahme „Fernwärme“ mit ihrem Gewicht
+    const fernwaerme = async () => (await db.query("select b.quelle, a.gewicht::float8 as gewicht from o_angabe a join o_beleg b on b.id = a.beleg where a.gebaeude = $1 and a.eigenschaft = 'heizung' and a.wort = 'fernwaerme' and not a.geloescht order by a.id", [g])).rows as { quelle: string; gewicht: number }[];
+    const umgebung = async () => (await db.query('select umgebung, _stand from o_projekt where id = $1', [p])).rows[0] as { umgebung: string | null; _stand: Record<string, { herkunft?: string }> };
+    const vorher = await fernwaerme();
+    assert.equal(vorher.length, 1); assert.match(vorher[0]!.quelle, /^IWU/); assert.ok(vorher[0]!.gewicht < 0.1);
+    // ohne Katalog gibt es keine Umgebung – und nichts wird geschrieben
+    assert.deepEqual(await umgebungHolen(db, register, leitung, p), { geholt: false, katalog: false });
+    assert.equal((await umgebung()).umgebung ?? '', '');
+    // der Katalog: ganz Deutschland und die Zelle – 40 Ein- und Zweifamilienhäuser der 1960er, 30 davon an der Fernwärme (erfundene Zahlen)
+    await katalog('zensus', [{ code: 'DE', n: 1000, z: '300:667 310:167 320:166' }, { code: 'N3148E4111', n: 40, z: '300:10 307:30' }]);
+    assert.deepEqual(await umgebungHolen(db, register, leitung, p), { geholt: true });
+    const u = await umgebung();
+    assert.deepEqual([umgebungLesen(u.umgebung)!.zelle, umgebungLesen(u.umgebung)!.fuer, umgebungLesen(u.umgebung)!.z, u._stand.umgebung?.herkunft], ['N3148E4111', '51.4068778,6.9908713', '300:10 307:30', 'zensus']);
+    // die Annahme folgt der Umgebung; die bisherige steht daneben und zählt nicht mehr (ihr Beleg ist ein anderer)
+    const nachher = await fernwaerme();
+    assert.equal(nachher.length, 2);
+    const neu = nachher.find((x) => /^Zensus 2022, Gitterzelle N 3148, E 4111: Energieträger der Heizung von 40 Ein- und Zweifamilienhäusern der Baujahre 1960 bis 1969/.test(x.quelle))!;
+    assert.ok(Math.abs(neu.gewicht - 0.75) < 1e-9);
+    // noch einmal gefragt: Zur selben Stelle steht der Auszug schon da
+    assert.deepEqual(await umgebungHolen(db, register, leitung, p), { geholt: false });
+    // ein neuer Stand des Katalogs: Die Auszüge werden aus ihrer Zelle neu gelesen, die Annahme folgt
+    await katalog('zensus', [{ code: 'DE', n: 1000, z: '300:667 310:167 320:166' }, { code: 'N3148E4111', n: 40, z: '300:20 307:20' }]);
+    assert.equal(await umgebungenAuffrischen(db, register), 1); assert.equal(await umgebungenAuffrischen(db, register), 0);
+    assert.ok((await fernwaerme()).some((x) => Math.abs(x.gewicht - 0.5) < 1e-9));
+    // wer das Projekt nicht sehen darf, bekommt nichts
+    await assert.rejects(umgebungHolen(db, register, leitung, randomUUID()), /gibt es nicht/);
+  } finally { await weg(); }
+});
+
 test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Gebäudemodells nach – einmal je Vorgang, mit dem fertigen Stand; von Hand Geändertes bleibt; die Kopie einer Version nimmt alles mit', async () => {
   const { db, weg } = await frischeDb();
   try {

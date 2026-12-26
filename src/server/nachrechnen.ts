@@ -11,8 +11,9 @@ import { abbruchArbeit, raumbuchArbeit } from './gebaeudemodell';
 import { wissenArbeit } from './gebaeudewissen';
 import { arbeitAusfuehren, vorgangAusfuehren } from './protokoll';
 import { ASSISTENT } from './uebernahme';
+import { ZENSUS, umgebungenAuffrischen } from './zensus';
 
-const NACHSCHLAG = ['bauteilvorlage', 'position', 'bestandsaufbau', 'haeufigkeit'], OBJEKTE = ['baustoff', 'kostengruppe'];
+const NACHSCHLAG = ['bauteilvorlage', 'position', 'bestandsaufbau', 'haeufigkeit', ZENSUS], OBJEKTE = ['baustoff', 'kostengruppe'];
 /** Folgt aus diesem Katalog etwas in den Gebäudemodellen? */
 export const wirktAufModelle = (k: { nachschlag?: string; objekt?: string }): boolean => NACHSCHLAG.includes(k.nachschlag ?? '') || OBJEKTE.includes(k.objekt ?? '');
 export const NACHRECHNEN_HINWEIS = 'Was das Programm in den Gebäudemodellen führt, wird danach im Hintergrund nachgerechnet. Von Hand Eingetragenes bleibt.';
@@ -55,6 +56,8 @@ export function modelleNachrechnen(db: Db, register: Modulregister, e: Lauf & { 
     const neu = (await db.query('select id, eingespielt::text as stand from kern_katalog where id = any($1) and gerechnet is distinct from eingespielt', [ids])).rows as { id: string; stand: string }[];
     if (!neu.length && await gemerkt(db, PROGRAMM) === e.programm) return 0;
     await geschaetzteBauteileEntfernen(db, register, e);
+    // ein neuer Zensus: erst die Auszüge an den Projekten, dann rechnen die Modelle mit ihnen
+    if (neu.some((k) => k.id === ZENSUS) && await umgebungenAuffrischen(db, register)) e.nachBefehlen();
     const versionen = (await db.query(`select v.id from o_version v join o_projekt p on p.id = v.projekt where v.bereich = 'gebaeudemodell' and not v.geloescht and not p.geloescht
       and (exists (select 1 from o_angabe a where a.version = v.id and not a.geloescht) or exists (select 1 from o_bauteil b where b.version = v.id and not b.geloescht)) order by v.id`)).rows as { id: string }[];
     for (const v of versionen) {

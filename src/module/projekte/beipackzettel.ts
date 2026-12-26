@@ -49,6 +49,9 @@ export const projekt: ObjektModell = {
     // für Wetter, „Projekt vor Ort“ und das nächste Projekt zum Standort des Geräts (server/wetter.ts standortVon)
     { name: 'lat', titel: 'Breitengrad der Baustelle', art: 'zahl', verborgen: true },
     { name: 'lon', titel: 'Längengrad der Baustelle', art: 'zahl', verborgen: true },
+    // Die Umgebung der Baustelle: der Auszug ihrer Gitterzelle aus dem Katalog „Zensus 2022“ (kern/zensus.ts) – der Server holt ihn (server/zensus.ts), das
+    // Gebäudewissen rechnet daraus, womit Häuser dort heizen und ob sie frei stehen
+    { name: 'umgebung', titel: 'Umgebung laut Zensus 2022', art: 'langtext', verborgen: true },
     // Grundstück: „Aus dem Kataster holen“ (ALKIS und Geländemodell von Geobasis NRW) oder von Hand
     { name: 'gemarkung', spalte: true, titel: 'Gemarkung', art: 'text', kartenBreite: 2, gruppe: 'Grundstück' },
     { name: 'flur', spalte: true, titel: 'Flur', art: 'text', kartenBreite: 1, gruppe: 'Grundstück' },

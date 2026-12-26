@@ -282,7 +282,7 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
       // über einem kalten Dachraum: Für einen Drempel dort gibt es keine Zahlen – gerechnet wird ohne, bis ihn jemand feststellt
       ...(eigene('drempel_m') ? [] : l.kaltgiebel ? [{ id: `${huelle}.drempel_m`, element: huelle, eigenschaft: 'drempel_m', wert: 0, stufe: 'D' as const, quelle: 'kalter Dachraum: Drempel nicht bekannt – ohne gerechnet', zustand: 'bestand' as const }] : !jahr ? [] : vorwissenDrempel(h, huelle, jahr))] : [],
     // die Flächen des Hauses und wie viele Nachbarhäuser angrenzen (Wohngebäude)
-    flaechen: l.flaechen ? flaechenAnnahmen(huelle, l.flaechen, l.stufe, l.schaetz) : [], nachbarn: l.flaechen && !l.nachbarn && l.hausart ? vorwissenNachbarn(h, huelle, l.hausart) : [],
+    flaechen: l.flaechen ? flaechenAnnahmen(huelle, l.flaechen, l.stufe, l.schaetz) : [], nachbarn: l.flaechen && !l.nachbarn && l.hausart ? vorwissenNachbarn(h, huelle, l.hausart, jahr) : [],
     wand: jahr ? vorwissenAussenwand(h, huelle, jahr, l.region) : [],
     // … ob sie gedämmt sind, sagt die Erhebung; woraus sie ohne Dämmung bestehen, der Katalog
     dach: l.geneigt && jahr ? [...vorwissenDach(h, huelle, jahr), ...(bibliothek?.oben ? vorwissenBauteil(huelle, bibliothek.oben.dach, 'ursprung', true) : [])] : [],
