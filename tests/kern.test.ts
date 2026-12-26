@@ -5720,6 +5720,23 @@ test('Ein neuer Katalog und ein neues Programm stoßen eine Neuberechnung an: wa
   } finally { await weg(); }
 });
 
+test('Kostengruppen, die erst nach dem Gebäude eingespielt werden (27.12.2026): Beim Nachrechnen bekommen die Bauteile ihre Kostengruppe – eine von Hand geleerte bleibt leer', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const [p, v, wand, geleert, neu] = Array.from({ length: 5 }, () => randomUUID()) as [string, string, string, string, string], z = { projekt: p, version: v };
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus K' } }); await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Entwurf' } });
+    const anlegen = (objektId: string) => tun(db, leitung, { objekt: 'bauteil', art: 'anlegen', objektId, werte: { ...z, name: 'Außenwand', art: 'aussenwand', lage: 'aussen', menge: 40, einheit: 'm2' } });
+    await anlegen(wand); await anlegen(geleert);
+    const kg = randomUUID(), gruppe = async (id: string) => (await db.query('select kostengruppe from o_bauteil where id = $1', [id])).rows[0].kostengruppe as string | null;
+    await tun(db, leitung, { objekt: 'kostengruppe', art: 'anlegen', objektId: kg, werte: { nummer: '330', name: 'Außenwände' } });
+    await tun(db, leitung, { objekt: 'bauteil', art: 'aendern', objektId: geleert, werte: { kostengruppe: kg } }); await tun(db, leitung, { objekt: 'bauteil', art: 'aendern', objektId: geleert, werte: { kostengruppe: null } });
+    await anlegen(neu); assert.deepEqual([await gruppe(wand), await gruppe(geleert), await gruppe(neu)], [null, null, kg], 'neu angelegt bekommt ein Bauteil sie sofort, das frühere hat noch keine');
+    assert.equal(await modelleNachrechnen(db, register, { programm: 'v1', nachBefehlen: () => undefined, fehler: (_v, grund) => { throw grund; } }), 1);
+    assert.deepEqual([await gruppe(wand), await gruppe(geleert)], [kg, null]);
+  } finally { await weg(); }
+});
+
 test('Umgebung der Baustelle (Zensus 2022, 26.12.2026): Der Server holt den Auszug der Gitterzelle ans Projekt – einmal je Anschrift; die Annahme zur Heizung folgt ihm, die bisherige bleibt daneben stehen; ein neuer Katalog frischt die Auszüge auf', async () => {
   const { umgebungHolen, umgebungenAuffrischen } = await import('../src/server/zensus');
   const { umgebungLesen } = await import('../src/kern/zensus');
