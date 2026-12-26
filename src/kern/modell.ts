@@ -1,6 +1,7 @@
 // Datenmodell: Jedes Objekt wird hier EINMAL beschrieben.
 // Daraus entstehen die Tabelle in der Datenbank, die Prüfung der Eingaben,
 // die Befehle und die Masken und Tabellen der Oberfläche.
+import { zahlLesen } from './zahl';
 
 // zeitpunkt: ISO mit Uhrzeit (z. B. Eingang einer Mail), gesetzt vom Programm
 // baustein (23.12.2026): Kennung eines Eintrags, dessen Objekt nicht feststeht – ein Nachbarfeld (artFeld) sagt, was es ist. Für Aussagen und
@@ -239,9 +240,7 @@ export function pruefeFeld(f: Feld, roh: unknown): Wert {
   switch (f.art) {
     case 'zahl': {
       if (roh === null || roh === '' || roh === undefined) return null;
-      // wie man hier schreibt: Komma als Dezimalzeichen, Punkte als Tausender („850.000,00“, „850.000“); ohne Komma bleibt ein einzelner Punkt Dezimalpunkt („3.5“)
-      const t = String(roh).trim().replace(/\s/g, '');
-      const z = typeof roh === 'number' ? roh : t.includes(',') ? Number(t.replace(/\./g, '').replace(',', '.')) : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, '')) : Number(t);
+      const z = zahlLesen(roh) ?? NaN;
       if (!Number.isFinite(z)) throw new Error('Bitte eine Zahl eintragen');
       return z;
     }

@@ -17,7 +17,7 @@ const B = 210, HK = 92, LUECKE_X = 70, LUECKE_Y = 30;
 
 export function PlanAblauf(p: Mitte) {
   const { z, lebend, vorgaenge, links, land } = planGrundlage(p);
-  const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: lebend('zeitplan')[0]?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: heuteIso() }));
+  const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: lebend('zeitplan')[0]?.werte, frei: lebend('freier_tag'), land: land(), heute: heuteIso() }));
   // Teile in der Reihenfolge des Plans; je Teil die Leistungen (ohne Gruppen) und der Zeitraum
   const teile = createMemo(() => {
     const m = new Map<string, { name: string; ids: string[]; s: number; f: number; anfang: string; ende: string }>();

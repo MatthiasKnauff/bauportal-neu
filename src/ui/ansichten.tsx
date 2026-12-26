@@ -398,7 +398,7 @@ function KontaktProjekte(p: { kontakt: Zeile }) {
   const vergabe = (w: unknown) => modell('projekt_kontakt').felder.find((f) => f.name === 'vergabe')?.optionen?.find((o) => o.wert === w)?.titel;
   const schreiben = () => darf('projekt_kontakt', 'schreiben');
   const liste = () => beteiligungen().get(p.kontakt.id) ?? [];
-  const pname = (z: Zeile) => [z.werte.nummer, z.werte.name].filter(Boolean).join(' · ');
+  const pname = (z: Zeile) => projektTitel(z.werte, ' · ');
   const frei = () => { const drin = new Set(liste().map((x) => x.projekt!.id)); return lebende('projekt').filter((z) => !drin.has(z.id)).sort((a, b) => pname(a).localeCompare(pname(b), 'de', { numeric: true })).map((z) => ({ wert: z.id, titel: pname(z) })); };
   const dazu = (pid: string) => {
     const alt = Object.values(sicht.projekt_kontakt ?? {}).find((e) => e.geloescht && e.werte.projekt === pid && e.werte.kontakt === p.kontakt.id);

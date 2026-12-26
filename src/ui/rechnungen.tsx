@@ -48,6 +48,7 @@ import { holen, merken } from './unterbau/speicher';
 import { Griff } from './baukasten/rahmen';
 import { datumText, heuteIso as heute } from '../kern/datum';
 import { Kreuz } from './baukasten/kreuz';
+import { zahlLesen } from '../kern/zahl';
 
 const feld = (n: string) => modell('rechnung').felder.find((f) => f.name === n)!;
 const darfSchreiben = (r: Zeile) => darf('rechnung', 'schreiben') && !istGeprueft(r);
@@ -319,7 +320,7 @@ export function RechnungLeiter(p: { rechnung: Zeile; nurAnzeigen?: boolean }): J
           <td><Show when={z.zug?.art === 'rechnung' && schreib() && z.zug} fallback={z.titel}>{(q) => <EinmalZeile r={p.rechnung} id={q().id} />}</Show><Show when={z.abweichend}><span class="lt-abw">bei dieser Rechnung {z.aus ? 'aus' : 'an'} – im Auftrag {z.aus ? 'an' : 'aus'}</span></Show></td>
           <td class="zahl"><Show when={z.schalter === 'strafe' && !z.aus && schreib()} fallback={`${eur(z.betrag)} €`}>
             <input class="lt-strafe" inputmode="decimal" value={zahl(p.rechnung.werte.strafe) ? eur(zahl(p.rechnung.werte.strafe)) : ''} placeholder="0,00" aria-label="Vertragsstrafe in €"
-              onChange={(e) => { const t = e.currentTarget.value.trim().replace(/\./g, '').replace(',', '.'); const v = t ? Number(t) : null; if (v != null && !Number.isFinite(v)) return; setze(p.rechnung, { strafe: v }, 'Vertragsstrafe'); }} /> €</Show></td>
+              onChange={(e) => { const v = zahlLesen(e.currentTarget.value); if (v != null && !Number.isFinite(v)) return; setze(p.rechnung, { strafe: v }, 'Vertragsstrafe'); }} /> €</Show></td>
         </tr>
         <Show when={z.summe && z.titel === 'Zahlbetrag'}><tr class="lt-kopf lt-brutto" classList={{ 'lt-ziel': ziel() === 'brutto' }}><td colSpan={3}>Abzüge brutto
           <Show when={schreib()}><button type="button" class="knopf klein still lt-neu" onClick={() => neu('brutto')}>＋ Abzug brutto</button></Show></td></tr></Show>
@@ -350,7 +351,7 @@ function EinmalZeile(p: { r: Zeile; id: string }): JSX.Element {
     <Show when={z()}>{(a) => <span class="lt-einmal">
       <span aria-hidden="true">−</span>
       <input class="abz-name" value={a().text} placeholder="z. B. Reinigung durch den AG" aria-label="Abzug: Text" onChange={(e) => aendere({ text: e.currentTarget.value })} />
-      <input class="abz-wert" inputmode="decimal" value={String(a().wert).replace('.', ',')} aria-label="Abzug: Wert" onChange={(e) => { const v = Number(e.currentTarget.value.replace(/\./g, '').replace(',', '.')); if (Number.isFinite(v)) aendere({ wert: v }); }} />
+      <input class="abz-wert" inputmode="decimal" value={String(a().wert).replace('.', ',')} aria-label="Abzug: Wert" onChange={(e) => { const v = zahlLesen(e.currentTarget.value) ?? 0; if (Number.isFinite(v)) aendere({ wert: v }); }} />
       <span class="abz-typ"><For each={[['pct', '%'], ['eur', '€']] as const}>{([t, txt]) => <button type="button" classList={{ an: a().typ === t }} onClick={() => aendere({ typ: t })}>{txt}</button>}</For></span>
       <button type="button" class="knopf klein still" aria-label="Abzug entfernen" onClick={() => schreib(x().eigen.filter((y) => y.id !== p.id), 'Abzug dieser Rechnung entfernen')}>✕</button>
     </span>}</Show>

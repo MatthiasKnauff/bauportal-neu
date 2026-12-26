@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import http from 'node:http';
 const gefragt = [];
 const srv = http.createServer((q, r) => { r.setHeader('content-type', 'application/json');
-  const u = new URL(q.url, 'http://x'), st = u.searchParams.get('street') ?? '', ort = u.searchParams.get('city') ?? ''; gefragt.push(`${st}|${ort}`);
+  const u = new URL(q.url, 'http://x'), st = u.searchParams.get('street') ?? '', ort = u.searchParams.get('city') ?? ''; if (st) gefragt.push(`${st}|${ort}`);   // ohne Straße: die Suche nach dem Bundesland der Baustelle (server/bundesland.ts)
   const t = /Rüttenscheider/.test(st) ? [{ address: { postcode: '45130' } }, { address: { postcode: '45130' } }]
     : /Hauptstraße/.test(st) ? [{ address: { postcode: '45127' } }, { address: { postcode: '45276' } }] : [];
   r.end(JSON.stringify(t)); });

@@ -4,6 +4,7 @@
 // vereinbar (seit 2021 kein verbindliches Preisrecht). Reine Rechnung, ohne Datenbank.
 import { datumText } from '../../kern/datum';
 import { rund2, jsonAus } from '../../kern/werttext';
+import { zahlLesen } from '../../kern/zahl';
 
 /** § 35 Abs. 1 HOAI 2021 – Honorartafel Gebäude: anrechenbare Kosten → je Honorarzone I–V (von, bis) in € netto. */
 export const TAFEL: [number, [number, number][]][] = [
@@ -72,11 +73,8 @@ export const ARTEN: [string, string][] = [['hoai', 'nach HOAI'], ['stunden', 'na
 const klemme = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 /** Zahl aus einer Eingabe: „850.000,50“, „850000,5“, „1.250.000“ oder 850000.5 – sonst d. */
 export function zahl(v: unknown, d = 0): number {
-  if (typeof v === 'number') return Number.isFinite(v) ? v : d;
-  let t = String(v ?? '').trim().replace(/[\s€%]/g, '');
-  if (!t) return d;
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.'); else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
-  const x = Number(t); return Number.isFinite(x) ? x : d;
+  const x = zahlLesen(typeof v === 'number' ? v : String(v ?? '').replace(/[€%]/g, ''));
+  return x != null && Number.isFinite(x) ? x : d;
 }
 
 /** Honorarsatz in Worten: 0 Basishonorarsatz, 50 Mittelsatz, 100 oberer Honorarsatz, sonst „x % der Spanne …“. */

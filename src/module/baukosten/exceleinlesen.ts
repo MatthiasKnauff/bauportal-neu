@@ -6,6 +6,7 @@
 import { spaltenName, zelleBei, type Zellen } from '../../kern/tabellendatei';
 import type { Basiszeile } from './rechnen';
 import { euro, jsonAus } from '../../kern/werttext';
+import { zahlLesen } from '../../kern/zahl';
 
 /** DIN 276-1:2008-12 → DIN 276:2018-12 (3. Ebene; nur, was sich geändert hat). 700er nach Inhalt (Objektplanung, Fachplanung, Allgemeine
  *  Baunebenkosten 2018), Finanzierung 760 → KG 800. Jede Umsetzung wird gemeldet. */
@@ -41,7 +42,7 @@ function zahl(v: unknown): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   if (typeof v !== 'string') return null;
   const t = v.trim();
-  return /^-?[\d.]+(,\d+)?$/.test(t) ? Number(t.replace(/\./g, '').replace(',', '.')) : null;
+  return /^-?[\d.]+(,\d+)?$/.test(t) ? zahlLesen(t) : null;
 }
 /** „1296+12568.5+1200“ → [1296, 12568.5, 1200] – nur Zahlen mit + und –; sonst null. */
 export function einzelbetraege(formel: string | null): number[] | null {

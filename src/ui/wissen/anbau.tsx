@@ -21,9 +21,10 @@ import { Teiltafel } from './neubau';
 import { Teilzeichen, istNeu, teilAngelegt, teilZeigen, zuTeil } from './teile';
 import { Huelltafel } from './huelle';
 import type { WissenRechnung } from './rechnung';
+import { positiveZahl } from '../../kern/zahl';
 
 const zahl = (n: number, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
-const lies = (t: string): number => { const n = Number(t.replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(n) && n > 0 ? n : 0; };
+const lies = (t: string): number => positiveZahl(t) ?? 0;
 const kosten = (e: Durchstich | null, id: string) => (e?.bauteile ?? []).filter((b) => istAnbauElement(b.element) && anbauLesen(b.element).teil === id).reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0);
 
 /** Schritt 3: was dazukommt – Anbauten und eine Aufstockung. */

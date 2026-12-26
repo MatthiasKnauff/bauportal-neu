@@ -10,13 +10,13 @@ import { alsBenutzer, tabelle, type Absender, type Db, type Verbindung } from '.
 import { Ablehnung } from './protokoll';
 import { pdfAus, werteAus } from './druck';
 import { ablageHindernis, ablegen, ordnerZurRolle, type Projektdaten } from './ablage';
-import { ortSuchen } from './wetter';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Befehl } from '../kern/befehl';
 import { altplanLesen, type Altplan } from '../module/bauzeitenplan/austausch';
 import { abgleicher, merken, type Vorschau, type Zahl } from './uebernahme';
 import { heuteIso } from '../kern/datum';
+import { projektTitel } from '../kern/werttext';
 
 export async function planLaden(db: Db, register: Modulregister, wer: Absender, version: string): Promise<{ plan: Plan; projekt: string; projektName: string; versionName: string; buero: string; projektdaten: Projektdaten; nummer: string }> {
   if (!KENNUNG.test(version)) throw new Ablehnung('Version fehlt');
@@ -24,14 +24,12 @@ export async function planLaden(db: Db, register: Modulregister, wer: Absender, 
     const v = (await c.query("select id, projekt, name from o_version where id = $1 and bereich = 'bauzeitenplan' and not geloescht", [version])).rows[0];
     if (!v) throw new Ablehnung('Diese Version des Bauzeitenplans gibt es nicht');
     const lies = async (o: string) => (await c.query(`select * from ${tabelle(o)} where version = $1 and not geloescht`, [version])).rows.map((z) => ({ id: z.id as string, werte: werteAus(register.modell(o)!, z) }));
-    const p = (await c.query('select name, nummer, strasse, plz, ort, ordner from o_projekt where id = $1', [v.projekt])).rows[0] ?? {};
+    const p = (await c.query('select name, nummer, strasse, plz, ort, ordner, bundesland from o_projekt where id = $1', [v.projekt])).rows[0] ?? {};
     const buero = (await c.query('select name from o_buero where id = $1', [BUERO_ID])).rows[0]?.name as string | undefined;
     return { v, p, buero: buero ?? '', vorgaenge: await lies('vorgang'), links: await lies('verknuepfung'), zeitplan: (await lies('zeitplan'))[0]?.werte as Werte | undefined, frei: await lies('freier_tag') };
   });
-  let land = '';
-  if (!d.zeitplan?.bundesland && (d.p.ort || d.p.plz)) { try { land = (await ortSuchen([d.p.strasse, [d.p.plz, d.p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))).land; } catch { /* ohne Land: bundesweite Feiertage */ } }
-  const plan = planAus({ vorgaenge: d.vorgaenge, links: d.links, zeitplan: d.zeitplan, frei: d.frei, land, heute: heuteIso() });
-  return { plan, projekt: d.v.projekt, projektName: [d.p.nummer, d.p.name].filter(Boolean).join(' · '), versionName: d.v.name, buero: d.buero, projektdaten: d.p, nummer: String(d.p.nummer ?? '') };
+  const plan = planAus({ vorgaenge: d.vorgaenge, links: d.links, zeitplan: d.zeitplan, frei: d.frei, land: String(d.p.bundesland ?? ''), heute: heuteIso() });
+  return { plan, projekt: d.v.projekt, projektName: projektTitel(d.p, ' · '), versionName: d.v.name, buero: d.buero, projektdaten: d.p, nummer: String(d.p.nummer ?? '') };
 }
 
 export const plandaten = (l: Awaited<ReturnType<typeof planLaden>>): Plandaten => ({

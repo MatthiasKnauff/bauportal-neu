@@ -31,7 +31,7 @@ await ort.fill('20 km'); await ort.press('Enter');
 for (let i = 0; i < 20 && (await namen()).join() !== 'Umkreis Bochum GmbH,Umkreis Essen GmbH'; i++) await a.waitForTimeout(1000);
 ok((await namen()).join() === 'Umkreis Bochum GmbH,Umkreis Essen GmbH', '20 km um die Baustelle (Essen): Bochum und Essen, nicht Berlin und kein unbekannter Ort – ' + (await namen()).join(', '));
 ok(/\+20 km/.test(await a.locator('.filterkaesten').innerText()), 'Filterkasten: kurz „+20 km“ (17.12.2026)');
-ok(gefragt.length > 0 && gefragt.every((q) => !/Geheimstraße|GmbH|Musterweg/.test(q)), 'zum Kartendienst nur PLZ und Ort: ' + [...new Set(gefragt)].join(' | '));
+ok(gefragt.length > 0 && gefragt.every((q) => !/Geheimstraße|GmbH|Musterprojekt/.test(q)), 'zum Kartendienst von den Adressen nur PLZ und Ort (vom Projekt die Anschrift, für das Bundesland): ' + [...new Set(gefragt)].join(' | '));
 // im Suchfeld: „500 km“ → Vorschlag Ort
 await a.locator('.filterkaesten .filter-x').first().click(); await a.waitForTimeout(300);
 await suche.fill('500 km'); await a.waitForTimeout(300);

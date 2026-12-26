@@ -407,7 +407,7 @@ function Portal() {
   const [fensterId, setFensterId] = createSignal<string | null>(null);
   const ansichtWaehlen = (id: string) => { if (modul()?.ansichten.find((a) => a.id === id)?.fenster) setFensterId(`${modul()!.modul.id}.${id}`); else setAnsichtId(id); };
   const projekte = createMemo(() => Object.values(sicht.projekt ?? {}).filter((x) => !x.geloescht && x.werte.status !== 'archiviert')
-    .map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') })).sort((x, y) => x.titel.localeCompare(y.titel, 'de', { numeric: true })));
+    .map((x) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') })).sort((x, y) => x.titel.localeCompare(y.titel, 'de', { numeric: true })));
   const schluessel = createMemo(() => (ansicht() ? `${modul()!.modul.id}.${ansicht()!.id}` : undefined));
   // Puls für die Vorschläge in „Zeiten“ (nur die eigenen): App, Ansicht und Projekt der aktiven Minute
   onMount(() => onCleanup(pulsStarten(() => ({ app: modulId(), ansicht: ansicht()?.id ?? '', projekt: projektId() ?? '' }))));

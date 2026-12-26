@@ -12,24 +12,16 @@ import { RICHTUNG, hm, minuten, ordnen, type Eintrag } from '../module/zeiten/re
 import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { SYSTEM, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
-import { abstand, ortSuchen, wetterFuer } from './wetter';
+import { lageZu } from './orte';
+import { abstand, anschriftVon as anschrift, wetterFuer } from './wetter';
 import { minuteBerlin } from './zeiten';
 import { projektTitel } from '../kern/werttext';
 
 const TOLERANZ = 60;   // Minuten vor bzw. nach der Arbeitszeit zählen Fahrten noch mit
 
 type Ort = { lat: number; lon: number };
-/** Lage einer Anschrift – einmal gesucht und gemerkt (kern_ort), damit nicht jede Meldung den Kartendienst fragt. */
-async function lage(db: Db, anschrift: string): Promise<Ort | null> {
-  if (!anschrift.trim()) return null;
-  const r = (await db.query('select lat, lon from kern_ort where schluessel = $1', [anschrift])).rows[0] as Ort | undefined;
-  if (r) return r.lat == null ? null : { lat: Number(r.lat), lon: Number(r.lon) };
-  let o: Ort | null = null;
-  try { const x = await ortSuchen(anschrift, true); o = { lat: x.lat, lon: x.lon }; } catch { o = null; }
-  await db.query('insert into kern_ort (schluessel, lat, lon) values ($1, $2, $3) on conflict (schluessel) do update set lat = excluded.lat, lon = excluded.lon, geholt = now()', [anschrift, o?.lat ?? null, o?.lon ?? null]);
-  return o;
-}
-const anschrift = (p: { strasse?: string; plz?: string; ort?: string }) => [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+/** Lage einer Anschrift. Ist der Kartendienst gestört, gilt die Meldung des Geräts trotzdem – ohne diese Baustelle; gefragt wird beim nächsten Mal wieder. */
+const lage = async (db: Db, ort: string): Promise<Ort | null> => (ort.trim() ? lageZu(db, ort).catch((x: unknown) => { console.error('Vor Ort:', (x as Error).message); return null; }) : null);
 
 /** Nächste Baustelle im Umkreis (laufende Projekte mit Anschrift). */
 async function baustelle(db: Db, o: Ort, radius: number): Promise<{ id: string; name: string } | null> {

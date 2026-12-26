@@ -8,6 +8,7 @@ import { darf, SYSTEM, type Db } from './db';
 import { Dienstfehler, dienst, ordnerDesProjekts, sauber, zugang, type Projektdaten, type Zugang } from './ablage';
 import { abgleichen } from './dateiabgleich';
 import { Ablehnung } from './protokoll';
+import { projektTitel } from '../kern/werttext';
 
 /** Gibt es diesen Ordner? (null: nein) */
 async function da(z: Zugang, pfad: string): Promise<boolean> {
@@ -28,7 +29,7 @@ export function ablageUmbenennenRouten(app: FastifyInstance, e: { db: Db; regist
       const u = ordnerUmbenennung(alt, neu, { projekt: projektKuerzel(p) });   // {projekt} gilt je Projekt (Kürzel: Nummer, sonst erstes Wort des Namens) (ab Werk z. B. „{projekt} 5. Protokolle“)
       if (!u) continue;
       const o = await ordnerDesProjekts(db, p), ziel = [...u.von.split('/').slice(0, -1), u.name].join('/');
-      if (o && await da(z, sauber(o, u.von)) && !(await da(z, sauber(o, ziel)))) treffer.push({ id: p.id, name: [p.nummer, p.name].filter(Boolean).join(' · '), ordner: o, von: u.von, name_neu: u.name });
+      if (o && await da(z, sauber(o, u.von)) && !(await da(z, sauber(o, ziel)))) treffer.push({ id: p.id, name: projektTitel(p, ' · '), ordner: o, von: u.von, name_neu: u.name });
     }
     if (!b.los) return { projekte: treffer.map((t) => `${t.name}: ${t.von} → ${t.name_neu}`), nurLesen, von: alt, nach: neu };
     if (nurLesen) throw new Ablehnung('Der Testserver darf den Dateiserver nur lesen – umbenennen geht auf dem Produktivserver');

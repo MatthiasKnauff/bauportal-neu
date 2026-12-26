@@ -11,6 +11,7 @@ import { Schalter } from './baukasten/feld';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { zahlLesen } from '../kern/zahl';
 
 const zahlText = (n: number) => String(n).replace('.', ',');
 
@@ -26,7 +27,7 @@ export function AbzugsEditor(p: { lv: Zeile }): JSX.Element {
     speichern({ ...l(), aus: an ? l().aus.filter((x) => x !== k) : [...l().aus, k] }, `${FESTE_ABZUEGE[k]} ${an ? 'an' : 'aus'}`);
   };
   const wertSetzen = (z: EigenerAbzug, feld: HTMLInputElement) => {
-    const t = feld.value.trim().replace('%', '').replace('€', '').replace(/\./g, '').replace(',', '.'), v = t ? Number(t) : 0;
+    const v = zahlLesen(feld.value.replace('%', '').replace('€', '')) ?? 0;
     if (!Number.isFinite(v) || v < 0) { hinweis('Bitte eine Zahl eintragen, z. B. 0,5 (Prozent) oder 250 (Euro).', { art: 'fehler' }); feld.value = zahlText(z.wert); return; }
     aendere(z.id, { wert: v }, `${z.name}: Wert`);
   };

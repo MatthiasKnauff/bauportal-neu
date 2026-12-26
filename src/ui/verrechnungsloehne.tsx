@@ -10,8 +10,7 @@ import { ausfuehren } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { loehne } from './umrechnung';
 import { geld } from '../kern/werttext';
-
-const zahl = (t: string) => { const n = Number(t.replace(/\./g, '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? n : null; };
+import { positiveZahl } from '../kern/zahl';
 
 export function VerrechnungsloehneKnopf() {
   const [offen, setOffen] = createSignal(false);
@@ -26,7 +25,7 @@ function Verrechnungsloehne(p: { onZu: () => void }) {
   const [eingabe, setEingabe] = createSignal<Record<string, string>>(Object.fromEntries(Object.entries(loehne()).map(([k, v]) => [k, geld(v)])));
   const schreiben = () => darf('buero', 'schreiben');
   const geaendert = () => JSON.stringify(neu()) !== JSON.stringify(loehne());
-  const neu = () => Object.fromEntries(Object.entries(eingabe()).map(([k, v]) => [k, zahl(v)]).filter(([, v]) => v != null)) as Record<string, number>;
+  const neu = () => Object.fromEntries(Object.entries(eingabe()).map(([k, v]) => [k, positiveZahl(v)]).filter(([, v]) => v != null)) as Record<string, number>;
   const ok = () => {
     if (geaendert()) ausfuehren({ objekt: 'buero', art: 'aendern', objektId: BUERO_ID, werte: { verrechnungsloehne: Object.keys(neu()).length ? JSON.stringify(neu()) : null } }, 'Verrechnungslöhne ändern');
     p.onZu();

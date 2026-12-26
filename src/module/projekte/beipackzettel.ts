@@ -49,6 +49,8 @@ export const projekt: ObjektModell = {
     // für Wetter, „Projekt vor Ort“ und das nächste Projekt zum Standort des Geräts (server/wetter.ts standortVon)
     { name: 'lat', titel: 'Breitengrad der Baustelle', art: 'zahl', verborgen: true },
     { name: 'lon', titel: 'Längengrad der Baustelle', art: 'zahl', verborgen: true },
+    // Bundesland der Baustelle (z. B. „NW“) für die Feiertage im Bauzeitenplan – der Server sucht es zur Anschrift (server/bundesland.ts), alle rechnen damit
+    { name: 'bundesland', titel: 'Bundesland der Baustelle', art: 'text', verborgen: true },
     // Die Umgebung der Baustelle: der Auszug ihrer Gitterzelle aus dem Katalog „Zensus 2022“ (kern/zensus.ts) – der Server holt ihn (server/zensus.ts), das
     // Gebäudewissen rechnet daraus, womit Häuser dort heizen und ob sie frei stehen
     { name: 'umgebung', titel: 'Umgebung laut Zensus 2022', art: 'langtext', verborgen: true },

@@ -1,8 +1,23 @@
 // Orte → Koordinaten für den Filter „im Umkreis der Baustelle“ (kern/umkreis.ts). Hinaus zum Kartendienst geht nur „PLZ Ort“ –
-// nach und nach im Hintergrund (höchstens einer je Sekunde, wie der Dienst es verlangt), gemerkt in kern_ort.
+// nach und nach im Hintergrund (höchstens einer je Sekunde, wie der Dienst es verlangt), gemerkt in kern_ort – auch, dass er einen Ort
+// nicht kennt. Eine Störung des Dienstes wird nicht gemerkt: Der Ort wird beim nächsten Mal wieder gefragt.
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from './db';
-import { ortSuchen } from './wetter';
+import { NichtGefunden, ortSuchen } from './wetter';
+
+export interface Lage { lat: number; lon: number; land: string }
+let frei = 0;   // ab wann der Dienst wieder gefragt werden darf
+/** Lage und Bundesland zu einem Ort oder einer Anschrift – einmal gesucht und gemerkt (kern_ort). Null: Der Dienst kennt den Ort nicht. Ist er gestört, wirft es. */
+export async function lageZu(db: Db, schluessel: string, suche = schluessel): Promise<Lage | null> {
+  const da = (await db.query('select lat, lon, land from kern_ort where schluessel = $1', [schluessel])).rows[0] as { lat: number | null; lon: number | null; land: string | null } | undefined;
+  if (da && da.lat == null) return null;
+  if (da && da.land != null) return { lat: Number(da.lat), lon: Number(da.lon), land: da.land };   // ohne Land: gemerkt, bevor es mitgeführt wurde
+  const warten = frei - Date.now(); frei = Math.max(frei, Date.now()) + 1100;
+  if (warten > 0) await new Promise((r) => setTimeout(r, warten));
+  const o = await ortSuchen(suche, true).catch((x: unknown) => { if (x instanceof NichtGefunden) return null; throw x; });
+  await db.query('insert into kern_ort (schluessel, lat, lon, land) values ($1, $2, $3, $4) on conflict (schluessel) do update set lat = excluded.lat, lon = excluded.lon, land = excluded.land, geholt = now()', [schluessel, o?.lat ?? null, o?.lon ?? null, o?.land ?? null]);
+  return o;
+}
 
 const warteschlange = new Set<string>();
 let laeuft = false;
@@ -11,13 +26,10 @@ async function abarbeiten(db: Db): Promise<void> {
   laeuft = true;
   try {
     for (const k of warteschlange) {
+      await lageZu(db, k, `${k}, Deutschland`);
       warteschlange.delete(k);
-      let p: { lat: number; lon: number } | null = null;
-      try { p = await ortSuchen(`${k}, Deutschland`); } catch { /* nicht gefunden oder Dienst gestört: als unbekannt merken */ }
-      await db.query('insert into kern_ort (schluessel, lat, lon) values ($1, $2, $3) on conflict (schluessel) do update set lat = excluded.lat, lon = excluded.lon, geholt = now()', [k, p?.lat ?? null, p?.lon ?? null]);
-      await new Promise((r) => setTimeout(r, 1100));
     }
-  } finally { laeuft = false; }
+  } finally { laeuft = false; warteschlange.clear(); }   // gestört: Was offen ist, fragt das Gerät von selbst noch einmal
 }
 
 export function orteRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {

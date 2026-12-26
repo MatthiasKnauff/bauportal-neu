@@ -13,12 +13,15 @@ const geo = () => process.env.WETTER_GEO_URL ?? 'https://nominatim.openstreetmap
 const dienst = (alt: boolean) => process.env.WETTER_URL ?? (alt ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast');
 const orte = new Map<string, { lat: number; lon: number; land: string }>();   // Anschrift -> Koordinaten und Bundesland; bleibt, solange das Programm läuft
 
+/** Der Kartendienst hat geantwortet und kennt die Anschrift nicht – anders als eine Störung gilt das auch morgen noch und darf gemerkt werden. */
+export class NichtGefunden extends Ablehnung {}
+
 /** Anschrift -> Koordinaten und Bundesland (z. B. „NW“, für die Feiertage). Fürs Wetter auf rund 100 m gerundet, genau für den Kataster. */
 export async function ortSuchen(anschrift: string, genau = false): Promise<{ lat: number; lon: number; land: string }> {
   let ort = orte.get(anschrift);
   if (!ort) {
-    const t = await holen<{ lat: string; lon: string; address?: Record<string, string> }[]>(`${geo()}/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=de,at,ch,lu&q=${encodeURIComponent(anschrift)}`);
-    if (!t[0]) throw new Ablehnung(`Die Anschrift „${anschrift}“ wurde nicht gefunden`);
+    const t = await holen<{ lat: string; lon: string; address?: Record<string, string> }[]>(`${geo()}/search?format=jsonv2&limit=1&addressdetails=1&countrycodes=de,at,ch,lu&q=${encodeURIComponent(anschrift)}`, 'Der Kartendienst');
+    if (!t[0]) throw new NichtGefunden(`Die Anschrift „${anschrift}“ wurde nicht gefunden`);
     const iso = t[0].address?.['ISO3166-2-lvl4'] ?? '';
     ort = { lat: Number(t[0].lat), lon: Number(t[0].lon), land: /^DE-[A-Z]{2}$/.test(iso) ? iso.slice(3) : '' };
     orte.set(anschrift, ort);
@@ -52,7 +55,7 @@ export function wetterlage(code: number, wind: number, temperatur: number): stri
 }
 
 export interface Baustelle { strasse: string; plz: string; ort: string; lat?: number | null; lon?: number | null }
-const anschriftVon = (p: Baustelle) => [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+export const anschriftVon = (p: Pick<Baustelle, 'strasse' | 'plz' | 'ort'>) => [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 /** Standort einer Baustelle: der gespeicherte des Projekts (wie bisher lat/lon), sonst aus der Anschrift gesucht. */
 export async function standortVon(p: Baustelle, genau = false): Promise<{ lat: number; lon: number }> {
   const r = (x: number) => (genau ? x : Math.round(x * 1000) / 1000);   // wie bei der Anschrift: fürs Wetter auf rund 100 m gerundet
@@ -149,14 +152,6 @@ export function wetterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (
     const strasse = String(b.strasse ?? '').trim().slice(0, 120), ort = String(b.ort ?? '').trim().slice(0, 80);
     if (!strasse || !ort) return { plz: '' };
     return { plz: await plzSuchen(strasse, ort) };
-  });
-  // Bundesland der Baustelle – für die Feiertage im Bauzeitenplan
-  app.post('/api/projekt/land', { preHandler: e.nurAngemeldet }, async (req) => {
-    const id = String((req.body as { projekt?: string } | undefined)?.projekt ?? '');
-    if (!KENNUNG.test(id)) throw new Ablehnung('Projekt fehlt');
-    const p = await alsBenutzer(e.db, req.benutzer!, async (c) => (await c.query('select strasse, plz, ort from o_projekt where id = $1 and not geloescht', [id])).rows[0] as { strasse: string; plz: string; ort: string } | undefined);
-    if (!p || (!p.ort && !p.plz)) return { land: '' };
-    try { return { land: (await ortSuchen([p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))).land }; } catch { return { land: '' }; }
   });
   // Projekt nach Standort (wie im bisherigen Bautagebuch): das nächste aktive Projekt zum Standort des Geräts. Hinaus gehen nur die
   // Anschriften der Baustellen (einmal je Anschrift, dann gemerkt) – der Standort des Geräts bleibt hier.

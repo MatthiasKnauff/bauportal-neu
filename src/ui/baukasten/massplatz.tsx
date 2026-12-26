@@ -3,6 +3,7 @@
 // data-mass (Schlüssel) und data-mm (Wert in mm); ob als SolidJS-SVG (Fensterbau) oder als fertiger SVG-Text (Türbauer) ist gleich.
 import { Show, createSignal, type JSX } from 'solid-js';
 import { fokus } from './fokus';
+import { zahlLesen } from '../../kern/zahl';
 
 export function MassPlatz(p: { onMass?: (schluessel: string, mm: number) => void; children?: JSX.Element; svg?: string; klasse?: string }): JSX.Element {
   let platz!: HTMLDivElement;
@@ -14,7 +15,7 @@ export function MassPlatz(p: { onMass?: (schluessel: string, mm: number) => void
     setBearb({ schluessel: el.getAttribute('data-mass')!, mm: Number(el.getAttribute('data-mm')) || 0, x: r.left + r.width / 2 - o.left, y: r.top + r.height / 2 - o.top });
   };
   const fertig = (el: HTMLInputElement, uebernehmen: boolean) => { const b = bearb(); if (!b) return; setBearb(null);
-    const v = Math.round(Number(el.value.replace(',', '.'))); if (uebernehmen && v > 0 && v !== Math.round(b.mm)) p.onMass!(b.schluessel, v); };
+    const v = Math.round(zahlLesen(el.value) ?? 0); if (uebernehmen && v > 0 && v !== Math.round(b.mm)) p.onMass!(b.schluessel, v); };
   return (
     <div class={`massplatz ${p.klasse ?? ''}`} classList={{ bearbeitbar: !!p.onMass }} ref={platz} onClick={klick}>
       <Show when={p.svg !== undefined} fallback={p.children}><div innerHTML={p.svg} /></Show>

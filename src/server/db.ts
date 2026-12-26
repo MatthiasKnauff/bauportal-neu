@@ -302,6 +302,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       -- eine Tabelle für alle Orte (Umkreis: „PLZ Ort“, Vor Ort: Anschrift) – kurz gab es eine zweite Fassung mit „anschrift“
       do $$ begin if exists (select 1 from information_schema.columns where table_name = 'kern_ort' and column_name = 'anschrift') then
         alter table kern_ort rename column anschrift to schluessel; alter table kern_ort add column if not exists geholt timestamptz not null default now(); end if; end $$;
+      -- Bundesland dazu (Feiertage). Bis dahin stand auch eine Störung des Kartendienstes als „nicht gefunden“ da – diese Orte werden einmal neu gefragt
+      do $$ begin if not exists (select 1 from information_schema.columns where table_name = 'kern_ort' and column_name = 'land') then
+        alter table kern_ort add column land text; delete from kern_ort where lat is null; end if; end $$;
       -- Bürodateien (Logo, Briefbogen-PDF und was daraus folgt) – klein, Einstellungen des Büros; früher nur das Logo in kern_logo
       create table if not exists kern_buerodatei (name text primary key, inhalt bytea not null, geaendert timestamptz not null default now());
       do $$ begin if to_regclass('kern_logo') is not null then

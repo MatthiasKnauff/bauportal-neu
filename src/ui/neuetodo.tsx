@@ -6,6 +6,7 @@ import { ausfuehren, lebende } from './unterbau/abgleich';
 import { ich, neueKennung } from './unterbau/api';
 import { springeZu } from './sprung';
 import { FeldEingabe } from './baukasten/feld';
+import { projektTitel } from '../kern/werttext';
 
 const [offen, setOffen] = createSignal<{ projekt: string | null } | null>(null);
 /** Das Fenster öffnen – projekt: vorgewählt (z. B. das aktuelle oder das des Kastens). */
@@ -13,7 +14,7 @@ export const neueTodoOeffnen = (projekt: string | null) => setOffen({ projekt })
 
 /** Projekte zur Wahl (wie oben in der Kopfleiste): laufende, nach Nummer – auf Wunsch mit „ohne Projekt“. */
 export const projektOptionen = (ohne: boolean) => [...(ohne ? [{ wert: '', titel: 'ohne Projekt' }] : []), ...lebende('projekt').filter((x) => x.werte.status !== 'archiviert')
-  .map((x) => ({ wert: x.id, titel: [x.werte.nummer, x.werte.name].filter(Boolean).join(' · ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }))];
+  .map((x) => ({ wert: x.id, titel: projektTitel(x.werte, ' · ') })).sort((a, b) => a.titel.localeCompare(b.titel, 'de', { numeric: true }))];
 
 export function NeueTodoFenster(): JSX.Element {
   return <Show when={offen()} keyed>{(o) => <NeueTodo projekt={o.projekt} onZu={() => setOffen(null)} />}</Show>;

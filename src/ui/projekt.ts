@@ -11,6 +11,8 @@ export const projektId = projektIdRoh;
 export function setProjektId(id: string | null): void { setProjektIdRoh(id); merken('bp_projekt', id); }
 /** Das oben gewählte Projekt – nur, wenn es das (noch) gibt. */
 /** „A528 Neubau Müller“ eines Projekts (sonst „Projekt“) – einmal hier (Prüfung 07.12.2026). */
+/** Bundesland der Baustelle (z. B. „NW“) – leer, solange der Server es nicht gefunden hat; dann gelten bundesweite Feiertage. */
+export const bundeslandVon = (id: string): string => String(sicht.projekt?.[id]?.werte.bundesland ?? '');
 export const projektName = (id: string): string => projektTitel(sicht.projekt?.[id]?.werte) || 'Projekt';
 export const gewaehltesProjekt = () => { const id = projektId(); const z = id ? sicht.projekt?.[id] : undefined; return z && !z.geloescht ? z : undefined; };
 

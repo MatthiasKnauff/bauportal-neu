@@ -5,6 +5,7 @@ import type { Werte } from '../../kern/modell';
 import { GRUNDLAGEN } from './besprechung';
 import { pauschalZahlungText, verguetungText } from './verguetung';
 import { FRIST_WORT } from './rechnung';
+import { projektTitel } from '../../kern/werttext';
 
 /** Art der Auftraggeber:in (wie bisher): sie baut die Texte – Privatperson nach BGB, sonst VOB/B; öffentlich mit Hinweis auf deren Muster. */
 export const AG_ARTEN = [{ wert: 'unternehmen', titel: 'Unternehmen / Verein' }, { wert: 'privat', titel: 'Privatperson' }, { wert: 'oeffentlich', titel: 'öffentlicher Auftraggeber:in' }];
@@ -52,7 +53,7 @@ export function vertragAusDaten(q: Vertragsquellen): Werte {
     ag_vertreter: String(q.vertreter?.name ?? ''),
     ort_datum: [q.bueroOrt, q.heute ? `${q.heute.slice(8, 10)}.${q.heute.slice(5, 7)}.${q.heute.slice(0, 4)}` : ''].filter(Boolean).join(', '),
     an: anschrift(q.bieter),
-    gegenstand: `${q.gewerkName || String(l.name ?? '')} für das Bauvorhaben ${[p.nummer, p.name].filter(Boolean).join(' · ')}`.trim(),
+    gegenstand: `${q.gewerkName || String(l.name ?? '')} für das Bauvorhaben ${projektTitel(p, ' · ')}`.trim(),
     bestandteile: `${best.map((x, i) => `${i + 1}. ${x}`).join('\n')}\nBei Widersprüchen gelten die Bestandteile in dieser Reihenfolge.`,
     verguetung: verguetungText({ form: P.verguetung ?? l.verguetung, pauschalsumme: P.pauschalsumme, summe: q.summe, nachlass, lvName: String(l.name ?? ''), bgb: verbraucher }),
     termine: zeilen(P.beginn ? `Beginn der Ausführung: ${String(P.beginn)}` : '', P.fertig ? `Fertigstellung: ${String(P.fertig)}` : '',

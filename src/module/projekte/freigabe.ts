@@ -9,7 +9,7 @@ export interface Freigabeoptionen { fortschritt: boolean; meilensteine: boolean;
 export const OPTIONEN_AB_WERK: Freigabeoptionen = { fortschritt: true, meilensteine: true, gewerke: [] };
 
 /** Die gespeicherten Daten eines Bauzeitenplans (fester Stand einer Freigabe, sonst aus der Version gelesen). */
-export interface Planquelle { vorgaenge: { id: string; werte: Werte }[]; links: { id: string; werte: Werte }[]; zeitplan: Werte; frei: { id: string; werte: Werte }[] }
+export interface Planquelle { vorgaenge: { id: string; werte: Werte }[]; links: { id: string; werte: Werte }[]; zeitplan: Werte; frei: { id: string; werte: Werte }[]; /** Bundesland der Baustelle, als der Stand festgehalten wurde */ land?: string }
 
 export function freigabeOptionen(f: Werte): Freigabeoptionen {
   const o = jsonAus<Partial<Freigabeoptionen> & { gewerk?: unknown }>(f.optionen, {});   // gewerk: Freigaben bis 08.12.2026 kannten nur ein Gewerk

@@ -71,6 +71,7 @@ import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
 import { Stufe } from './baukasten/belegstufe';
 import { fokus } from './baukasten/fokus';
+import { zahlLesen } from '../kern/zahl';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {
@@ -113,7 +114,7 @@ const ARTEN_MENUE: [string, string][] = [['normal', 'Normal'], ['bedarf', 'Bedar
 const ART_AUS = Object.fromEntries(Object.entries(ART_KURZ).filter(([, k]) => k).map(([w, k]) => [k, w]));
 export const zahlText = (w: unknown) => (w === null || w === undefined || w === '' ? '' : zahl(w).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 /** Zahl aus einer Eingabe – null bei leer, Fehlertext, wenn es keine Zahl ist. */
-export const zahlAus = (t: string): number | null | string => (!t.trim() ? null : /^-?[\d.\s]*,?\d*$/.test(t.trim()) ? zahl(t.replace(/\s/g, '')) : 'Bitte eine Zahl eintragen, z. B. 12,5');
+export const zahlAus = (t: string): number | null | string => { const n = zahlLesen(t); return Number.isFinite(n ?? 0) ? n : 'Bitte eine Zahl eintragen, z. B. 12,5'; };
 /** LV, auf das gerade Zeilen gezogen werden – im Baum hervorgehoben. */
 const [lvZiel, setLvZiel] = createSignal<string | null>(null);
 const FREI = new Set<string>();   // freigeschaltete vergebene LVs – bis zum Neuladen

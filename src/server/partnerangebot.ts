@@ -16,6 +16,7 @@ import { werteAus } from './druck';
 import { skizzeImg } from '../kern/druck';
 import { ansichtImDruck } from '../kern/lvarten';
 import { geld, mengeText } from '../kern/werttext';
+import { zahlLesen } from '../kern/zahl';
 
 /** Vergabearten der VOB/A (öffentliche Auftraggeber): Angebote sieht das Büro erst bei der Eröffnung. */
 export const OEFFENTLICH = new Set(['Öffentliche Ausschreibung', 'Beschränkte Ausschreibung', 'Freihändige Vergabe / Verhandlungsvergabe']);
@@ -57,11 +58,8 @@ export const angebotZu = (l: Lage): boolean => !!l.entwurf.fertig && !l.nachfrag
 
 /** Zahl aus der Eingabe (1.234,56 oder 1234.56) – leer: null. */
 export function zahlAus(s: string | null | undefined): number | null {
-  const t = String(s ?? '').trim().replace(/\s|€/g, '');
-  if (!t) return null;
-  // deutsch: Komma ist das Dezimalzeichen, Punkte trennen Tausender (1.500 = 1500); sonst Punkt als Dezimalzeichen (1234.56)
-  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : /^-?\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+  const n = zahlLesen(String(s ?? '').replace(/€/g, ''));
+  return n != null && Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
 }
 
 /** Alles, was die Seite braucht: LV (mit den geerbten Einstellungen), Positionen, Stand der Bieter:in. */

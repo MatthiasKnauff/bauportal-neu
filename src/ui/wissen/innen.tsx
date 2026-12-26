@@ -21,9 +21,10 @@ import { hinweis } from '../unterbau/meldungen';
 import { gerundet } from './fragen';
 import { Schichten } from './neubau';
 import type { WissenRechnung } from './rechnung';
+import { positiveZahl } from '../../kern/zahl';
 
 const zahl = (n: number, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
-const lies = (t: string): number => { const n = Number(t.replace(/\./g, '').replace(',', '.')); return t.trim() && Number.isFinite(n) && n > 0 ? n : 0; };
+const lies = (t: string): number => positiveZahl(t) ?? 0;
 const ENTSCHEIDUNG = { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung' } as const;
 const TEILE = Object.keys(INNENTEILE) as Innenteil[];
 const kostenVon = (b: Bauteilbild) => b.teile.reduce((s, t) => s + t.menge * t.preis.mittel, 0);

@@ -13,6 +13,7 @@ import { SYSTEM, tabelle, type Db } from './db';
 import { werteAus } from './druck';
 import { regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { heuteIso } from '../kern/datum';
+import { projektTitel } from '../kern/werttext';
 
 const QUELLE = 'bzp';   // Quelle der Nachricht: bzp|<Projekt>|<Firma oder „offen“>|<erster Arbeitstag>
 
@@ -22,7 +23,7 @@ export async function planErinnerungenLauf(db: Db, register: Modulregister, heut
   const vorlauf = Math.min(60, Math.max(0, Math.round(Number(e.vorlauf) || 0))), luecke = Math.min(90, Math.max(1, Math.round(Number(e.luecke) || 1)));
   const soll = new Map<string, { betreff: string; text: string; faellig: string; an: string[]; projekt: string }>();
   if (e.plan_erinnern === true) {
-    const versionen = (await db.query(`select v.id, v.projekt, p.nummer, p.name from o_version v join o_projekt p on p.id = v.projekt
+    const versionen = (await db.query(`select v.id, v.projekt, p.nummer, p.name, p.bundesland from o_version v join o_projekt p on p.id = v.projekt
       where v.bereich = 'bauzeitenplan' and v.gueltig and not v.geloescht and not p.geloescht and coalesce(p.status, '') <> 'archiviert'`)).rows;
     for (const v of versionen) {
       // an die Bauleitung des Projekts – ohne Bauleitung keine Erinnerung (wie bisher)
@@ -32,12 +33,11 @@ export async function planErinnerungenLauf(db: Db, register: Modulregister, heut
       if (!an.length) continue;
       const lies = async (o: string) => (await db.query(`select * from ${tabelle(o)} where version = $1 and not geloescht`, [v.id])).rows.map((z) => ({ id: z.id as string, werte: werteAus(register.modell(o)!, z) }));
       const vorgaenge = await lies('vorgang'), zp = (await lies('zeitplan'))[0]?.werte;
-      // Land aus dem Kalender der Version (ohne: bundesweite Feiertage – im Hintergrund wird nicht nach dem Ort gesucht)
-      const plan = planAus({ vorgaenge, links: await lies('verknuepfung'), zeitplan: zp, frei: await lies('freier_tag'), land: '', heute });
+      const plan = planAus({ vorgaenge, links: await lies('verknuepfung'), zeitplan: zp, frei: await lies('freier_tag'), land: String(v.bundesland ?? ''), heute });
       const firmen = vorgaenge.map((x) => x.werte.firma).filter(Boolean).map(String);
       const namen = new Map((firmen.length ? (await db.query('select id, name from o_kontakt where id = any($1)', [firmen])).rows : []).map((z) => [String(z.id), String(z.name ?? '')]));
       const w = new Map(vorgaenge.map((x) => [x.id, x.werte]));
-      const projekt = [v.nummer, v.name].filter(Boolean).join(' · ');
+      const projekt = projektTitel(v, ' · ');
       for (const r of planErinnerungen(plan, (id) => w.get(id), (id) => namen.get(id) ?? 'Firma', { vorlauf, luecke, heute, projekt }))
         soll.set(`${QUELLE}|${v.projekt}|${r.schluessel}|${r.start}`, { betreff: r.betreff, text: r.text, faellig: r.faellig, an, projekt: String(v.projekt) });
     }

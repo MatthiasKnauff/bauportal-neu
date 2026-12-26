@@ -86,7 +86,7 @@ export function Balkenplan(p: Mitte) {
     ausfuehren({ objekt: 'zeitplan', art: 'anlegen', objektId: neueKennung(), werte: { projekt: z().projekt, version: v, anfang: naechsterMontag(), arbeitswoche: '5', bundesland: '', notiz: '' } }, 'Kalender anlegen', true);
   });
     // Kalender, Terminrechnung und Zeilen – dieselbe Aufbereitung wie für Ausdruck und Export
-  const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: heuteIso() }));
+  const plan = createMemo(() => planAus({ vorgaenge: vorgaenge(), links: links(), zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land(), heute: heuteIso() }));
   const kal = () => plan().kal;
   const erg = () => plan().erg;
   const V_ = (): VM[] => vorgaenge().map(alsVM);
@@ -179,7 +179,7 @@ export function Balkenplan(p: Mitte) {
     { titel: 'Freigeben', zeichen: 'senden', gruppe: 'Ausgabe', rechts: true, tun: () => freigeben({ projekt: z().projekt, inhalt: 'bauzeitenplan', titel: 'Bauzeitenplan', version: z().version,
       gewerke: [...new Set(vorgaenge().map((v) => String(v.werte.gewerk ?? '').trim()).filter(Boolean))].sort((x, y) => x.localeCompare(y, 'de')),
       stand: () => { const mit = (o: string) => lebend(o).map((x) => ({ id: x.id, werte: x.werte }));
-        return { vorgaenge: mit('vorgang'), links: mit('verknuepfung'), zeitplan: mit('zeitplan')[0]?.werte ?? {}, frei: mit('freier_tag') }; } }) },
+        return { vorgaenge: mit('vorgang'), links: mit('verknuepfung'), zeitplan: mit('zeitplan')[0]?.werte ?? {}, frei: mit('freier_tag'), land: land() }; } }) },
   ]));
   const fortschrittIds = () => { const l = vorgaenge(), ids = new Set(gewaehlt()); const aus: string[] = [];
     l.forEach((v, i) => { if (!ids.has(v.id)) return; const e = Number(v.werte.ebene ?? 0); let k = i + 1; if (Number(l[k]?.werte.ebene ?? -1) <= e) { aus.push(v.id); return; }
@@ -487,7 +487,7 @@ export function Balkenplan(p: Mitte) {
   // Duplizieren … (Strg+D): Kopien mit Master, Verknüpfung wählbar – im Fenster mit Vorschau
   const [dupl, setDupl] = createSignal<string[] | null>(null);
   const duplizieren = () => { const ids = gewaehlt(); if (ids.length && schreiben()) setDupl(ids); };
-  const probe = (vg: Zeile[], lk: Zeile[]) => planAus({ vorgaenge: vg, links: lk, zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land() ?? '', heute: heuteIso() });
+  const probe = (vg: Zeile[], lk: Zeile[]) => planAus({ vorgaenge: vg, links: lk, zeitplan: zp()?.werte, frei: lebend('freier_tag'), land: land(), heute: heuteIso() });
   // Verknüpfen: die markierte Leistung folgt der darüber (Ende–Anfang); Lösen: alle Verknüpfungen der markierten entfernen
   const mitVorigerVerknuepfen = () => {
     const i = vorgaenge().findIndex((v) => v.id === markiert()); const vor = vorgaenge()[i - 1], v = vorgaenge()[i];

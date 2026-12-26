@@ -251,7 +251,7 @@ export async function vordruckeAbgleichen(db: Db, register: Modulregister, holen
 
 async function landAbgleichen(db: Db, register: Modulregister, land: string, quelle: string, holen: typeof fetch, pruefen: boolean): Promise<Abgleich> {
   const erg: Abgleich = { neu: [], geaendert: [], entfallen: [], fehler: '' };
-  const alt = (await db.query("select id, schluessel, url, datei, abgleich, nr, titel from o_vordruck where land = $1 and coalesce(url, '') <> '' and not geloescht", [land])).rows as { id: string; schluessel: string; url: string; datei: string; abgleich: string; nr: string; titel: string }[];
+  const alt = (await db.query("select id, schluessel, url, datei, abgleich, nr, titel, coalesce(seiten, '[]') = '[]' as ungelesen from o_vordruck where land = $1 and coalesce(url, '') <> '' and not geloescht", [land])).rows as { id: string; schluessel: string; url: string; datei: string; abgleich: string; nr: string; titel: string; ungelesen: boolean }[];   // ungelesen: gespeichert, ohne dass der Dateidienst Seiten und Felder gelesen hat
   let A: ReturnType<typeof anlagenLesen> = [], seite = '', ziel = quelle;
   try {
     let s = await laden(quelle, 3 * 1024 * 1024, holen, pruefen); seite = s.daten.toString('utf8'); ziel = s.url; A = anlagenLesen(seite, ziel);
@@ -263,20 +263,24 @@ async function landAbgleichen(db: Db, register: Modulregister, land: string, que
   const befehle: Befehl[] = [];
   for (const a of A) {
     const x = alt.find((y) => y.schluessel === a.schluessel);
-    if (x && x.url === a.url && x.datei) continue;   // unverändert
+    if (x && x.url === a.url && x.datei && !x.ungelesen) continue;   // unverändert
     let pdf: Buffer;
     try { pdf = (await laden(a.url, 15 * 1024 * 1024, holen, pruefen)).daten; } catch (e) { erg.fehler = `${erg.fehler} ${a.nr || a.titel}: ${(e as Error).message}`.slice(0, 300); continue; }
     if (pdf.subarray(0, 4).toString() !== '%PDF') continue;
     const sha = createHash('sha256').update(pdf).digest('hex');
-    if (x && x.datei === sha) continue;
+    if (x && x.datei === sha && !x.ungelesen) continue;
     let felder: unknown[] = [], seiten: unknown[] = [];
-    try { ({ felder, seiten } = (await (await dienst('/formular/felder', { inhalt: pdf.toString('base64') }, 120000)).json()) as { felder: unknown[]; seiten: unknown[] }); } catch { /* ohne Felder: platzieren */ }
+    try { ({ felder, seiten } = (await (await dienst('/formular/felder', { inhalt: pdf.toString('base64') }, 120000)).json()) as { felder: unknown[]; seiten: unknown[] }); } catch (e) {
+      // ein PDF, das sich nicht lesen lässt (422), bleibt ohne Felder: platzieren. Antwortet der Dienst nicht, wird nichts gespeichert – der nächste Abgleich holt es nach
+      if ((e as { status?: number }).status !== 422) { erg.fehler = `${erg.fehler} ${a.nr || a.titel}: ${(e as Error).message}`.slice(0, 300); continue; }
+      if (x && x.datei === sha) continue;
+    }
     mkdirSync(ordner(), { recursive: true });
     if (!existsSync(datei(sha))) writeFileSync(datei(sha), pdf);
     const werte = { land, nr: a.nr || nrRaten(a.titel, a.url), titel: a.titel.slice(0, 200), url: a.url, schluessel: a.schluessel, dateiname: a.url.split('/').pop()!.slice(0, 200),
       datei: sha, felder: JSON.stringify(felder), seiten: JSON.stringify(seiten), fassung };
     if (!x) { befehle.push({ id: randomUUID(), herkunft: 'vordrucke', objekt: 'vordruck', art: 'anlegen', objektId: randomUUID(), werte: { ...werte, abgleich: erst ? 'aktuell' : 'neu' } }); if (!erst) erg.neu.push(a.nr || a.titel); }
-    else { befehle.push({ id: randomUUID(), herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { ...werte, abgleich: x.abgleich === 'neu' ? 'neu' : 'geaendert' } }); erg.geaendert.push(a.nr || a.titel); }
+    else { befehle.push({ id: randomUUID(), herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { ...werte, abgleich: x.datei === sha ? x.abgleich : x.abgleich === 'neu' ? 'neu' : 'geaendert' } }); if (x.datei !== sha) erg.geaendert.push(a.nr || a.titel); }
   }
   for (const x of alt) if (!A.some((a) => a.schluessel === x.schluessel) && x.abgleich !== 'entfallen') {
     befehle.push({ id: randomUUID(), herkunft: 'vordrucke', objekt: 'vordruck', art: 'aendern', objektId: x.id, werte: { abgleich: 'entfallen' } });

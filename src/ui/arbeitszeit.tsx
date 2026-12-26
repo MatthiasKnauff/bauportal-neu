@@ -2,7 +2,6 @@
 // „Projekt“, öffnen sich über dem Plan). Geändert wird erst im Fenster; OK schreibt alles als einen Schritt (ein Rückgängig),
 // Abbrechen verwirft mit Rückfrage. Gibt es noch keinen Kalender für die Version, legt OK ihn an.
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
-import { vomServer } from './unterbau/vomserver';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Feld, Wert } from '../kern/modell';
 import { BUNDESLAENDER, Kalender, isoAus, tagAus, tagname } from '../module/bauzeitenplan/kalender';
@@ -10,9 +9,9 @@ import { naechsterMontag } from '../module/bauzeitenplan/plan';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { aktuelleVersion, planDerVersion } from './plandaten';
-import { projektId } from './projekt';
+import { bundeslandVon, projektId } from './projekt';
 import { ausfuehrenMehrere, lebende, sicht } from './unterbau/abgleich';
-import { darf, modell, neueKennung, ruf } from './unterbau/api';
+import { darf, modell, neueKennung } from './unterbau/api';
 import { heuteIso } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 
@@ -26,7 +25,7 @@ function planStand() {
   const version = () => (projekt() ? aktuelleVersion(projekt()) : undefined);
   const zp = () => lebende('zeitplan').find((z) => z.werte.projekt === projekt() && z.werte.version === version()?.id);
   const freie = () => lebende('freier_tag').filter((z) => z.werte.projekt === projekt() && z.werte.version === version()?.id);
-  const [land] = vomServer(projekt, (id) => (id ? ruf<{ land: string }>('/api/projekt/land', { projekt: id }).then((r) => r.land) : Promise.resolve('')), '');
+  const land = () => bundeslandVon(projekt());
   return { projekt, version, zp, freie, land };
 }
 /** Befehl für den Kalender: ändern, sonst anlegen (mit Projektanfang am nächsten Montag wie ab Werk). */
@@ -87,9 +86,9 @@ export function ArbeitszeitFenster(p: { onZu: () => void }): JSX.Element {
           <div class="az-zeile"><span>Feiertage</span>
             <div>
               {/* wie bisher: blau „aus Baustelle“, eigene Wahl mit ↺ zurück zur Baustelle */}
-              <Show when={eigenesLand()} fallback={<span class="az-quelle">{s.land() ? `aus Baustelle: ${landName(s.land()!)}` : 'Bundesland der Baustelle unbekannt – bitte wählen'}</span>}>
+              <Show when={eigenesLand()} fallback={<span class="az-quelle">{s.land() ? `aus Baustelle: ${landName(s.land())}` : 'Bundesland der Baustelle unbekannt – bitte wählen'}</span>}>
                 <span class="az-quelle eigen">eigener Wert</span>
-                <Show when={s.land()}>{' '}<button type="button" class="knopf klein" title="Feiertage wieder nach dem Bundesland der Baustelle" onClick={() => setEigenesLand('')}>↺ {landName(s.land()!)} (aus Baustelle)</button></Show>
+                <Show when={s.land()}>{' '}<button type="button" class="knopf klein" title="Feiertage wieder nach dem Bundesland der Baustelle" onClick={() => setEigenesLand('')}>↺ {landName(s.land())} (aus Baustelle)</button></Show>
               </Show>
               <div class="wahl-chips az-laender" role="radiogroup" aria-label="Feiertage"><For each={BUNDESLAENDER}>{(b) =>
                 <button type="button" role="radio" aria-checked={wirksam() === b.wert} classList={{ aktiv: wirksam() === b.wert }} disabled={!schreiben()}

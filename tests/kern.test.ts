@@ -1044,6 +1044,60 @@ test('Wetter: Anschrift der Baustelle → Koordinaten → Werte für Tag und Stu
   } finally { await weg(); netz.close(); }
 });
 
+test('Bundesland der Baustelle: einmal am Projekt, eine Störung des Kartendienstes wird nicht gemerkt, der Plan endet überall am selben Tag', async () => {
+  const { bundeslaenderSuchen, bundeslandRegelnAnmelden } = await import('../src/server/bundesland');
+  const { lageZu } = await import('../src/server/orte');
+  const { planLaden } = await import('../src/server/bauzeitenplan');
+  let gestoert = true; const gesehen: string[] = [];
+  const netz = createServer((req, res) => {
+    const q = new URL(req.url!, 'http://x').searchParams.get('q') ?? ''; gesehen.push(q);
+    if (gestoert) { res.statusCode = 503; return res.end(); }
+    res.setHeader('content-type', 'application/json');
+    res.end(JSON.stringify(q.includes('Nirgendwo') ? [] : [{ lat: '51.4', lon: '7.0', address: { 'ISO3166-2-lvl4': q.includes('München') ? 'DE-BY' : 'DE-NW' } }]));
+  });
+  await new Promise<void>((r) => netz.listen(0, '127.0.0.1', r));
+  process.env.WETTER_GEO_URL = `http://127.0.0.1:${(netz.address() as { port: number }).port}`;
+  bundeslandRegelnAnmelden();
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const [p, fern, v] = [randomUUID(), randomUUID(), randomUUID()], land = async (id: string) => (await db.query('select bundesland from o_projekt where id = $1', [id])).rows[0].bundesland ?? '';
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus Land', strasse: 'Landweg 9', plz: '45127', ort: 'Essen' } });
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: fern, werte: { name: 'Haus Fern', ort: 'Nirgendwo' } });
+    await assert.rejects(bundeslaenderSuchen(db, register), /Fehler 503/);
+    assert.equal((await db.query('select count(*)::int as n from kern_ort')).rows[0].n, 0, 'gestört: nichts gemerkt');
+    gestoert = false;
+    assert.equal(await bundeslaenderSuchen(db, register), 1);
+    assert.deepEqual([await land(p), await land(fern)], ['NW', '']);
+    assert.equal((await db.query("select lat from kern_ort where schluessel = 'Nirgendwo'")).rows[0].lat, null, 'nicht gefunden: gemerkt');
+    const n = gesehen.length;
+    assert.deepEqual([await bundeslaenderSuchen(db, register), await lageZu(db, 'Nirgendwo'), gesehen.length], [0, null, n], 'nicht noch einmal gefragt');
+    assert.ok(!gesehen.join(' ').includes('Haus'), 'hinaus geht nur die Anschrift');
+    // 20 Arbeitstage ab 10.05.2027 mit Fronleichnam (NRW) – PDF und Ansichten rechnen mit demselben Land
+    await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'bauzeitenplan', name: 'A' } });
+    await tun(db, leitung, { objekt: 'zeitplan', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, version: v, anfang: '2027-05-10', arbeitswoche: '5' } });
+    await tun(db, leitung, { objekt: 'vorgang', art: 'anlegen', objektId: randomUUID(), werte: { projekt: p, version: v, name: 'Rohbau', dauer: 20, reihe: 1 } });
+    assert.equal((await planLaden(db, register, leitung, v)).plan.erg.endeDatum, '2027-06-08');
+    // neue Anschrift: das alte Land gilt nicht mehr und wird neu gesucht
+    await tun(db, leitung, { objekt: 'projekt', art: 'aendern', objektId: p, werte: { strasse: 'Isarweg 2', plz: '80331', ort: 'München' } });
+    assert.equal(await land(p), '');
+    assert.equal(await bundeslaenderSuchen(db, register), 1);
+    assert.equal(await land(p), 'BY');
+    await tun(db, leitung, { objekt: 'projekt', art: 'aendern', objektId: p, werte: { name: 'Haus Isar' } });
+    assert.equal(await land(p), 'BY', 'nur der Name neu: das Land bleibt');
+  } finally { await weg(); netz.close(); }
+});
+
+test('Projektnummer aus: Die Angebotsbesprechung nennt nur den Namen des Projekts', async () => {
+  const { projektnummerVerwenden, mitProjektnummer } = await import('../src/kern/werttext');
+  const { ausDenDaten } = await import('../src/module/ava/besprechung');
+  const vorher = mitProjektnummer(), q = { projekt: { nummer: 'A528', name: 'Neubau Müller' } } as unknown as Parameters<typeof ausDenDaten>[0];
+  try {
+    projektnummerVerwenden(false); assert.equal(ausDenDaten(q).bauvorhaben, 'Neubau Müller');
+    projektnummerVerwenden(true); assert.equal(ausDenDaten(q).bauvorhaben, 'A528 · Neubau Müller');
+  } finally { projektnummerVerwenden(vorher); }
+});
+
 test('Fotos: Vorschaubild im Bauportal, Original abgelegt, im Ausdruck eingebettet – nur wer darf', async () => {
   const { db, weg } = await frischeDb();
   try {
@@ -4290,9 +4344,21 @@ test('Vordrucke aus dem Netz: erster Abgleich legt still an, danach neu und neue
     if (u.endsWith('.pdf')) { const k = u.split('/').pop()!.replace('.pdf', ''); return pdfs[k] ? new Response(new Uint8Array(pdfs[k])) : new Response('', { status: 404 }); }
     return new Response(seite);
   };
+  let gestoert = true;
+  const dienst = createServer((_req, res) => { res.statusCode = gestoert ? 503 : 200; res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(gestoert ? { fehler: 'gestört' } : { felder: [{ name: 'Bauherr' }], seiten: [[595, 842]] })); });
+  await new Promise<void>((r) => dienst.listen(0, '127.0.0.1', r));
+  const dienstVorher = process.env.DATEIDIENST_URL; process.env.DATEIDIENST_URL = `http://127.0.0.1:${(dienst.address() as { port: number }).port}`;
   const { db, weg } = await frischeDb();
   try {
+    const r0 = await vordruckeAbgleichen(db, register, netz, false);
+    assert.match(r0.fehler, /gestört/);
+    assert.equal((await db.query("select count(*)::int as n from o_vordruck where url <> ''")).rows[0].n, 0, 'Dateidienst gestört: nichts ohne Felder gespeichert');
+    gestoert = false;
     const r1 = await vordruckeAbgleichen(db, register, netz, false);
+    // früher ohne Felder gespeichert: der nächste Abgleich holt sie nach, ohne den Vordruck als geändert zu melden
+    await tun(db, SYSTEM, { objekt: 'vordruck', art: 'aendern', objektId: String((await db.query("select id from o_vordruck where nr = 'I/1' and not geloescht")).rows[0].id), werte: { felder: '[]', seiten: '[]' } });
+    assert.deepEqual((await vordruckeAbgleichen(db, register, netz, false)).geaendert, []);
+    assert.match((await db.query("select felder from o_vordruck where nr = 'I/1' and not geloescht")).rows[0].felder, /Bauherr/);
     const v = async () => (await db.query("select nr, abgleich from o_vordruck where land = 'Nordrhein-Westfalen' and not geloescht order by nr")).rows.map((x) => [x.nr, x.abgleich]);
     assert.equal(r1.fehler, '', r1.fehler);
     assert.deepEqual(await v(), [['I/1', 'aktuell'], ['I/2', 'aktuell'], ['I/3', 'aktuell']], 'erster Abgleich: still');
@@ -4322,7 +4388,7 @@ test('Vordrucke aus dem Netz: erster Abgleich legt still an, danach neu und neue
     };
     assert.equal((await vordruckeAbgleichen(db, register, umgeleitet, false)).fehler, '');
     assert.deepEqual(gefragt.slice(0, 2), ['https://beispiel.test/formulare', 'https://beispiel.test/neu'], 'eingestellte Adresse, Weiterleitung selbst gefolgt');
-  } finally { await weg(); }
+  } finally { await weg(); dienst.close(); if (dienstVorher === undefined) delete process.env.DATEIDIENST_URL; else process.env.DATEIDIENST_URL = dienstVorher; }
 });
 
 test('Bauzeitenplan: zugeklappte Gruppe in der Farbe der Gewerke (wie bisher)', async () => {

@@ -33,13 +33,13 @@ import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
 import { festlegen, passwortPruefen, sammelLinkVon, zugang, zugangHtml, zuruecksetzenAnfordern, zuruecksetzenGilt } from './partnerpasswort';
-import { jsonAus } from '../kern/werttext';
+import { jsonAus, projektTitel } from '../kern/werttext';
 import { MAILDATEI, mailLinkDatei } from './maildatei';
 
 const SCHLUESSEL = /^[A-Za-z0-9_-]{24,64}$/;
 const MIT_PASSWORT = new Set(['angebot', 'angebote', 'vergabe']);
 
-interface Gefunden { id: string; f: Werte; projektName: string; buero: string; projektdaten: Projektdaten }
+interface Gefunden { id: string; f: Werte; projektName: string; buero: string; projektdaten: Projektdaten; land: string }
 
 /** Die Freigabe zu einem Schlüssel – nur, wenn sie gilt (nicht gelöscht, nicht zurückgezogen, nicht abgelaufen, Projekt nicht archiviert). */
 async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<Gefunden | null> {
@@ -50,10 +50,10 @@ async function freigabeZu(db: Db, register: Modulregister, s: string): Promise<G
   // nach dem Zuschlag gilt der Link der beauftragten Firma weiter (Unterlagen des Auftrags) – „gültig bis“ war die Angebotsfrist
   const beauftragt = f.inhalt === 'angebot' && await istBeauftragt(db, String(f.ziel ?? ''));
   if (f.zurueckgezogen === true || (!beauftragt && f.gueltig_bis && String(f.gueltig_bis).slice(0, 10) < heute)) return null;
-  const p = (await db.query("select nummer, name, ordner from o_projekt where id = $1 and not geloescht and coalesce(status, '') <> 'archiviert'", [f.projekt])).rows[0];
+  const p = (await db.query("select nummer, name, ordner, bundesland from o_projekt where id = $1 and not geloescht and coalesce(status, '') <> 'archiviert'", [f.projekt])).rows[0];
   if (!p) return null;
   const buero = await bueroName(db);
-  return { id: String(z.id), f, projektName: [p.nummer, p.name].filter(Boolean).join(' · '), buero, projektdaten: p };
+  return { id: String(z.id), f, projektName: projektTitel(p, ' · '), buero, projektdaten: p, land: String(p.bundesland ?? '') };
 }
 
 /** Geöffnet: höchstens stündlich ein Eingang „zuletzt geöffnet“ (wird im Bauportal ein Befehl vom System). */
@@ -77,7 +77,7 @@ async function plandaten(db: Db, register: Modulregister, g: Gefunden): Promise<
   const q = await planquelle(db, register, g);
   if (!q) return null;
   const heute = heuteIso();
-  const plan = planFuerPartner(planAus({ ...q, land: '', heute }), freigabeOptionen(g.f));
+  const plan = planFuerPartner(planAus({ ...q, land: q.land ?? g.land, heute }), freigabeOptionen(g.f));
   return { titel: `Bauzeitenplan ${g.projektName}`, unter: g.f.art === 'fest' ? `Stand vom ${datum(String(g.f.erstellt ?? ''))}` : `Stand ${datum(heute)}`, buero: g.buero,
     zeilen: plan.zeilen, links: plan.links, kal: plan.kal, ende: plan.erg.endeDatum, heute };
 }

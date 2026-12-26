@@ -7,7 +7,7 @@ import type { Werte } from '../../kern/modell';
 import { ZAHLUNGSPLAN_VORGABE, istPauschal, preisText, verguetungVon } from './verguetung';
 import { istText } from '../../kern/lvarten';
 import { datumText as de } from '../../kern/datum';
-import { geld as eur, nummerUndName } from '../../kern/werttext';
+import { geld as eur, nummerUndName, projektTitel } from '../../kern/werttext';
 
 /** Vertragsgrundlagen ab Werk: (Feld, Beschriftung, Vorgabe) – wie im Vordruck des bisherigen Bauportals. */
 export const GRUNDLAGEN: [string, string, string][] = [
@@ -70,7 +70,7 @@ export function klaerungspunkte(positionen: E[], angebote: E[], angebot: string,
 export function ausDenDaten(q: Quellen): Werte {
   const p = q.projekt ?? {}, b = q.buero ?? {}, k = q.bieter, a = q.angebot ?? {}, l = q.lv ?? {};
   const w: Werte = {
-    bauvorhaben: [[p.nummer, p.name].filter(Boolean).join(' · '), anschrift(p)].filter(Boolean).join(', '),
+    bauvorhaben: [projektTitel(p, ' · '), anschrift(p)].filter(Boolean).join(', '),
     teilnehmer: zeilen(k ? `${String(k.name ?? '')}${k.ansprechpartner ? `: ${String(k.ansprechpartner)}` : ''}` : '', b.name ? `${String(b.name)}${q.bauleitung ? `: ${q.bauleitung}` : ''}` : ''),
     bauherr: q.bauherr ? zeilen(q.bauherr.name, anschrift(q.bauherr)) : '',
     architekt: zeilen(b.name, anschrift(b)),

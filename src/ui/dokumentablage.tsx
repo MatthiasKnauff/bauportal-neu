@@ -27,7 +27,7 @@ import { darf, neueKennung, ruf, rufOhneUhr } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { heuteIso as heute } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, projektTitel } from '../kern/werttext';
 import { antwortFehler } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
@@ -249,7 +249,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
               </div>}</Show>
               <Show when={rot().size}><p class="dok-hinweis">Rot: Das Dokument sagt etwas anderes als die Seite, auf der du bist – bitte prüfen.</p></Show>
               {blink('art', <FeldEingabe feld={{ name: 'art', titel: 'Art', art: 'auswahl', alsListe: true, optionen: p.arten.map((x) => ({ wert: x.art, titel: x.titel })) }} wert={art()} onWert={(w0) => { const w = String(w0); setArt(w); setRot(new Set([...rot()].filter((x) => x !== 'art'))); }} />)}
-              {blink('projekt', <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'auswahl', alsListe: true, optionen: projekte().map((z) => ({ wert: z.id, titel: [z.werte.nummer, z.werte.name].filter(Boolean).join(' · ') })) }} wert={projekt()} onWert={(w0) => { const w = String(w0); setProjekt(w); setRot(new Set([...rot()].filter((x) => x !== 'projekt'))); setWerte({ ...werte(), lv: null }); }} />)}
+              {blink('projekt', <FeldEingabe feld={{ name: 'projekt', titel: 'Projekt', art: 'auswahl', alsListe: true, optionen: projekte().map((z) => ({ wert: z.id, titel: projektTitel(z.werte, ' · ') })) }} wert={projekt()} onWert={(w0) => { const w = String(w0); setProjekt(w); setRot(new Set([...rot()].filter((x) => x !== 'projekt'))); setWerte({ ...werte(), lv: null }); }} />)}
               <Show when={a().felder?.firma || muster().includes('{firma}')}><FeldEingabe feld={{ name: 'firma', titel: feld('firma')?.titel ?? 'Firma', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: '– keine –' }, ...kontakte().map((k) => ({ wert: k.id, titel: String(k.werte.name ?? '') }))] }} wert={(werte().firma as string) ?? ''} onWert={(w0) => { const w = String(w0); setze('firma', w || null); if (!werte().lv) setWerte({ ...werte(), lv: lvVorschlag(w || null) }); }} /></Show>
               <Show when={a().felder?.lv || /\{(lv|gewerk)\}/.test(muster())}><FeldEingabe feld={{ name: 'lv', titel: 'Leistungsverzeichnis', art: 'auswahl', alsListe: true, optionen: [{ wert: '', titel: '– keins –' }, ...lvs().map((l) => ({ wert: l.id, titel: lvName(l) })),
                   // Angebot ohne passendes LV (Wunsch 07.12.2026): die Kette „Angebot einlesen“ legt LV und Angebot aus dieser Datei an, danach ist das LV hier gewählt
