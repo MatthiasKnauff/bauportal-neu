@@ -5,7 +5,7 @@ import { nachOz } from '../../kern/oz';
 import { mengeVon, nachKennung } from '../../kern/lvarten';
 export { istZuschlag, mengeVon, nachKennung, zuschlagAuf } from '../../kern/lvarten';
 import { zaehltZurSumme } from '../../kern/lvarten';
-import { zahlLesen } from '../../kern/zahl';
+import { zahlLesen } from '../../kern/modell';
 export { nachOz, ozVergleich } from '../../kern/oz';
 
 type E = { id: string; werte: Werte };

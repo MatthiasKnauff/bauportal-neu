@@ -21,7 +21,7 @@ import { hinweis } from '../unterbau/meldungen';
 import { gerundet } from './fragen';
 import { Schichten } from './neubau';
 import type { WissenRechnung } from './rechnung';
-import { positiveZahl } from '../../kern/zahl';
+import { positiveZahl } from '../../kern/modell';
 
 const zahl = (n: number, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
 const lies = (t: string): number => positiveZahl(t) ?? 0;

@@ -25,7 +25,7 @@ import { anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { eigeneZeilen } from '../../module/gebaeudewissen/haus';
 import { spanne, type Ort, type WissenRechnung } from './rechnung';
 import { WeiterDamit } from './weiter';
-import { positiveZahl } from '../../kern/zahl';
+import { positiveZahl } from '../../kern/modell';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: 0, maximumFractionDigits: stellen });
 const lies = (t: string): number => positiveZahl(t) ?? 0;

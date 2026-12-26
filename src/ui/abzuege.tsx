@@ -11,7 +11,7 @@ import { Schalter } from './baukasten/feld';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { zahlLesen } from '../kern/zahl';
+import { zahlLesen } from '../kern/modell';
 
 const zahlText = (n: number) => String(n).replace('.', ',');
 

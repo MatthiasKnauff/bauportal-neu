@@ -10,7 +10,7 @@ import { ausfuehren } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { loehne } from './umrechnung';
 import { geld } from '../kern/werttext';
-import { positiveZahl } from '../kern/zahl';
+import { positiveZahl } from '../kern/modell';
 
 export function VerrechnungsloehneKnopf() {
   const [offen, setOffen] = createSignal(false);

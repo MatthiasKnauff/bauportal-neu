@@ -48,7 +48,7 @@ import { holen, merken } from './unterbau/speicher';
 import { Griff } from './baukasten/rahmen';
 import { datumText, heuteIso as heute } from '../kern/datum';
 import { Kreuz } from './baukasten/kreuz';
-import { zahlLesen } from '../kern/zahl';
+import { zahlLesen } from '../kern/modell';
 
 const feld = (n: string) => modell('rechnung').felder.find((f) => f.name === n)!;
 const darfSchreiben = (r: Zeile) => darf('rechnung', 'schreiben') && !istGeprueft(r);

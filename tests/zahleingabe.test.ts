@@ -1,8 +1,7 @@
 // Zahlen, wie man sie hier schreibt (16.12.2026): Komma als Dezimalzeichen, Punkte als Tausender.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pruefeFeld, type Feld } from '../src/kern/modell';
-import { positiveZahl, zahlLesen } from '../src/kern/zahl';
+import { pruefeFeld, type Feld, positiveZahl, zahlLesen } from '../src/kern/modell';
 import { zahl } from '../src/module/ava/rechnung';
 import { zahl as honorarZahl } from '../src/module/honorar/rechnen';
 import { zahlAus as angebotZahl } from '../src/server/partnerangebot';

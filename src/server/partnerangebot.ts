@@ -16,7 +16,7 @@ import { werteAus } from './druck';
 import { skizzeImg } from '../kern/druck';
 import { ansichtImDruck } from '../kern/lvarten';
 import { geld, mengeText } from '../kern/werttext';
-import { zahlLesen } from '../kern/zahl';
+import { zahlLesen } from '../kern/modell';
 
 /** Vergabearten der VOB/A (öffentliche Auftraggeber): Angebote sieht das Büro erst bei der Eröffnung. */
 export const OEFFENTLICH = new Set(['Öffentliche Ausschreibung', 'Beschränkte Ausschreibung', 'Freihändige Vergabe / Verhandlungsvergabe']);

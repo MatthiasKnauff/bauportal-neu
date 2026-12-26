@@ -4,7 +4,7 @@
 // vereinbar (seit 2021 kein verbindliches Preisrecht). Reine Rechnung, ohne Datenbank.
 import { datumText } from '../../kern/datum';
 import { rund2, jsonAus } from '../../kern/werttext';
-import { zahlLesen } from '../../kern/zahl';
+import { zahlLesen } from '../../kern/modell';
 
 /** § 35 Abs. 1 HOAI 2021 – Honorartafel Gebäude: anrechenbare Kosten → je Honorarzone I–V (von, bis) in € netto. */
 export const TAFEL: [number, [number, number][]][] = [

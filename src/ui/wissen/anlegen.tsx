@@ -14,7 +14,7 @@ import { Flaechenprogramm, programmEingabe } from './neubau';
 import { HAUSMASS } from '../../module/gebaeudewissen/hausmass';
 import { NAME } from '../../module/gebaeudewissen/namen';
 import type { WissenRechnung } from './rechnung';
-import { positiveZahl } from '../../kern/zahl';
+import { positiveZahl } from '../../kern/modell';
 
 const ARTEN = gebaeudemodell.objekte.find((m) => m.name === 'gebaeude')!.felder.find((f) => f.name === 'nutzung')!.optionen!.filter((o) => o.wert);
 const QUELLE = { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal' } as const;

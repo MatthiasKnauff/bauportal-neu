@@ -1,7 +1,6 @@
 // Datenmodell: Jedes Objekt wird hier EINMAL beschrieben.
 // Daraus entstehen die Tabelle in der Datenbank, die Prüfung der Eingaben,
 // die Befehle und die Masken und Tabellen der Oberfläche.
-import { zahlLesen } from './zahl';
 
 // zeitpunkt: ISO mit Uhrzeit (z. B. Eingang einer Mail), gesetzt vom Programm
 // baustein (23.12.2026): Kennung eines Eintrags, dessen Objekt nicht feststeht – ein Nachbarfeld (artFeld) sagt, was es ist. Für Aussagen und
@@ -234,6 +233,20 @@ export function leerwert(f: Feld): Wert {
 
 /** Die eine Schreibweise aus einer Gleichsetz-Tabelle (Groß/klein und ein Punkt am Ende zählen nicht) – sonst der Text selbst. */
 export const gleichgesetzt = (t: string, tabelle: Record<string, string>) => tabelle[t.toLowerCase().replace(/\.$/, '').trim()] ?? t;
+
+// Zahlen, wie man sie hier schreibt: Komma als Dezimalzeichen, Punkte als Tausender („850.000,00“, „850.000“); ohne Komma bleibt ein einzelner
+// Punkt Dezimalpunkt („3.5“, „52.50“). Der eine Leser für alle Eingabefelder – Oberfläche, Fachmodule und Server.
+/** Zahl aus einer Eingabe – null, wenn nichts dasteht, NaN, wenn es keine Zahl ist. */
+export function zahlLesen(roh: unknown): number | null {
+  if (typeof roh === 'number') return roh;
+  const t = String(roh ?? '').replace(/\s/g, '');
+  if (!t) return null;
+  if (t.includes(',')) return Number(t.replace(/\./g, '').replace(',', '.'));
+  // eine Tausendergruppe beginnt nie mit 0: „0.125“ ist ein Achtel
+  return /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t) ? Number(t.replace(/\./g, '')) : Number(t);
+}
+/** Zahl größer als 0 aus einer Eingabe – sonst null (Flächen, Anzahlen, Löhne). */
+export const positiveZahl = (roh: unknown): number | null => { const n = zahlLesen(roh); return n != null && Number.isFinite(n) && n > 0 ? n : null; };
 
 export function pruefeFeld(f: Feld, roh: unknown): Wert {
   if (f.erbt && (roh === null || roh === undefined || roh === '')) return null;   // zurück auf den geerbten Wert

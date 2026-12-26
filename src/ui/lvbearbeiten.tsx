@@ -71,7 +71,7 @@ import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
 import { Stufe } from './baukasten/belegstufe';
 import { fokus } from './baukasten/fokus';
-import { zahlLesen } from '../kern/zahl';
+import { zahlLesen } from '../kern/modell';
 
 /** Eine Spalte des LV-Baums (die erste, „Bezeichnung“, bringt der Baustein selbst mit). */
 export interface BaumSpalte {

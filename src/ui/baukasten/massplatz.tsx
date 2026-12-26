@@ -3,7 +3,7 @@
 // data-mass (Schlüssel) und data-mm (Wert in mm); ob als SolidJS-SVG (Fensterbau) oder als fertiger SVG-Text (Türbauer) ist gleich.
 import { Show, createSignal, type JSX } from 'solid-js';
 import { fokus } from './fokus';
-import { zahlLesen } from '../../kern/zahl';
+import { zahlLesen } from '../../kern/modell';
 
 export function MassPlatz(p: { onMass?: (schluessel: string, mm: number) => void; children?: JSX.Element; svg?: string; klasse?: string }): JSX.Element {
   let platz!: HTMLDivElement;

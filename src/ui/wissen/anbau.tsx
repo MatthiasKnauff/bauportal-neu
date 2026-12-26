@@ -21,7 +21,7 @@ import { Teiltafel } from './neubau';
 import { Teilzeichen, istNeu, teilAngelegt, teilZeigen, zuTeil } from './teile';
 import { Huelltafel } from './huelle';
 import type { WissenRechnung } from './rechnung';
-import { positiveZahl } from '../../kern/zahl';
+import { positiveZahl } from '../../kern/modell';
 
 const zahl = (n: number, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
 const lies = (t: string): number => positiveZahl(t) ?? 0;

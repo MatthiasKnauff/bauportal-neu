@@ -6,7 +6,7 @@
 import { spaltenName, zelleBei, type Zellen } from '../../kern/tabellendatei';
 import type { Basiszeile } from './rechnen';
 import { euro, jsonAus } from '../../kern/werttext';
-import { zahlLesen } from '../../kern/zahl';
+import { zahlLesen } from '../../kern/modell';
 
 /** DIN 276-1:2008-12 → DIN 276:2018-12 (3. Ebene; nur, was sich geändert hat). 700er nach Inhalt (Objektplanung, Fachplanung, Allgemeine
  *  Baunebenkosten 2018), Finanzierung 760 → KG 800. Jede Umsetzung wird gemeldet. */
