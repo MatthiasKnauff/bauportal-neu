@@ -1,5 +1,6 @@
 // Gebäudewissen: was am Ende anders sein soll – der geplante Zustand. Was zu tun ist, folgt aus dem Unterschied zum Bestand.
 import { For, Show } from 'solid-js';
+import { DAEMMSTOFF, passendeDicke } from '../../module/gebaeudewissen/fassadenstoff';
 import { fensterWahlen } from '../../module/gebaeudewissen/fenster';
 import { kellerWahlen } from '../../module/gebaeudewissen/unten';
 import { anlagenWahlen } from '../../module/gebaeudewissen/technik';
@@ -17,10 +18,20 @@ const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFrac
 export function Ziel({ w }: { w: WissenRechnung }) {
   const { eigene, ziel, setze, preise, staerken, katalog, elemente, mitFenster, dachOben, dachform, daecher, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage } = w;
   const { kern, nicht: kernNicht, geht: kernGeht } = kernWahl(w);
+  // die Dicke der Fassade: am ganzen Haus und, wo etwas Eigenes gesagt ist, je Geschoss
+  const jeGeschoss = () => w.innen().bereiche.flatMap((b) => { const cm = b.id ? Number(b.huelle?.daemmung_cm?.wert ?? 0) : 0; return cm > 0 ? [{ name: b.name, cm }] : []; });
+  const staerkeGewaehlt = () => Number(ziel()) > 0 || jeGeschoss().length > 0, geschosseOhne = () => jeGeschoss().filter((b) => !staerken().includes(b.cm)).map((b) => b.name);
+  const stoffWaehlen = (stoff: string) => { const cm = Number(ziel()), neu = passendeDicke(cm, w.fassadenstoffe().find((s) => s.wert === stoff)?.staerken ?? []);
+    w.setzeAlle([[DAEMMSTOFF, stoff], ...(neu !== cm ? [['daemmung_cm', neu] as [string, number]] : [])], { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dämmstoff der Fassade wählen' }); };
   return <>
         <Innen w={w} />
         <section class="gw-kasten"><h4>Am Haus: Hülle und Anlagen</h4>
-          <Wahl titel="Neue Dämmung (EPS 032)" werte={staerken().map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={(w) => setze('daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Dämmung wählen' })} />
+          <Wahl titel={`Neue Dämmung (${w.fassadenstoffText()})`} werte={staerken().map((cm): [string, string] => [String(cm), cm ? `${cm} cm` : 'keine'])} wert={ziel()} onWert={(w) => setze('daemmung_cm', Number(w) > 0 ? Number(w) : '', { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Neue Dämmung wählen' })} />
+          {/* derselbe Aufbau mit einem anderen Dämmstoff: Gibt es die gewählte Dicke dort nicht, gilt die nächste, die es gibt */}
+          <Show when={w.fassadenstoffe().length > 1 && staerkeGewaehlt()}>
+            <Wahl titel="Dämmstoff der Fassade" werte={w.fassadenstoffe().map((s): [string, string] => [s.wert, s.text])} wert={w.fassadenstoff()} onWert={stoffWaehlen} />
+            <Show when={geschosseOhne().length}><p class="still-text klein-text">{geschosseOhne().join(', ')}: Die dort gewählte Dicke gibt es in {w.fassadenstoffText()} nicht – bitte neu wählen.</p></Show>
+          </Show>
           {/* zweiter Weg neben dem WDVS (Entscheidung von Matthias, 25.12.2026): nur an einer zweischaligen Wand mit Luftschicht */}
           <Show when={kern() || kernGeht()}>
             <Wahl titel="Luftschicht ausblasen (Kerndämmung)" werte={[['', 'nein'], ['ja', 'ja']]} wert={kern() ? 'ja' : ''} onWert={(x) => setze('kerndaemmung', x, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Kerndämmung wählen' })} />

@@ -21,6 +21,9 @@ test('Baustoff nach Stichworten – nur für Schichten, die man zeichnet', () =>
   assert.equal(schichtAngaben('Putz innen', 'Gipsputz Q2, 15 mm').baustoff, 'bs-putz_kalkgips');
   assert.equal(schichtAngaben('Estrich', 'Zementestrich CT-C25-F4, 6,5 cm').dicke, 6.5);
   assert.equal(schichtAngaben('Wand', 'Kalksandstein KS 20-2,0, 17,5 cm').baustoff, 'bs-ks_1800');
+  // der genannte Dämmstoff gilt, nicht das Wort für die Art der Dämmung oder der Putz darauf (27.12.2026)
+  assert.deepEqual(['Zwischensparrendämmung Flachs 038, 160 mm', 'Perimeterdämmung Schaumglas 120 mm, verklebt', 'Perimeterdämmung XPS 160 mm', 'Perimeterdämmung 120 mm', 'Schilfrohrplatte 50 mm mit Lehm- oder Kalkputz', 'Vakuumdämmung 007, 20 mm + Trittschalldämmung EPS-T', 'Aerogelplatte 016, 10 mm mit Putz', 'WDVS Backkork 040, 10 cm', 'Einblasdämmung Stroh 043, 240 mm', 'Trittschalldämmung Holzfaser 20 mm', 'Trittschalldämmung 30 mm'].map((t) => schichtAngaben('Dämmung', t).baustoff),
+    ['bs-flachs_038', 'bs-schaumglas', 'bs-xps_035', 'bs-xps_035', 'bs-schilf_065', 'bs-vip', 'bs-aerogel_016', 'bs-kork_040', 'bs-stroh_einblas_043', 'bs-wf_040_platte', 'bs-trittschall_mw']);
   // keine Zeichenschicht: nichts
   assert.deepEqual(schichtAngaben('Fugen', 'Arbeitsfugen beschichtetes Fugenblech, 0,4 m je m²'), { dicke: null, baustoff: null });
   assert.deepEqual(schichtAngaben('Rohr', 'KG-Rohr PVC-U SN 4, DN 125'), { dicke: null, baustoff: null });

@@ -16,6 +16,7 @@ import { BIBLIOTHEK, aussagenAusZeilen, geltung, schwaechster, sonstText, wennTe
 import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
 import { bauzeit, beheizung, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, dachneigungen, innenwandKennwert, INNENWAND, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
+import { FASSADENSTOFFE, fassadenvorlagen } from './fassadenstoff';
 import { QUELLE_FAELLE, type Annahme, type Fall } from './faelle';
 import { LEIBUNG, LEIBUNG_JE_M2, LEIBUNG_M, leibungVon } from './sockel';
 import { GESCHOSSHOEHE, HOEHE, SOCKEL, SOCKEL_HOEHE, SOCKEL_LAGE, VORLAGE_SOCKEL } from './sockel';
@@ -48,7 +49,7 @@ export const VORLAGE_DACHSCHRAEGE = '364.03', VORLAGE_DACHRUECKBAU = '394.06';  
 // … die Kellerdecke von unten aus „Kellerdeckendämmung“, eine vorhandene Dämmung geht nach „Dämmung ausbauen“
 export const VORLAGE_KELLERDECKE = '354.07', VORLAGE_DAEMMUNG_AB = '394.16';
 /** Alle Vorlagen, mit denen gerechnet wird – Ansicht und Server lesen genau diese. */
-export const VORLAGEN = [VORLAGE_WDVS, VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE, VORLAGE_DACHRUECKBAU, VORLAGE_KELLERDECKE, VORLAGE_DAEMMUNG_AB, VORLAGE_SOCKEL, ...new Set(Object.values(ANLAGEN).flatMap((a) => Object.values(a.vorlagen)))];
+export const VORLAGEN = [VORLAGE_WDVS, ...Object.values(FASSADENSTOFFE).map((s) => s.vorlage), VORLAGE_RUECKBAU, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_DACHSCHRAEGE, VORLAGE_DACHRUECKBAU, VORLAGE_KELLERDECKE, VORLAGE_DAEMMUNG_AB, VORLAGE_SOCKEL, ...new Set(Object.values(ANLAGEN).flatMap((a) => Object.values(a.vorlagen)))];
 // Dach, was nicht aus der Vorlage kommt: von innen der Rückbau der alten Bekleidung mit Dämmung; von außen Dachfang, Rückbau Deckung,
 // Aufsparrendämmung PIR 140 mm, Konterlattung, Lattung, Tonziegel – jeweils die Positionen „Bestand“ für mittlere Neigung
 export const DACH_INNEN = { rueckbau: '039.06.004.01003' };
@@ -68,7 +69,7 @@ export interface Katalogdaten { positionen: Map<string, KatPos>; vorlagen: Vorla
 
 /** Alle Positionsnummern, die die Rechnung braucht – die festen und die, die die Vorlagen nennen. */
 export const positionsnummern = (vorlagen: Vorlagen | null): string[] => {
-  return [...new Set([GERUEST, KERNDAEMMUNG, LEIBUNG, BANK_SCHMAL, BANK_BREIT, ...Object.entries(vorlagen ?? {}).flatMap(([name, v]) => (name === 'bau' ? Object.values(v as Record<string, Neuvorlage>).map((x) => x.daten) : istAnlage(name) ? Object.values(v as Record<string, VorlageDaten>) : [v as VorlageDaten])).flatMap((v) => alleCodes(v)),
+  return [...new Set([GERUEST, KERNDAEMMUNG, LEIBUNG, BANK_SCHMAL, BANK_BREIT, ...Object.entries(vorlagen ?? {}).flatMap(([name, v]) => (name === 'bau' ? Object.values(v as Record<string, Neuvorlage>).map((x) => x.daten) : istAnlage(name) || name === 'fassade' ? Object.values(v as Record<string, VorlageDaten>) : [v as VorlageDaten])).flatMap((v) => alleCodes(v)),
     ...Object.values(OGD), ...Object.values(DACH_INNEN), ...Object.values(DACH_AUSSEN)])];
 };
 /** Ab Fassung 2 des Bauteil-Baukastens sagt jede Rückbau-Variante, welche Schichten sie abdeckt – ohne das findet der Rückbau seine Variante nicht. */
@@ -109,7 +110,7 @@ export function vorlagenAus(eintraege: Werte[], mehr: string[] = []): { vorlagen
   const wdvs = lies(VORLAGE_WDVS), rueckbauFassade = lies(VORLAGE_RUECKBAU), fenstertausch = lies(VORLAGE_FENSTER), fensterausbau = lies(VORLAGE_FENSTERAUSBAU), dachschraege = lies(VORLAGE_DACHSCHRAEGE), dachRueckbau = lies(VORLAGE_DACHRUECKBAU), kellerdecke = lies(VORLAGE_KELLERDECKE), daemmungRueckbau = lies(VORLAGE_DAEMMUNG_AB), sockel = lies(VORLAGE_SOCKEL);
   // die Anlagen: was neu kommen kann, soweit der Baukasten die Vorlage hat
   const anlagen = Object.fromEntries((Object.keys(ANLAGEN) as Anlage[]).flatMap((a) => { const v = Object.entries(ANLAGEN[a].vorlagen).flatMap(([wert, code]) => { const x = lies(code); return x ? [[wert, x]] : []; }); return v.length ? [[a, Object.fromEntries(v)]] : []; })) as Partial<Record<Anlage, Record<string, VorlageDaten>>>;
-  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}), ...(dachRueckbau ? { dachRueckbau } : {}), ...(kellerdecke && daemmungRueckbau ? { kellerdecke, daemmungRueckbau } : {}), ...(sockel ? { sockel } : {}), ...anlagen,
+  return { vorlagen: wdvs && rueckbauFassade ? { wdvs, fassade: fassadenvorlagen(lies), rueckbauFassade, ...(fenstertausch && fensterausbau ? { fenstertausch, fensterausbau } : {}), ...(dachschraege ? { dachschraege } : {}), ...(dachRueckbau ? { dachRueckbau } : {}), ...(kellerdecke && daemmungRueckbau ? { kellerdecke, daemmungRueckbau } : {}), ...(sockel ? { sockel } : {}), ...anlagen,
     ...(mehr.length ? { bau: { [OBERSTE_DECKE]: obersteDecke(OGD), ...Object.fromEntries(eintraege.filter((w) => mehr.includes(String(w.code))).map((w): [string, Neuvorlage] => [String(w.code), { name: String(w.name ?? w.code).replace(/ je (m²|m|St)( .*)?$/, ''), einheit: String(w.einheit ?? ''), daten: vorlageLesen(w.aufbau) }])) } } : {}) } : null, veraltet: baukastenVeraltet(rueckbauFassade ? { wdvs: wdvs ?? rueckbauFassade, rueckbauFassade } : null) };
 }
 /** Die Bestandsaufbauten aus Einträgen des Katalogs „Bestandsaufbauten nach Baualter“ – das Feld „Bauart“ nennt bei der Außenwand die Bauart, beim Fenster die Verglasung. */

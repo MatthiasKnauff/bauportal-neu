@@ -13,6 +13,8 @@ import { BAUSTOFF, baustoffVon, lambdaAus, schichtenU } from './stoffe';
 import { rueckbauJeLage, vergleicheLagen, type Bauteilvergleich } from './vergleich';
 import { geltung, NUR_WENN, schwaechster, type Aussage, type Stufe, type Wert } from './aussagen';
 import { bestandEigenschaften, komma, wandUrsprung, type Bestandsbauart, type Bestandsbibliothek, type Wandlage } from './bestand';
+import { schichtAngaben } from '../gebaeudemodell/schichtangaben';
+import { DAEMMSTOFF, DAEMMSTOFF_UEBLICH, FASSADENSTOFFE, ZIEL_DAEMMSTOFF } from './fassadenstoff';
 import { fensterRegeln, tauschName, type Fensterlos, type Fenstertausch } from './fenster';
 import { FASSADE, GESCHOSSANTEIL, WOHNUNGSANTEIL, NACHBARN, NACHBARSCHAFT, type Nachbarschaft } from './flaechen';
 import { Netz, type Regel } from './netz';
@@ -52,7 +54,7 @@ export interface Katalog {
   markt?: Preisstreuung;
   preis: (code: string) => Preis | null;               // Position der Baudaten nach ihrer Nummer – null, wenn es sie dort nicht gibt
   /** Bauteilvorlagen des Katalogs: WDVS (Schichten Untergrund, Dämmung, Oberfläche, Brandschutz) und Rückbau WDVS/Fassade (Fassade, Entsorgung, Analytik) */
-  vorlagen: { wdvs: VorlageDaten; rueckbauFassade: VorlageDaten; /** die Vorlagen, aus denen ein Neubau entsteht oder der Ausbau im Bestand erneuert wird, nach Nummer */ bau?: Record<string, Neuvorlage>; /** „Fenstertausch Bestand“ und „Fenster ausbauen“ */ fenstertausch?: VorlageDaten; fensterausbau?: VorlageDaten; /** „Dachausbau Schräge kompakt“ */ dachschraege?: VorlageDaten; /** „Kellerdeckendämmung“ und „Dämmung ausbauen“ */ kellerdecke?: VorlageDaten; daemmungRueckbau?: VorlageDaten; /** „Sockelbekleidung“ – kommt mit einer neuen Fassadendämmung (sockel.ts) */ sockel?: VorlageDaten; /** „Rückbau Dachaufbau“ – für die alte Dämmung zwischen den Sparren, wenn ein Schadstoff darin ist */ dachRueckbau?: VorlageDaten; } & /** je Anlage, was neu kommen kann (technik.ts) */ Partial<Record<Anlage, Record<string, VorlageDaten>>>;
+  vorlagen: { wdvs: VorlageDaten; /** dieselbe Schichtfolge je Dämmstoff, der zur Wahl steht (fassadenstoff.ts) */ fassade?: Record<string, VorlageDaten>; rueckbauFassade: VorlageDaten; /** die Vorlagen, aus denen ein Neubau entsteht oder der Ausbau im Bestand erneuert wird, nach Nummer */ bau?: Record<string, Neuvorlage>; /** „Fenstertausch Bestand“ und „Fenster ausbauen“ */ fenstertausch?: VorlageDaten; fensterausbau?: VorlageDaten; /** „Dachausbau Schräge kompakt“ */ dachschraege?: VorlageDaten; /** „Kellerdeckendämmung“ und „Dämmung ausbauen“ */ kellerdecke?: VorlageDaten; daemmungRueckbau?: VorlageDaten; /** „Sockelbekleidung“ – kommt mit einer neuen Fassadendämmung (sockel.ts) */ sockel?: VorlageDaten; /** „Rückbau Dachaufbau“ – für die alte Dämmung zwischen den Sparren, wenn ein Schadstoff darin ist */ dachRueckbau?: VorlageDaten; } & /** je Anlage, was neu kommen kann (technik.ts) */ Partial<Record<Anlage, Record<string, VorlageDaten>>>;
   /** Wie gebaut wurde: je Bauart der Außenwand ihre Schichten aus dem Katalog „Bestandsaufbauten nach Baualter“, für die Bauzeit des Hauses gelesen (bestandLesen). */
   bestand: Bestandsbibliothek;
   /** Wann in einer Schicht ein Schadstoff stecken kann, und was dazu festgestellt ist (schadstoffe.ts): Erst ein Befund ändert den Rückbau. */
@@ -133,26 +135,31 @@ function mitKerndaemmung(k: Katalog, bestand: Wandlage[]): Wandlage[] | null {
 
 /** Das Ziel der Wand: Bei Dämmstärke 0 bleibt sie, wie sie ist. Sonst geht ein vorhandenes WDVS, und es kommen die Schichten der
  *  WDVS-Vorlage dazu – die Dämmung in der gewählten Stärke, der Untergrund nach dem Bestand (auf einschaligem, verputztem Mauerwerk
- *  „Altputz prüfen“, sonst keine Vorbereitung), alles Übrige wie im Katalog üblich. null: Diese Stärke gibt es in der Vorlage nicht. */
-export function wandZiel(k: Katalog, heute: Wandlage[], bauart: Wert, cm: number, ausblasen = false): Wandlage[] | null {
+ *  „Altputz prüfen“, sonst keine Vorbereitung), alles Übrige wie im Katalog üblich. `dstoff`: woraus die Dämmung ist (fassadenstoff.ts).
+ *  null: Diesen Stoff oder diese Stärke gibt es im Baukasten nicht. */
+export function wandZiel(k: Katalog, heute: Wandlage[], bauart: Wert, cm: number, ausblasen = false, dstoff: string = DAEMMSTOFF_UEBLICH): Wandlage[] | null {
   const bestand = ausblasen ? mitKerndaemmung(k, heute) : heute;
   if (!bestand) return null;
   if (!(cm > 0)) return bestand;
-  const v = k.vorlagen.wdvs, ab = standardWahl(v);
+  const v = dstoff === DAEMMSTOFF_UEBLICH ? k.vorlagen.wdvs : k.vorlagen.fassade?.[dstoff], stoffname = FASSADENSTOFFE[dstoff]?.name ?? dstoff;
+  if (!v) { k.luecke?.(`Neue Dämmung der Fassade: „${stoffname}“ fehlt im Bauteil-Baukasten`); return null; }
+  const ab = standardWahl(v);
   const wahl = v.schichten.map((s, i) => {
     const finde = (rx: RegExp) => s.optionen.findIndex((o) => rx.test(optionText(o)));
     if (/dämm/i.test(s.name)) return finde(new RegExp(`(^|\\D)${cm} cm`));
     if (/untergrund/i.test(s.name)) { const j = finde(bauart === 'einschalig' ? /altputz pr/i : /keine vorbereitung/i); return j >= 0 ? j : ab[i]!; }
     return ab[i]!;
   });
-  if (wahl.some((w) => w < 0)) return null;
-  const daemmung = v.schichten.findIndex((s) => /dämm/i.test(s.name)), lambda = lambdaAus(k, v.schichten[daemmung]!.optionen[wahl[daemmung]!]!.teile.map(([code]) => k.preis(code)), `WDVS, ${cm} cm`);
-  if (lambda == null) return null;
+  if (wahl.some((w) => w < 0)) { k.luecke?.(`Neue Dämmung der Fassade: „${stoffname}“ gibt es im Bauteil-Baukasten nicht in ${cm} cm`); return null; }
+  const daemmung = v.schichten.findIndex((s) => /dämm/i.test(s.name)), gewaehlt = v.schichten[daemmung]!.optionen[wahl[daemmung]!]!, preise = gewaehlt.teile.map(([code]) => k.preis(code));
+  // nennt die Position keine Wärmeleitstufe (Holzfaser), rechnet die Schicht mit dem Baustoff, den ihr Text nennt
+  const genannt = preise.some((p) => p?.lambda != null) ? null : schichtAngaben(v.schichten[daemmung]!.name, optionText(gewaehlt)).baustoff, stoff = genannt && k.stoffe[genannt] ? genannt : undefined, lambda = stoff ? undefined : lambdaAus(k, preise, `WDVS, ${cm} cm`);
+  if (lambda === null) return null;
   // von außen nach innen: Oberfläche, Dämmung, der Brandriegel in der Dämmebene, zuletzt was am Untergrund geschieht
   const rang = (name: string) => (/oberfl/i.test(name) ? 0 : /dämm/i.test(name) ? 1 : /brand/i.test(name) ? 2 : 3);
   const neu = v.schichten.map((s, i): Wandlage => {
     const o = s.optionen[wahl[i]!]!, r = rang(s.name);
-    return { id: `wdvs:${s.name}`, name: s.name, text: optionText(o), teile: o.teile, schicht: r < 2, ...(r === 1 ? { lambda, d: cm / 100 } : r === 0 ? { stoff: BAUSTOFF.oberputz, d: 0.01 } : {}) };
+    return { id: `wdvs:${s.name}`, name: s.name, text: optionText(o), teile: o.teile, schicht: r < 2, ...(r === 1 ? { ...(stoff ? { stoff } : { lambda }), d: cm / 100 } : r === 0 ? { stoff: BAUSTOFF.oberputz, d: 0.01 } : {}) };
   }).filter((l) => l.teile.length > 0 || l.d).sort((a, b) => rang(a.name) - rang(b.name));
   return [...neu, ...bestand.filter((l) => l.id !== 'daemmung' && l.id !== 'wdvsputz')];
 }
@@ -190,7 +197,7 @@ function wandTeile(k: Katalog, element: string, flaeche: number, brutto: number,
  *  Summe über alle Wände (`waende`: die der Geschosse, `dachwaende`: Giebel und Drempel). Bauart und Dämmung des Bestands stehen an der
  *  Hülle („<huelle>.<eigenschaft>“) und gelten für alle ihre Wände gemeinsam. `orte`: Geschosse, deren Fassade ein eigenes
  *  Ziel hat – was heute dasteht, ist überall dasselbe, was daraus wird, rechnet jeder Ort für sich. */
-export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachwaende: string[] = [], orte: { ort: string; waende: string[]; dachwaende: string[]; ungeheizt?: boolean }[] = [], gesagt: { kern?: boolean; /** was an einem Ort selbst gesagt ist – für das übrige gilt das Ziel des Hauses */ amOrt?: (ort: string, eigenschaft: 'daemmung_cm' | 'kerndaemmung') => boolean; luft?: boolean; sockel?: Set<string>; leibung?: Set<string> } = {}): Regel<unknown>[] {
+export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachwaende: string[] = [], orte: { ort: string; waende: string[]; dachwaende: string[]; ungeheizt?: boolean }[] = [], gesagt: { kern?: boolean; /** was an einem Ort selbst gesagt ist – für das übrige gilt das Ziel des Hauses */ amOrt?: (ort: string, eigenschaft: 'daemmung_cm' | 'kerndaemmung') => boolean; luft?: boolean; sockel?: Set<string>; leibung?: Set<string>; /** woraus die neue Dämmung ist, steht als Aussage da */ dstoff?: boolean } = {}): Regel<unknown>[] {
   const hn = (e: string) => `${h}.${e}`, z = (x: unknown) => Number(x);
   const summe = (ziel: string, aus: string[], text: string): Regel<unknown> => ({ ziel, aus, rechne: (v) => { let s = 0; for (const n of aus) s += z(v[n]); return s; }, text });
   // Die Wände der Geschosse und die des Dachgeschosses werden getrennt summiert: Giebel und Drempel hängen an der Dachgeometrie – ist
@@ -209,7 +216,7 @@ export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachw
     ...(mitLeibung.length ? [summe(n('wand_leibung_m'), mitLeibung.map((w) => `${w}.${LEIBUNG_M}`), 'Leibungen aller Außenwände')] : []),
     ...(amBoden.length ? [{ ziel: n('sockel_lagen'), aus: [n('ziel_daemmung_cm')], rechne: (v: Record<string, unknown>) => sockelLagen(k, z(v[n('ziel_daemmung_cm')])), text: 'Sockel aus der Bauteilvorlage, die Dämmung passend zur Fassade' } as Regel<unknown>,
       summe(n('wand_sockel'), amBoden.map((w) => `${w}.sockel_m2`), 'Sockelfläche der Wände im Erdgeschoss'), summe(n('wand_sockel_ab'), amBoden.map((w) => `${w}.sockel_ab`), 'davon in der Wandfläche')] : []),
-    { ziel: n('lagen_ziel'), aus: [hn('lagen'), bau[0]!, n('ziel_daemmung_cm'), ...kern], rechne: (v) => wandZiel(k, lagen(v), v[bau[0]!] as Wert, z(v[n('ziel_daemmung_cm')]), kern.some((x) => v[x] === 'ja')),
+    { ziel: n('lagen_ziel'), aus: [hn('lagen'), bau[0]!, n('ziel_daemmung_cm'), ...kern, ...(gesagt.dstoff ? [hn(ZIEL_DAEMMSTOFF)] : [])], rechne: (v) => wandZiel(k, lagen(v), v[bau[0]!] as Wert, z(v[n('ziel_daemmung_cm')]), kern.some((x) => v[x] === 'ja'), gesagt.dstoff ? String(v[hn(ZIEL_DAEMMSTOFF)]) : undefined),
       text: 'Ziel: der Bestand ohne ein altes WDVS, dazu die Schichten der WDVS-Vorlage aus dem Katalog in der gewählten Stärke' },
     { ziel: n('u_ziel'), aus: [n('lagen_ziel')], rechne: (v) => u(v[n('lagen_ziel')] as Wandlage[]), text: 'U-Wert des Ziel-Aufbaus nach DIN EN ISO 6946' },
     { ziel: n('vergleich'), aus: [hn('lagen'), n('lagen_ziel')], rechne: (v) => vergleicheLagen(lagen(v), v[n('lagen_ziel')] as Wandlage[]), text: 'Unterschied zwischen Bestand und Ziel, Schicht für Schicht: bleibt, neu, ersetzt, entfällt' },
@@ -501,6 +508,8 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   if (datenblatt.heute) nimm(huelle.id, 'fenster_uw', 'bestand', `${huelle.id}.fenster_uw`);
   if (datenblatt.neu) nimm(huelle.id, 'fenster_uw_neu', 'ziel', `${huelle.id}.fenster_uw_neu`);
   if (kern) nimm(huelle.id, 'kerndaemmung', 'ziel', `${huelle.id}.ziel_kerndaemmung`);
+  const dstoff = waende.length > 0 && hat(huelle.id, DAEMMSTOFF);
+  if (dstoff) nimm(huelle.id, DAEMMSTOFF, 'ziel', `${huelle.id}.${ZIEL_DAEMMSTOFF}`);
   const amOrt = (ort: string, e: 'daemmung_cm' | 'kerndaemmung') => hat(ortElement(ort), e) && !(e === 'kerndaemmung' && nass);
   if (sockelwaende.size) nimm(huelle.id, SOCKEL, 'ziel', `${huelle.id}.ziel_${SOCKEL}`);
   if (luft) nimm(huelle.id, 'luftschicht_cm', 'bestand', `${huelle.id}.luftschicht_cm`);
@@ -548,7 +557,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
   const waendeBei = (ort?: string) => { const l = waende.filter((w) => w.ort?.id === ort); return { waende: l.filter((w) => w.art !== 'dachwand').map((w) => w.id), dachwaende: l.filter((w) => w.art === 'dachwand').map((w) => w.id) }; }, haus = waendeBei();
   /** Welche Fenster gleich behandelt werden: dasselbe Ziel, und an der Wand dahinter dasselbe (ein WDVS bringt die Fensterbänke mit). */
   const fensterlos = fenster.map((f): Fensterlos => ({ id: f.id, an: f.an!, ort: f.ort?.id, wandort: waende.find((w) => w.id === f.an)?.ort?.id, flaeche: hat(f.id, FLAECHE) ? FLAECHE : hat(f.id, WOHNUNGSANTEIL) ? WOHNUNGSANTEIL : null }));
-  const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, haus.waende, haus.dachwaende, wandorte.map((o) => ({ ort: o.id, ...waendeBei(o.id), ungeheizt: waende.filter((w) => w.ort?.id === o.id).every((w) => w.ungeheizt) })), { kern, amOrt, luft, sockel: sockelwaende, leibung: leibungen }) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn, hat(w.id, IM_PLAN), w.ort?.id, sockelwaende.has(w.id), leibungen.has(w.id))),
+  const netz = new Netz<unknown>([...(waende.length ? huelleRegeln(huelle.id, k, haus.waende, haus.dachwaende, wandorte.map((o) => ({ ort: o.id, ...waendeBei(o.id), ungeheizt: waende.filter((w) => w.ort?.id === o.id).every((w) => w.ungeheizt) })), { kern, amOrt, luft, sockel: sockelwaende, leibung: leibungen, dstoff }) : []), ...waende.flatMap((w) => wandRegeln(w.id, huelle.id, k, w.art === 'dachwand', wandMass(w.id), nachbarn, hat(w.id, IM_PLAN), w.ort?.id, sockelwaende.has(w.id), leibungen.has(w.id))),
     ...(fenster.length ? fensterRegeln(huelle.id, k, fensterlos, datenblatt) : []), ...decken.slice(0, 1).flatMap((d) => deckeRegeln(d.id, huelle.id, k, gemessen(d.id))), ...daecher.slice(0, 1).flatMap((d) => dachRegeln(d.id, huelle.id, k, gemessen(d.id), d.kalt, hat(d.id, GEDECKT))), ...unten.flatMap((e) => untenRegeln(e, huelle.id, k, gemessen(e.id))), ...anlagen.flatMap((e) => anlagenRegeln(e, huelle.id, k)), ...neue.flatMap((e) => neuRegeln(e.id, e.neu, huelle.id, k))]);
   for (const [n, w] of Object.entries(fest)) netz.setze(n, w);
   // Offene Entscheidungen streuen nicht: gerechnet wird mit der ersten Möglichkeit, bis gewählt ist (die Wahl kommt über `wahl`)
@@ -781,7 +790,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const gezeigt = wandText(z0.t.lagen), rest = [...je].filter(([text]) => text !== gezeigt).sort((x, y) => y[1] - x[1]);
     // die Aussagen, aus denen der gezeigte Aufbau folgt: festgestellte und angenommene – was es bei dieser Bauart nicht gibt, zählt nicht
     const eingang = (e: string) => { const n = `${huelle.id}.${e}`, w = z0.v.werte[n] ?? fest[n]; return w === undefined || w === '' || w === 0 || w === 'keine' || (e.startsWith('ziel_kerndaemmung') && w !== 'ja') || !woraus.has(n) ? [] : [{ e, w, a: woraus.get(n)!(w) }]; };
-    const heute = { wand: wandBestandEig, fenster: fensterEig, dach: ['dachaufbau', ...EIGEN_STEILDACH], decke: ['oberste_decke', ...EIGEN_OGD], unten: EIGEN_KELLER, ...jeAnlage((a) => [a as string]) }[art].flatMap(eingang), ziele = { wand: ['ziel_daemmung_cm', 'ziel_kerndaemmung'], fenster: ['ziel_fenster'], dach: ['ziel_dach_verfahren'], decke: ['ziel_ogd_daemmung_cm'], unten: ['ziel_kellerdecke_daemmung'], ...jeAnlage((a) => [`ziel_${a}`]) }[art], danach = [...heute, ...ziele.flatMap(eingang)], an = (art === 'wand' ? wandorte : art === 'fenster' ? fensterorte : []).map((o) => ({ id: o.id, von: [...heute, ...ziele.flatMap((e) => eingang(woraus.has(`${huelle.id}.${beiOrt(e, o.id)}`) ? beiOrt(e, o.id) : e).map((x) => ({ ...x, e })))] }));
+    const heute = { wand: wandBestandEig, fenster: fensterEig, dach: ['dachaufbau', ...EIGEN_STEILDACH], decke: ['oberste_decke', ...EIGEN_OGD], unten: EIGEN_KELLER, ...jeAnlage((a) => [a as string]) }[art].flatMap(eingang), ziele = { wand: ['ziel_daemmung_cm', ZIEL_DAEMMSTOFF, 'ziel_kerndaemmung'], fenster: ['ziel_fenster'], dach: ['ziel_dach_verfahren'], decke: ['ziel_ogd_daemmung_cm'], unten: ['ziel_kellerdecke_daemmung'], ...jeAnlage((a) => [`ziel_${a}`]) }[art], danach = [...heute, ...ziele.flatMap(eingang)], an = (art === 'wand' ? wandorte : art === 'fenster' ? fensterorte : []).map((o) => ({ id: o.id, von: [...heute, ...ziele.flatMap((e) => eingang(woraus.has(`${huelle.id}.${beiOrt(e, o.id)}`) ? beiOrt(e, o.id) : e).map((x) => ({ ...x, e })))] }));
     const stufe = new Map([...danach, ...an.flatMap((x) => x.von)].flatMap(({ a }) => (a?.beleg ? [[a.beleg, a.stufe] as const] : []))), beleg = (von: typeof danach) => schwaechster(von.map(({ a }) => a?.beleg), (id) => stufe.get(id));
     const aus = (von: typeof danach): Eingang[] => von.map(({ e, w, a }) => ({ eigenschaft: e, wert: w, beleg: a?.beleg ?? null }));
     const band = (v: Verteilung) => bandAus(v, g.zustaende.length, g.abgedeckt);

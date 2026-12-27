@@ -18,6 +18,7 @@ import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebae
 import type { Befunde, Verdachtsregel } from '../src/module/gebaeudewissen/schadstoffe';
 import { rueckbauAus } from '../src/module/gebaeudewissen/vergleich';
 import { sollAus, type Soll } from '../src/module/gebaeudewissen/generator';
+import { DAEMMSTOFF, fassadenvorlagen, fassadenwahl, passendeDicke } from '../src/module/gebaeudewissen/fassadenstoff';
 import { BANK_SCHMAL, GERUEST, VORLAGE_WDVS, annahmeWerte, annahmenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, positionsnummern, type Haus, type KatPos } from '../src/module/gebaeudewissen/haus';
 import { ANLAGEN, istAnlage } from '../src/module/gebaeudewissen/technik';
 import { KALKZEMENT, RECHENWERTE, fensterReich, reich, stoff, untenReich, vorlageDaemmungAb, vorlagenAnlagen, vorlageFenster, vorlageFensterausbau, vorlageKeller, vorlageRueckbau, vorlageSchraege, vorlagenHeizung, vorlageWdvs } from './wissendaten';
@@ -625,6 +626,21 @@ test('Kerndämmung: Die Luftschicht wird ausgeblasen – ohne Rückbau und ohne 
   // beides zusammen: außen ein WDVS, dazwischen ausgeblasen
   assert.ok(lauf([ja], 'zweischalig', 16).uZiel!.mitte < lauf([], 'zweischalig', 16).uZiel!.mitte);
   for (const nicht of [lauf([ja, belegt('lu', 'h', 'luftschicht_cm', 3)]), lauf([ja, belegt('tr', 'h', 'schalen_trocken', 'nein')]), lauf([ja], 'einschalig')]) { assert.deepEqual(codes(nicht), []); assert.equal(nicht.kosten!.mitte, 0); }
+});
+
+test('Dämmstoff der Fassade: Ohne Wahl EPS wie bisher; ein anderer Stoff bringt seine Vorlage mit (kein Brandriegel) und rechnet mit seinem Dämmwert; was es nicht gibt, ist eine Lücke', () => {
+  const daemmung = (texte: [string, string][]) => ({ fest: [], schichten: [{ name: 'Untergrund', optionen: [{ k: '', t: 'keine Vorbereitung', teile: [], std: true }] }, { name: 'Dämmung', optionen: texte.map(([t, p]) => ({ k: t, t, teile: [[p, 1]] as [string, number][] })) }] });
+  const fassade = fassadenvorlagen((code) => ({ '335.01': vorlageWdvs, '335.02': daemmung([['Mineralwolle-Platte 035, 16 cm', 'MW16'], ['Mineralwolle-Lamelle 041, 16 cm', 'ML16']]), '335.03': daemmung([['Holzfaser auf Massivwand 14 cm', 'HF14'], ['Holzfaser auf Massivwand 16 cm', 'HF16'], ['Holzfaser-Putzträger auf Holzbau 6 cm', 'HB6']]) })[code] ?? null);
+  assert.deepEqual(fassadenwahl(fassade).filter((x) => x.wert !== 'eps'), [{ wert: 'mw', text: 'Mineralwolle-Platte 035', staerken: [16] }, { wert: 'lamelle', text: 'Mineralwolle-Lamelle 041', staerken: [16] }, { wert: 'holzfaser', text: 'Holzfaser auf Massivwand', staerken: [14, 16] }]);
+  assert.deepEqual([[16, [12, 16]], [22, [12, 16, 24]], [30, [12, 16]], [0, [12]]].map(([cm, l]) => passendeDicke(cm as number, l as number[])), [16, 24, 16, 0]);
+  const k0 = katalogFuer('1958–1968'), neu = (code: string, lambda?: number) => ({ code, kurz: code, einheit: 'm2', von: 100, mittel: 140, bis: 180, ...(lambda ? { lambda } : {}) });
+  const k = { ...k0, vorlagen: { ...k0.vorlagen, fassade }, stoffe: { ...k0.stoffe, 'bs-wf_040_platte': stoff('Holzfaser', 0.04) }, preis: (code: string) => (({ MW16: neu('MW16', 0.035), ML16: neu('ML16', 0.041), HF14: neu('HF14'), HF16: neu('HF16') }) as Record<string, ReturnType<typeof neu>>)[code] ?? k0.preis(code) };
+  const lauf = (stoffwort: string | null, cm = 16) => rechne(haus, [...wandmasse, belegt('b', 'h', 'bauart', 'zweischalig'), belegt('g', 'h', 'gedaemmt', 'nein'), belegt('dc', 'h', 'daemmung_cm', 0), belegt('z', 'h', 'daemmung_cm', cm, 'ziel'), ...(stoffwort ? [belegt('ds', 'h', DAEMMSTOFF, stoffwort, 'ziel')] : [])], k, {}, 'waerme');
+  const codes = (d: Durchstich) => d.lv.amBauteil.map((p) => p.code), eps = lauf(null), mw = lauf('mw'), hf = lauf('holzfaser');
+  assert.deepEqual([codes(lauf('eps')), lauf('eps').kosten, lauf('eps').uZiel], [codes(eps), eps.kosten, eps.uZiel]);
+  assert.ok(codes(mw).includes('MW16') && codes(hf).includes('HF16') && !codes(eps).some((c) => /^(MW|HF)/.test(c)));
+  assert.ok(Math.abs(1 / hf.uZiel!.mitte - 1 / mw.uZiel!.mitte - (0.16 / 0.04 - 0.16 / 0.035)) < 1e-6, 'Holzfaser nennt keine Wärmeleitstufe: Es zählt der Baustoff, den ihr Text nennt');
+  const dicke = lauf('holzfaser', 22), fremd = lauf('hanf'); assert.ok(dicke.kosten == null && dicke.luecken.some((l) => /Holzfaser.*nicht in 22 cm/.test(l)), dicke.luecken.join('; ')); assert.ok(fremd.kosten == null && fremd.luecken.some((l) => /Hanf.*fehlt im Bauteil-Baukasten/.test(l)), fremd.luecken.join('; '));
 });
 
 test('Kerndämmung nur an einem Geschoss: Dort wird ausgeblasen, am übrigen Haus nicht – und umgekehrt; was am Geschoss nicht gesagt ist, gilt wie am Haus', () => {

@@ -37,7 +37,7 @@ export function dickeAus(text: string): number | null {
  *  Gipsputz); an derselben Stelle die frühere Regel, also das Genauere zuerst. Kennung leer: bewusst keiner (Haftbrücke, Anstrich, Vlies …). Abkürzungen in Großbuchstaben (KS, CA, ZE …) zählen nur so geschrieben – „ca.“ ist kein Calciumsulfat. */
 const regel = (wort: string, abk: string, k: string): [RegExp | null, RegExp | null, string] => [wort ? rx(wort, 'i') : null, abk ? rx(abk) : null, k];
 // „WDVS Mineralwolle“, „Kerndämmung EPS“, „Zwischensparrendämmung Holzfaser“: Der genannte Dämmstoff gilt, das Wort für die Art der Dämmung nur, wo keiner dasteht (27.12.2026)
-const OHNE_STOFF = '(?!.*(mineral|steinwolle|glaswolle|holzfaser|zellulose|hanf|jute|schafwolle|kork|resol|phenolharz|polystyrol|schaumglas|silikat|\\b(EPS|XPS|PIR|PUR|MW)\\b))';
+const OHNE_STOFF = '(?!.*(mineral|steinwolle|glaswolle|holzfaser|zellulose|hanf|jute|flachs|schafwolle|kork|stroh|schilf|seegras|wiesengras|perlit|aerogel|vakuum|resol|phenolharz|polystyrol|schaumglas|silikat|\\b(EPS|XPS|PIR|PUR|MW)\\b))';
 const BAUSTOFFE = [
   regel('haftbrücke auf|grundier|egalis|lasur|anstrich|geotextil|vlies|spachtel', '', ''),
   regel('sauberkeit|magerbeton|unbewehrt', '\\bC\\s?(8|12|16)/', 'bs-beton_normal'),
@@ -49,8 +49,12 @@ const BAUSTOFFE = [
   regel('klinker|vormauer', '', 'bs-vmz'),
   regel('hochlochziegel|mauerziegel|planziegel|ziegel(?!.*(dach|deck|pfanne))', '\\bHlz\\b', 'bs-hlz_1200'),
   regel('kalksand', '\\bKS\\b', 'bs-ks_1800'),
+  regel('aerogel.{0,20}granulat', '', 'bs-aerogel_granulat_019'),
+  regel('aerogel', '', 'bs-aerogel_016'),
+  regel('vakuum', '\\bVIP\\b', 'bs-vip'),
+  regel('trittschall.{0,20}holzfaser', '', 'bs-wf_040_platte'),
   regel('trittschall', '\\bTSD\\b', 'bs-trittschall_mw'),
-  regel('perimeter', '\\bXPS\\b', 'bs-xps_035'),
+  regel(`perimeter${OHNE_STOFF}`, '\\bXPS\\b', 'bs-xps_035'),
   regel('EPS.{0,20}\\b032\\b', '', 'bs-eps_032'),
   regel('EPS.*grau|grau.*EPS|neopor', '', 'bs-eps_031'),
   regel('polystyrol|styropor', '\\bEPS\\b', 'bs-eps_035'),
@@ -66,7 +70,16 @@ const BAUSTOFFE = [
   regel('holzfaser.{0,10}\\b042\\b', '', 'bs-wf_042_flachdach'),
   regel('holzfaser', '', 'bs-wf_040_platte'),
   regel('zellulose', '', 'bs-zellulose_038'),
+  regel('flachs', '', 'bs-flachs_038'),
   regel('hanf', '', 'bs-hanf_040'),
+  regel('backkork|korkplatte|korkdämm', '', 'bs-kork_040'),
+  regel('korkschrot', '', 'bs-korkschrot'),
+  regel('(einblas|eingeblasen).{0,20}stroh|stroh.{0,20}(einblas|eingeblasen)', '', 'bs-stroh_einblas_043'),
+  regel('strohballen|baustroh', '', 'bs-stroh'),
+  regel('schilfrohr', '', 'bs-schilf_065'),
+  regel('seegras', '', 'bs-seegras_045'),
+  regel('wiesengras', '', 'bs-wiesengras_042'),
+  regel('perlit', '', 'bs-perlite'),
   regel('jute', '', 'bs-jute_039'),
   regel('schafwolle', '', 'bs-schafwolle_036'),
   regel('mineraldämmplatte.{0,10}\\b042\\b', '', 'bs-mineralschaum_042'),
