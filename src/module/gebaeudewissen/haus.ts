@@ -453,7 +453,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // Fenster und Fassade, die nur in einem Geschoss oder einer Wohnung neu werden (Entscheidung E3 vom 22.12.2026: „Geschosse und Wohnungen zum Anhaken“)
   const ortsaussagen = new Map<string, Aussage>(), ortVon = (x: Ortsziel, teil: Huellteil, wohnung = false): Zielort => { ortsaussagen.set(`${teil}@${x.id}`, { id: `${ortElement(x.id)}.${teil}`, element: ortElement(x.id), eigenschaft: teil, wert: teil === 'daemmung_cm' ? Number(x.ziel.wert) : x.ziel.wert, stufe: x.ziel.stufe, quelle: 'Entscheidung', zustand: 'ziel', ...(x.ziel.beleg ? { beleg: x.ziel.beleg } : {}) }); return { id: x.id, name: x.name, beleg: x.ziel.beleg, ...(wohnung ? { raeume: [...x.raeume].sort() } : {}) }; };
   const wandort = new Map<string, Zielort>(), raumbelege = new Map<string, string[]>(), ohneOrt: string[] = [];
-  if (neubau.innen) for (const w of waende) { const g = ortsziele(neubau.innen, 'daemmung_cm', w.ebene).geschoss; if (g) wandort.set(w.id, ortVon(g, 'daemmung_cm')); }
+  if (neubau.innen) for (const w of waende) { for (const teil of ['kerndaemmung', 'daemmung_cm'] as const) { const g = ortsziele(neubau.innen, teil, w.ebene).geschoss; if (g) wandort.set(w.id, ortVon(g, teil)); } }
   // der Giebel am kalten Dachraum bleibt, wie er ist: ein eigener Ort ohne neue Dämmung
   const giebelZiel = l.kaltgiebel ? eigene(GIEBEL, 'ziel') : undefined, giebelBeleg = String(giebelZiel?.werte.beleg ?? '');
   if (giebelZiel?.werte.wort === 'nein') wandort.set('wand.giebel', ortVon({ id: 'giebel', name: 'Giebel am kalten Dachraum', flaeche: 0, belege: [], raeume: new Set(), ziel: { wert: '0', stufe: belege.get(giebelBeleg)?.stufe ?? 'B', beleg: giebelBeleg || null } }, 'daemmung_cm'));

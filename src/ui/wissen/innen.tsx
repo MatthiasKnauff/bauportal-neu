@@ -20,6 +20,8 @@ import { darf, neueKennung } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { gerundet } from './fragen';
 import { Schichten } from './neubau';
+import { KERNDAEMMUNG } from '../../module/gebaeudewissen/wand';
+import { kernWahl } from './kern';
 import type { WissenRechnung } from './rechnung';
 import { positiveZahl } from '../../kern/modell';
 
@@ -53,12 +55,16 @@ export function Innen({ w }: { w: WissenRechnung }) {
     return [{ wert: '', titel: vomHaus && vomHaus.wert !== BLEIBT ? `wie im ganzen Haus: ${titelVon(teil, vomHaus.wert)}` : 'bleibt, wie es ist' }, ...wege.map((x) => ({ wert: x.wert, titel: wegTitel(x, vorlagen()) })), ...(vomHaus && vomHaus.wert !== BLEIBT ? [{ wert: BLEIBT, titel: 'bleibt hier, wie es ist' }] : [])]; };
   // Fenster und Fassade nur hier: dieselbe Entscheidung wie am ganzen Haus, an der Wohnung oder am Geschoss gesagt. Welcher Teil der Fassade zu einer Wohnung gehört,
   // sagt niemand – sie gibt es nur für ein ganzes Geschoss
+  const { kern: kernAmHaus, geht: kernGeht } = kernWahl(w);
   const huelle = createMemo(() => { const b = hier(), e = bereich()?.ebene; if (!b.art) return [];
-    const zeile = (teil: Huellteil, wege: [string, string][], amHaus: string) => ({ teil, wert: bereich().huelle?.[teil]?.wert ?? '', optionen: [{ wert: '', titel: amHaus ? `wie am ganzen Haus: ${wege.find(([x]) => x === amHaus)?.[1] ?? amHaus}` : 'bleibt, wie es ist' }, ...wege.map(([wert, titel]) => ({ wert, titel })), ...(amHaus || bereich().huelle?.[teil] ? [{ wert: teil === 'fenster' ? 'keine' : '0', titel: 'bleibt hier, wie es ist' }] : [])] });
+    const zeile = (teil: Huellteil, wege: [string, string][], amHaus: string) => ({ teil, wert: bereich().huelle?.[teil]?.wert ?? '', optionen: [{ wert: '', titel: amHaus ? `wie am ganzen Haus: ${wege.find(([x]) => x === amHaus)?.[1] ?? amHaus}` : 'bleibt, wie es ist' }, ...wege.map(([wert, titel]) => ({ wert, titel })), ...(amHaus || bereich().huelle?.[teil] ? [{ wert: { fenster: 'keine', daemmung_cm: '0', kerndaemmung: 'nein' }[teil], titel: 'bleibt hier, wie es ist' }] : [])] });
     return [...(w.mitFenster() && (b.art === 'zone' ? dort().length : w.elemente().some((x) => x.art === 'fenster' && x.ebene === e)) ? [zeile('fenster', fensterWahlen(w.preise()?.vorlagen?.fenstertausch).map((o) => [o.wert, o.text]), String(w.eigene('fenster', 'ziel')?.werte.wort ?? ''))] : []),
-      ...(b.art === 'geschoss' && e != null && wandEbenen().has(e) ? [zeile('daemmung_cm', w.staerken().filter((cm) => cm > 0).map((cm) => [String(cm), `neue Dämmung (EPS 032), ${cm} cm`]), w.ziel() === '0' ? '' : w.ziel())] : [])]; });
-  const huellkosten = (teil: Huellteil) => (w.d()?.bauteile ?? []).filter((b) => b.ort?.id === hier().id && (teil === 'fenster') === (b.art === 'fenster')).reduce((s, b) => s + kostenVon(b), 0);
-  const huelleSetzen = (teil: Huellteil, x: string) => setzeAlle([[teil, x === '' || teil === 'fenster' ? x : Number(x)]], { ...ENTSCHEIDUNG, titel: `${hier().name}: ${HUELLTEILE[teil]} wählen`, an: an()! });
+      ...(b.art === 'geschoss' && e != null && wandEbenen().has(e) ? [zeile('daemmung_cm', w.staerken().filter((cm) => cm > 0).map((cm) => [String(cm), `neue Dämmung (EPS 032), ${cm} cm`]), w.ziel() === '0' ? '' : w.ziel()),
+        ...(bereich().huelle?.kerndaemmung || kernGeht() ? [zeile('kerndaemmung', [['ja', 'ausblasen (Kerndämmung)']], kernAmHaus() ? 'ja' : '')] : [])] : [])]; });
+  // Fassade und Kerndämmung sind dieselbe Wand: Kommt beides, steht bei der Kerndämmung nur das Einblasen, das Gerüst zählt bei der Fassade
+  const huellkosten = (teil: Huellteil) => (w.d()?.bauteile ?? []).filter((b) => b.ort?.id === hier().id && (teil === 'fenster') === (b.art === 'fenster')).reduce((s, b) => { if (teil === 'fenster') return s + kostenVon(b);
+    const wdvs = Number(bereich().huelle?.daemmung_cm?.wert ?? w.ziel()) > 0; return s + b.teile.filter((t) => ((!wdvs || t.preis.code === KERNDAEMMUNG) === (teil === 'kerndaemmung'))).reduce((m, t) => m + t.menge * t.preis.mittel, 0); }, 0);
+  const huelleSetzen = (teil: Huellteil, x: string) => setzeAlle([[teil, x === '' || teil !== 'daemmung_cm' ? x : Number(x)]], { ...ENTSCHEIDUNG, titel: `${hier().name}: ${HUELLTEILE[teil]} wählen`, an: an()! });
   const umfangSchaetzen = () => { const l = ohneUmfang(), b = w.belegFuer(SCHAETZUNG); ausfuehrenMehrere([...b.befehle, ...l.flatMap((r) => [aussage(w, r.id, 'umfang', umfangAus(r.flaeche), 'm', b.id), ...(r.hoehe ? [] : [aussage(w, r.id, 'hoehe', RAUMHOEHE, 'm', b.id)])])], 'Umfang der Räume schätzen'); };
   return <section class="gw-kasten as-innen" aria-label="Innen"><h4>Was wird neu? <span class="still-text klein-text">in einer Wohnung, einem Geschoss oder im ganzen Haus</span></h4>
     <div class="reihe as-knoepfe"><div class="wahl-chips" role="radiogroup" aria-label="Wo"><For each={bereiche()}>{(b) => <button type="button" role="radio" aria-checked={hier().id === b.id} classList={{ aktiv: hier().id === b.id }} onClick={() => setWo(b.id)}>{b.name}</button>}</For></div>
@@ -74,7 +80,8 @@ export function Innen({ w }: { w: WissenRechnung }) {
       <table class="tabelle nr-tabelle as-haus as-innentafel as-karten"><colgroup><col style={{ width: '22%' }} /><col /><col style={{ width: '18%' }} /></colgroup><thead><tr><th scope="col"><span>Teil</span></th><th scope="col"><span>Was gemacht wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
         <tbody><For each={teile()}>{(t) => { const teil = t.teil as Innenteil; return <tr><td>{t.name}</td><td><div class="as-wahlzeile"><Auswahlliste titel={t.name} wert={bereich().ziele[teil]?.wert ?? ''} gesperrt={!schreiben()} optionen={optionen(t)} onWert={(x) => setze([[innenEigenschaft(teil), x]], `${t.name} wählen`)} />
           <Show when={bild(teil)}>{(b) => <button type="button" class="verweis-knopf klein-text" onClick={() => setAuf(b())}>Schichten</button>}</Show></div></td><td class="zahl">{bild(teil) ? euro0(gerundet(kostenVon(bild(teil)!))) : '–'}</td></tr>; }}</For>
-          <For each={huelle()}>{(z) => <tr><td>{HUELLTEILE[z.teil]}</td><td><div class="as-wahlzeile"><Auswahlliste titel={HUELLTEILE[z.teil]} wert={z.wert} gesperrt={!schreiben()} optionen={z.optionen} onWert={(x) => huelleSetzen(z.teil, x)} /></div></td><td class="zahl">{huellkosten(z.teil) > 0 ? euro0(gerundet(huellkosten(z.teil))) : '–'}</td></tr>}</For></tbody>
+          {/* je Teil eine Zeile, die beim Nachrechnen stehen bleibt – sonst ginge eine offene Auswahl zu */}
+          <For each={huelle().map((z) => z.teil)}>{(teil) => { const z = () => huelle().find((x) => x.teil === teil); return <tr><td>{HUELLTEILE[teil]}</td><td><div class="as-wahlzeile"><Auswahlliste titel={HUELLTEILE[teil]} wert={z()?.wert ?? ''} gesperrt={!schreiben()} optionen={z()?.optionen ?? []} onWert={(x) => huelleSetzen(teil, x)} /></div></td><td class="zahl">{huellkosten(teil) > 0 ? euro0(gerundet(huellkosten(teil))) : '–'}</td></tr>; }}</For></tbody>
         <Show when={summe() > 0}><tfoot><tr><td colSpan={2}>Zusammen{bereiche().length > 1 ? ', alle Bereiche' : ''}</td><td class="zahl"><b>{euro0(gerundet(summe()))}</b></td></tr></tfoot></Show></table>
       <Show when={huelle().length} fallback={<Show when={!hier().id && !w.neubau() && gebaeude()?.werte.nutzung !== 'wohnung'}><p class="still-text klein-text">Fenster, Fassade, Dach und Anlagen des ganzen Hauses stehen darunter. Sollen sie nur in einem Geschoss oder die Fenster nur in einer Wohnung neu werden, wähle es oben.</p></Show>}>
         <p class="still-text klein-text">{hier().art === 'zone' ? ((n) => (n ? `Gerechnet mit ${n} ${n === 1 ? 'Fenster' : 'Fenstern'} dieser Wohnung aus dem Plan.` : 'Wie viel Fensterfläche die Wohnung hat, folgt aus ihrer Wohnfläche, bis ein Plan ihre Fenster zeigt.'))([...(w.aussagen()?.planTeile ?? [])].filter(([el]) => el.endsWith(`@${hier().id}`)).reduce((m, [, l]) => m + l.length, 0))

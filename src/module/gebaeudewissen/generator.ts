@@ -56,12 +56,13 @@ const rund = (x: number, stellen = 2) => { const f = 10 ** stellen; return Math.
 const json = (teile: Position[]) => JSON.stringify(teile);
 
 /** Eine Zeile „Schicht“ – immer mit allen Feldern, die der Generator führt: Was nicht (mehr) gilt, steht ausdrücklich leer da. */
-const schicht = (kennung: string, material: string, reihe: number, mehr: Werte = {}): SollSchicht => ({ kennung, werte: { material, reihe, dicke: null, baustoff: null, lambda: null, gefach_baustoff: null, gefach_breite: null, gefach_abstand: null, gefach_flucht: false, teile: null, ...mehr } });
+const schicht = (kennung: string, material: string, reihe: number, mehr: Werte = {}): SollSchicht => ({ kennung, werte: { material, reihe, moeglich: '', dicke: null, baustoff: null, lambda: null, gefach_baustoff: null, gefach_breite: null, gefach_abstand: null, gefach_flucht: false, teile: null, ...mehr } });
 /** Eine Schicht des Querschnitts als Zeile: Material, Dicke in cm, Baustoff aus dem Katalog – oder λ, wenn die Rechnung den Stoff selbst
  *  vergibt (alte Dämmung) oder der Katalog die Schicht nur mit ihrem Wärmedurchlasswiderstand führt (Fachwerk, Fertigteil). */
-function schichtZeile(l: Wandlage, reihe: number, q: Stoffquelle, mitPositionen: boolean): SollSchicht {
+function schichtZeile(l: Wandlage, reihe: number, q: Stoffquelle, mitPositionen: boolean, /** nur im Bestand: was die Schicht noch sein kann, und der schwächste Beleg des Aufbaus */ wissen?: Partial<Bestandswissen> | null): SollSchicht {
   const bs = l.stoff ? q.baustoffId(l.stoff) : null, lambda = l.lambda != null ? l.lambda : bs ? null : l.stoff ? q.lambda(l.stoff) : l.r && l.d ? l.d / l.r : null;
-  return schicht(l.id, `${l.name}: ${l.text}`, reihe, { dicke: l.d != null ? rund(l.d * 100, 2) : null, baustoff: bs, lambda: lambda != null ? rund(lambda, 3) : null, ...(l.gefach && q.baustoffId(l.gefach.stoff) ? { gefach_baustoff: q.baustoffId(l.gefach.stoff), gefach_breite: l.gefach.breite, gefach_abstand: l.gefach.abstand, gefach_flucht: !l.gefach.kreuz } : {}), teile: mitPositionen && l.teile.length ? json(l.teile) : null });
+  const zeile = schicht(l.id, `${l.name}: ${l.text}`, reihe, { moeglich: moeglichText(wissen?.schichten?.[l.id]), dicke: l.d != null ? rund(l.d * 100, 2) : null, baustoff: bs, lambda: lambda != null ? rund(lambda, 3) : null, ...(l.gefach && q.baustoffId(l.gefach.stoff) ? { gefach_baustoff: q.baustoffId(l.gefach.stoff), gefach_breite: l.gefach.breite, gefach_abstand: l.gefach.abstand, gefach_flucht: !l.gefach.kreuz } : {}), teile: mitPositionen && l.teile.length ? json(l.teile) : null });
+  return wissen?.beleg ? { ...zeile, belege: { material: wissen.beleg, dicke: l.d != null ? wissen.beleg : null, baustoff: bs ? wissen.beleg : null, lambda: lambda != null ? wissen.beleg : null } } : zeile;
 }
 /** Positionen eines Bauteils (Decke) als Schichten eines Aufbaus: je Position eine Zeile, die Menge je Einheit des Bauteils. Dieselbe
  *  Position zweimal zählt zusammen – die Kennung der Zeile ist die Nummer der Position, und die gibt es je Aufbau einmal. */
@@ -79,7 +80,7 @@ export const wandText = (lagen: Wandlage[]): string => {
 /** Offener Wert am Aufbau (Entscheidung von Matthias zum Entwurf, 23.12.2026): die Möglichkeiten mit ihrer Trefferchance – die gezeigte zuerst –
  *  und die Spanne der Wandstärke in cm, bei Fenstern die des U-Werts. Leer, wenn nur eine übrig ist: Dann ist nichts offen. */
 export interface Moeglichkeiten { /** nicht unbekannt, sondern noch nicht entschieden (Neubau): Die Wege haben keine Trefferchance */ entscheidung?: true; wahl: [text: string, chance: number][]; dicke?: [von: number, bis: number]; u?: [von: number, bis: number] }
-export const moeglichText = (w: Bestandswissen | null | undefined): string => (!w || w.moeglich.length < 2 ? ''
+export const moeglichText = (w: Pick<Bestandswissen, 'moeglich' | 'dicke'> & { u?: Bestandswissen['u'] } | null | undefined): string => (!w || w.moeglich.length < 2 ? ''
   : JSON.stringify({ wahl: w.moeglich.slice(0, 12).map((m) => [m.text, rund(m.gewicht, 3)]), ...(w.dicke ? { dicke: [rund(w.dicke.von, 1), rund(w.dicke.bis, 1)] } : w.u ? { u: [rund(w.u.von, 1), rund(w.u.bis, 1)] } : {}) } satisfies Moeglichkeiten));
 export const moeglichLesen = (text: unknown): Moeglichkeiten | null => { if (typeof text !== 'string' || !text) return null; try { const m = JSON.parse(text) as Moeglichkeiten; return Array.isArray(m.wahl) && m.wahl.length > 1 ? m : null; } catch { return null; } };
 
@@ -139,7 +140,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   if (erste?.bestand) {
     const heute = erste.bestand, kBestand = k('wand', 'bestand'), kopf = { art: 'aussenwand', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' };
     // … haben alle Wände im Plan ihre eigenen Schichten, hat keine mehr den angenommenen Aufbau
-    if (waende.some((w) => teileVon(w).some((t) => !t.eigen))) aufbau(kBestand, { name: `Außenwand im Bestand: ${wandText(heute)}`.trim(), art: 'aussenwand', einheit: 'm2', moeglich: moeglichText(wissen.wand), folgt: folgtText(wissen.wand?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: wissen.wand?.beleg ?? null });
+    if (waende.some((w) => teileVon(w).some((t) => !t.eigen))) aufbau(kBestand, { name: `Außenwand im Bestand: ${wandText(heute)}`.trim(), art: 'aussenwand', einheit: 'm2', moeglich: moeglichText(wissen.wand), folgt: folgtText(wissen.wand?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false, wissen.wand)), { name: wissen.wand?.beleg ?? null });
     for (const { teile, erstes, los, wo, wissen: w0 } of lose(waende, wissen.wand)) {
       const danach = erstes.ziel!, ab = erstes.rueckbau ?? [], neu = danach.filter((l) => l.teile.length > 0), geaendert = neu.length > 0 || ab.length > 0 || danach.length !== heute.length, kZiel = k('wand', `ziel${los}`), kRueckbau = k('wand', `rueckbau${los}`);
       const zielName = `Außenwand geplant${wo}: ${(neu.find((l) => l.stoff) ?? neu[0])?.text ?? wandText(danach)}`.trim(), fertig = new Set<string>();
@@ -193,7 +194,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   const fenster = bilder.filter((b) => b.art === 'fenster'), erstes = fenster.find((b) => b.bestand);
   if (erstes?.bestand) {
     const heute = erstes.bestand, kBestand = k('fenster', 'bestand'), kopf = { art: 'fenster', lage: 'aussen', grenzt_an: 'aussenluft', einheit: 'm2' }, uw = (x: number | null) => (x == null ? null : rund(x));
-    aufbau(kBestand, { name: `Fenster im Bestand: ${wandText(heute)}`, art: 'fenster', einheit: 'm2', u_wert: uw(erstes.uBestand), moeglich: moeglichText(wissen.fenster), folgt: folgtText(wissen.fenster?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: wissen.fenster?.beleg ?? null, u_wert: wissen.fenster?.beleg ?? null });
+    aufbau(kBestand, { name: `Fenster im Bestand: ${wandText(heute)}`, art: 'fenster', einheit: 'm2', u_wert: uw(erstes.uBestand), moeglich: moeglichText(wissen.fenster), folgt: folgtText(wissen.fenster?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false, wissen.fenster)), { name: wissen.fenster?.beleg ?? null, u_wert: wissen.fenster?.beleg ?? null });
     for (const { teile, erstes: f0, los, wo, wissen: w0 } of lose(fenster, wissen.fenster)) {
       const danach = f0.ziel!, ab = f0.rueckbau ?? [], neu = danach.find((l) => l.schicht && l.teile.length), kZiel = k('fenster', `ziel${los}`), kAusbau = k('fenster', `rueckbau${los}`), beleg = w0?.belegZiel ?? null;
       if (neu) aufbau(kZiel, { name: `Fenster geplant${wo}: ${neu.text}`, art: 'fenster', einheit: 'm2', u_wert: uw(f0.uZiel), folgt: folgtText(w0?.ausZiel) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: beleg, u_wert: beleg });
@@ -212,7 +213,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   for (const b of bilder.filter((x) => x.art === 'kellerdecke' || x.art === 'boden' || (x.art === 'decke_oben' && x.bestand))) {
     const heute = b.bestand ?? [], danach = b.ziel ?? heute, ab = b.rueckbau ?? [], neu = danach.find((l) => l.id === 'daemmung' && l.teile.length), oben = b.art === 'decke_oben', decke = oben || b.art === 'kellerdecke', w = oben ? wissen.decke : wissen.unten, uw = (x: number | null) => (x == null ? null : rund(x));
     const kopf = { art: decke ? 'decke' : 'bodenplatte', lage: decke ? 'innen' : 'aussen', grenzt_an: oben ? obenDrauf : decke ? 'keller' : 'erdreich', einheit: 'm2' }, text = (l: Wandlage[]) => l.map((x) => x.text).join(' · ');
-    aufbau(k(b.element, 'bestand'), { name: `${b.name} im Bestand: ${text(heute)}`, art: kopf.art, einheit: 'm2', u_wert: uw(b.uBestand), moeglich: moeglichText(w), folgt: folgtText(w?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: w?.beleg ?? null, u_wert: w?.beleg ?? null });
+    aufbau(k(b.element, 'bestand'), { name: `${b.name} im Bestand: ${text(heute)}`, art: kopf.art, einheit: 'm2', u_wert: uw(b.uBestand), moeglich: moeglichText(w), folgt: folgtText(w?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false, w)), { name: w?.beleg ?? null, u_wert: w?.beleg ?? null });
     if (neu) aufbau(k(b.element, 'ziel'), { name: `${b.name} geplant: ${neu.text}`, art: kopf.art, einheit: 'm2', u_wert: uw(b.uZiel), folgt: folgtText(w?.ausZiel) }, danach.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: w?.belegZiel ?? null, u_wert: w?.belegZiel ?? null });
     if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: `${b.name}: Dämmung ausbauen`, art: kopf.art, einheit: 'm2' }, ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text}${x.variante ? ` (${x.variante})` : ''}`, i + 1, { teile: json(x.teile) })));
     for (const t of teileVon(b)) {
@@ -226,7 +227,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
   for (const b of bilder) {
     if (!istAnlage(b.art)) continue;
     const { name: anlage, bauteilart: art, kg } = ANLAGEN[b.art], heute = (b.bestand ?? []).filter((l) => !l.keine), neu = (b.ziel ?? []).filter((l) => l.teile.length), ab = b.rueckbau ?? [], w = wissen[b.art], kopf = { art, lage: 'innen', einheit: 'stk' };
-    if (heute.length) aufbau(k(b.element, 'bestand'), { name: `${anlage} im Bestand: ${heute[0]!.text}`, art, einheit: 'stk', moeglich: moeglichText(w), folgt: folgtText(w?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: w?.beleg ?? null });
+    if (heute.length) aufbau(k(b.element, 'bestand'), { name: `${anlage} im Bestand: ${heute[0]!.text}`, art, einheit: 'stk', moeglich: moeglichText(w), folgt: folgtText(w?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false, w)), { name: w?.beleg ?? null });
     if (neu.length) aufbau(k(b.element, 'ziel'), { name: `${anlage} geplant: ${neu[0]!.text}`, art, einheit: 'stk', folgt: folgtText(w?.ausZiel) }, neu.map((l, i) => schichtZeile(l, i + 1, q, true)), { name: w?.belegZiel ?? null });
     if (ab.length) aufbau(k(b.element, 'rueckbau'), { name: `${anlage}: ${ab[0]!.variante}`, art, einheit: 'stk' }, ab.map((x, i) => schicht(x.lage, `Rückbau: ${x.text} (${x.variante})`, i + 1, { teile: json(x.teile) })));
     for (const t of teileVon(b)) {
@@ -253,7 +254,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     const mehr = b.flaeche > 0 && (b.brutto ?? 0) > b.flaeche + 0.01 ? b.brutto! / b.flaeche : 1, ueber = <L extends { teile: Position[] }>(id: string, l: L): L => (mehr > 1 && MIT_UEBERSTAND.has(id) ? { ...l, teile: l.teile.map(([c, f]) => [c, rund(f * mehr, 5)] as Position) } : l);
     // was heute zwischen den Sparren ist – ein kaltes Dach hat noch keinen Aufbau
     const heute = b.kalt ? [] : b.bestand ?? [], beleg = wissen.dach?.beleg ?? null;
-    if (heute.length && stellen.some((t) => !t.id)) aufbau(k(b.element, 'bestand'), { name: `Dach im Bestand: ${wandText(heute)}`, art: 'dach', einheit: 'm2', u_wert: heute.some((l) => l.uAmtlich != null) && b.uBestand != null ? rund(b.uBestand) : null, moeglich: moeglichText(wissen.dach), folgt: folgtText(wissen.dach?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false)), { name: beleg, u_wert: beleg });
+    if (heute.length && stellen.some((t) => !t.id)) aufbau(k(b.element, 'bestand'), { name: `Dach im Bestand: ${wandText(heute)}`, art: 'dach', einheit: 'm2', u_wert: heute.some((l) => l.uAmtlich != null) && b.uBestand != null ? rund(b.uBestand) : null, moeglich: moeglichText(wissen.dach), folgt: folgtText(wissen.dach?.aus) }, heute.map((l, i) => schichtZeile(l, i + 1, q, false, wissen.dach)), { name: beleg, u_wert: beleg });
     for (const t of stellen) imBestand(b, t, heute.length && !t.id ? k(b.element, 'bestand') : null, kopf, { aufbau: beleg });
     if (danach.some((l) => l.teile.length)) {
       const name = b.kalt ? `Dachgeschoss ausbauen: Dachschräge dämmen und bekleiden${zwischen?.d ? `, ${de(zwischen.d * 100)} cm zwischen den Sparren` : ''}` : `Dach dämmen: ${innen ? 'von innen, zwischen den Sparren' : 'von außen, auf den Sparren'}`;

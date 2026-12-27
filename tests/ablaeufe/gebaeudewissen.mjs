@@ -94,6 +94,10 @@ ok(meine.some((x) => x.werte.eigenschaft === 'bauart' && x.werte.wort === 'einsc
 ok(meine.some((x) => x.werte.eigenschaft === 'wandbaustoff' && x.werte.wort === 'Kalksand-Lochstein' && stufe(x) === 'A') && meine.some((x) => x.werte.eigenschaft === 'dicke_cm' && Number(x.werte.zahl) === 24), 'Stein und Dicke stehen als Angaben da');
 // Prüffälle (24.12.2026): Was festgestellt ist, steht neben dem, was angenommen war
 { const tp = await text(); ok(/Angenommen und festgestellt \d+ von \d+ Annahmen trafen zu/.test(tp) && /Bauart der Außenwand: einschalig angenommen mit 37 %, wahrscheinlicher schien: zweischalig \(56 %\)/.test(tp), 'Prüffälle: festgestellt gegen angenommen · ' + (/Angenommen und festgestellt.{0,260}/.exec(tp)?.[0] ?? 'fehlt')); }
+// … und über alle Häuser (27.12.2026): am Server gerechnet, mit Urteil erst ab 30 Häusern
+{ await a.locator('button', { hasText: 'Über alle Häuser' }).click(); const fenster = a.locator('.fenster', { hasText: 'Angenommen und festgestellt' }).last(); await fenster.waitFor(); const tf = (await fenster.innerText()).replace(/\s+/g, ' ');
+  ok(/1 Haus/.test(tf) && /Bauart der Außenwand 1 0 % 56 % noch zu wenige/.test(tf), 'Prüffälle über alle Häuser: ' + tf.slice(0, 260));
+  await a.screenshot({ path: '/tmp/pruef/pruefung-alle.png' }); await fenster.locator('button', { hasText: 'Schließen' }).click(); }
 // der Server hat das Gebäudemodell nachgeführt: je Wand der Bestand und die Dämmung, dazu Gerüst und Fensterbänke, das Dach im Bestand
 const gw = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.version === v.id && String(x.werte.kennung ?? '').startsWith('gw:')), mit = (rx) => gw.filter((x) => rx.test(x.werte.kennung));
 ok(mit(/^gw:wand\..+:bestand$/).length === 3 && mit(/^gw:wand\..+:bestand$/).every((x) => x.werte.zustand === 'bestand') && mit(/^gw:wand\..+:ziel$/).length === 3 && mit(/^gw:wand\..+:ziel$/).every((x) => !x.werte.zustand && Number(x.werte.menge) > 0),

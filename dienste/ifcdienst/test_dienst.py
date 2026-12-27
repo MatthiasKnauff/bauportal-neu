@@ -226,6 +226,15 @@ def haus_pruefen() -> None:
     kueche = next(x for x in d["raeume"] if x["nummer"] == "0.03")
     assert (kueche["flaeche"], kueche["umfang"], kueche["hoehe"]) == (11.09, 13.37, 2.6), kueche   # 3,055 × 3,63 m, 2,60 m hoch
     assert not [x for x in d["raeume"] if x["geschoss"] == d["geschosse"][3]["kennung"]], "unter dem Dach zeigt der Plan keine Räume"
+    # zwei Häuser in einer Datei: Jedes zählt seine Geschosse für sich, auch bei gleichen Namen und Höhen (27.12.2026)
+    with tempfile.TemporaryDirectory() as ordner:
+        pfad = os.path.join(ordner, "hof.ifc")
+        ganzhaus.schreiben(pfad, hof=True)
+        d = dienst.auswerten(pfad)
+    haeuser = {g["kennung"]: g["name"] for g in d["gebaeude"]}
+    assert [(haeuser[g["gebaeude"]], g["name"], g["ebene"], g["hoehe"], g["flaeche"]) for g in d["geschosse"]] == [
+        ("Wohnhaus Musterweg 7", "KG", -1, 2.5, 89.25), ("Wohnhaus Musterweg 7", "EG", 0, 2.95, 89.25), ("Wohnhaus Musterweg 7", "OG", 1, 2.95, 89.25), ("Wohnhaus Musterweg 7", "DG", 2, None, None),
+        ("Hinterhaus", "EG", 0, 2.95, 48.0), ("Hinterhaus", "OG", 1, None, 48.0)], d["geschosse"]
 
 
 def ebenen_pruefen() -> None:
@@ -306,6 +315,8 @@ def ausgabe_pruefen() -> None:
                            *({**leer, "id": u(), "name": f"Anbau {wo}", "art": "aussenwand", "artTitel": "Außenwand", "lage": "aussen", "geschoss": eg, "menge": 30.0, "form": {"art": "ring", "x": 6.0, "y": 4.0, "z": 0.0, "h": 2.7, "d": 0.3, "dx": 1.0, "dy": dy, "offen": wo}} for wo, dy in (("vorn", 6.0), ("hinten", -6.0))),
                            *({**leer, "id": u(), "name": f"Giebel {h}", "art": "aussenwand", "artTitel": "Außenwand", "lage": "aussen", "geschoss": eg, "menge": 40.0, "form": {"art": "ring", "x": 12.0, "y": 8.0, "z": 2.9, "h": h, "d": 0.3, "first": 4.0}} for h in (1.0, 0.0)),
                            {**leer, "id": u(), "name": "Wärmepumpe", "art": "heizung", "artTitel": "Heizung", "geschoss": "", "menge": 1, "einheit": "stk"}]}
+    modell["leistungen"] = [{"an": "bauteil", "id": modell["bauteile"][0]["id"], "name": "WDVS", "text": "101,4 m² · Herstellen · KG 335"}, {"an": "bauteil", "id": modell["bauteile"][0]["id"], "name": "WDVS", "text": "3 m²"},
+                            {"an": "raum", "id": raum, "name": "Fliesen ab", "text": "8,5 m²"}, {"an": "gebaeude", "id": haus, "name": "Gerüst", "text": "120 m²"}]
     f, fehler, d, n = oeffnen(holen(modell))
     assert not fehler, fehler[:5]
     assert f.schema == "IFC4" and [(g["name"], g["ebene"]) for g in d["geschosse"]] == [("Erdgeschoss", 0)] and [(r["nummer"], r["name"], r["flaeche"], r["umfang"]) for r in d["raeume"]] == [("0.01", "Bad", 8.5, 12.0)], d
@@ -315,6 +326,8 @@ def ausgabe_pruefen() -> None:
     wand = f.by_type("IfcWall")[0]
     ps, teile = el.get_psets(wand), el.get_parts(wand)
     assert ps["Pset_WallCommon"]["Status"] == ["NEW"] and ps["Bauportal"]["Aufbau"] == "KS mit WDVS" and ps["Bauportal_Herkunft"]["Menge"].startswith("C – ") and ps["Bauportal"]["Körper"].startswith("angenommen"), ps
+    leistungen = lambda e: {k: w for k, w in el.get_psets(e, should_inherit=False).get("Bauportal_Leistungen", {}).items() if k != "id"}  # noqa: E731
+    assert leistungen(wand) == {"WDVS": "101,4 m² · Herstellen · KG 335", "WDVS (2)": "3 m²"} and leistungen(f.by_type("IfcSpace")[0]) == {"Fliesen ab": "8,5 m²"} and leistungen(f.by_type("IfcBuilding")[0]) == {"Gerüst": "120 m²"}, leistungen(wand)
     assert [(t.Name, el.get_material(t).Name, round(el.get_psets(t)["Qto_BuildingElementPartBaseQuantities"]["NetVolume"], 3)) for t in teile] == [("Kalksandstein", "Kalksandstein", 17.745), ("Mineralwolle", "Mineralwolle", 16.224)], teile
     assert [c.Name for c in f.by_type("IfcCovering")] == ["Boden · Fliese auf Estrich"] and f.by_type("IfcRelCoversSpaces")[0].RelatingSpace.Name == "0.01" and len(f.by_type("IfcZone")) == 1
     # ein Anbau: drei Wände neben dem Haus, zu ihm hin offen
@@ -361,6 +374,7 @@ def ausgabe_pruefen() -> None:
                                {**leer, "id": iw, "kennung": b["Innenwand Flur"]["kennung"], "name": "Innenwand Flur", "nameSetzen": False, "art": "innenwand", "artTitel": "Innenwand", "geschoss": eg, "menge": 11.0, "status": "DEMOLISH", "zustand": "entfällt"},
                                {**leer, "id": fe, "kennung": b["Fenster 1,26 x 1,38"]["kennung"], "name": "Fenster", "nameSetzen": False, "art": "fenster", "artTitel": "Fenster", "geschoss": eg, "menge": 1, "einheit": "stk", "status": "DEMOLISH", "zustand": "entfällt"},
                                {**leer, "id": u(), "statt": fe, "name": "Fenster neu", "art": "fenster", "artTitel": "Fenster", "geschoss": eg, "menge": 1, "einheit": "stk", "laenge": 1.26, "hoehe": 1.38, "uwert": 0.9}]}
+            m2["leistungen"] = [{"an": "bauteil", "id": aw, "name": "WDVS", "text": "22 m²"}]
             f, fehler, d, n = oeffnen(holen(m2, plan=plan, netz=netzdaten))
             assert fehler == oeffnen(plan)[1] and f.schema == version, (version, fehler[:5])   # nichts Ungültiges dazu
             nach = {x["kennung"]: x for x in d["bauteile"]}
@@ -378,6 +392,9 @@ def ausgabe_pruefen() -> None:
             assert len(n["elemente"]) == len(json.loads(netzdaten)["elemente"]) + (1 if any(x["k"] == b["Fenster 1,26 x 1,38"]["kennung"] for x in json.loads(netzdaten)["elemente"]) else 0), "die Körper des Plans sind alle da"
             zweimal, fehler, d2, _ = oeffnen(holen(m2, plan=holen(m2, plan=plan, netz=netzdaten), netz=netzdaten))
             assert fehler == oeffnen(plan)[1] and len(zweimal.by_type("IfcBuildingElementPart")) == len(f.by_type("IfcBuildingElementPart")) and len(d2["bauteile"]) == len(d["bauteile"]), (version, "noch einmal ausgegeben: nichts doppelt")
+            assert [{k: w for k, w in el.get_psets(e)["Bauportal_Leistungen"].items() if k != "id"} for e in zweimal.by_type("IfcWall") if "Bauportal_Leistungen" in el.get_psets(e)] == [{"WDVS": "22 m²"}] and len([x for x in zweimal.by_type("IfcPropertySet") if x.Name == "Bauportal_Leistungen"]) == 1, "die Leistungen einmal"
+            ohne = oeffnen(holen({**m2, "leistungen": []}, plan=holen(m2, plan=plan, netz=netzdaten), netz=netzdaten))[0]
+            assert not [x for x in ohne.by_type("IfcPropertySet") if x.Name == "Bauportal_Leistungen"], "was entfallen ist, bleibt nicht in der Datei stehen"
     print("IFC ausgeben: in Ordnung")
 
 
@@ -399,6 +416,7 @@ def main() -> None:
             dachdatei(f"{sys.argv[1]}/dachhaus.ifc", schichten=(("Betondachstein", 50.0), ("Unterspannbahn", 1.0), ("Mineralwolle zwischen den Sparren", 120.0), ("Gipskarton", 12.5)))
             raumdatei(f"{sys.argv[1]}/raeume-teil.ifc", mit_raum=True)
             ganzhaus.schreiben(f"{sys.argv[1]}/ganzhaus.ifc", f"{sys.argv[1]}/ganzhaus-planung.ifc")
+            ganzhaus.schreiben(f"{sys.argv[1]}/zweihaeuser.ifc", hof=True)
         c = TestClient(dienst.app)
         assert c.post("/auswerten", content=open(pfad, "rb").read()).status_code == 403
         r = c.post("/auswerten", content=open(pfad, "rb").read(), headers={"X-Schluessel": "test"})

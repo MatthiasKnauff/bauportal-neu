@@ -79,3 +79,15 @@ test('IFC ausgeben: Zur Wahl steht je Datei der neueste Stand, der in dieser Ver
   assert.deepEqual(plaeneVon(belege, [sagt('haus'), sagt('haus2'), sagt('anbau', 'ziel')]).map((x) => [x.id, x.quelle, x.zustand]), [['haus2', 'haus2.ifc', 'bestand'], ['anbau', 'anbau.ifc', 'ziel']]);
   assert.deepEqual(plaeneVon(belege, [sagt('haus')]).map((x) => x.id), ['haus']); assert.deepEqual(plaeneVon(belege, []), []);
 });
+test('IFC-Ausgabe: Leistungen stehen an dem Körper, an dem sie anfallen – ohne Preise; im Bestand heute gibt es keine', () => {
+  MODELL.raum!.push({ id: 'r2', werte: { name: 'Flur', geschoss: 'eg', zustand: 'bestand' } });
+  MODELL.leistung = [
+    { id: 'l1', werte: { name: 'Fassade zurückbauen', art: 'rueckbau', bauteil: 'aw', menge: 40, einheit: 'm2', kostengruppe: 'k' }, beleg: { menge: 'plan' } }, { id: 'l2', werte: { name: 'WDVS', art: 'herstellen', bauteil: 'awz', menge: 40.5, einheit: 'm2' } },
+    { id: 'l3', werte: { name: 'Fliesen ab', raeume: 'r1', menge: 6, einheit: 'm2' } }, { id: 'l4', werte: { name: 'Estrich', raeume: 'r1,r2', menge: 12, einheit: 'm2' } }, { id: 'l5', werte: { name: 'Verstärkung', betrag: 9000, menge: 1, einheit: 'psch', gebaeude: 'h' } }];
+  try {
+    const l = ifcModell(quelle(), 'ziel').leistungen;
+    assert.deepEqual(l.map((x) => [x.an, x.id]), [['bauteil', 'aw'], ['bauteil', 'aw'], ['raum', 'r1'], ['gebaeude', 'h'], ['gebaeude', 'h']], 'das Neue an der gedämmten Wand steht an der Wand, die dasteht');
+    assert.deepEqual(l.map((x) => x.text), ['40 m² · Zurückbauen · KG 331 · Menge: Belegstufe B', '40,5 m² · Herstellen', '6 m²', '12 m² · Räume: 1 Bad, Flur', '1 pauschal']);
+    assert.deepEqual(ifcModell(quelle(), 'bestand').leistungen, []);
+  } finally { delete MODELL.leistung; MODELL.raum!.pop(); }
+});

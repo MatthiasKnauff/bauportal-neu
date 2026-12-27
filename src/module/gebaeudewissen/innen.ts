@@ -67,9 +67,9 @@ export function innenteile({ id: bereich, name: ort, wohnung = false }: { id: st
 
 /** Ein Ziel, wie es für einen Bereich gilt: der gewählte Weg mit dem Beleg der Entscheidung. */
 export interface Innenziel { wert: string; beleg: string | null; stufe: Stufe }
-/** Was an der Hülle nur für einen Teil des Hauses gesagt sein kann: die Fenster einer Wohnung oder eines Geschosses, die Fassade eines Geschosses. Es ist dieselbe
+/** Was an der Hülle nur für einen Teil des Hauses gesagt sein kann: die Fenster einer Wohnung oder eines Geschosses, die Fassade und die Kerndämmung eines Geschosses. Es ist dieselbe
  *  Eigenschaft wie am ganzen Haus, nur an einem anderen Träger. Eine Wohnung geht vor dem Geschoss, das Geschoss vor dem Haus. */
-export const HUELLTEILE = { fenster: 'Fenster', daemmung_cm: 'Fassade' } as const;
+export const HUELLTEILE = { fenster: 'Fenster', daemmung_cm: 'Fassade', kerndaemmung: 'Luftschicht der Außenwand' } as const;
 export type Huellteil = keyof typeof HUELLTEILE;
 /** Woran ein Ziel hängen kann: Wohnung, Geschoss – oder das ganze Gebäude ('' als Kennung, ohne Namen). `ebene`: die des Geschosses. */
 export interface Innenbereich { id: string; name: string; wohnung?: boolean; ebene?: number | null; ziele: Partial<Record<Innenteil, Innenziel>>; huelle?: Partial<Record<Huellteil, Innenziel>>; schichten: Record<string, string[]> }

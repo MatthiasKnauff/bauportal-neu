@@ -20,6 +20,13 @@ const STEIL = 15, FLACH = 5;
 /** Ein volles Geschoss ist das oberste, wenn es wenigstens so viel Fläche und Außenwand hat wie das darunter – eigene Grenzen, ohne Quelle. */
 const VOLL = { flaeche: 0.9, wand: 0.8 };
 
+/** Was von einer Datei mit mehreren Gebäuden zu einem davon gehört (27.12.2026) – nach den Geschossen. Dachflächen ohne Geschoss kann niemand zuordnen: Dann sagt der Plan zu
+ *  keinem Haus etwas über das Dach, statt nur einen Teil davon zu zählen. */
+export function teilDesPlans(d: Omit<PlanHaus, 'geschosse'> & { geschosse: (PlanHaus['geschosse'][number] & { gebaeude: string | null })[] }, gebaeude: string): PlanHaus {
+  const geschosse = d.geschosse.filter((g) => g.gebaeude === gebaeude), hier = new Set(geschosse.map((g) => g.kennung)), da = new Set(d.geschosse.map((g) => g.kennung)), dachOffen = d.bauteile.some((b) => b.art === 'dach' && !da.has(b.geschoss ?? ''));
+  return { geschosse, raeume: d.raeume.filter((r) => hier.has(r.geschoss ?? '')), bauteile: d.bauteile.filter((b) => hier.has(b.geschoss ?? '') && !(dachOffen && b.art === 'dach')) };
+}
+
 export function hausLesen(d: PlanHaus): Record<string, Wert> {
   const aus: Record<string, Wert> = {}, wand = (g: { kennung: string }) => d.bauteile.filter((b) => b.art === 'aussenwand' && b.geschoss === g.kennung), raeume = (g: { kennung: string }) => d.raeume.some((r) => r.geschoss === g.kennung);
   const nach = [...d.geschosse].sort((a, b) => a.ebene - b.ebene), oben = nach.filter((g) => g.ebene >= 0 && wand(g).length), eg = oben[0];

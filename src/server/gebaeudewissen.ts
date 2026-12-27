@@ -3,6 +3,7 @@
 // Ohne PostGIS auf dem Server (Produktion bis zur Freigabe) bleiben die Umrisse gespeichert, berechnet wird dann nichts.
 // Dazu der Generator: Die Bauteile, Aufbauten und Schichten des Gebäudemodells folgen den Angaben zum Gebäude (unten).
 import { randomUUID } from 'node:crypto';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { abgleich, type Vorhanden } from '../kern/abgleich';
 import type { Befehl } from '../kern/befehl';
 import type { ObjektModell, Werte } from '../kern/modell';
@@ -13,18 +14,19 @@ import { GW, geometrie, sollAus, type Belege } from '../module/gebaeudewissen/ge
 import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { UMRISS_BEISPIEL, umrissLesen } from '../module/gebaeudewissen/geometrie';
 import { haeufigkeitenAus, mitUmgebung } from '../module/gebaeudewissen/haeufigkeiten';
-import { VARIANTEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, mitErfasstem, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Annahmen, type Katalogdaten, type Neubaustand } from '../module/gebaeudewissen/haus';
+import { VARIANTEN, annahmeSchluessel, annahmeWerte, annahmenAus, bestandFuer, bestandsaufbautenAus, eigeneZeilen, gespeichertes, hausAus, katalogAus, mitErfasstem, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Annahmen, type Katalogdaten, type Neubaustand } from '../module/gebaeudewissen/haus';
 import { NEUBAU_VORLAGEN, istNeubau } from '../module/gebaeudewissen/neubau';
 import { HUELLTEILE, INNEN_VORLAGEN, innenAus } from '../module/gebaeudewissen/innen';
 import { ANBAU_VORLAGEN, anbauVon, istErzeugt, mitAufstockung, ohneHinfaelliges, teilAlsNeubau, type Anbau } from '../module/gebaeudewissen/anbau';
 import { MIT_SCHICHTEN, PLANARTEN, artenAb, eigeneArten, planSchichten, planVon, planmasse, zeigtGanzes } from '../module/gebaeudewissen/plan';
+import { auswerten, prueffaelleAmHaus, type Auswertung, type Pruefhaus } from '../module/gebaeudewissen/pruefung';
 import { befundeAus } from '../module/gebaeudewissen/schadstoffe';
 import { geschossEbene } from '../module/gebaeudemodell/wohnflaeche';
 import { istAnlage } from '../module/gebaeudewissen/technik';
 import { durchstich } from '../module/gebaeudewissen/wand';
 import { stoffAus } from '../module/waermeschutz/regeln';
 import { belegBefehle, belegeJeFeld } from './darstellung';
-import type { Verbindung } from './db';
+import { alsBenutzer, type Absender, type Db, type Verbindung } from './db';
 import { kostengruppen } from './gebaeudemodell';
 import { Ablehnung, regelAnmelden, type Nacharbeit } from './protokoll';
 
@@ -69,6 +71,28 @@ export async function katalogdatenLesen(c: Pick<Verbindung, 'query'>, mehr: stri
   const positionen = positionenAus(await eintraege('position', positionsnummern(vorlagen)));
   const stoffe = (await c.query("select * from o_baustoff where not geloescht and kennung <> '' order by id")).rows as Zeile[];
   return { daten: { positionen, vorlagen, bestand, haeufigkeiten, baustoffe: Object.fromEntries(stoffe.map((z) => [String(z.kennung), stoffAus(z as Werte)])) }, baustoffId: new Map(stoffe.map((z) => [String(z.kennung), String(z.id)])) };
+}
+
+/** Was an Außenwänden, Fenstern und Dachflächen einer Version als Bauteile dasteht (Plan, Aufmaß, Hand), je Gebäude – für Generator und Prüffälle. `allein`: Die
+ *  Version hat nur ein Gebäude, dann gehört alles dazu. */
+type Planstand = { zu: (gebaeude: string) => ReturnType<typeof planVon>; allein: boolean; zeilen: { id: string; werte: Werte; beleg?: Record<string, string> }[] };
+const LEERER_PLAN: Planstand = { zeilen: [], zu: () => planVon([], [], '', false), allein: false };
+async function planLesen(c: Pick<Verbindung, 'query'>, version: string, belege: ReturnType<typeof belegeAusZeilen>, alleGeschosse: Zeile[]): Promise<Planstand> {
+  const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Zeile[];
+  // so, wie sie heute sind: Sagt eine Planung an derselben Wand schon Geplantes, zeigen ihre Felder das
+  const heutig = async (m: ObjektModell, zeilen: Zeile[]) => {
+    const ids = zeilen.map((z) => z.id); if (!ids.length) return [];
+    const angaben = await lies('select * from o_angabe a where version = $1 and not geloescht and traeger = any($2) and exists (select 1 from o_angabe x where x.traeger = a.traeger and not x.geloescht and x.zustand = any($3) union all select 1 from o_beziehung y where y.von = a.traeger and not y.geloescht and y.zustand = any($3))', [version, ids, NACH_BESTAND]);
+    const spaeter = [...new Set(angaben.map((z) => z.traeger))], beziehungen = await lies('select * from o_beziehung b where version = $1 and not geloescht and von = any($2) and (von = any($3) or exists (select 1 from o_beziehung y where y.von = b.von and not y.geloescht and y.zustand = any($4)))', [version, ids, spaeter, NACH_BESTAND]);
+    return wieHeute(m, zeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z) })), [...aussagenAusZeilen(angaben.map((z) => ({ id: String(z.id), werte: z as Werte })), belege), ...beziehungenAlsAussagen(m, beziehungen.map((z) => ({ id: String(z.id), werte: z as Werte })), belege)]);
+  };
+  const planZeilen = await heutig(BAUTEIL, await lies("select * from o_bauteil where version = $1 and not geloescht and art = any($3) and coalesce(kennung, '') not like $2", [version, GW + '%', PLANARTEN]));
+  const allein = Number((await lies('select count(*) as n from o_gebaeude where version = $1 and not geloescht', [version]))[0]!.n) === 1;
+  // … mit den Schichten ihrer Aufbauten: Daraus folgt, soweit eindeutig, wie die Wand gebaut ist
+  const planAufbauten = [...new Set(planZeilen.flatMap(({ werte: z }) => (MIT_SCHICHTEN.includes(String(z.art)) && z.aufbau ? [String(z.aufbau)] : [])))], schichtenJe = new Map<string, { werte: Werte; beleg?: Record<string, string> }[]>();
+  if (planAufbauten.length) for (const x of await heutig(SCHICHT, await lies("select s.* from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where s.aufbau = any($1) and not s.geloescht and coalesce(a.kennung, '') not like $2", [planAufbauten, GW + '%']))) { const l = schichtenJe.get(String(x.werte.aufbau)); if (l) l.push(x); else schichtenJe.set(String(x.werte.aufbau), [x]); }
+  const zu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ ...z, schichten: planSchichten(schichtenJe.get(String(z.werte.aufbau ?? '')) ?? []) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
+  return { zu, allein, zeilen: planZeilen };
 }
 
 /**
@@ -127,19 +151,7 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
       and not exists (select 1 from o_raum x where x.id = z.von and x.geloescht) and not exists (select 1 from o_zone x where x.id = z.von and x.geloescht) and not exists (select 1 from o_bauteil x where x.id = z.von and x.geloescht)`, [version, istGeschosse.map((x) => x.id), GW + '%'])).map((x) => String(x.id)) : []);
   const istSchichten = istAufbauten.length ? await lies('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)]) : [];
   // Außenwände, Fenster und Dachflächen, die als Bauteile dastehen (Plan, Aufmaß, Hand): Mit ihren Maßen wird gerechnet, an sie hängt der Generator das Geplante
-  // … so, wie sie heute sind: Sagt eine Planung an derselben Wand schon Geplantes, zeigen ihre Felder das
-  const heutig = async (m: ObjektModell, zeilen: Zeile[]) => {
-    const ids = zeilen.map((z) => z.id); if (!ids.length) return [];
-    const angaben = await lies('select * from o_angabe a where version = $1 and not geloescht and traeger = any($2) and exists (select 1 from o_angabe x where x.traeger = a.traeger and not x.geloescht and x.zustand = any($3) union all select 1 from o_beziehung y where y.von = a.traeger and not y.geloescht and y.zustand = any($3))', [version, ids, NACH_BESTAND]);
-    const spaeter = [...new Set(angaben.map((z) => z.traeger))], beziehungen = await lies('select * from o_beziehung b where version = $1 and not geloescht and von = any($2) and (von = any($3) or exists (select 1 from o_beziehung y where y.von = b.von and not y.geloescht and y.zustand = any($4)))', [version, ids, spaeter, NACH_BESTAND]);
-    return wieHeute(m, zeilen.map((z) => ({ id: String(z.id), werte: z as Werte, beleg: belegeJeFeld(z) })), [...aussagenAusZeilen(angaben.map((z) => ({ id: String(z.id), werte: z as Werte })), belege), ...beziehungenAlsAussagen(m, beziehungen.map((z) => ({ id: String(z.id), werte: z as Werte })), belege)]);
-  };
-  const planZeilen = huellen.length ? await heutig(BAUTEIL, await lies("select * from o_bauteil where version = $1 and not geloescht and art = any($3) and coalesce(kennung, '') not like $2", [version, GW + '%', PLANARTEN])) : [];
-  const allein = huellen.length > 0 && Number((await lies('select count(*) as n from o_gebaeude where version = $1 and not geloescht', [version]))[0]!.n) === 1;
-  // … mit den Schichten ihrer Aufbauten: Daraus folgt, soweit eindeutig, wie die Wand gebaut ist
-  const planAufbauten = [...new Set(planZeilen.flatMap(({ werte: z }) => (MIT_SCHICHTEN.includes(String(z.art)) && z.aufbau ? [String(z.aufbau)] : [])))], schichtenJe = new Map<string, { werte: Werte; beleg?: Record<string, string> }[]>();
-  if (planAufbauten.length) for (const x of await heutig(SCHICHT, await lies("select s.* from o_aufbau_schicht s join o_aufbau a on a.id = s.aufbau where s.aufbau = any($1) and not s.geloescht and coalesce(a.kennung, '') not like $2", [planAufbauten, GW + '%']))) { const l = schichtenJe.get(String(x.werte.aufbau)); if (l) l.push(x); else schichtenJe.set(String(x.werte.aufbau), [x]); }
-  const planZu = (gebaeude: string) => planVon(planZeilen.map((z) => ({ ...z, schichten: planSchichten(schichtenJe.get(String(z.werte.aufbau ?? '')) ?? []) })), alleGeschosse.map((z) => ({ id: String(z.id), werte: z as Werte })), gebaeude, allein);
+  const { zu: planZu, allein, zeilen: planZeilen } = huellen.length ? await planLesen(c, version, belege, alleGeschosse) : LEERER_PLAN;
   // … und welchen Aufbau sie haben: Zeigt der Plan keine Schichten, nimmt der Generator den für das Baujahr üblichen an (Entscheidung von Matthias, 24.12.2026)
   const istAufbauVon = await lies("select z.* from o_beziehung z join o_bauteil b on b.id = z.von where z.version = $1 and not z.geloescht and z.art = 'hat_aufbau' and z.von_art = 'bauteil' and b.art = any($2) and coalesce(b.kennung, '') not like $3", [version, PLANARTEN, GW + '%']);
   // … und welche Bauteilarten eines Neubaus schon als eigene Bauteile dastehen: Die stellt das Programm nicht noch einmal daneben
@@ -333,6 +345,37 @@ export async function bauteileNachfuehren(c: Pick<Verbindung, 'query'>, version:
   for (const x of istAufbauten.filter((z) => !leben.has(String(z.gebaeude)))) zuletzt.push(...schichtenWeg(String(x.id)), loeschen('aufbau', String(x.id)));
   return [...befehle, ...zuletzt];
 }
+
+/** Die Prüffälle aller Häuser, die die Person sehen darf, je Eigenschaft ausgewertet (Forschungsdokument A6: „Nach einigen hundert Bestätigungen über alle
+ *  Projekte zeigt sich je Eigenschaft, ob die Spannen stimmen“) – aus der gültigen Version jedes Projekts. Hinaus gehen nur die Zahlen, keine Häuser. */
+export async function pruefungUeberAlle(db: Db, wer: Absender): Promise<{ haeuser: number; je: Auswertung[] }> {
+  return alsBenutzer(db, wer, async (c) => {
+    const lies = async (sql: string, werte: unknown[]) => (await c.query(sql, werte)).rows as Zeile[], paar = (z: Zeile) => ({ id: String(z.id), werte: z as Werte });
+    const gebaeude = await lies("select g.id, g.version, g.projekt, to_jsonb(g) as werte, p.umgebung from o_gebaeude g join o_version v on v.id = g.version join o_projekt p on p.id = g.projekt where v.bereich = 'gebaeudemodell' and v.gueltig and not v.geloescht and not g.geloescht and not p.geloescht order by g.version, g.id", []);
+    if (!gebaeude.length) return { haeuser: 0, je: [] };
+    const versionen = [...new Set(gebaeude.map((g) => String(g.version)))], { daten } = await katalogdatenLesen(c);
+    const belege = belegeAusZeilen((await lies('select * from o_beleg where not geloescht and projekt = any($1)', [[...new Set(gebaeude.map((g) => g.projekt))]])).map(paar));
+    const angaben = new Map<string, { id: string; werte: Werte }[]>(), geschosse = new Map<string, Zeile[]>();
+    for (const z of await lies('select * from o_angabe where version = any($1) and not geloescht and traeger is null', [versionen])) (angaben.get(String(z.gebaeude)) ?? angaben.set(String(z.gebaeude), []).get(String(z.gebaeude))!).push(paar(z));
+    for (const z of await lies('select * from o_geschoss where version = any($1) and not geloescht order by ebene, id', [versionen])) (geschosse.get(String(z.version)) ?? geschosse.set(String(z.version), []).get(String(z.version))!).push(z);
+    const plaene = new Map<string, Planstand>(), haeuser: Pruefhaus[] = [];
+    for (const g of gebaeude) {
+      const id = String(g.id), v = String(g.version), werte = g.werte as Werte, zeilen = angaben.get(id) ?? [], eigen = eigeneZeilen(zeilen, belege);
+      if (istNeubau(werte) || !eigen.length) continue;   // ein Neubau hat keinen Bestand, den jemand feststellen könnte
+      const bestand = bestandFuer(daten.bestand, gespeichertes(eigen).zeit ?? null), h = mitUmgebung(daten.haeufigkeiten, g.umgebung);
+      const stand = plaene.get(v) ?? plaene.set(v, await planLesen(c, v, belege, geschosse.get(v) ?? [])).get(v)!, teil = stand.zu(id);
+      const haus = hausAus(werte, id, zeilen, belege, bestand, h, teil.bauteile.length ? planmasse(teil.bauteile, teil.geschosse, zeigtGanzes(belege)) : undefined);
+      if (!haus) continue;
+      const art = new Map(haus.elemente.map((e) => [e.id, e.art])), faelle = prueffaelleAmHaus(werte, id, haus, eigen, bestand, h).map((p) => ({ ...p, ...(art.has(p.element) ? { art: art.get(p.element)! } : {}) }));
+      if (faelle.length) haeuser.push({ faelle });
+    }
+    return { haeuser: haeuser.length, je: auswerten(haeuser) };
+  });
+}
+export function gebaeudewissenRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown> }): void {
+  app.get('/api/gebaeudewissen/pruefung', { preHandler: e.nurAngemeldet }, (req) => pruefungUeberAlle(e.db, req.benutzer!));
+}
+
 /** Die Arbeit „Bauteile nachführen“ für eine Version – ans Ende des Vorgangs gestellt: einmal, mit dem fertigen Stand. */
 export const wissenArbeit = (version: string): Nacharbeit => ({ schluessel: `gebaeudewissen:${version}`, tun: (c) => bauteileNachfuehren(c, version) });
 const nachfuehren = (version: unknown): Nacharbeit | null => (version ? wissenArbeit(String(version)) : null);

@@ -2,8 +2,13 @@
 // „Rückwärtsprüfung am Plan: Mengen aus wenigen Angaben gegen Mengen aus dem vollständigen Plan desselben Hauses“; Konzept, Phase 4: an realen
 // Projekten validieren). Was jemand festgestellt hat oder ein Plan zeigt, steht neben dem, was die Bibliotheken für dieses Haus angenommen
 // hätten – über viele Häuser zeigt sich, ob die Häufigkeiten stimmen. Reine Rechnung ohne Datenbank und ohne KI.
+import type { Werte } from '../../kern/modell';
 import type { Aussage, Wert } from './aussagen';
+import type { Haeufigkeiten } from './haeufigkeiten';
+import type { Bestandsbibliothek } from './bestand';
+import { angenommenFuer, type Haus } from './haus';
 import { bandAus } from './varianten';
+import { BRUTTO, FLAECHE, type Element } from './wand';
 
 export interface Prueffall {
   element: string; eigenschaft: string;
@@ -41,3 +46,41 @@ export function prueffaelle(belegt: Aussage[], angenommen: Aussage[]): Prueffall
 }
 /** War die Annahme gut? Beim Wort: Es war das Wahrscheinlichste. Bei der Zahl: Sie lag in der Spanne. Eine einzelne Schätzung hat keine Spanne – null. */
 export const getroffen = (p: Prueffall): boolean | null => (p.wort ? p.wort.chance >= p.wort.chanceErwartet - 1e-9 : p.zahl ? p.zahl.drin : null);
+/** Die Prüffälle eines Hauses: seine Aussagen gegen die Annahmen, die für es gelten, und je Wand und Dach gegen die geschätzte Fläche. Gerät und Server rechnen damit. */
+export const prueffaelleAmHaus = (g: Werte, huelle: string, haus: Pick<Haus, 'aussagen'>, eigen: { id: string; werte: Werte }[], bibliothek: Bestandsbibliothek | null, h: Haeufigkeiten): Prueffall[] =>
+  prueffaelle(haus.aussagen, [...angenommenFuer(g, huelle, eigen, bibliothek, h), ...haus.aussagen.filter((x) => x.eigenschaft === FLAECHE || x.eigenschaft === BRUTTO)]);
+
+/** Ein Haus mit seinen Prüffällen, je Fall die Art des Teils, an dem er hängt. */
+export interface Pruefhaus { faelle: (Prueffall & { art?: Element['art'] })[] }
+/** Eine Eigenschaft über alle Häuser. */
+export interface Auswertung {
+  eigenschaft: string;
+  /** Bei Flächen: an welcher Art von Teil (Außenwand, Dach …) – ihre Schätzungen haben verschiedene Formeln. */
+  art?: Element['art'];
+  faelle: number; haeuser: number;
+  /** Mit Häufigkeiten: wie oft die Annahme traf und wie oft sie es hätte tun sollen (beim Wort die angegebene Chance, bei der Zahl die 80 % der Spanne), als Anteil. */
+  treffer?: { getroffen: number; erwartet: number; urteil: 'wenige' | 'stimmt' | 'zu_sicher' | 'zu_vorsichtig' };
+  /** Einzelne Schätzungen: im Mittel daneben (mit Vorzeichen: zu groß oder zu klein) und mittlere Größe der Abweichung, als Anteil des Belegten. */
+  abweichung?: { mittel: number; betrag: number };
+}
+/** Die Spanne reicht von 10 bis 90 % – darin sollen 80 % der Fälle liegen. */
+export const SOLL_SPANNE = 0.8;
+/** So weit darf die Trefferquote daneben liegen (Forschungsdokument, Hypothese H2: 80-%-Spannen treffen in 70 bis 90 % der Fälle). */
+export const TOLERANZ = 0.1;
+/** Ab so vielen Häusern gibt es ein Urteil: „einige Dutzend“ (Forschungsdokument A6) – die Zahl 30 ist eine eigene Festlegung. Mehrere Fälle an einem Haus zählen als eines. */
+export const HAEUSER_AB = 30;
+/** Alle Prüffälle zusammen, je Eigenschaft: Treffen die Annahmen so oft zu, wie sie es behaupten (Gneiting u. a. 2007: erst Verlässlichkeit, dann Schärfe)? */
+export function auswerten(haeuser: Pruefhaus[]): Auswertung[] {
+  const je = new Map<string, { eigenschaft: string; art?: Element['art']; faelle: Prueffall[]; haeuser: Set<number> }>();
+  haeuser.forEach((h, i) => { for (const p of h.faelle) {
+    const art = p.eigenschaft === FLAECHE || p.eigenschaft === BRUTTO ? p.art : undefined, k = `${p.eigenschaft}|${art ?? ''}|${p.schaetzung ? 's' : 'h'}`;
+    const x = je.get(k) ?? je.set(k, { eigenschaft: p.eigenschaft, ...(art ? { art } : {}), faelle: [], haeuser: new Set() }).get(k)!; x.faelle.push(p); x.haeuser.add(i);
+  } });
+  const mittel = (l: number[]) => l.reduce((s, x) => s + x, 0) / l.length;
+  return [...je.values()].map(({ faelle, haeuser: h, ...kopf }): Auswertung => {
+    const aus = { ...kopf, faelle: faelle.length, haeuser: h.size };
+    if (faelle[0]!.schaetzung) { const a = faelle.map((p) => p.schaetzung!.abweichung); return { ...aus, abweichung: { mittel: mittel(a), betrag: mittel(a.map(Math.abs)) } }; }
+    const traf = mittel(faelle.map((p) => (getroffen(p) ? 1 : 0))), erwartet = mittel(faelle.map((p) => (p.wort ? p.wort.chanceErwartet : SOLL_SPANNE)));
+    return { ...aus, treffer: { getroffen: traf, erwartet, urteil: h.size < HAEUSER_AB ? 'wenige' : traf < erwartet - TOLERANZ - 1e-9 ? 'zu_sicher' : traf > erwartet + TOLERANZ + 1e-9 ? 'zu_vorsichtig' : 'stimmt' } };
+  }).sort((a, b) => b.haeuser - a.haeuser || b.faelle - a.faelle || (a.eigenschaft < b.eigenschaft ? -1 : 1));
+}

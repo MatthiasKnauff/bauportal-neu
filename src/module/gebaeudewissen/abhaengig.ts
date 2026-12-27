@@ -20,8 +20,11 @@ const raumName = (r: Teil | undefined) => [r?.werte.nummer, r?.werte.name].map((
 /** Die Sammelzeilen des Raumbuchs, wie der Server sie rechnet – mit den Räumen, aus denen jede kommt. */
 const raumbuch = (m: Modellsicht, raeume = m.alle('raum')) => raumbuchBauteile(raeume.map((r) => ({ id: r.id, werte: r.werte, teile: m.raumTeile(r.id), beleg: r.beleg })), (id) => name(m.alle('aufbau').find((a) => a.id === id)));
 
+const SCHICHTWERTE = ['material', 'dicke', 'baustoff', 'lambda'];
 /** Woraus ein errechneter Wert einer geführten Zeile folgt. Leer: Es ist eine geschätzte Größe oder keine geführte Zeile. */
 export function folgtAus(objekt: string, z: Teil, feld: string, m: Modellsicht): Bezug[] {
+  // eine Schicht folgt aus denselben Angaben wie ihr Aufbau
+  if (objekt === 'aufbau_schicht') { const a = SCHICHTWERTE.includes(feld) ? m.alle('aufbau').find((x) => x.id === z.werte.aufbau) : undefined; return a ? folgtAus('aufbau', a, 'name', m) : []; }
   const kennung = String(z.werte.kennung ?? '');
   if (objekt === 'bauteil' && kennung.startsWith(RAUMBUCH) && (feld === 'menge' || feld === 'aufbau')) {
     const teil = kennung.slice(RAUMBUCH.length).split(':')[0]!, raeume = m.alle('raum');
@@ -65,6 +68,8 @@ export function wirktAuf(objekt: string, z: Teil, feld: string, m: Modellsicht):
     return [...nachfolger.map((b) => ({ text: `Geplant: ${name(b)}`, ziel: { objekt: 'bauteil', id: b.id, feld: 'menge' } })), ...leistungen.map((l) => ({ text: `Leistung: ${name(l)}` })),
       ...(feld === 'aufbau' || MASSE.includes(feld) ? nachweis(z.werte.aufbau) : [])];
   }
+  if (objekt === 'aufbau_schicht') { const a = SCHICHTWERTE.includes(feld) ? m.alle('aufbau').find((x) => x.id === z.werte.aufbau) : undefined;
+    return a ? [{ text: `Aufbau: ${name(a)}`, ziel: { objekt: 'aufbau', id: a.id } }, ...wirktAuf('aufbau', a, 'name', m)] : []; }
   if (objekt === 'aufbau') return [...m.alle('bauteil').filter((b) => b.werte.aufbau === z.id).map((b) => ({ text: name(b), ziel: { objekt: 'bauteil', id: b.id, feld: 'aufbau' } })), ...nachweis(z.id)];
   return [];
 }

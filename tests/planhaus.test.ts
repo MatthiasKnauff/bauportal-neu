@@ -1,7 +1,7 @@
 // Was ein Plan des ganzen Gebäudes über das Haus sagt (25.12.2026): Geschosse, Grundfläche, Dach, Keller – nur, was sich eindeutig ergibt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { hausLesen, type PlanHaus } from '../src/module/gebaeudewissen/planhaus';
+import { hausLesen, teilDesPlans, type PlanHaus } from '../src/module/gebaeudewissen/planhaus';
 import { faelleAus, gebaeudeMitAussagen, hausAus } from '../src/module/gebaeudewissen/haus';
 import { bauzeit, haeufigkeitenAus } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { HAUSMASS } from '../src/module/gebaeudewissen/hausmass';
@@ -73,4 +73,13 @@ test('Zwei gleich starke Aussagen widersprechen sich: Es gilt die jüngere – g
   // das Gerät führt die Nummer an der Zeile: bestätigt die des Protokolls, eine eigene wartende Änderung ist die jüngste
   const zeile = anwenden(undefined, { art: 'anlegen', objektId: 'x', werte: { zahl: 2 }, seq: 7 })!;
   assert.deepEqual([zeile.seq, anwenden(zeile, { art: 'aendern', objektId: 'x', werte: { zahl: 3 }, seq: 9 })!.seq, anwenden(zeile, { art: 'aendern', objektId: 'x', werte: { zahl: 4 } })!.seq], [7, 9, NOCH_NICHT_BESTAETIGT]);
+});
+
+test('Zwei Gebäude in einer Datei: Jedes liest sich für sich; Dachflächen ohne Geschoss gehören zu keinem (27.12.2026)', () => {
+  const vorn = haus([['V-EG', 0, 90, 5], ['V-OG', 1, 90, 5]]), hinten = haus([['H-EG', 0, 48, 1]], [], [{ art: 'bodenplatte', geschoss: 'H-EG', menge: 48 }]), dach = (geschoss: string | null, neigung: number, richtung: number | null) => ({ art: 'dach', geschoss, menge: 60, neigung, richtung });
+  const datei = (...d: PlanHaus['bauteile']) => ({ geschosse: [...vorn.geschosse.map((g) => ({ ...g, gebaeude: 'v' })), ...hinten.geschosse.map((g) => ({ ...g, gebaeude: 'h' }))], raeume: [...vorn.raeume, ...hinten.raeume], bauteile: [...vorn.bauteile, ...hinten.bauteile, ...d] });
+  const d = datei(dach('V-OG', 35, 270), dach('V-OG', 35, 90), dach('H-EG', 0, null));
+  assert.deepEqual(hausLesen(teilDesPlans(d, 'v')), { [HAUSMASS.grund]: 90, geschosszahl: 2, dach_oben: 'kalt', dachform: 'sattel' });
+  assert.deepEqual(hausLesen(teilDesPlans(d, 'h')), { [HAUSMASS.grund]: 48, unter_eg: 'kein_keller', geschosszahl: 1, dach_oben: 'nichts', dachform: 'flach' });
+  assert.deepEqual(hausLesen(teilDesPlans(datei(dach('V-OG', 35, 270), dach(null, 35, 90)), 'v')), { [HAUSMASS.grund]: 90, geschosszahl: 2 }, 'nur eine der beiden Dachflächen ist zuzuordnen: kein Pultdach');
 });

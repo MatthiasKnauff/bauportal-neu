@@ -148,7 +148,7 @@ export function alleAussagen(objekt: string, id: string): Aussage[] {
   return [...aussagenAusZeilen(paare(aussagenAn(id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(id)), belege)];
 }
 /** Wohin ein Klick auf einen Baustein führt: in seine Liste (nicht in die erste Ansicht seiner Art – das wäre beim Bauteil das 3D). */
-const LISTE: Record<string, string> = { bauteil: 'bauteile', raum: 'raeume' };
+const LISTE: Record<string, string> = { bauteil: 'bauteile', raum: 'raeume', aufbau: 'aufbauten' };
 /** Was „Folgt aus“ und „Wirkt auf“ vom Modell einer Version brauchen (abhaengig.ts) – die Aufbauten der Räume einmal für alle gelesen. */
 export function modellsicht(version: string): Modellsicht {
   const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte, seq: x.seq })), teile = new Map<string, RaumTeile>();
@@ -162,8 +162,10 @@ export function modellsicht(version: string): Modellsicht {
 }
 /** Ein Aufbau mit seinen Schichten, wie ihn der Vergleich der Raumflächen liest (raumvergleich.ts). */
 export const vergleichsaufbau = (id: string): Vergleichsaufbau => { const a = sicht.aufbau?.[id]; return { name: String(a?.werte.name ?? ''), fest: teileLesen(a?.werte.teile), schichten: lebendeMit('aufbau_schicht', 'aufbau', id) }; };
-/** Ist der Wert noch offen, weil Angaben zum Gebäude fehlen? Der angenommene Aufbau der Wand – an ihm selbst und am Bauteil, das ihn hat. */
-const offenAn = (z: Zeile, feld: string) => moeglichLesen(feld === 'aufbau' ? sicht.aufbau?.[String(z.werte.aufbau ?? '')]?.werte.moeglich : feld === 'name' ? z.werte.moeglich : null);
+/** Ist der Wert noch offen, weil Angaben zum Gebäude fehlen? Der angenommene Aufbau – an ihm selbst, am Bauteil, das ihn hat, und an seinen Schichten. */
+const offenAn = (z: Zeile, feld: string) => { if (feld === 'material') return moeglichLesen(z.werte.moeglich);
+  if (feld === 'dicke') { const m = moeglichLesen(z.werte.moeglich); return m?.dicke && m.dicke[0] !== m.dicke[1] ? m : null; }
+  return moeglichLesen(feld === 'aufbau' ? sicht.aufbau?.[String(z.werte.aufbau ?? '')]?.werte.moeglich : feld === 'name' ? z.werte.moeglich : null); };
 const prozent = (x: number) => `${Math.round(x * 100)} %`;
 /** Oben in der Karte eines Bausteins: die Eigenschaftskarte des Werts, der gerade gewählt ist. */
 export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
@@ -183,7 +185,8 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
       ...g().moeglich.map((x) => ({ a: x, s: x.gewicht != null ? `${Math.round(x.gewicht * 100)} %` : 'möglich' })), ...g().vorschlag.map((x) => ({ a: x, s: 'Vorschlag der KI' }))]; };
     // eine Zeile, die das Programm führt (aus dem Raumbuch, vom Generator): An ihr selbst ist nichts gesagt – ihr Wert ist errechnet, der Beleg der
     // schwächste seiner Eingänge; geändert wird er dort, wo er herkommt
-    const kennung = String(p.zeile.werte.kennung ?? ''), woher = kennung.startsWith(RAUMBUCH) ? 'den Räumen (Raumbuch)' : kennung.startsWith(GW) ? 'den Angaben zum Gebäude' : kennung.startsWith(ABBRUCH) ? 'dem Bauteil, das entfällt' : kennung.startsWith(WECHSEL) ? 'dem Vergleich von Bestand und Planung' : '';
+    // … eine Schicht gehört zu ihrem Aufbau: Ob das Programm sie führt, sagt dessen Kennung
+    const kennung = String((p.objekt === 'aufbau_schicht' ? sicht.aufbau?.[String(p.zeile.werte.aufbau ?? '')] : p.zeile)?.werte.kennung ?? ''), woher = kennung.startsWith(RAUMBUCH) ? 'den Räumen (Raumbuch)' : kennung.startsWith(GW) ? 'den Angaben zum Gebäude' : kennung.startsWith(ABBRUCH) ? 'dem Bauteil, das entfällt' : kennung.startsWith(WECHSEL) ? 'dem Vergleich von Bestand und Planung' : '';
     const schwach = () => { const id = woher ? p.zeile.beleg?.[f.name] : undefined, b = id ? sicht.beleg?.[id] : undefined; return b && !b.geloescht ? b : undefined; };
     // Abhängigkeiten (Konzept, Ebene 5; Entwurf vom 23.12.2026): woraus ein errechneter Wert folgt, und worauf ein Wert wirkt
     const bezuege = createMemo(() => { const m = modellsicht(String(p.zeile.werte.version ?? ''));
@@ -191,7 +194,7 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
     const hin = (z: NonNullable<Bezug['ziel']>) => { setGewaehlt(z.feld ? { id: z.id, feld: z.feld } : null); springeZu(z.objekt, z.id, { projekt: String(p.zeile.werte.projekt ?? ''), version: String(p.zeile.werte.version ?? ''), ansicht: LISTE[z.objekt] }); };
     const stufeAus = (belege: Bezug['belege']) => { const id = schwaechster(belege ?? [], (b) => sicht.beleg?.[b]?.werte.stufe as Stufe | undefined); return id ? String(sicht.beleg?.[id]?.werte.stufe) : ''; };
     return <section class="eigenschaftskarte" aria-label={`Eigenschaft ${f.titel}`}>
-      <div class="ek-kopf"><span class="still-text klein-text">{String(p.zeile.werte.name ?? '')} · {f.titel}</span>
+      <div class="ek-kopf"><span class="still-text klein-text">{String(p.zeile.werte.name ?? p.zeile.werte.material ?? '')} · {f.titel}</span>
         <button type="button" class="knopf klein" onClick={() => setGewaehlt(null)}>Schließen</button></div>
       <Show when={woher} fallback={<div class="ek-wert">{g().gilt ? text(g().gilt!) : 'offen'} <span class="marke-klein">{status()}</span></div>}>
         <div class="ek-wert">{anzeige(f, p.zeile.werte[f.name] as never)}{einheit() ? ` ${einheit()}` : ''} <span class="marke-klein">{offenAn(p.zeile, f.name) ? 'offen' : 'errechnet'}</span></div>
@@ -203,8 +206,9 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
         {/* offen: der gezeigte ist der wahrscheinlichste – mit Trefferchance, Spanne und dem, was es noch sein kann */}
         <Show when={offenAn(p.zeile, f.name)} keyed>{(m) => <>
           <dl class="ek-liste"><Show when={!m.entscheidung} fallback={<><dt>Stand</dt><dd>noch nicht entschieden – gezeigt wird der erste übliche Weg</dd></>}><dt>Trefferchance</dt><dd>{prozent(m.wahl[0]![1])}</dd></Show>
-            <Show when={m.dicke ?? m.u}>{(d) => <><dt>Spanne</dt><dd>{m.dicke ? 'Wandstärke' : 'U-Wert'} {d()[0] === d()[1] ? '' : `${d()[0].toLocaleString('de-DE')} bis `}{d()[1].toLocaleString('de-DE')} {m.dicke ? 'cm' : 'W/(m²K)'}</dd></>}</Show></dl>
+            <Show when={m.dicke ?? m.u}>{(d) => <><dt>Spanne</dt><dd>{m.dicke ? (p.objekt === 'aufbau_schicht' ? 'Dicke' : 'Wandstärke') : 'U-Wert'} {d()[0] === d()[1] ? '' : `${d()[0].toLocaleString('de-DE')} bis `}{d()[1].toLocaleString('de-DE')} {m.dicke ? 'cm' : 'W/(m²K)'}</dd></>}</Show></dl>
           <div class="ek-sonst"><b>{m.entscheidung ? 'Zur Wahl' : 'Möglichkeiten'}</b><For each={m.wahl}>{([t, c]) => <div class="ek-zeile"><span>{t}</span><Show when={!m.entscheidung}><small>{prozent(c)}</small></Show></div>}</For></div>
+          <Show when={!m.entscheidung && m.wahl.some((x) => x[1] > m.wahl[0]![1])}><p class="still-text klein-text">Gezeigt wird, was zum wahrscheinlichsten Haus im Ganzen gehört – für sich genommen ist hier etwas anderes häufiger.</p></Show>
         </>}</Show>
         <p class="still-text klein-text">Errechnet aus {woher} – geändert wird der Wert dort.</p></Show>
       <Show when={g().gilt} keyed>{(a) => <dl class="ek-liste">
@@ -268,11 +272,12 @@ export function BelegFrageFenster() { return <><Show when={frage()} keyed>{(f) =
 /** Einmal beim Start: Eingaben am Gebäudemodell werden Aussagen; die Anzeige folgt sofort. */
 // Eingaben, die ausdrücklich für einen Zustand gelten (Entscheidungen von Matthias, 23.12.2026: Vorschläge des Raumbuchs sind geplant; Werte
 // von früher gelten für den Zustand, der je Projekt gewählt wird) – nicht für den, in dem der Baustein schon steht
-let festerZustand: Zustand | null = null, festerBeleg: string | null = null;
-/** `tun` trägt ein (ausfuehren, ausfuehrenMehrere): Was dabei an Bausteinen gesagt wird, gilt für den Zustand z. Der Beleg muss gewählt sein. */
-export function eingabeFuerZustand(z: Zustand, tun: () => void, beleg: string | null = null): void {
-  const vor = [festerZustand, festerBeleg] as const; festerZustand = z; festerBeleg = beleg;
-  try { tun(); } finally { [festerZustand, festerBeleg] = vor; }
+let festerZustand: Zustand | null = null, festerBeleg: string | null = null, bestaetigt = false;
+/** `tun` trägt ein (ausfuehren, ausfuehrenMehrere): Was dabei an Bausteinen gesagt wird, gilt für den Zustand z. Der Beleg muss gewählt sein.
+ *  `ja`: Die KI hat es gelesen, und jemand hat es gerade bestätigt. */
+export function eingabeFuerZustand(z: Zustand, tun: () => void, beleg: string | null = null, ja = false): void {
+  const vor = [festerZustand, festerBeleg, bestaetigt] as const; festerZustand = z; festerBeleg = beleg; bestaetigt = ja;
+  try { tun(); } finally { [festerZustand, festerBeleg, bestaetigt] = vor; }
 }
 
 // ---------- Werte von früher (Altbestand, Entscheidungen 43 und 23.12.2026): je Projekt Belegstufe und Zustand wählen ----------
@@ -337,7 +342,7 @@ export function gebaeudeeingabeStarten(): void {
     const aus = vs.flatMap((v) => {
       const m = modellVon(v.objekt);
       if (!istEingabe(m, v, zeile(v))) return [v];
-      const r = alsAussagen(m, v, { zeile: (o, id) => sicht[o]?.[id], aussagen: aussagenAn, beziehungen: beziehungenVon, quelle: (id) => String(sicht.beleg?.[id]?.werte.quelle ?? ''), neueKennung }, { beleg, zustand: festerZustand ?? gewaehlterZustand(), fest: !!festerZustand });
+      const r = alsAussagen(m, v, { zeile: (o, id) => sicht[o]?.[id], aussagen: aussagenAn, beziehungen: beziehungenVon, quelle: (id) => String(sicht.beleg?.[id]?.werte.quelle ?? ''), neueKennung }, { beleg, zustand: festerZustand ?? gewaehlterZustand(), fest: !!festerZustand, bestaetigt });
       hinweise.push(...r.hinweise);
       return r.befehle;
     });

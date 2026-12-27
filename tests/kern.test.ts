@@ -5854,7 +5854,7 @@ test('Umgebung der Baustelle (Zensus 2022, 26.12.2026): Der Server holt den Ausz
 test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Gebäudemodells nach – einmal je Vorgang, mit dem fertigen Stand; von Hand Geändertes bleibt; die Kopie einer Version nimmt alles mit', async () => {
   const { db, weg } = await frischeDb();
   try {
-    const { leitung } = await leute(db);
+    const { leitung, bau } = await leute(db);
     // Kataloge in der Art der echten (wie die Updates sie einspielen), mit erfundenen Preisen
     const vorlagen = { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau, fenstertausch: vorlageFenster, fensterausbau: vorlageFensterausbau };
     const katalog = async (name: string, eintraege: Werte[]) => { for (const [i, w] of eintraege.entries()) await db.query("insert into kern_nachschlag (name, schluessel, reihe, pfad, werte, such) values ($1, $2, $3, '{}', $4, to_tsvector(''))", [name, String(w.code), i, JSON.stringify(w)]); };
@@ -5908,9 +5908,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.deepEqual(m.schichten.filter((x) => x.aufbau === wandHeute.id).map((x) => [x.kennung, Number(x.dicke), x.baustoff, x.teile || null]), [['aussenputz', 2, stoffId[KALKZEMENT], null], ['trag', 30, stoffId.hb, null], ['innenputz', 1.5, stoffId[BAUSTOFF.innenputz], null]]);
     // im Protokoll: jede Zeile einmal angelegt, nichts gelöscht – die Regel schlug achtmal an und lief einmal. Dazu je einmal der Beleg des Aufbaus: an den
     // drei Wänden, den Fenstern darin, der Heizung und an ihren Bezeichnungen, und der Beleg der Fläche (Flächenschätzverfahren) an Wänden, Fenstern, Decken und Dach
-    // (ein Befehl trägt einen Beleg)
+    // (ein Befehl trägt einen Beleg) – und seit 27.12.2026 der Beleg des Aufbaus an jeder seiner Schichten
     const befehle = async (objekt: string, ver = v) => Object.fromEntries((await db.query(`select b.art, count(*)::int n from kern_befehl b join o_${objekt} o on o.id = b.objekt_id where b.objekt = $1 and b.herkunft = 'gebaeudewissen' and o.version = $2 group by b.art`, [objekt, ver])).rows.map((r) => [r.art, r.n]));
-    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 11, aendern: 18 }, { anlegen: 4, aendern: 4 }, { anlegen: 8 }]);
+    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 11, aendern: 18 }, { anlegen: 4, aendern: 4 }, { anlegen: 8, aendern: 8 }]);
     // geführt ist jedes Feld, das der Generator geschrieben hat – auch ein leeres; die Kostengruppe im Bestand führt er nicht
     const dach = m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!;
     assert.deepEqual([dach.aufbau, woher(dach, 'aufbau'), woher(dach, 'menge'), woher(dach, 'kennung'), woher(dach, 'kostengruppe')], [m.aufbauten.find((a) => a.kennung === 'gw:dach:bestand')!.id, 'gebaeudewissen', 'gebaeudewissen', 'gebaeudewissen', undefined]);
@@ -5925,6 +5925,13 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.ok(Math.abs(an1.filter((x) => x.eigenschaft === 'bauart').reduce((summe, x) => summe + Number(x.gewicht), 0) - 1) < 1e-9);
     assert.ok(an1.some((x) => x.eigenschaft === 'dach_gedaemmt') && an1.some((x) => x.stufe === 'D' && /Bestandsaufbauten/.test(x.quelle)));
     assert.equal(new Set(an1.map((x) => x.beleg)).size, new Set(an1.map((x) => x.kennung)).size);   // je Bibliothek und Inhalt ein Beleg
+
+    // die Prüffälle über alle Häuser (27.12.2026): was hier festgestellt ist, gegen die Annahmen – nur Projekte, die die Person sehen darf
+    const { pruefungUeberAlle } = await import('../src/server/gebaeudewissen');
+    const ueberAlle = await pruefungUeberAlle(db, leitung), fall = (e: string) => ueberAlle.je.find((x) => x.eigenschaft === e);
+    assert.deepEqual([ueberAlle.haeuser, fall('bauart')?.haeuser, fall('bauart')?.treffer?.urteil, fall('dach_gedaemmt')?.faelle], [1, 1, 'wenige', 1]);
+    assert.ok(fall('bauart')!.treffer!.erwartet > 0.3 && fall('bauart')!.treffer!.erwartet < 1 && !fall('baujahr'), 'das Baujahr war nie angenommen');
+    assert.deepEqual(await pruefungUeberAlle(db, bau), { haeuser: 0, je: [] }, 'wer in keinem Projekt mitarbeitet, sieht keine Zahlen');
 
     // 2) das Ziel: 16 cm auf die Wand, das Dach von außen – je Wand eine Zeile für das Neue (KG 335), Gerüst, Fensterbänke, Dach mit Fang
     const zielWand = aussage('daemmung_cm', 16, 'ziel'), zielDach = aussage('dach_verfahren', 'aussen', 'ziel');
@@ -6011,10 +6018,10 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const ort = (l: Z[], teile: Z[]) => teile.map((t) => l.find((x) => x.id === t.geschoss)?.kennung ?? null); assert.deepEqual(ort(b, kopie.bauteile), ort(a, m.bauteile)); }
     const hand2 = kopie.bauteile.find((b) => b.kennung === vonHand.kennung)!;
     assert.deepEqual([Number(hand2.menge), woher(hand2, 'menge'), woher(hand2, 'name')], [77, undefined, 'gebaeudewissen']);
-    // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung, dazu eine je Beleg (am Aufbau und an den Wänden,
+    // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung, dazu eine je Beleg (am Aufbau, an seinen Schichten und an den Wänden,
     // die ihn haben) – der Generator selbst hatte danach nichts zu tun
     const aenderungen = (zeilen: Z[]) => zeilen.reduce((n, z) => n + 1 + new Set(Object.values(z._stand as Record<string, { beleg?: string }>).flatMap((x) => x.beleg ?? [])).size, 0);
-    assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: aenderungen(kopie.bauteile) }, { aendern: aenderungen(kopie.aufbauten) }, { aendern: kopie.schichten.length }]);
+    assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: aenderungen(kopie.bauteile) }, { aendern: aenderungen(kopie.aufbauten) }, { aendern: aenderungen(kopie.schichten) }]);
     assert.deepEqual([aenderungen(kopie.bauteile), aenderungen(kopie.aufbauten)], [kopie.bauteile.length + 25, kopie.aufbauten.length + 6]);
     // auch die Annahmen sind mitgewandert – mit denselben Belegen (die gehören zum Projekt, nicht zur Version); in der Kopie entsteht keine neu
     const kopiert = await annahmen(v2);

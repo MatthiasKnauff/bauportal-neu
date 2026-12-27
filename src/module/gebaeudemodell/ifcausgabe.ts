@@ -11,6 +11,7 @@ import { istGefuehrt, ohneQuelle } from '../gebaeudewissen/gefuehrt';
 import type { Flaeche } from '../gebaeudewissen/raumansicht';
 import { BAUTEILARTEN, bauteil as BAUTEIL, raum as RAUM } from './beipackzettel';
 import { teileLesen } from './baukasten';
+import { LEISTUNGSARTEN } from './wissenmodell';
 import { RAUMBUCH, raumFlaeche } from './raumbuch';
 
 /** Die Zustände der IFC-Eigenschaft „Status“ (PEnum_ElementStatus) – so kennzeichnen auch die Zeichenprogramme Neubau, Bestand und Abbruch. */
@@ -25,7 +26,9 @@ export interface IfcBauteil { id: string; kennung: string; name: string; /** der
   aufbau: string; vorlage: string; kostengruppe: string; schichten: IfcSchicht[]; /** die Schichten stehen so schon in der Datei, die Grundlage ist */ schichtenAusDatei: boolean; /** Mengen und Maße ebenso */ mengeAusDatei: boolean;
   herkunft: Herkunft; /** angenommener Körper, wenn es keinen Plan gibt */ form?: Koerperform; /** steht an der Stelle dieses Bauteils (Kennung) */ statt?: string }
 export interface IfcModell { projekt: { name: string }; zustand: Zustand; gebaeude: { id: string; kennung: string; name: string }[]; geschosse: { id: string; kennung: string; name: string; gebaeude: string; unten: number; hoehe: number | null }[];
-  wohnungen: { id: string; name: string; raeume: string[] }[]; raeume: IfcRaum[]; bauteile: IfcBauteil[] }
+  wohnungen: { id: string; name: string; raeume: string[] }[]; raeume: IfcRaum[]; bauteile: IfcBauteil[]; leistungen: IfcLeistung[] }
+/** Eine Leistung (herstellen, zurückbauen, Gerüst …) an dem, woran sie hängt: Bauteil, Raum – sonst das Gebäude. Preise stehen nicht dabei: Die Datei geht aus dem Haus. */
+export interface IfcLeistung { an: 'bauteil' | 'raum' | 'gebaeude'; id: string; name: string; text: string }
 
 interface Zeile { id: string; werte: Werte; beleg?: Record<string, string>; herkunft?: Record<string, string> }
 /** Was die Rechnung vom Gebäudemodell einer Version braucht. */
@@ -48,6 +51,7 @@ const text = (w: unknown): string => String(w ?? '');
 const status = (zustand: unknown): IfcStatus => (zustand === 'abbruch' ? 'DEMOLISH' : zustand === 'bestand' ? 'EXISTING' : 'NEW');
 const WORT: Record<IfcStatus, string> = { NEW: 'neu', EXISTING: 'bleibt', DEMOLISH: 'entfällt' };
 const LEER = new Set<string>();
+const EINHEITEN: Record<string, string> = { m2: 'm²', m3: 'm³', stk: 'Stück', psch: 'pauschal' };
 
 export function ifcModell(q: IfcQuelle, z: Zustand): IfcModell {
   const heute = z === 'ursprung' || z === 'bestand', daIn = (w: Werte) => !heute || w.zustand === 'bestand' || w.zustand === 'abbruch', st = (w: Werte): IfcStatus => (heute ? 'EXISTING' : status(w.zustand));
@@ -125,12 +129,23 @@ export function ifcModell(q: IfcQuelle, z: Zustand): IfcModell {
       return { teil: f.teil, titel: f.titel, aufbau: text(aufbauten.get(f.aufbau)?.werte.name), status: wie, flaeche: raumFlaeche(r.werte, f.teil), schichten: schichten(f.aufbau, wie), herkunft: b ? { Aufbau: `${b.stufe} – ${STUFE[b.stufe]} · ${b.quelle}` } : {} }; }),
   }));
   const da = new Set(raeume.map((r) => r.id));
+  const gebaeude = q.alle('gebaeude').filter((g) => zugehoerig.has(g.id) || !zugehoerig.size);
+  // was zu tun ist, gehört zum geplanten Zustand – an dem Körper, der dasteht: Die gedämmte Wand trägt den Rückbau und das Neue
+  const steht = new Map(bauteile.map((b) => [b.id, b.id])); for (const [neu, alt] of davor) { const x = alt.find((a) => danach.has(a.id)); if (x) steht.set(neu, x.id); }
+  const raumText = (id: string) => { const r = raeume.find((x) => x.id === id); return r ? [r.nummer, r.name].filter(Boolean).join(' ') : ''; };
+  const leistungen = heute ? [] : q.alle('leistung').map((l): IfcLeistung => {
+    const w = l.werte, orte = [...new Set([text(w.raum), ...text(w.raeume).split(',')])].filter((id) => da.has(id)), am = steht.get(text(w.bauteil)), m = zahl(w.menge), b = l.beleg?.menge ? q.beleg(l.beleg.menge) : undefined;
+    const stufe = b ? b.stufe : ohneQuelle(l, 'menge') ? 'D' : '';
+    return { ...(am ? { an: 'bauteil', id: am } : orte.length === 1 ? { an: 'raum', id: orte[0]! } : { an: 'gebaeude', id: gebaeude.find((g) => g.id === w.gebaeude)?.id ?? gebaeude[0]?.id ?? '' }), name: text(w.name),
+      text: [m == null ? '' : `${m.toLocaleString('de-DE', { maximumFractionDigits: 2 })} ${EINHEITEN[text(w.einheit)] ?? text(w.einheit)}`.trim(), LEISTUNGSARTEN.find((o) => o.wert && o.wert === w.art)?.titel ?? '', w.kostengruppe ? `KG ${q.kostengruppe(text(w.kostengruppe))}` : '',
+        orte.length > 1 ? `Räume: ${orte.map(raumText).join(', ')}` : '', stufe ? `Menge: Belegstufe ${stufe}` : ''].filter(Boolean).join(' · ') };
+  });
   return {
     projekt: { name: q.projekt }, zustand: z,
-    gebaeude: q.alle('gebaeude').filter((g) => zugehoerig.has(g.id) || !zugehoerig.size).map((g) => ({ id: g.id, kennung: text(g.werte.kennung), name: text(g.werte.name) })),
+    gebaeude: gebaeude.map((g) => ({ id: g.id, kennung: text(g.werte.kennung), name: text(g.werte.name) })),
     geschosse: geschosse.map((g) => ({ id: g.id, kennung: text(g.werte.kennung), name: text(g.werte.name), gebaeude: text(g.werte.gebaeude), unten: unten.get(g.id) ?? 0, hoehe: zahl(g.werte.hoehe) })),
     wohnungen: q.alle('zone').map((o) => ({ id: o.id, name: text(o.werte.name), raeume: q.alle('raum').filter((r) => r.werte.zone === o.id && da.has(r.id)).map((r) => r.id) })),
-    raeume, bauteile,
+    raeume, bauteile, leistungen,
   };
 }
 /** Dicke des angenommenen Körpers in cm, wenn kein Aufbau sie nennt – nur für das Bild, keine Aussage über das Bauteil. */

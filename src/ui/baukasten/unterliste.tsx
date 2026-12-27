@@ -37,6 +37,8 @@ export function Unterliste(p: {
   gewaehlt?: string | null;       // hervorgehobener Eintrag
   onWahl?: (id: string) => void;  // Eintrag angeklickt (z. B. um ihn rechts im Detail zu zeigen)
   zusatz?: (z: Zeile) => JSX.Element;   // am Ende der Zeile (z. B. Fotos zum Eintrag)
+  /** Stellschraube „offen“: Der Wert dieser Zeile steht noch nicht fest – er steht grau da wie in der Tabelle (belegstufe.tsx) */
+  offen?: (z: Zeile) => boolean;
   onDateien?: (z: Zeile, dateien: File[]) => void;   // Dateien auf die Zeile gezogen (z. B. Fotos an den Eintrag)
   /** Fotos gleich beim Anlegen (wie bisher „Foto aufnehmen · Aus Mediathek“): gewählt wird vorher, mit dem neuen Eintrag gehen sie hoch */
   neuFotos?: (id: string, dateien: File[]) => void;
@@ -108,7 +110,7 @@ export function Unterliste(p: {
             onDrop={(e) => { e.currentTarget.classList.remove('ziel');
               if (gezogen) { e.preventDefault(); e.stopPropagation(); const id = gezogen; gezogen = null; ordnen(id, eintraege().findIndex((x) => x.id === z.id)); return; }
               if (!p.onDateien || !e.dataTransfer?.files.length) return; e.preventDefault(); e.stopPropagation(); p.onDateien(z, [...e.dataTransfer.files]); }}>
-            <div class="unterliste-zeile">
+            <div class="unterliste-zeile" classList={{ 'wert-offen': !!p.offen?.(z) }}>
               <Show when={umsortieren()}>
                 <span class="unterliste-griff" draggable={true} title="Ziehen = verschieben · Strg+↑/↓" aria-label={`Verschieben: ${zeilentitel(z)}`}
                   onDragStart={(e) => { gezogen = z.id; e.dataTransfer?.setData('text/plain', zeilentitel(z)); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}

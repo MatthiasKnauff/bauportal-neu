@@ -6,12 +6,12 @@ import { aussagenAusZeilen, belegeAusZeilen, BIBLIOTHEK, ERBT_VON, geltung, offe
 import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
 import { BAUALTER, bauzeit, beheizung, haeufigkeitenAus, regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenAnlagen, vorwissenHeizung, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
-import { getroffen, prueffaelle } from '../src/module/gebaeudewissen/pruefung';
+import { auswerten, getroffen, prueffaelle, type Prueffall } from '../src/module/gebaeudewissen/pruefung';
 import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEigenschaft } from '../src/module/gebaeudewissen/varianten';
 import { preisstreuungAus, spanneAmMarkt } from '../src/module/gebaeudewissen/preisstreuung';
 import streuung from './daten/preisstreuung.json' with { type: 'json' };
 import { dach } from '../src/module/gebaeudewissen/dach';
-import { durchstich, KERNDAEMMUNG, merker, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
+import { durchstich, KERNDAEMMUNG, merker, ortElement, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
 import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
 import { BAUSTOFF, waermeleitstufe } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
@@ -159,6 +159,23 @@ test('Prüffälle: Was festgestellt ist, steht neben dem, was angenommen war –
   // die Dämmstärke gibt es nur bei gedämmter Wand: Ist dazu nichts belegt, lässt sich nicht sagen, wie wahrscheinlich sie war
   assert.deepEqual(prueffaelle([a('d', 'h', 'daemmung_cm', 8, 'A')], annahmen), []);
   assert.deepEqual(prueffaelle([a('m', 'h', 'bauart', 'einschalig', 'C')], annahmen), [], 'eine Annahme belegt keine andere');
+});
+
+test('Prüffälle über alle Häuser: Trefferquote gegen die angegebene Chance, je Eigenschaft; ein Urteil erst ab 30 Häusern; Flächen je Art des Teils', () => {
+  const wort = (traf: boolean): Prueffall => ({ element: 'h', eigenschaft: 'bauart', belegt: a('m', 'h', 'bauart', 'x', 'A'), quelle: 'T', wort: { chance: traf ? 0.6 : 0.4, erwartet: 'y', chanceErwartet: 0.6 } });
+  const spanne = (drin: boolean): Prueffall => ({ element: 'h', eigenschaft: 'daemmung_cm', belegt: a('m', 'h', 'daemmung_cm', 8, 'A'), quelle: 'T', zahl: { von: 6, mitte: 8, bis: 12, drin } });
+  const flaeche = (abweichung: number, art: 'dach' | 'aussenwand') => ({ element: art, eigenschaft: 'flaeche_m2', belegt: a('m', art, 'flaeche_m2', 100, 'B'), quelle: 'T', schaetzung: { wert: 100 * (1 + abweichung), abweichung }, art });
+  // zehn Häuser: 6 von 10 Bauarten getroffen, 5 von 10 Spannen – noch kein Urteil
+  const zehn = Array.from({ length: 10 }, (_, i) => ({ faelle: [wort(i < 6), spanne(i < 5), flaeche(i % 2 ? 0.2 : -0.1, 'dach'), flaeche(0.1, 'aussenwand'), flaeche(0.1, 'aussenwand')] }));
+  const e = auswerten(zehn), von = (l: typeof e, k: string, art?: string) => l.find((x) => x.eigenschaft === k && x.art === art)!;
+  assert.deepEqual([e.length, von(e, 'bauart').treffer!.urteil, von(e, 'bauart').haeuser], [4, 'wenige', 10]);
+  assert.deepEqual([von(e, 'flaeche_m2', 'aussenwand').faelle, von(e, 'flaeche_m2', 'aussenwand').haeuser], [20, 10], 'zwei Wände eines Hauses zählen als ein Haus');
+  assert.ok(Math.abs(von(e, 'flaeche_m2', 'dach').abweichung!.mittel - 0.05) < 1e-9 && Math.abs(von(e, 'flaeche_m2', 'dach').abweichung!.betrag - 0.15) < 1e-9);
+  // dreißig Häuser mit denselben Anteilen: die Bauart trifft wie angegeben, die Spanne (soll 80 %) zu selten
+  const d = auswerten([...zehn, ...zehn, ...zehn]);
+  assert.deepEqual([von(d, 'bauart').treffer!.urteil, von(d, 'daemmung_cm').treffer!.urteil], ['stimmt', 'zu_sicher']);
+  assert.equal(auswerten(Array.from({ length: 30 }, () => ({ faelle: [spanne(true)] })))[0]!.treffer!.urteil, 'zu_vorsichtig');
+  assert.deepEqual(auswerten([]), []);
 });
 
 test('Netz: nur was an der geänderten Aussage hängt, rechnet neu; jede Zahl kennt ihre Herkunft', () => {
@@ -608,6 +625,23 @@ test('Kerndämmung: Die Luftschicht wird ausgeblasen – ohne Rückbau und ohne 
   // beides zusammen: außen ein WDVS, dazwischen ausgeblasen
   assert.ok(lauf([ja], 'zweischalig', 16).uZiel!.mitte < lauf([], 'zweischalig', 16).uZiel!.mitte);
   for (const nicht of [lauf([ja, belegt('lu', 'h', 'luftschicht_cm', 3)]), lauf([ja, belegt('tr', 'h', 'schalen_trocken', 'nein')]), lauf([ja], 'einschalig')]) { assert.deepEqual(codes(nicht), []); assert.equal(nicht.kosten!.mitte, 0); }
+});
+
+test('Kerndämmung nur an einem Geschoss: Dort wird ausgeblasen, am übrigen Haus nicht – und umgekehrt; was am Geschoss nicht gesagt ist, gilt wie am Haus', () => {
+  const k0 = katalogFuer('1958–1968'), k = { ...k0, preis: (code: string) => (code === KERNDAEMMUNG ? { code, kurz: 'Kerndämmung einblasen, WLS 035', einheit: 'm2', von: 25, mittel: 40, bis: 65, lambda: 0.035 } : k0.preis(code)) };
+  const ort = { id: 'og', name: '1. Obergeschoss', beleg: null }, zwei: Element[] = [...haus, { ...haus.find((e) => e.art === 'aussenwand')!, id: 'w2', name: 'Außenwand 1. Obergeschoss', ort }], am = ortElement('og');
+  const lauf = (mehr: Aussage[], cm = 0) => rechne(zwei, [...wandmasse, ...wandmasse.map((a) => ({ ...a, id: `${a.id}2`, element: 'w2' })), belegt('b', 'h', 'bauart', 'zweischalig'), belegt('g', 'h', 'gedaemmt', 'nein'), belegt('dc', 'h', 'daemmung_cm', 0), belegt('z', 'h', 'daemmung_cm', cm, 'ziel'), ...mehr], k, {}, 'waerme');
+  const menge = (d: Durchstich) => d.lv.amBauteil.filter((p) => p.code === KERNDAEMMUNG).reduce((s, p) => s + p.menge, 0), ganz = lauf([belegt('kd', 'h', 'kerndaemmung', 'ja', 'ziel')]), hier = lauf([belegt('ko', am, 'kerndaemmung', 'ja', 'ziel')]);
+  assert.ok(menge(ganz) > 0 && Math.abs(menge(hier) - menge(ganz) / 2) < 0.01, `${menge(hier)} von ${menge(ganz)}`);
+  const bild = (d: Durchstich, id: string) => d.bauteile.find((b) => b.element === id)?.teile.some((t) => t.preis.code === KERNDAEMMUNG) ?? false;
+  assert.deepEqual([bild(hier, 'w2'), hier.bauteile.filter((b) => b.element !== 'w2' && bild(hier, b.element)).length], [true, 0]);
+  // am Haus ja, hier nicht: die andere Hälfte
+  const nicht = lauf([belegt('kd', 'h', 'kerndaemmung', 'ja', 'ziel'), belegt('ko', am, 'kerndaemmung', 'nein', 'ziel')]); assert.ok(Math.abs(menge(nicht) - menge(ganz) / 2) < 0.01 && !bild(nicht, 'w2'));
+  // die Fassade des Hauses gilt an diesem Geschoss weiter: überall WDVS, ausgeblasen nur hier
+  const wdvs = (d: Durchstich) => d.bauteile.filter((b) => b.teile.some((t) => t.art === 'daemmung' && t.preis.code !== KERNDAEMMUNG)).length;
+  const beides = lauf([belegt('ko', am, 'kerndaemmung', 'ja', 'ziel')], 16); assert.equal(wdvs(beides), wdvs(lauf([], 16))); assert.ok(Math.abs(menge(beides) - menge(hier)) < 0.01);
+  // feuchtes Mauerwerk: auch am Geschoss nicht
+  assert.equal(menge(lauf([belegt('ko', am, 'kerndaemmung', 'ja', 'ziel'), belegt('tr', 'h', 'schalen_trocken', 'nein')])), 0);
 });
 
 test('Dach und oberste Decke, wie gebaut (Katalog ab Fassung 4): amtlicher Pauschalwert, eine Dämmung verbessert ihn; ohne Maßnahme bleibt er', async () => {
@@ -1125,11 +1159,17 @@ test('Offene Werte (Entscheidung 23.12.2026): Der Aufbau der Wand im Bestand tr�
   assert.equal(heute.werte.name, `Außenwand im Bestand: ${m.wahl[0]![0]}`, 'die gezeigte Möglichkeit steht zuerst');
   assert.equal(belege.get(b.beleg!)!.stufe, 'D');   // Baustoff und Dicke sind nur aus dem Katalog angenommen
   assert.deepEqual([heute.belege!.name, soll.bauteile.find((x) => /:bestand$/.test(x.kennung) && x.aufbau)!.belege!.aufbau, belege.get(b.belegZiel!)!.stufe], [b.beleg, b.beleg, 'D']);
+  // … und dasselbe an jeder Schicht: was sie noch sein kann und wie dick (27.12.2026)
+  const trag = heute.schichten.find((s) => s.kennung === 'trag')!, mt = moeglichLesen(trag.werte.moeglich)!;
+  assert.ok(String(trag.werte.material).endsWith(mt.wahl[0]![0]) && mt.wahl.length > 2 && mt.dicke![0] <= mt.dicke![1] && mt.wahl.reduce((s, x) => s + x[1], 0) <= 1.001, trag.werte.moeglich as string);
+  assert.deepEqual([trag.belege!.material, trag.belege!.dicke], [b.beleg, b.beleg]);
+  assert.ok(moeglichLesen(heute.schichten[0]!.werte.moeglich)!.wahl.some(([x]) => x === 'keine solche Schicht'), 'die Vormauerschale gibt es nur bei einer zweischaligen Wand');
+  assert.ok(soll.aufbauten.filter((x) => /:ziel/.test(x.kennung)).every((x) => x.schichten.every((s) => s.werte.moeglich === '')), 'was geplant ist, trägt keine Möglichkeiten');
   // jemand hat nachgesehen: eine Möglichkeit, nichts mehr offen – der Beleg ist der des Ortstermins, am geplanten Aufbau der schwächere der Entscheidung
   for (const [eig, w] of Object.entries({ bauart: 'einschalig', wandbaustoff: 'Hohlblock', dicke_cm: 30, gedaemmt: 'nein' })) zeilen.push({ id: `o-${eig}`, werte: { gebaeude: 'H', eigenschaft: eig, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand: 'bestand', beleg: 'ort' } });
   const fest = rech(), sollFest = sollAus('H', fest.bauteile, stoffquelle(k), new Map(), fest.bestand);
   assert.deepEqual([fest.bestand.wand!.moeglich.length, fest.bestand.wand!.beleg, fest.bestand.wand!.belegZiel], [1, 'ort', 'wahl']);
-  assert.equal(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.werte.moeglich, '');
+  assert.equal(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.werte.moeglich, ''); assert.ok(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.schichten.every((s) => s.werte.moeglich === '' && s.belege!.material === 'ort'));
 });
 
 test('Folgt aus und wirkt auf (Konzept, Ebene 5): abgelesen an den Zeilen, die dastehen – Raum und Sammelzeile, Wand aus dem Plan und Geplantes, Aufbau und seine Aussagen, Leistung, Wärmeschutz', async () => {
@@ -1139,7 +1179,7 @@ test('Folgt aus und wirkt auf (Konzept, Ebene 5): abgelesen an den Zeilen, die d
   const bad = z('bad', { nummer: '1.02', name: 'Bad', flaeche: 6.2, umfang: 10, hoehe: 2.5, fliesen: '', zustand: 'bestand' }, { flaeche: 'ort', umfang: 'plan' }), flur = z('flur', { name: 'Flur', flaeche: 4, zustand: 'bestand' }, { flaeche: 'plan' });
   const daten: Record<string, ReturnType<typeof z>[]> = {
     raum: [bad, flur],
-    aufbau: [z('fl', { name: 'Fliesen' }), z('alt', { name: 'Linoleum' }), z('aw', { name: 'Außenwand im Bestand: Hohlblock 30 cm', folgt: folgtText([{ eigenschaft: 'bauart', wert: 'einschalig', beleg: 'iwu' }, { eigenschaft: 'dicke_cm', wert: 30, beleg: 'kat' }]) })],
+    aufbau: [z('fl', { name: 'Fliesen' }), z('alt', { name: 'Linoleum' }), z('aw', { name: 'Außenwand im Bestand: Hohlblock 30 cm', kennung: 'gw:wand:bestand', folgt: folgtText([{ eigenschaft: 'bauart', wert: 'einschalig', beleg: 'iwu' }, { eigenschaft: 'dicke_cm', wert: 30, beleg: 'kat' }]) })],
     bauteil: [z('rb', { name: 'Böden: Fliesen', kennung: 'raumbuch:boden:fl', menge: 10.2, aufbau: 'fl' }), z('rba', { name: 'Böden: Linoleum', kennung: 'raumbuch:boden:alt:abbruch', menge: 6.2, aufbau: 'alt' }),
       z('pw', { name: 'Wand Süd', flaeche: 26 }, { flaeche: 'plan' }), z('gz', { name: 'Wand Süd: WDVS', kennung: 'gw:wand.eg:ziel:pw', menge: 26, aufbau: 'aw' }), z('gb', { name: 'Wand OG', kennung: 'gw:wand.og:bestand', menge: 40, aufbau: 'aw' })],
     leistung: [z('l1', { name: 'Wand Süd: Rückbau', bauteil: 'pw' })], beziehung: [z('b1', { art: 'ersetzt', von: 'pw', nach: 'gz' })], ws_bauteil: [z('w1', { kurz: 'AW 1', name: 'Außenwand', aufbau: 'aw' })] };
@@ -1155,6 +1195,11 @@ test('Folgt aus und wirkt auf (Konzept, Ebene 5): abgelesen an den Zeilen, die d
   assert.deepEqual(wirktAuf('raum', bad, 'hoehe', m), []);   // ohne Aufbau an der Wand hängt an der Höhe nichts
   assert.deepEqual(wirktAuf('bauteil', teil('pw'), 'flaeche', m).map((x) => x.text), ['Geplant: Wand Süd: WDVS', 'Leistung: Wand Süd: Rückbau']);
   assert.deepEqual(wirktAuf('aufbau', daten.aufbau![2]!, 'name', m).map((x) => x.text), ['Wand Süd: WDVS', 'Wand OG', 'Wärmeschutz: AW 1 Außenwand']);
+  // eine Schicht folgt aus denselben Angaben wie ihr Aufbau und wirkt über ihn
+  const schicht = (aufbau: unknown) => ({ id: 's', werte: { aufbau, material: 'Mauerwerk', dicke: 30 } as never });
+  assert.deepEqual(folgtAus('aufbau_schicht', schicht(teil('gb').werte.aufbau), 'dicke', m).map((x) => x.text), ['Bauart der Außenwand: einschalig', 'Dicke des Mauerwerks: 30 cm']);
+  assert.deepEqual([folgtAus('aufbau_schicht', schicht(teil('gb').werte.aufbau), 'reihenfolge', m), folgtAus('aufbau_schicht', schicht(null), 'dicke', m)], [[], []]);
+  assert.deepEqual(wirktAuf('aufbau_schicht', schicht(daten.aufbau![2]!.id), 'dicke', m).slice(1).map((x) => x.text), ['Wand Süd: WDVS', 'Wand OG', 'Wärmeschutz: AW 1 Außenwand']);
 });
 
 test('Lüftung, Solarthermie, Photovoltaik (24.12.2026): angenommen nach der Erhebung – was es nicht gibt, steht nicht im Gebäudemodell; das Neue kommt aus der Vorlage, die Wohnungslüftung je Wohnung', () => {

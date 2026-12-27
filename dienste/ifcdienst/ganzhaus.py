@@ -8,8 +8,9 @@ import ifcopenshell.api
 run = ifcopenshell.api.run
 
 
-def schreiben(pfad: str, planung: str | None = None) -> None:
-    """`planung`: dorthin kommt die Planung desselben Hauses (dieselben Kennungen) – unter dem Dach stehen zwei Räume (Dachausbau)."""
+def schreiben(pfad: str, planung: str | None = None, hof: bool = False) -> None:
+    """`planung`: dorthin kommt die Planung desselben Hauses (dieselben Kennungen) – unter dem Dach stehen zwei Räume (Dachausbau).
+    `hof`: Neben dem Haus steht ein zweites Gebäude – zwei Geschosse, Flachdach, kein Keller, dieselben Geschossnamen auf derselben Höhe."""
     f = run("project.create_file", version="IFC4")
     pr = run("root.create_entity", f, ifc_class="IfcProject", name="Bestand Musterweg 7"); run("unit.assign_unit", f)
     mo = run("context.add_context", f, context_type="Model"); ko = run("context.add_context", f, context_type="Model", context_identifier="Body", target_view="MODEL_VIEW", parent=mo)
@@ -44,10 +45,10 @@ def schreiben(pfad: str, planung: str | None = None) -> None:
         wand(f"Außenwand West {g}", g, d, d, B - 2 * d, d, 90, True, m, F(3.0)); wand(f"Außenwand Ost {g}", g, L, d, B - 2 * d, d, 90, True, m, F(1.0, 5.0))
         wand(f"Mittelwand {g}", g, d, 4.2, L - 2 * d, 0.27, 0, False, IW24, (), [(1.5, 0.885, 2.01, 0), (6.8, 0.885, 2.01, 0)])
         if g != "KG": wand(f"Trennwand {g} Süd", g, 5.3, d, 4.2 - d, 0.145, 90, False, IW11, (), [(1.4, 0.885, 2.01, 0)]); wand(f"Trennwand {g} Nord", g, 3.6, 4.47, B - d - 4.47, 0.145, 90, False, IW11, (), [(1.4, 0.885, 2.01, 0)]); wand(f"Trennwand {g} Bad", g, 7.2, 4.47, B - d - 4.47, 0.145, 90, False, IW11, (), [(1.4, 0.76, 2.01, 0)])
-    def platte(name, g, z, d, mat, typ):
+    def platte(name, g, z, d, mat, typ, x=0.0, L=L, B=B):
         e = run("root.create_entity", f, ifc_class="IfcSlab", name=name, predefined_type=typ); run("spatial.assign_container", f, products=[e], relating_structure=G[g][0])
         p = f.createIfcArbitraryClosedProfileDef("AREA", None, f.createIfcPolyline([f.createIfcCartesianPoint(q) for q in ((0., 0.), (L * 1000, 0.), (L * 1000, B * 1000), (0., B * 1000), (0., 0.))]))
-        zug = f.createIfcExtrudedAreaSolid(p, f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0., 0., 0.))), f.createIfcDirection((0., 0., 1.)), d * 1000); run("geometry.assign_representation", f, product=e, representation=f.createIfcShapeRepresentation(ko, "Body", "SweptSolid", [zug])); run("geometry.edit_object_placement", f, product=e, matrix=lage(0, 0, z)); run("material.assign_material", f, products=[e], type="IfcMaterialLayerSet", material=mat)
+        zug = f.createIfcExtrudedAreaSolid(p, f.createIfcAxis2Placement3D(f.createIfcCartesianPoint((0., 0., 0.))), f.createIfcDirection((0., 0., 1.)), d * 1000); run("geometry.assign_representation", f, product=e, representation=f.createIfcShapeRepresentation(ko, "Body", "SweptSolid", [zug])); run("geometry.edit_object_placement", f, product=e, matrix=lage(x, 0, z)); run("material.assign_material", f, products=[e], type="IfcMaterialLayerSet", material=mat)
     platte("Bodenplatte", "KG", -2.7, 0.2, DE, "BASESLAB"); platte("Decke über KG", "KG", -0.2, 0.2, DE, "FLOOR"); platte("Decke über EG", "EG", 2.75, 0.2, DE, "FLOOR"); platte("Decke über OG", "OG", 5.7, 0.2, DE, "FLOOR")
     m = B / 2 * 1000; h = m * 0.7
     for name, p in (("Dachfläche Süd", [(-500., -350.), (m, h), (m, h + 220), (-500., -130.)]), ("Dachfläche Nord", [(B * 1000 + 500, -350.), (B * 1000 + 500, -130.), (m, h + 220), (m, h)])):
@@ -61,5 +62,13 @@ def schreiben(pfad: str, planung: str | None = None) -> None:
     for g, n in (("EG", 0), ("OG", 1)):
         raum(f"{n}.01", "Wohnen", g, D, D, 5.155, 4.2); raum(f"{n}.02", "Schlafen", g, 5.3, D, L - D, 4.2); raum(f"{n}.03", "Küche", g, D, 4.47, 3.455, B - D); raum(f"{n}.04", "Flur", g, 3.6, 4.47, 7.055, B - D); raum(f"{n}.05", "Bad", g, 7.2, 4.47, L - D, B - D)
     raum("-1.01", "Keller Süd", "KG", 0.365, 0.365, L - 0.365, 4.2); raum("-1.02", "Keller Nord", "KG", 0.365, 4.47, L - 0.365, B - 0.365)
+    if hof:
+        g2 = run("root.create_entity", f, ifc_class="IfcBuilding", name="Hinterhaus"); run("aggregate.assign_object", f, products=[g2], relating_object=pr)
+        X, L2, B2 = 30.0, 8.0, 6.0
+        for name, z in (("EG", 0.0), ("OG", 2.95)):
+            s2 = run("root.create_entity", f, ifc_class="IfcBuildingStorey", name=name); s2.Elevation = z * 1000; run("aggregate.assign_object", f, products=[s2], relating_object=g2); k = f"H{name}"; G[k] = (s2, z, 2.75)
+            wand(f"Hinterhaus Süd {name}", k, X, 0, L2, D, 0, True, AW, [(1.0, 1.26, 1.38, 0.9)]); wand(f"Hinterhaus Nord {name}", k, X, B2 - D, L2, D, 0, True, AW)
+            wand(f"Hinterhaus West {name}", k, X + D, D, B2 - 2 * D, D, 90, True, AW); wand(f"Hinterhaus Ost {name}", k, X + L2, D, B2 - 2 * D, D, 90, True, AW); raum(f"H.{name}", "Werkstatt", k, X + D, D, X + L2 - D, B2 - D)
+        platte("Bodenplatte Hinterhaus", "HEG", -0.2, 0.2, DE, "BASESLAB", X, L2, B2); platte("Decke Hinterhaus", "HEG", 2.75, 0.2, DE, "FLOOR", X, L2, B2); platte("Flachdach Hinterhaus", "HOG", 5.7, 0.2, DE, "ROOF", X, L2, B2)
     f.write(pfad)
     if planung: raum("2.01", "Studio", "DG", 1.5, D, L - D, 4.2); raum("2.02", "Zimmer", "DG", 1.5, 4.47, L - D, B - 1.5); f.write(planung)
