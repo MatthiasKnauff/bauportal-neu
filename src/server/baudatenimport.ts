@@ -18,6 +18,7 @@ import { schichtFamilien } from '../module/kataloge/schichten';
 import { alleCodes, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { heuteIso } from '../kern/datum';
 import { nummerUndName } from '../kern/werttext';
+import { katalogPositionen } from './modelllesen';
 
 const GRENZE = 200 * 1024 * 1024;
 
@@ -87,7 +88,7 @@ export function allplanRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet: 
     const vorlagen = (await e.db.query("select werte from kern_nachschlag where name = 'bauteilvorlage' order by reihe")).rows.map((r: { werte: Werte }) => r.werte);
     if (!vorlagen.length) throw new Ablehnung('Der Bauteil-Baukasten fehlt noch – Verwaltung → Updates → „Bauteil-Baukasten“ einspielen');
     const codes = [...new Set(vorlagen.flatMap((v) => alleCodes(vorlageLesen(v.aufbau))))];
-    const pos = Object.fromEntries((await e.db.query("select werte from kern_nachschlag where name = 'position' and werte->>'code' = any($1::text[])", [codes])).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]));
+    const pos = await katalogPositionen(e.db, codes);
     if (!Object.keys(pos).length) throw new Ablehnung('Die Positionsdatenbank fehlt noch – Verwaltung → Updates → „Positionsdatenbank“ einspielen');
     const kgNamen = Object.fromEntries(vorlagen.map((v) => [String(v.kg), String(v.gruppe ?? '').replace(/^\d+\s*/, '')]));
     const { zip } = allplanZip(standardelemente(vorlagen, pos), pos, kgNamen, schichtFamilien(vorlagen, pos));

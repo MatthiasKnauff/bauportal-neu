@@ -16,34 +16,34 @@ import { belegstufe } from '../module/gebaeudewissen/gefuehrt';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
 import { indexwertAus, loehneLesen, preisMitLohn, umrechnungFuerProjekt } from '../module/kataloge/umrechnung';
 import type { Verbindung } from './db';
+import { eintraege, folgtModellVon, gueltigeVersion, katalogPositionen, type Eintrag as E } from './modelllesen';
 import type { Nachlauf } from './nachlauf';
 import { kennzeichen } from './protokoll';
 
-type E = { id: string; werte: Werte };
 /** Woran sich ein LV aus dem Modell ändern kann. */
 const MODELLOBJEKTE = ['bauteil', 'leistung', 'aufbau', 'aufbau_schicht', 'beziehung', 'raum', 'version', 'beleg'];
 const RAUM = gebaeudemodell.objekte.find((m) => m.name === 'raum')!;
 
 /** Die Befehle, die alle folgenden LVs eines Projekts auf den Stand der gültigen Version seines Gebäudemodells bringen. */
 export async function lvsNachfuehren(c: Pick<Verbindung, 'query'>, projekt: string): Promise<Befehl[]> {
-  const lies = async (sql: string, werte: unknown[]): Promise<E[]> => (await c.query(sql, werte)).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
+  const lies = (sql: string, werte: unknown[] = []) => eintraege(c, sql, werte);
   const lvs = await lies(`select l.* from o_lv l where l.projekt = $1 and not l.geloescht and exists (select 1 from o_lv_position p where p.lv = l.id and not p.geloescht and p.quelle like '${MODELL}|%') order by l.id`, [projekt]);
-  const eltern = (await c.query('select p.lv_folgt_modell as projekt, (select b.lv_folgt_modell from o_buero b limit 1) as buero from o_projekt p where p.id = $1 and not p.geloescht', [projekt])).rows[0] as { projekt: string | null; buero: string | null } | undefined;
+  const eltern = await folgtModellVon(c, projekt);
   // der Stand eines LV ergibt sich aus Versand, Angeboten und Auftrag (module/ava/lvstand.ts) – dieselbe Regel wie im Browser (ui/avadaten.ts)
   const angebote = Object.fromEntries((await c.query(`select a.lv, count(a.angeschrieben)::int as angeschrieben, count(*) filter (where a.eingang is not null or exists (select 1 from o_angebot_preis x where x.angebot = a.id and not x.geloescht))::int as eingegangen,
       coalesce(bool_or(a.beauftragt), false) as vergeben from o_angebot a where a.lv = any($1) and not a.geloescht group by a.lv`, [lvs.map((l) => l.id)])).rows.map((r: { lv: string; angeschrieben: number; eingegangen: number; vergeben: boolean }) => [r.lv, r]));
-  const vonSelbst = (l: E) => folgtVonSelbst(l, lvStand({ angeschrieben: 0, eingegangen: 0, vergeben: false, ...angebote[l.id], aufgehoben: l.werte.status === 'aufgehoben', abgerechnet: false }), l.werte.folgt_modell || eltern?.projekt || eltern?.buero);
+  const vonSelbst = (l: E) => folgtVonSelbst(l, lvStand({ angeschrieben: 0, eingegangen: 0, vergeben: false, ...angebote[l.id], aufgehoben: l.werte.status === 'aufgehoben', abgerechnet: false }), l.werte.folgt_modell || eltern);
   if (!lvs.some(vonSelbst)) return [];
-  const version = (await lies("select * from o_version where projekt = $1 and bereich = 'gebaeudemodell' and not geloescht order by gueltig desc nulls last, id limit 1", [projekt]))[0];
+  const version = await gueltigeVersion(c, projekt, 'gebaeudemodell');
   if (!version) return [];
-  const v = [version.id], [bauteile, leistungen, aufbauten, schichten, kgs, beziehungen, raeume, positionen, index, buero, pr] = [
+  const v = [version], [bauteile, leistungen, aufbauten, schichten, kgs, beziehungen, raeume, positionen, index, buero, pr] = [
     await lies('select * from o_bauteil where version = $1 and not geloescht order by id', v), await lies('select * from o_leistung where version = $1 and not geloescht order by id', v),
     await lies('select * from o_aufbau where version = $1 and not geloescht order by id', v), await lies('select * from o_aufbau_schicht where version = $1 and not geloescht order by id', v),
     await lies('select * from o_kostengruppe where not geloescht', []), await lies("select * from o_beziehung where version = $1 and not geloescht and (art = 'ersetzt' or (art = 'hat_aufbau' and von_art = 'raum'))", v),
     await lies('select * from o_raum where version = $1 and not geloescht order by id', v), await lies(`select * from o_lv_position where lv = any($1) and nachtrag is null and (not geloescht or quelle like '${MODELL}|%') order by id`, [lvs.map((l) => l.id)]),
     await lies('select * from o_baupreisindex where not geloescht', []), await lies('select * from o_buero limit 1', []), await lies('select * from o_projekt where id = $1', [projekt])];
   const posten = postenAus(bauteile, leistungen), je = Object.fromEntries(aufbauten.map((a) => [a.id, a])), codes = modellCodes(posten, je, schichten);
-  const katalog = Object.fromEntries(codes.length ? (await c.query("select werte from kern_nachschlag where name = 'position' and werte->>'code' = any($1::text[])", [codes])).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]) : []) as Record<string, Werte>;
+  const katalog = await katalogPositionen(c, codes);
   const belegIds = [...new Set(beziehungen.filter((z) => z.werte.art === 'hat_aufbau').map((z) => String(z.werte.beleg)))];
   const belege = belegeAusZeilen(belegIds.length ? await lies('with recursive k as (select * from o_beleg where id = any($1) and not geloescht union select b.* from o_beleg b join k on b.id = k.loest_ab where not b.geloescht) select * from k', [belegIds]) : []);
   const gesagt = beziehungenAlsAussagen(RAUM, beziehungen.filter((z) => z.werte.art === 'hat_aufbau'), belege);

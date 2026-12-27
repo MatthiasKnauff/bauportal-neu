@@ -27,6 +27,7 @@ import type { Benutzer } from './anmeldung';
 import type { Geloescht } from '../kern/antworten';
 import { planAblegen } from './ifcausgabe';
 import { netzDa, netzRechnen, netzSpeichern } from './netz';
+import { katalogPositionen } from './modelllesen';
 
 interface Gelesen {
   schema: string;
@@ -76,7 +77,7 @@ async function schichtenLeser(db: Db, bauteile: Gelesen['bauteile']): Promise<(s
   const vorlagen = (await db.query("select werte from kern_nachschlag where name = 'bauteilvorlage' order by reihe")).rows.map((r: { werte: Werte }) => r.werte);
   if (!vorlagen.length) return () => null;
   const codes = [...new Set(vorlagen.flatMap((v) => alleCodes(vorlageLesen(v.aufbau))))];
-  const pos = Object.fromEntries((await db.query("select werte from kern_nachschlag where name = 'position' and werte->>'code' = any($1::text[])", [codes])).rows.map((r: { werte: Werte }) => [String(r.werte.code), r.werte]));
+  const pos = await katalogPositionen(db, codes);
   const F = schichtFamilien(vorlagen, pos);
   return (schichten, art, name) => {
     const f = schichten.map((x) => familieZu(x.material, F));
