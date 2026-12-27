@@ -261,6 +261,14 @@ const RAUMBUCH_FELDER = ['boden', 'wand', 'wand_rest', 'decke', 'fliesen', 'flae
 
 /** Das Raumbuch einer Version nachführen – einmal, am Ende des Vorgangs. */
 export const raumbuchArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'raumbuch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.map((v) => raumbuchNachfuehren(c, v)))).flat() });
+/** Bauteile ohne Kostengruppe bekommen die, die aus Bauteilart, Lage und „tragend“ folgt – für ein Gebäude, das vor dem Katalog der Kostengruppen da war
+ *  (sonst zählt es in den Baukosten mit 0 €). Hat jemand die Kostengruppe geleert, bleibt sie leer. */
+export const kostengruppenArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'kostengruppen', gegenstand: [String(version)], tun: async (c, versionen) => {
+  const kg = await kostengruppen(c);
+  const ohne = kg.size ? (await c.query(`select x.id, x.art, x.lage, x.tragend from o_bauteil x where x.version = any($1) and not x.geloescht and x.kostengruppe is null
+    and not exists (select 1 from kern_befehl k where k.objekt = 'bauteil' and k.objekt_id = x.id and k.werte ? 'kostengruppe' and (k.art = 'aendern' or k.werte ->> 'kostengruppe' is not null)) order by x.id`, [versionen])).rows as (Werte & { id: string })[] : [];
+  return ohne.flatMap((x): Befehl[] => { const id = kg.get(kostengruppeNummer(x.art, x.lage, x.tragend) ?? ''); return id ? [{ id: randomUUID(), objekt: 'bauteil', art: 'aendern', objektId: x.id, werte: { kostengruppe: id } } as Befehl] : []; });
+} });
 /** Der Rückbau der Bauteile, die entfallen, und was sich an denen ändert, die bleiben – einmal, am Ende des Vorgangs, wenn an einem solchen Bauteil oder an seinen Schichten etwas anders ist. */
 export const abbruchArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'abbruch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.flatMap((v) => [abbruchNachfuehren(c, v), wechselNachfuehren(c, v)]))).flat() });
 export function gebaeudemodellRegelnAnmelden(): void {

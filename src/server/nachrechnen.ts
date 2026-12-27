@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
-import { abbruchArbeit, raumbuchArbeit } from './gebaeudemodell';
+import { abbruchArbeit, kostengruppenArbeit, raumbuchArbeit } from './gebaeudemodell';
 import { wissenArbeit } from './gebaeudewissen';
 import { arbeitAusfuehren, vorgangAusfuehren } from './protokoll';
 import { ASSISTENT } from './uebernahme';
@@ -61,7 +61,7 @@ export function modelleNachrechnen(db: Db, register: Modulregister, e: Lauf & { 
     const versionen = (await db.query(`select v.id from o_version v join o_projekt p on p.id = v.projekt where v.bereich = 'gebaeudemodell' and not v.geloescht and not p.geloescht
       and (exists (select 1 from o_angabe a where a.version = v.id and not a.geloescht) or exists (select 1 from o_bauteil b where b.version = v.id and not b.geloescht)) order by v.id`)).rows as { id: string }[];
     for (const v of versionen) {
-      try { await arbeitAusfuehren(db, register, SYSTEM, [wissenArbeit(v.id), raumbuchArbeit(v.id), abbruchArbeit(v.id)]); e.nachBefehlen(); } catch (grund) { e.fehler(v.id, grund); }
+      try { await arbeitAusfuehren(db, register, SYSTEM, [kostengruppenArbeit(v.id), wissenArbeit(v.id), raumbuchArbeit(v.id), abbruchArbeit(v.id)]); e.nachBefehlen(); } catch (grund) { e.fehler(v.id, grund); }
     }
     for (const k of neu) await db.query('update kern_katalog set gerechnet = $2::timestamptz where id = $1', [k.id, k.stand]);
     await merken(db, PROGRAMM, e.programm);

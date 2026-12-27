@@ -36,7 +36,7 @@ export function vorlagenBefehle(a: Zeile, l: { v: Werte; d: VorlageDaten; teil: 
   const alt = lebendeMit('aufbau_schicht', 'aufbau', a.id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)), fest = l.flatMap((x) => x.d.fest), zus = { projekt: a.werte.projekt ?? null, version: a.werte.version ?? null, aufbau: a.id };
   const estrich = l.findIndex((x) => /^(324|353)/.test(x.teil.code)), abwaerts = estrich < l.findIndex((x) => /^(322|351)/.test(x.teil.code));   // im Plan von oben nach unten oder umgekehrt
   const neu = l.flatMap(({ v, d, teil }) => { const folge = d.schichten.map((s, i) => ({ s, i })).sort((x, y) => ((x.s.o ?? 50) - (y.s.o ?? 50)) * (abwaerts ? -1 : 1));
-    return mitPlan(folge.flatMap(({ s, i }) => ausVorlage(v, { fest: [], schichten: [s] }, [teil.wahl[i]!], baustoffNachKennung).schichten), d, teil.stellen.map((j) => alt[j]!.werte), teil); });
+    return mitPlan(folge.flatMap(({ s, i }) => ausVorlage(v, { fest: [], schichten: [s] }, [teil.wahl[i]!], baustoffNachKennung).schichten), d, teil.stellen.map((j) => alt[j]!.werte), teil, baustoffNachKennung('bs-luft_ruhend')); });
   return [
     { objekt: 'aufbau', art: 'aendern', objektId: a.id, werte: { ...ausVorlage(l[0]!.v, { fest: [], schichten: [] }, []).aufbau, teile: fest.length ? JSON.stringify(fest) : null, vorlage: l.map((x) => x.teil.code).join('+') } },
     ...alt.map((s) => ({ objekt: 'aufbau_schicht', art: 'loeschen' as const, objektId: s.id })),

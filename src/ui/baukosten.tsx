@@ -48,6 +48,7 @@ import { Belegstufe } from './baukasten/belegstufe';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
 import { mengeZeigen, mengenstufe } from './gebaeudeeingabe';
+import { BauteilTeilzeichen, Teillegende } from './wissen/teile';
 
 /** Kostenstand für die Bauherr:in (Partnerportal): Kostengruppen 1. Ebene wie bisher, dazu Unvorhergesehenes, Baunebenkosten und die Summen. */
 function kostenFreigeben(d: ReturnType<typeof datenVon>) {
@@ -284,6 +285,7 @@ function Bauteile(p: Mitte) {
       <Show when={d.ergebnis().zeilen.length}>
         <Knopfreihe klein titel="Gruppieren nach" optionen={[{ wert: 'kg', titel: 'nach Kostengruppe' }, { wert: 'bereich', titel: 'nach Bereich' }]} wert={nach()} onWert={(w) => umschalten(w as 'kg' | 'bereich')} />
         <div class="legendenzeile"><Objektlegende /></div>
+        <Teillegende version={modellVersion(d.projekt())?.id ?? ''} />
         <table class="kos-zeilen" ref={spaltenZiehbar('baukosten.bauteile')}>
           <thead><tr><th data-spalte="name">Bauteil</th><th data-spalte="kg">KG</th><th data-spalte="element">Element</th><th data-spalte="menge" class="z">Menge</th><th data-spalte="einheit">Einheit</th>
             <th data-spalte="ep" class="z">EP</th><th data-spalte="spanne" class="z">Spanne</th><th data-spalte="betrag" class="z">Betrag</th></tr></thead>
@@ -292,7 +294,7 @@ function Bauteile(p: Mitte) {
               <tr class="kos-gruppe"><td colspan="7">{titel}</td><td class="z">{euro0(zeilen.reduce((s, z) => s + z.betrag, 0))}</td></tr>
               <For each={zeilen}>{(z) => <tr classList={{ offen: z.ep == null }} data-schluessel={z.schluessel}>
                 <Show when={z.art === 'excel'} fallback={<>
-                  <td><Objektzeichen objekt={d.baustein(z)?.objekt} />{z.name}<Show when={z.aufbau}><div class="still-text klein-text"><Objektzeichen objekt="aufbau" />{z.aufbau}</div></Show></td>
+                  <td><Objektzeichen objekt={d.baustein(z)?.objekt} /><Show when={d.baustein(z)}>{(b) => <BauteilTeilzeichen zeile={b().zeile} />}</Show>{z.name}<Show when={z.aufbau}><div class="still-text klein-text"><Objektzeichen objekt="aufbau" />{z.aufbau}</div></Show></td>
                   <td>{z.kg}</td>
                   <td>{z.element ? <code>{z.element}</code> : <span class="still-text">{z.aufbau ? 'eigener Aufbau' : 'kein Aufbau'}</span>}</td></>}>
                   <td><FeldEingabe feld={EXCEL_NAME} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.name} onWert={(w) => d.excelAendern('Bezeichnung geändert', (zs) => zs.map((x) => (x.schluessel === z.schluessel ? { ...x, name: String(w ?? '').trim().slice(0, 200) || 'Betrag' } : x)))} /></td>
