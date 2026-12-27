@@ -12,6 +12,7 @@ import { wsZustand } from '../module/waermeschutz/huelle';
 import { de, typTitel } from '../module/waermeschutz/nachweis';
 import { schichtenVon } from './aufbauwert';
 import { Dialog } from './baukasten/dialog';
+import { Chipwahl } from './baukasten/optionen';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { KURZ, belegWahl, eingabeFuerZustand } from './gebaeudeeingabe';
 import { ausfuehrenMehrere, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
@@ -55,8 +56,7 @@ function Fenster(p: { projekt: string; modell: string; zeilen: Zeile[]; nachweis
           <td>{typTitel(String(x.werte.typ ?? ''))}</td><td>{zahlOderNull(x.werte.flaeche) == null ? 'fehlt' : `${de(zahlOderNull(x.werte.flaeche))} m²`}</td>
           <td>{steht.get(x.id) ? `dort ${steht.get(x.id) === 1 ? 'steht schon eins' : `stehen schon ${steht.get(x.id)}`} dieser Art – nur anhaken, wenn dieses fehlt` : 'noch keins dieser Art'}</td></tr>}</For></tbody>
       </table>
-      <div class="rh-feld" role="radiogroup" aria-label="Gilt für den Zustand"><span>Gilt für den Zustand</span>
-        <span><For each={['bestand', 'ziel'] as Zustand[]}>{(x) => <button type="button" role="radio" class="chip" aria-checked={z() === x} classList={{ aktiv: z() === x }} onClick={() => setZ(x)}>{KURZ[x]}</button>}</For></span></div>
+      <Chipwahl titel="Gilt für den Zustand" wert={z()} onWert={setZ} optionen={[['bestand', KURZ.bestand], ['ziel', KURZ.ziel]]} />
       <h4 class="rh-gruppe">Woher weißt du das?</h4>
       <beleg.Ansicht />
     </Dialog>);

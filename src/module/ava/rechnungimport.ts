@@ -36,15 +36,19 @@ const RX_NR = /(?:rechnungs?\s*-?\s*(?:nr|nummer|no)|rg\.?\s*-?\s*nr|beleg\s*-?\
 const RX_DATUM = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})/;
 const iso = (m: RegExpExecArray) => { const j = m[3]!.length === 2 ? `20${m[3]}` : m[3]!; return `${j}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`; };
 
+const gpAus = (menge: number | null, ep: number | null) => (menge != null && ep != null ? Math.round(menge * ep * 100) / 100 : null);
+/** Rechnung aus gelesenen Zeilen (GAEB, Excel): Positionen und Titel, netto ist ihre Summe; Nummer und Datum trägt das Büro ein. */
+export function rechnungAusZeilen(posten: { art: string; oz: string; kurztext: string; menge: number | null; einheit: string; ep: number | null }[], firma = ''): { r: ERechnung; titel: Vorschlag[] } {
+  const zeilen = posten.filter((x) => x.art !== 'titel').map((x): ERechnungZeile => ({ oz: x.oz, kurztext: x.kurztext, menge: x.menge, einheit: x.einheit, ep: x.ep, gp: gpAus(x.menge, x.ep) }));
+  const titel = posten.filter((x) => x.art === 'titel').map((x): Vorschlag => ({ art: 'titel', oz: x.oz, kurztext: x.kurztext, langtext: '', menge: null, einheit: '', ep: null, gp: null, zeilen: [] }));
+  return { r: { nummer: '', datum: '', firma, netto: Math.round(zeilen.reduce((s, x) => s + (x.gp ?? 0), 0) * 100) / 100, ust: null, brutto: null, zahlbetrag: null, zeilen, abzuege: [] }, titel };
+}
 /** Rechnung als GAEB X89 (oder P89): Positionen mit Menge, Einheit und EP der Firma in der Form der E-Rechnung, dazu die Titel.
  *  Nummer und Datum stehen in X89 nicht verlässlich – die trägt das Büro im Fenster ein. */
 export function rechnungAusGaeb(quelle: string): { r: ERechnung; titel: Vorschlag[] } {
   const g = gaebLesen(quelle);
   if (g.dp !== '89') throw new Error(`Das ist keine Rechnung (GAEB X89), sondern Datenart ${g.dp || 'unbekannt'}.`);
-  const zeilen = g.posten.filter((x) => !istText(x.art) && x.art !== 'zuschlag')
-    .map((x): ERechnungZeile => ({ oz: x.oz, kurztext: x.kurztext, menge: x.menge, einheit: x.einheit, ep: x.ep, gp: x.menge != null && x.ep != null ? Math.round(x.menge * x.ep * 100) / 100 : null }));
-  const titel = g.posten.filter((x) => x.art === 'titel').map((x): Vorschlag => ({ art: 'titel', oz: x.oz, kurztext: x.kurztext, langtext: '', menge: null, einheit: '', ep: null, gp: null, zeilen: [] }));
-  return { r: { nummer: '', datum: '', firma: g.bieter, netto: Math.round(zeilen.reduce((s, x) => s + (x.gp ?? 0), 0) * 100) / 100, ust: null, brutto: null, zahlbetrag: null, zeilen, abzuege: [] }, titel };
+  return rechnungAusZeilen(g.posten.filter((x) => !istText(x.art) && x.art !== 'zuschlag'), g.bieter);
 }
 
 /** Kopf und Positionen einer Rechnung aus Text und Vorschlag (PDF, Scan, Word) – in der Form der E-Rechnung, dazu die Stellen. */
@@ -62,7 +66,7 @@ export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): {
     if (art && !summen[art]) summen[art] = { seite: z.seite + 1, rahmen: [letzte[0], letzte[1], letzte[2], letzte[3]], wert: letzte[4] };
   }
   const pos = vorschlag.filter((v) => v.art !== 'titel' && v.oz);
-  const zeilenR: ERechnungZeile[] = pos.map((v) => ({ oz: v.oz, kurztext: v.kurztext, menge: v.menge, einheit: v.einheit, ep: v.ep, gp: v.gp ?? (v.menge != null && v.ep != null ? Math.round(v.menge * v.ep * 100) / 100 : null) }));
+  const zeilenR: ERechnungZeile[] = pos.map((v) => ({ oz: v.oz, kurztext: v.kurztext, menge: v.menge, einheit: v.einheit, ep: v.ep, gp: v.gp ?? gpAus(v.menge, v.ep) }));
   const stellen: Record<string, Stelle> = {};
   for (const v of pos) {
     const zz = v.zeilen.map((i) => zeilen[i]).filter((z): z is LeseZeile => !!z);

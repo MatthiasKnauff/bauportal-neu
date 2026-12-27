@@ -7,14 +7,14 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { heuteIso } from '../kern/datum';
 import { naechsteLaufnummer, pruefeFeld, type Feld, type Wert } from '../kern/modell';
 import { angebotEinlesen as kette, preisZeilen, vorschau } from '../module/ava/angebotimport';
-import { alsTabelle, type Vorschlag } from '../module/ava/lvlesen';
+import { alsTabelle } from '../module/ava/lvlesen';
 import { angebotPruefen, type Befund } from '../module/ava/angebotpruefen';
 import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
-import { kiAn, kiFragenJson, kiGewerk } from './baukasten/ki';
+import { kiAn, kiGewerk } from './baukasten/ki';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
-import { DOKUMENTE, ocrText, vorschlagAus, type Gelesen } from './dateilesen';
+import { DOKUMENTE, ocrText, positionenMitKi, vorschlagAus, type Gelesen } from './dateilesen';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
@@ -45,13 +45,10 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
   // KI-Schicht (20.12.2026, wie beim LV aus einer Datei): der Text des Dokuments geht über den KI-Ausgang, der Vorschlag ersetzt die Tabelle – übernommen wird erst mit „Einlesen“
   const [gelesen, setGelesen] = createSignal<Gelesen | null>(null), [ki, setKi] = createSignal(false);
   const mitKi = async () => {
-    const g = gelesen(); if (!g || !kiAn(p.a.projekt)) return;
+    const g = gelesen(); if (!g) return;
     setKi(true);
     try {
-      const j = await kiFragenJson<{ items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] }>('lv_lesen', g.zeilen.map((z) => z.text).join('\n').slice(0, 20000), { projekt: p.a.projekt });
-      if (!j) return;
-      const v: Vorschlag[] = (j.items ?? []).filter((x) => String(x.kurz ?? '').trim()).map((x) => ({ art: x.typ === 'titel' ? 'titel' : 'normal', oz: String(x.oz ?? '').replace(/\.$/, ''), kurztext: String(x.kurz).trim().slice(0, 250),
-        langtext: String(x.lang ?? ''), menge: typeof x.menge === 'number' ? x.menge : null, einheit: String(x.einheit ?? ''), ep: typeof x.ep === 'number' ? x.ep : null, gp: null, zeilen: [] }));
+      const v = await positionenMitKi(g, p.a.projekt); if (!v) return;
       if (!v.length) { hinweis('Die KI hat keine Positionen gefunden.', { art: 'fehler' }); return; }
       setBefunde(angebotPruefen(v, g.zeilen.map((z) => z.text), g)); lesen(alsTabelle(v, { mengen: true, preise: true }), datei());
       hinweis(`Die KI hat ${v.filter((x) => x.art === 'normal').length} Positionen erkannt – bitte prüfen.`);

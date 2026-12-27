@@ -15,7 +15,7 @@ import { lvAusTabelle } from '../module/ava/lvexcel';
 import { gaebDekodieren } from '../module/ava/gaeb';
 import type { Vorschlag } from '../module/ava/lvlesen';
 import { nachOz } from '../module/ava/rechnung';
-import { rechnungAusDatei, rechnungAusGaeb, rechnungKette, type Auslese, type LeseZeile } from '../module/ava/rechnungimport';
+import { rechnungAusDatei, rechnungAusGaeb, rechnungAusZeilen, rechnungKette, type Auslese, type LeseZeile } from '../module/ava/rechnungimport';
 import { MengenTabelle, mengenBefehle } from './aufmasseinlesen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { base64, dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
@@ -79,11 +79,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
     if (!name()) setName(x.name.replace(/\.[^.]+$/, ''));
   };
   const datei = () => dateiWaehlen(`.xml,.x89,.p89,.X89,.P89,${DOKUMENTE}`, async (f) => { setLiest(true); try { const x = await lesen(f); if (x) geladen(x); else hinweis(`„${f.name}“ lässt sich nicht als Rechnung lesen.`, { art: 'fehler' }); } finally { setLiest(false); } });
-  const excel = () => tabelleWaehlen((d, t) => { try { const z = lvAusTabelle(t).zeilen;
-    const zeilen = z.filter((x) => x.art !== 'titel').map((x) => ({ oz: x.oz, kurztext: x.kurztext, menge: x.menge, einheit: x.einheit, ep: x.ep, gp: x.menge != null && x.ep != null ? Math.round(x.menge * x.ep * 100) / 100 : null }));
-    const titel = z.filter((x) => x.art === 'titel').map((x): Vorschlag => ({ art: 'titel', oz: x.oz, kurztext: x.kurztext, langtext: '', menge: null, einheit: '', ep: null, gp: null, zeilen: [] }));
-    geladen({ name: d, r: { nummer: '', datum: '', firma: '', netto: Math.round(zeilen.reduce((s, x) => s + (x.gp ?? 0), 0) * 100) / 100, ust: null, brutto: null, zahlbetrag: null, zeilen, abzuege: [] }, titel, text: '', erechnung: false });
-  } catch (e) { fehlerMelden(e); } });
+  const excel = () => tabelleWaehlen((d, t) => { try { geladen({ name: d, ...rechnungAusZeilen(lvAusTabelle(t).zeilen), text: '', erechnung: false }); } catch (e) { fehlerMelden(e); } });
 
   const lvNeu = () => lv() === NEU;
   const auftrag = () => (lv() && !lvNeu() ? auftragVon(lv()) : undefined);

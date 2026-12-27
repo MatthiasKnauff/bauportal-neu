@@ -741,7 +741,6 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
 .pam > details, .pam-suche { width: 100%; box-sizing: border-box; } .pam details[open] > summary { margin-bottom: calc(6 * var(--px)); } .pam details .haken { display: flex; }
 .pam-zeile { display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)); align-items: center; } .pam-zeile input { width: calc(52 * var(--px)); text-align: right; }
 .pam-q { width: 100%; border-collapse: collapse; } .pam-q td { padding: calc(2 * var(--px)) calc(6 * var(--px)) calc(2 * var(--px)) 0; vertical-align: baseline; } .pam-q td.rechts { text-align: right; white-space: nowrap; } .pam-q tr.summe td { border-top: 1px solid var(--rand); font-weight: 600; }
-.lvf-tabelle tr.plf-weg td:first-child { text-decoration: line-through; } .lvf-tabelle tr.plf-weg td:last-child { text-decoration: none; }
 .bzp-woche.frei { fill: var(--gefahr); }
 .bzp-pct { font-size: calc(9 * var(--px)); fill: rgba(0,0,0,.65); pointer-events: none; }
 .bzp-status { display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(16 * var(--px)); padding: calc(5 * var(--px)) calc(12 * var(--px)); border-top: 1px solid var(--rand); font-size: calc(12 * var(--px)); color: var(--text-still); background: var(--still-hell); }
@@ -4121,7 +4120,7 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .im-zustand.neu { background: #fde4e1; color: #8f1c13; }
 .im-zustand.weg { background: #fdf0c2; color: #6b4e00; }
 
-.ifc-karte small { margin-left: 0; white-space: normal; }
+.beleg-karte.mit-satz small { margin-left: 0; white-space: normal; }
 /* „Wohnflächen einlesen“: die Räume der Datei neben dem Gebäudemodell */
 .wfl-liste { margin-bottom: calc(8 * var(--px)); max-height: 40vh; overflow-y: auto; border: 1px solid var(--rand); border-radius: calc(8 * var(--px)); }
 .wfl-liste .matrix { width: 100%; } .wfl-liste .matrix th, .wfl-liste .matrix td { text-align: left; } .wfl-liste .matrix .z { text-align: right; white-space: nowrap; }
@@ -4168,7 +4167,7 @@ button.belegstufe:hover { filter: brightness(1.15); }
 .lvf-karte.offen { border-color: var(--warn); background: var(--warn-hell); }
 .lvf-paar { display: grid; grid-template-columns: calc(64 * var(--px)) 1fr; gap: calc(6 * var(--px)); width: 100%; } .lvf-text { white-space: pre-wrap; max-height: calc(220 * var(--px)); overflow-y: auto; margin: calc(4 * var(--px)) 0 0; }
 .lvf-marke { flex: none; display: inline-grid; place-items: center; width: calc(18 * var(--px)); height: calc(18 * var(--px)); border-radius: calc(5 * var(--px)); background: var(--warn-hell); color: var(--warn); border: 1px solid var(--warn); } .lvf-marke.offen { background: var(--warn); color: #fff; }
-.lvf-tabelle .lvf-oz { width: calc(96 * var(--px)); } .lvf-tabelle .lvf-alt { width: calc(190 * var(--px)); } .lvf-tabelle .lvf-neu { width: calc(240 * var(--px)); } .lvf-tabelle tr.lvf-weg td:nth-child(2) { text-decoration: line-through; }
+.lvf-tabelle .lvf-oz { width: calc(96 * var(--px)); } .lvf-tabelle .lvf-alt { width: calc(190 * var(--px)); } .lvf-tabelle .lvf-neu { width: calc(240 * var(--px)); } .lvf-tabelle tr.lvf-weg .lvf-name { text-decoration: line-through; }
 .lvt-zelle.aus-modell { color: var(--text-still, var(--text)); }
 .lvt-zelle.aus-modell::before { content: ''; float: left; width: calc(10 * var(--px)); height: calc(10 * var(--px)); margin: calc(4 * var(--px)) 0 0; background: currentColor; opacity: .55; -webkit-mask: var(--schloss) center / contain no-repeat; mask: var(--schloss) center / contain no-repeat; }
 :root { --schloss: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6'%3E%3Crect x='5' y='11' width='14' height='9' rx='2'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E"); }

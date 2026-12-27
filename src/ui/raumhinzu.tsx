@@ -14,6 +14,7 @@ import { technikArt } from '../module/gebaeudemodell/beipackzettel';
 import { RAUMFLAECHEN, RAUMTEILE } from '../module/gebaeudemodell/raumbuch';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
+import { Chipwahl } from './baukasten/optionen';
 import { SchichtWahl, aufbauAusVorlage } from './baukastenwahl';
 import { alleAussagen, belegWahl, gewaehlterZustand, imZustand, setBelegVorgabe } from './gebaeudeeingabe';
 import { ausfuehrenMehrere, lebendeMit } from './unterbau/abgleich';
@@ -122,19 +123,13 @@ export function RaumHinzu(p: ({ raum: Zeile } | { massnahme: Zeile; ohnePosition
           <Show when={!flaeche(t().gruppe)} fallback={<p class="still-text">Die Menge folgt aus dem Raum ({t().gruppe === 'wand' ? 'Umfang × lichte Höhe' : 'Fläche'}).</p>}>
             <label class="rh-feld"><span>Menge in {t().einheit || 'Stück'}</span><input type="text" inputmode="decimal" aria-label="Menge" value={menge()} onInput={(e) => setMenge(e.currentTarget.value)} /></label>
           </Show>
-          <Show when={!fuer && t().gruppe === 'wand'}><div class="rh-feld" role="radiogroup" aria-label="Welche Wandfläche"><span>Welche Wandfläche</span>
-            <span><For each={[['wand', 'Wand (gefliest oder ganz)'], ['wand_rest', 'Wand, übrige (über den Fliesen)']] as ['wand' | 'wand_rest', string][]}>{([w, titel]) =>
-              <button type="button" role="radio" class="chip" aria-checked={wandTeil() === w} classList={{ aktiv: wandTeil() === w }} onClick={() => setWandTeil(w)}>{titel}</button>}</For></span></div></Show>
+          <Show when={!fuer && t().gruppe === 'wand'}><Chipwahl titel="Welche Wandfläche" wert={wandTeil()} onWert={setWandTeil} optionen={[['wand', 'Wand (gefliest oder ganz)'], ['wand_rest', 'Wand, übrige (über den Fliesen)']]} /></Show>
           <Show when={fuer && raeume().length}><label class="rh-feld"><span>Raum (wenn es einer ist)</span><Auswahlliste titel="Raum" wert={raum() ?? ''} onWert={(w) => setRaum(w || null)} optionen={[{ wert: '', titel: 'keiner – ganze Maßnahme' }, ...raeume()]} /></label></Show>
-          <Show when={!fuer && !flaeche(t().gruppe)}><div class="rh-feld" role="radiogroup" aria-label="Eintragen als"><span>Eintragen als</span>
-            <span><For each={[[false, GRUPPE[t().gruppe]], [true, 'Leistung (ohne Bauteil)']] as [boolean, string][]}>{([l, titel]) =>
-              <button type="button" role="radio" class="chip" aria-checked={alsLeistung() === l} classList={{ aktiv: alsLeistung() === l }} onClick={() => setAlsLeistung(l)}>{titel}</button>}</For></span></div></Show>
+          <Show when={!fuer && !flaeche(t().gruppe)}><Chipwahl titel="Eintragen als" wert={alsLeistung()} onWert={setAlsLeistung} optionen={[[false, GRUPPE[t().gruppe]], [true, 'Leistung (ohne Bauteil)']]} /></Show>
           <Show when={!fuer && !flaeche(t().gruppe) && alsLeistung()}><label class="rh-feld"><span>Maßnahme</span>
             <Show when={massnahmen().length} fallback={<span class="still-text">Noch keine Maßnahme – erst in der Ansicht „Maßnahmen“ eine anlegen.</span>}>
               <Auswahlliste titel="Maßnahme" wert={massnahme()} platzhalter="Maßnahme wählen …" onWert={setMassnahme} optionen={massnahmen().map((m) => ({ wert: m.id, titel: String(m.werte.name ?? '') }))} /></Show></label></Show>
-          <Show when={!alsLeistung() || flaeche(t().gruppe)}><div class="rh-feld" role="radiogroup" aria-label="Im Zustand"><span>Im Zustand</span>
-            <span><For each={[['ziel', 'Geplant · neu'], ['bestand', 'Bestand heute']] as [Zustand, string][]}>{([z, titel]) =>
-              <button type="button" role="radio" class="chip" aria-checked={zustand() === z} classList={{ aktiv: zustand() === z }} onClick={() => setZustand(z)}>{titel}</button>}</For></span></div></Show>
+          <Show when={!alsLeistung() || flaeche(t().gruppe)}><Chipwahl titel="Im Zustand" wert={zustand()} onWert={setZustand} optionen={[['ziel', 'Geplant · neu'], ['bestand', 'Bestand heute']]} /></Show>
         </div>
         <Show when={vorlage()?.schichten.length ? vorlage() : null}>{(d) => <><h4 class="rh-gruppe">Aufbau</h4><SchichtWahl daten={d()} wahl={optionen()} einheit={t().einheit} onWahl={setOptionen} /></>}</Show>
         <h4 class="rh-gruppe">Woher weißt du das?</h4>

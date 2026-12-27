@@ -7,14 +7,14 @@ import { Haken } from './baukasten/haken';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { alsTabelle, type Vorschlag } from '../module/ava/lvlesen';
-import { DOKUMENTE, ocrText, vorschlagAus, type DateiZeile, type Gelesen } from './dateilesen';
+import { DOKUMENTE, ocrText, positionenMitKi, vorschlagAus, type DateiZeile, type Gelesen } from './dateilesen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
-import { kiAn, kiFragenJson } from './baukasten/ki';
+import { kiAn } from './baukasten/ki';
 import { dokumenteAblegen } from './dokumentablage';
 import { lvTabelleEinlesen } from './lvexcel';
 import { darf } from './unterbau/api';
-import { hinweis, kiFehlerMelden } from './unterbau/meldungen';
+import { hinweis } from './unterbau/meldungen';
 import { nummerUndName } from '../kern/werttext';
 
 const [offen, setOffen] = createSignal<{ lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean } | null>(null);
@@ -62,15 +62,11 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
     const projekt = String(p.lv.werte.projekt ?? '') || undefined; if (!kiAn(projekt)) return;
     setKi('laeuft');
     try {
-      const text = p.g.zeilen.map((z) => z.text).join('\n').slice(0, 20000);
-      const j = await kiFragenJson<{ items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] }>('lv_lesen', text, { projekt }); if (!j) return;
-      const v = (j.items ?? []).filter((x) => String(x.kurz ?? '').trim()).map((x): Eintrag => ({ art: x.typ === 'titel' ? 'titel' : 'normal', oz: String(x.oz ?? '').replace(/\.$/, ''), kurztext: String(x.kurz).trim().slice(0, 250),
-        langtext: String(x.lang ?? ''), menge: typeof x.menge === 'number' ? x.menge : null, einheit: String(x.einheit ?? ''), ep: typeof x.ep === 'number' ? x.ep : null, gp: null, zeilen: [], an: true }));
+      const v = (await positionenMitKi(p.g, projekt))?.map((x): Eintrag => ({ ...x, an: true })); if (!v) return;
       if (!v.length) { hinweis('Die KI hat keine Positionen gefunden – Zeilen rechts anklicken übernimmt sie einzeln.', { art: 'fehler' }); return; }
       setListe(v); setMarkiert(null); setPreise(v.some((x) => x.ep !== null));
       hinweis(`Die KI hat ${v.filter((x) => x.art === 'normal').length} Positionen und ${v.filter((x) => x.art === 'titel').length} Titel erkannt – bitte prüfen.`);
-    } catch (e) { kiFehlerMelden(e); }
-    finally { setKi('bereit'); }
+    } finally { setKi('bereit'); }
   };
   const weiter = () => {
     const datei = p.datei, lv = p.lv;

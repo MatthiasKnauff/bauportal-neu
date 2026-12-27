@@ -81,6 +81,20 @@ export function nachtragNeu(lv: Zeile, name: string): { id: string; nr: string; 
   return { id, nr, befehl: { objekt: 'nachtrag', art: 'anlegen', objektId: id, werte: { projekt: lv.werte.projekt ?? null, lv: lv.id, nummer: nr, name, stand: 'angemeldet', angemeldet: heuteIso() } } };
 }
 
+/** Schalter „ist ein Nachtrag“ an einer Position oder einem Gliederungspunkt (ids: er und alles darunter): macht daraus einen neuen Nachtrag – oder,
+ *  wenn es schon einer ist, wieder normale Positionen; der Nachtrag geht weg, wenn nichts mehr daran hängt. */
+export function nachtragUmschalten(zeile: Zeile, ids: string[], aufheben: string): void {
+  const setze = (nachtrag: string | null) => ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag } }));
+  if (zeile.werte.nachtrag) {
+    const alt = String(zeile.werte.nachtrag), bleibt = lebende('lv_position').some((x) => x.werte.nachtrag === alt && !ids.includes(x.id));
+    ausfuehrenMehrere([...setze(null), ...(bleibt ? [] : [{ objekt: 'nachtrag', art: 'loeschen' as const, objektId: alt }])], aufheben);
+    return;
+  }
+  const lv = sicht.lv?.[String(zeile.werte.lv)]; if (!lv) return;
+  const n = nachtragNeu(lv, String(zeile.werte.kurztext ?? ''));
+  ausfuehrenMehrere([n.befehl, ...setze(n.id)], `Nachtrag ${n.nr}`);
+}
+
 /** Nachtrag anlegen (Aufträge, Aufmaßprüfung, Kontextmenü einer Position, Nachtragsangebot): „N1“ mit Gliederungspunkt, auf Wunsch
  *  gleich mit Positionen darunter und eigenen Angaben zum Nachtrag (z. B. Stand „angeboten“) – ein Schritt zum Rückgängigmachen. */
 /** Stand eines Nachtrags setzen (beauftragt: mit Datum, wenn es noch fehlt) – an der Karte des Auftrags und im Kontextmenü der Aufträge. */

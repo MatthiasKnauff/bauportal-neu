@@ -6,13 +6,14 @@ import { einVorgang, type Zeile } from '../kern/befehl';
 import { alsFreie, eigenerStimmt, entfallenLesen, folgtVonSelbst, gesehen, lvFolgen, modellNehmen, sagtLesen, vorherLesen, type Folge, type LvStand, type Sagt } from '../module/ava/lvfolgen';
 import { quelleVon, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL } from '../module/ava/modellplan';
-import { geld } from '../kern/werttext';
+import { geld, anzahlText } from '../kern/werttext';
 import { Dialog } from './baukasten/dialog';
 import { Zeichen } from './baukasten/zeichen';
 import { zahlText } from './lvbearbeiten';
 import { lvStandVon, lvVersandt } from './avadaten';
 import { lvName, lvOffen, modellQuelle, positionenVon } from './lvquelle';
 import { ModellAufteilen, aufteilenAnlegen } from './modellaufteilen';
+import { ModellFolge, aenderungenText, type Aenderung } from './modellfolge';
 import { appOeffnen, springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, lebendeMit, rueckgaengig, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, modell, neueKennung } from './unterbau/api';
@@ -32,62 +33,43 @@ function gegenModell(projekt: () => string): () => ReturnType<typeof lvFolgen> {
 }
 
 const menge = (n: unknown, e: unknown) => (n == null || n === '' ? '–' : `${zahlText(Number(n))} ${String(e ?? '')}`), preis = (n: unknown) => (n == null || n === '' ? '–' : geld(Number(n)));
-interface Aenderung { oz: string; name: string; art: 'neu' | 'anders' | 'weg'; was: { feld: string; vorher: string; jetzt: string }[]; id?: string }
-const FELD: Record<string, string> = { kurztext: 'Kurztext', langtext: 'Langtext', menge: 'Menge', ep: 'Schätzpreis' };
 /** Was schon gefolgt ist – aus dem, was an den Positionen gemerkt ist. */
 function gefolgt(lv: Zeile, positionen: Zeile[]): Aenderung[] {
-  return [...positionen.flatMap((p): Aenderung[] => { const v = vorherLesen(p.werte); if (!v) return []; const w = p.werte, kopf = { id: p.id, oz: String(w.oz ?? ''), name: String(w.kurztext ?? '') };
-    if (v.weg) return [{ ...kopf, art: 'weg', was: [{ feld: 'Menge', vorher: menge(v.menge, w.einheit), jetzt: 'steht nicht mehr im Gebäudemodell' }] }];
-    if (v.neu) return [{ ...kopf, art: 'neu', was: [{ feld: 'Neu', vorher: '', jetzt: `${menge(w.menge, w.einheit)} · ${preis(w.ep)}` }] }];
-    return [{ ...kopf, art: 'anders', was: [...('kurztext' in v ? [{ feld: FELD.kurztext!, vorher: String(v.kurztext ?? ''), jetzt: String(w.kurztext ?? '') }] : []), ...('menge' in v ? [{ feld: FELD.menge!, vorher: menge(v.menge, w.einheit), jetzt: menge(w.menge, w.einheit) }] : []),
-      ...('ep' in v ? [{ feld: FELD.ep!, vorher: preis(v.ep), jetzt: preis(w.ep) }] : []), ...('langtext' in v && !('kurztext' in v) ? [{ feld: FELD.langtext!, vorher: '', jetzt: 'geändert' }] : [])] }]; }),
-  ...entfallenLesen(lv.werte).map((x): Aenderung => ({ oz: x.oz, name: x.kurztext, art: 'weg', was: [{ feld: 'Entfallen', vorher: `${menge(x.menge, x.einheit)} · ${preis(x.ep)}`, jetzt: 'steht nicht mehr im Gebäudemodell und ist aus dem LV genommen' }] }))];
+  return [...positionen.flatMap((p): Aenderung[] => { const v = vorherLesen(p.werte); if (!v) return []; const w = p.werte, kopf = { nummer: String(w.oz ?? ''), name: String(w.kurztext ?? '') };
+    if (v.weg) return [{ ...kopf, art: 'weg', was: [{ vorher: menge(v.menge, w.einheit), jetzt: 'steht nicht mehr im Gebäudemodell' }] }];
+    if (v.neu) return [{ ...kopf, art: 'neu', was: [{ neu: true, vorher: '', jetzt: `${menge(w.menge, w.einheit)} · ${preis(w.ep)}` }] }];
+    return [{ ...kopf, art: 'anders', was: [...('kurztext' in v ? [{ vorher: String(v.kurztext ?? ''), jetzt: String(w.kurztext ?? '') }] : []), ...('menge' in v ? [{ vorher: menge(v.menge, w.einheit), jetzt: menge(w.menge, w.einheit) }] : []),
+      ...('ep' in v ? [{ vorher: preis(v.ep), jetzt: preis(w.ep) }] : []), ...('langtext' in v && !('kurztext' in v) ? [{ vorher: '', jetzt: 'geändert' }] : [])] }]; }),
+  ...entfallenLesen(lv.werte).map((x): Aenderung => ({ nummer: x.oz, name: x.kurztext, art: 'weg', was: [{ vorher: `${menge(x.menge, x.einheit)} · ${preis(x.ep)}`, jetzt: 'steht nicht mehr im Gebäudemodell und ist aus dem LV genommen' }] }))];
 }
 /** Was kommen würde. */
 const anstehend = (f: Folge): Aenderung[] => [
-  ...f.anders.map(({ p, werte }): Aenderung => { const s = (werte.modell_sagt ? sagtLesen(werte) : null) ?? {}, w = { ...werte }; return { oz: String(p.werte.oz ?? ''), name: String(p.werte.kurztext ?? ''), art: 'anders', was: (['kurztext', 'menge', 'ep', 'langtext'] as const).filter((k) => w[k] !== undefined || s[k] !== undefined).map((k) => {
-    const neu = w[k] ?? s[k], eigen = w[k] === undefined, t = (x: unknown) => (k === 'menge' ? menge(x, p.werte.einheit) : k === 'ep' ? preis(x) : k === 'langtext' ? 'geändert' : String(x ?? '')); return { feld: FELD[k]!, vorher: k === 'langtext' ? '' : t(p.werte[k]), jetzt: `${t(neu)}${eigen ? ' – deiner bleibt, mit Hinweis' : ''}` }; }) }; }),
-  ...f.neu.map((z): Aenderung => ({ oz: '', name: z.kurztext, art: 'neu', was: [{ feld: 'Neu', vorher: '', jetzt: `${menge(z.menge, z.einheit)} · ${preis(z.ep)}` }] })),
-  ...f.weg.map((p): Aenderung => ({ oz: String(p.werte.oz ?? ''), name: String(p.werte.kurztext ?? ''), art: 'weg', was: [{ feld: 'Entfällt', vorher: menge(p.werte.menge, p.werte.einheit), jetzt: 'steht nicht mehr im Gebäudemodell' }] }))];
-const zahlWort = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
-const inWorten = (L: Aenderung[]) => (['anders', 'neu', 'weg'] as const).map((a) => ({ a, n: L.filter((x) => x.art === a).length })).filter((x) => x.n).map(({ a, n }) => `${n} ${a === 'anders' ? 'geändert' : a === 'neu' ? 'neu' : 'entfallen'}`).join(', ');
-
-function Aenderungstabelle(p: { zeilen: Aenderung[]; zurueck?: (oz: string, name: string) => void }): JSX.Element {
-  return <table class="form-tabelle lvf-tabelle"><colgroup><col class="lvf-oz" /><col /><col class="lvf-alt" /><col class="lvf-neu" /></colgroup>
-    <thead><tr><th>OZ</th><th>Position</th><th>vorher</th><th>jetzt</th></tr></thead>
-    <tbody><For each={p.zeilen}>{(z) => <For each={z.was}>{(w, i) => <tr class={`lvf-${z.art}`}><td>{i() ? '' : z.oz}</td><td>{i() ? '' : z.name}</td><td>{w.vorher}</td><td>{w.feld === 'Neu' ? <b>neu: </b> : null}{w.jetzt}</td></tr>}</For>}</For></tbody></table>;
-}
-
+  ...f.anders.map(({ p, werte }): Aenderung => { const s = (werte.modell_sagt ? sagtLesen(werte) : null) ?? {}, w = { ...werte }; return { nummer: String(p.werte.oz ?? ''), name: String(p.werte.kurztext ?? ''), art: 'anders', was: (['kurztext', 'menge', 'ep', 'langtext'] as const).filter((k) => w[k] !== undefined || s[k] !== undefined).map((k) => {
+    const neu = w[k] ?? s[k], eigen = w[k] === undefined, t = (x: unknown) => (k === 'menge' ? menge(x, p.werte.einheit) : k === 'ep' ? preis(x) : k === 'langtext' ? 'geändert' : String(x ?? '')); return { vorher: k === 'langtext' ? '' : t(p.werte[k]), jetzt: `${t(neu)}${eigen ? ' – deiner bleibt, mit Hinweis' : ''}` }; }) }; }),
+  ...f.neu.map((z): Aenderung => ({ nummer: '', name: z.kurztext, art: 'neu', was: [{ neu: true, vorher: '', jetzt: `${menge(z.menge, z.einheit)} · ${preis(z.ep)}` }] })),
+  ...f.weg.map((p): Aenderung => ({ nummer: String(p.werte.oz ?? ''), name: String(p.werte.kurztext ?? ''), art: 'weg', was: [{ vorher: menge(p.werte.menge, p.werte.einheit), jetzt: 'steht nicht mehr im Gebäudemodell' }] }))];
 /** Das Band über dem LV. */
 export function LvFolgeBand(p: { lv: Zeile }): JSX.Element {
-  const [offen, setOffen] = createSignal<'gefolgt' | 'uebernehmen' | 'aufteilen' | null>(null);
+  const [verteilen, setVerteilen] = createSignal(false);
   const positionen = createMemo(() => positionenVon(p.lv.id)), hat = createMemo(() => positionen().some((x) => quelleVon(x) === MODELL));
   const schon = createMemo(() => gefolgt(p.lv, positionen())), projekt = () => String(p.lv.werte.projekt ?? '');
   const alle = gegenModell(projekt), stand = () => (hat() ? alle() : null);
   const folge = createMemo(() => { const f = vonSelbst(p.lv) ? undefined : stand()?.folgen.find((x) => x.lv.id === p.lv.id); return f && (f.neu.length || f.anders.length || f.weg.length) ? f : undefined; });
-  const kommt = createMemo(() => (folge() ? anstehend(folge()!) : [])), schreiben = () => darf('lv_position', 'schreiben');
+  const kommt = createMemo(() => (folge() ? anstehend(folge()!) : undefined)), schreiben = () => darf('lv_position', 'schreiben');
   const eigene = createMemo(() => positionen().filter((x) => x.werte.modell_sagt).length);
-  const uebernehmen = () => { const f = folge(); if (!f) return; const ergaenzung = lvVersandt(p.lv), was = inWorten(kommt());   // vorher gezählt: danach weicht nichts mehr ab
-    ausfuehrenMehrere(einVorgang(f.befehle({ neueKennung, jetzt: new Date().toISOString(), ergaenzung }), neueKennung), ergaenzung ? 'Ergänzung aus dem Gebäudemodell' : 'LV dem Gebäudemodell nachziehen'); setOffen(null);
+  const uebernehmen = () => { const f = folge(); if (!f) return; const ergaenzung = lvVersandt(p.lv), was = aenderungenText(anstehend(f));   // vorher gezählt: danach weicht nichts mehr ab
+    ausfuehrenMehrere(einVorgang(f.befehle({ neueKennung, jetzt: new Date().toISOString(), ergaenzung }), neueKennung), ergaenzung ? 'Ergänzung aus dem Gebäudemodell' : 'LV dem Gebäudemodell nachziehen');
     hinweis(ergaenzung ? `LV ${lvName(p.lv)}: ${was} – als Ergänzung gekennzeichnet. Die Bieter:innen erfahren es über eine Nachfrage (Versand).` : `LV ${lvName(p.lv)}: ${was}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
-  const alleGesehen = () => { ausfuehrenMehrere(gesehen(positionen(), p.lv), 'Änderungen aus dem Gebäudemodell gesehen'); setOffen(null); };
+  const alleGesehen = () => ausfuehrenMehrere(gesehen(positionen(), p.lv), 'Änderungen aus dem Gebäudemodell gesehen'), darfHin = () => lvOffen(p.lv) && schreiben(), versandt = () => lvVersandt(p.lv);
   return <>
-    <Show when={schon().length}><div class="lvf-band" role="status"><Zeichen name="bausteine" groesse={16} />
-      <span><b>{schon().length === 1 ? '1 Position ist' : `${schon().length} Positionen sind`} dem Gebäudemodell gefolgt</b> <span class="still-text">{inWorten(schon())}</span></span>
-      <button type="button" class="knopf klein" onClick={() => setOffen('gefolgt')}>Was hat sich geändert?</button><Show when={schreiben()}><button type="button" class="knopf klein" onClick={alleGesehen}>Gesehen</button></Show></div></Show>
-    <Show when={eigene()}><div class="lvf-band" role="status"><Zeichen name="bearbeiten" groesse={16} /><span>{zahlWort(eigene(), 'Position hat', 'Positionen haben')} einen eigenen Text oder Wert, zu dem das Gebäudemodell jetzt etwas anderes sagt – an der Position entscheiden.</span></div></Show>
-    <Show when={folge()}><div class="lvf-band" role="status"><Zeichen name="bausteine" groesse={16} />
-      <span><b>Das Gebäudemodell weicht ab:</b> {inWorten(kommt())}{lvOffen(p.lv) ? '' : ' – nach der Vergabe geht das über einen Nachtrag'}</span>
-      <Show when={lvOffen(p.lv) && schreiben()} fallback={<button type="button" class="knopf klein" onClick={() => setOffen('uebernehmen')}>Ansehen</button>}><button type="button" class="knopf klein" onClick={() => setOffen('uebernehmen')}>{lvVersandt(p.lv) ? 'Als Ergänzung aufnehmen …' : 'Übernehmen …'}</button></Show></div></Show>
+    <ModellFolge eins="Position" viele="Positionen" nummer="OZ" unter={lvName(p.lv)} breite={860} gefolgt={schon()} onGesehen={schreiben() ? alleGesehen : undefined}
+      kommt={kommt()} onUebernehmen={darfHin() ? uebernehmen : undefined} {...(versandt() ? { uebernehmen: 'Als Ergänzung aufnehmen', titel: 'Als Ergänzung aufnehmen',
+        hinweis: 'Das LV ist versandt. Die Nummern bleiben, Neues bekommt eine eigene; alles hier wird als Ergänzung gekennzeichnet und geht den Firmen mit der nächsten Nachfrage zu.' } : {})}
+      zusatz={lvOffen(p.lv) ? '' : ' – nach der Vergabe geht das über einen Nachtrag'}
+      dazwischen={<Show when={eigene()}><div class="lvf-band" role="status"><Zeichen name="bearbeiten" groesse={16} /><span>{anzahlText(eigene(), 'Position hat', 'Positionen haben')} einen eigenen Text oder Wert, zu dem das Gebäudemodell jetzt etwas anderes sagt – an der Position entscheiden.</span></div></Show>} />
     <Show when={stand()?.offen.length && schreiben()}><div class="lvf-band still" role="status"><Zeichen name="bausteine" groesse={16} />
-      <span>{zahlWort(stand()!.offen.length, 'Leistung', 'Leistungen')} des Gebäudemodells {stand()!.offen.length === 1 ? 'steht' : 'stehen'} noch in keinem LV.</span><button type="button" class="knopf klein" onClick={() => setOffen('aufteilen')}>Auf LVs verteilen …</button></div></Show>
-    <Show when={offen() === 'gefolgt'}><Dialog titel="Aus dem Gebäudemodell geändert" unter={lvName(p.lv)} breite={860} onAbbrechen={() => setOffen(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setOffen(null)}>Schließen</button><Show when={schreiben()}><button type="button" class="knopf haupt" onClick={alleGesehen}>Gesehen</button></Show></>}>
-      <Aenderungstabelle zeilen={schon()} /></Dialog></Show>
-    <Show when={offen() === 'uebernehmen' && folge()}><Dialog titel={lvVersandt(p.lv) ? 'Als Ergänzung aufnehmen' : 'Aus dem Gebäudemodell übernehmen'} unter={lvName(p.lv)} breite={860} onAbbrechen={() => setOffen(null)}
-      knoepfe={<Show when={lvOffen(p.lv) && schreiben()} fallback={<button type="button" class="knopf haupt" onClick={() => setOffen(null)}>Schließen</button>}><button type="button" class="knopf" onClick={() => setOffen(null)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={uebernehmen}>{lvVersandt(p.lv) ? 'Als Ergänzung aufnehmen' : 'Übernehmen'}</button></Show>}>
-      <Show when={lvVersandt(p.lv)}><p class="still-text">Das LV ist versandt. Die Nummern bleiben, Neues bekommt eine eigene; alles hier wird als Ergänzung gekennzeichnet und geht den Firmen mit der nächsten Nachfrage zu.</p></Show>
-      <Aenderungstabelle zeilen={kommt()} /></Dialog></Show>
-    <Show when={offen() === 'aufteilen'}><Verteilen projekt={projekt()} onZu={() => setOffen(null)} /></Show>
+      <span>{anzahlText(stand()!.offen.length, 'Leistung', 'Leistungen')} des Gebäudemodells {stand()!.offen.length === 1 ? 'steht' : 'stehen'} noch in keinem LV.</span><button type="button" class="knopf klein" onClick={() => setVerteilen(true)}>Auf LVs verteilen …</button></div></Show>
+    <Show when={verteilen()}><Verteilen projekt={projekt()} onZu={() => setVerteilen(false)} /></Show>
   </>;
 }
 function Verteilen(p: { projekt: string; onZu: () => void }): JSX.Element {

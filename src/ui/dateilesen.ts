@@ -2,8 +2,9 @@
 // Positionen (module/ava/lvlesen). Eigenes Modul, damit „LV aus einer Datei“ und das Angebot auf Papier es teilen, ohne einander einzubinden.
 import type { Vorschlag } from '../module/ava/lvlesen';
 import { base64 } from './baukasten/dateiwahl';
+import { kiAn, kiFragenJson } from './baukasten/ki';
 import { ruf } from './unterbau/api';
-import { fehlerMelden } from './unterbau/meldungen';
+import { fehlerMelden, kiFehlerMelden } from './unterbau/meldungen';
 
 /** Was „LV aus einer Datei“ annimmt (GAEB und Excel haben ihr eigenes Einlesen). */
 export const DOKUMENTE = '.pdf,.jpg,.jpeg,.png,.webp,.tif,.tiff,.docx,.txt';
@@ -24,4 +25,13 @@ export async function vorschlagAus(f: File): Promise<Gelesen | null> {
   try { return await ruf<Gelesen>('/api/datei/lv', { name: f.name, inhalt: await base64(f) }); }
   catch (e) { fehlerMelden(e); return null; }
 }
-
+/** Findet die Erkennung zu wenig: der Text der Datei geht über den KI-Ausgang (anonymisiert, protokolliert), zurück kommen Titel und Positionen
+ *  als Vorschlag – leer: nichts gefunden; null: ohne KI oder es ging nicht (der Hinweis steht dann schon da). */
+export async function positionenMitKi(g: Gelesen, projekt?: string): Promise<Vorschlag[] | null> {
+  if (!kiAn(projekt)) return null;
+  try {
+    const j = await kiFragenJson<{ items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] }>('lv_lesen', g.zeilen.map((z) => z.text).join('\n').slice(0, 20000), { projekt });
+    return j && (j.items ?? []).filter((x) => String(x.kurz ?? '').trim()).map((x) => ({ art: x.typ === 'titel' ? 'titel' : 'normal', oz: String(x.oz ?? '').replace(/\.$/, ''), kurztext: String(x.kurz).trim().slice(0, 250),
+      langtext: String(x.lang ?? ''), menge: typeof x.menge === 'number' ? x.menge : null, einheit: String(x.einheit ?? ''), ep: typeof x.ep === 'number' ? x.ep : null, gp: null, zeilen: [] }));
+  } catch (e) { kiFehlerMelden(e); return null; }
+}

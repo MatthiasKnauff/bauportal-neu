@@ -13,6 +13,7 @@ import { ebeneVon, raeumePruefen, wohnflaechenLesen, wohnflaechenPlan, type Raum
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
+import { Kartenwahl } from './baukasten/optionen';
 import { kiAn } from './baukasten/ki';
 import { DOKUMENTE } from './dateilesen';
 import { alleAussagen, eingabeFuerZustand } from './gebaeudeeingabe';
@@ -95,23 +96,15 @@ function Fenster(p: { g: Gelesen }) {
     eingabeFuerZustand(z, () => ausfuehrenMehrere(befehle, `Wohnflächen aus „${g.name}“ einlesen`), beleg, !!g.ki);
     hinweis(`${neu} ${neu === 1 ? 'Raum' : 'Räume'} neu, ${anders} mit neuer Fläche – „${g.name}“ ist der Beleg.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
   };
-  const karte = (an: boolean, titel: string, text: string, tun: () => void) => (
-    <button type="button" role="radio" class="beleg-karte ifc-karte" aria-checked={an} classList={{ aktiv: an }} onClick={tun}><span><b>{titel}</b><br /><small>{text}</small></span></button>);
   return (
     <Dialog titel="Wohnflächen einlesen" unter={g.name} breit onAbbrechen={zu} geaendert={() => !!zustand() || an().size > 0}
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={uebernehmen}>Übernehmen</button></>}>
       <Show when={gebaeude.length > 1}><label class="rh-feld"><span>Gebäude</span><Auswahlliste titel="Gebäude" wert={haus()} platzhalter="Gebäude wählen …" onWert={(w) => setHaus(w ?? '')} optionen={gebaeude.map((x) => ({ wert: x.id, titel: String(x.werte.name ?? '') }))} /></label></Show>
-      <p class="feld-titel">Für welchen Zustand gilt die Datei?</p>
-      <div class="beleg-wahl" role="radiogroup" aria-label="Zustand">
-        {karte(zustand() === 'bestand', 'Bestand heute', 'So sind die Räume jetzt.', () => setZustand('bestand'))}
-        {karte(zustand() === 'ziel', 'Geplanter Zustand', 'So sollen die Räume werden.', () => setZustand('ziel'))}
-      </div>
+      <Kartenwahl frage="Für welchen Zustand gilt die Datei?" name="Zustand" wert={zustand()} onWert={setZustand} optionen={[
+        { wert: 'bestand', titel: 'Bestand heute', text: 'So sind die Räume jetzt.' }, { wert: 'ziel', titel: 'Geplanter Zustand', text: 'So sollen die Räume werden.' }]} />
       <Show when={!bekannt} fallback={<p class="still-text">Genau diese Datei wurde schon eingelesen – es wird nur übernommen, was noch fehlt.</p>}>
-        <Show when={belege.length}><p class="feld-titel">Ist das ein neuer Stand einer schon eingelesenen Datei?</p>
-          <div class="beleg-wahl" role="radiogroup" aria-label="Stand">
-            <For each={belege}>{(b) => karte(loestAb() === b.id, `Neuer Stand von „${String(b.werte.quelle ?? '')}“`, 'Ihre Flächen gelten dann als überholt.', () => setLoestAb(b.id))}</For>
-            {karte(loestAb() === '', 'Eine weitere Datei', 'Beide Dateien stehen nebeneinander.', () => setLoestAb(''))}
-          </div></Show>
+        <Show when={belege.length}><Kartenwahl frage="Ist das ein neuer Stand einer schon eingelesenen Datei?" name="Stand" wert={loestAb()} onWert={setLoestAb} optionen={[
+          ...belege.map((b) => ({ wert: b.id, titel: `Neuer Stand von „${String(b.werte.quelle ?? '')}“`, text: 'Ihre Flächen gelten dann als überholt.' })), { wert: '', titel: 'Eine weitere Datei', text: 'Beide Dateien stehen nebeneinander.' }]} /></Show>
       </Show>
       <Show when={ortFehlt}><label class="rh-feld"><span>Geschoss der Räume, zu denen die Datei keins nennt</span><Auswahlliste titel="Geschoss" wert={ohneOrt()} platzhalter="Geschoss wählen …" onWert={(w) => setOhneOrt(w ?? '')} optionen={orte().map((x) => ({ wert: x, titel: x }))} /></label></Show>
       <Show when={g.ki}><p class="still-text klein-text">Von der KI gelesen: Vergleiche mit der Datei und hake an, was stimmt. Nur das wird übernommen.</p></Show>

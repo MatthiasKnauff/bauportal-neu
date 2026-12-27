@@ -3,6 +3,7 @@
 import { For, Show, createSignal } from 'solid-js';
 import { modell, ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
+import { Kartenwahl } from './baukasten/optionen';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -70,35 +71,22 @@ function IfcWahlFenster(p: { g: IfcGelesen }) {
     zu();
     ifcVorschau(g.name, wahl);
   };
-  const karte = (an: boolean, titel: string, text: string, tun: () => void) => (
-    <button type="button" role="radio" class="beleg-karte ifc-karte" aria-checked={an} classList={{ aktiv: an }} onClick={tun}><span><b>{titel}</b><br /><small>{text}</small></span></button>);
   return (
     <Dialog titel="Plan einlesen" unter={p.g.name} onAbbrechen={zu} geaendert={() => !!zustand() || !!umfang()}
       knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" onClick={weiter}>Weiter zur Vorschau</button></>}>
-      <p class="feld-titel">Für welchen Zustand gilt die Datei?</p>
-      <div class="beleg-wahl" role="radiogroup" aria-label="Zustand">
-        {karte(zustand() === 'bestand', 'Bestand heute', 'So steht das Gebäude jetzt da.', () => setZustand('bestand'))}
-        {karte(zustand() === 'ziel', 'Geplanter Zustand', 'So soll das Gebäude werden.', () => setZustand('ziel'))}
-      </div>
-      <p class="feld-titel">Was zeigt die Datei?</p>
-      <div class="beleg-wahl" role="radiogroup" aria-label="Umfang">
-        {karte(umfang() === 'ganz', 'Das ganze Gebäude', 'Im geplanten Zustand gilt: Was im Bestand steht und hier fehlt, wird abgebrochen.', () => setUmfang('ganz'))}
-        {karte(umfang() === 'teil', 'Nur einen Teil', 'Zum Beispiel einen Anbau oder ein Geschoss. Was hier fehlt, bleibt.', () => setUmfang('teil'))}
-      </div>
+      <Kartenwahl frage="Für welchen Zustand gilt die Datei?" name="Zustand" wert={zustand()} onWert={setZustand} optionen={[
+        { wert: 'bestand', titel: 'Bestand heute', text: 'So steht das Gebäude jetzt da.' }, { wert: 'ziel', titel: 'Geplanter Zustand', text: 'So soll das Gebäude werden.' }]} />
+      <Kartenwahl frage="Was zeigt die Datei?" name="Umfang" wert={umfang()} onWert={setUmfang} optionen={[
+        { wert: 'ganz', titel: 'Das ganze Gebäude', text: 'Im geplanten Zustand gilt: Was im Bestand steht und hier fehlt, wird abgebrochen.' },
+        { wert: 'teil', titel: 'Nur einen Teil', text: 'Zum Beispiel einen Anbau oder ein Geschoss. Was hier fehlt, bleibt.' }]} />
       <Show when={!p.g.bekannt} fallback={<p class="still-text">Genau diese Datei wurde schon eingelesen – es wird nur übernommen, was noch fehlt.</p>}>
-        <p class="feld-titel">Ist das ein neuer Stand einer schon eingelesenen Datei?</p>
-        <div class="beleg-wahl" role="radiogroup" aria-label="Stand">
-          <For each={p.g.staende}>{(s) => karte(stand() === s.beleg, `Neuer Stand von „${s.quelle}“`,
-            `${s.datum ? `eingelesen am ${datumText(s.datum)} · ` : ''}${Math.round(s.anteil * 100)} % von dem, was diese Datei zeigt, stammt schon daraus${s.beleg === vorschlag() ? ' – Vorschlag' : ''}${s.zustand ? ` · eingelesen für „${s.zustand === 'bestand' ? 'Bestand heute' : 'Geplanter Zustand'}“` : ''}. Was sich geändert hat, steht danach neu daneben; was fehlt, wird entfernt (zurückholbar).`, () => setStand2(s.beleg))}</For>
-          {karte(stand() === '', 'Eine weitere Datei', 'Kein neuer Stand: Die Datei kommt dazu, nichts wird entfernt.', () => setStand2(''))}
-        </div>
+        <Kartenwahl frage="Ist das ein neuer Stand einer schon eingelesenen Datei?" name="Stand" wert={stand()} onWert={setStand2} optionen={[...p.g.staende.map((s) => ({ wert: s.beleg, titel: `Neuer Stand von „${s.quelle}“`,
+          text: `${s.datum ? `eingelesen am ${datumText(s.datum)} · ` : ''}${Math.round(s.anteil * 100)} % von dem, was diese Datei zeigt, stammt schon daraus${s.beleg === vorschlag() ? ' – Vorschlag' : ''}${s.zustand ? ` · eingelesen für „${s.zustand === 'bestand' ? 'Bestand heute' : 'Geplanter Zustand'}“` : ''}. Was sich geändert hat, steht danach neu daneben; was fehlt, wird entfernt (zurückholbar).` })),
+          { wert: '', titel: 'Eine weitere Datei', text: 'Kein neuer Stand: Die Datei kommt dazu, nichts wird entfernt.' }]} />
       </Show>
       <Show when={p.g.gebaeude.length && !vomStand()}>
-        <p class="feld-titel">Zu welchem Gebäude gehört die Datei?</p>
-        <div class="beleg-wahl" role="radiogroup" aria-label="Gebäude">
-          <For each={p.g.gebaeude}>{(x) => karte(gebaeude() === x.id, x.name, x.id === p.g.gehoertZu ? 'Vorschlag – nach den Kennungen in der Datei.' : 'Schon im Gebäudemodell.', () => setGebaeude(x.id))}</For>
-          {karte(gebaeude() === 'neu', 'Ein weiteres Gebäude', 'Es kommt neu dazu.', () => setGebaeude('neu'))}
-        </div>
+        <Kartenwahl frage="Zu welchem Gebäude gehört die Datei?" name="Gebäude" wert={gebaeude()} onWert={setGebaeude} optionen={[
+          ...p.g.gebaeude.map((x) => ({ wert: x.id, titel: x.name, text: x.id === p.g.gehoertZu ? 'Vorschlag – nach den Kennungen in der Datei.' : 'Schon im Gebäudemodell.' })), { wert: 'neu', titel: 'Ein weiteres Gebäude', text: 'Es kommt neu dazu.' }]} />
       </Show>
     </Dialog>
   );

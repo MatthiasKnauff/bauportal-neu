@@ -2,7 +2,7 @@
 // in den eingelesenen Plan geschrieben (zurück ins Zeichenprogramm) oder als neue Datei aus dem Gebäudemodell. Was darin steht, rechnet
 // module/gebaeudemodell/ifcausgabe.ts, geschrieben wird es im IFC-Dienst.
 import { Haken } from './baukasten/haken';
-import { For, Show, createResource, createSignal } from 'solid-js';
+import { Show, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Zustand } from '../module/gebaeudewissen/aussagen';
 import { IFC_BELEG } from '../module/gebaeudewissen/planhaus';
@@ -10,6 +10,7 @@ import { flaechenVon } from '../module/gebaeudewissen/raumansicht';
 import { ifcModell, plaeneVon, staendeVon, type IfcQuelle } from '../module/gebaeudemodell/ifcausgabe';
 import { uWertVon } from './aufbauwert';
 import { Dialog } from './baukasten/dialog';
+import { Kartenwahl } from './baukasten/optionen';
 import { alleAussagen } from './gebaeudeeingabe';
 import { projektName } from './projekt';
 import { lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
@@ -47,8 +48,6 @@ export function IfcAusgabeFenster() {
     const passend = () => alle.filter((p) => zustand() === 'ziel' || p.zustand !== 'ziel').sort((a, b) => Number(b.zustand === zustand()) - Number(a.zustand === zustand())).map((p) => ({ ...p, liegtVor: (da() ?? []).includes(p.id) }));
     const plan = () => { const L = passend().filter((p) => p.liegtVor), g = gewaehlt(); return g !== null ? (g && L.some((p) => p.id === g) ? g : '') : L[0]?.id ?? ''; };
     const zu = () => setOffen(null);
-    const karte = (an: boolean, titel: string, text: string, tun: () => void, aus = false) => (
-      <button type="button" role="radio" class="beleg-karte ifc-karte" aria-checked={an} classList={{ aktiv: an }} disabled={aus} onClick={tun}><span><b>{titel}</b><br /><small>{text}</small></span></button>);
     const holen = async () => {
       setLaeuft(true);
       try {
@@ -59,17 +58,12 @@ export function IfcAusgabeFenster() {
     };
     return <Dialog titel="IFC ausgeben" unter={String(sicht.version?.[o.version]?.werte.name ?? '')} onAbbrechen={zu}
       knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" disabled={laeuft() || da.loading} onClick={() => void holen()}>{laeuft() ? 'Wird geschrieben …' : 'Herunterladen'}</button></>}>
-      <p class="feld-titel">Welcher Zustand?</p>
-      <div class="beleg-wahl" role="radiogroup" aria-label="Zustand">
-        {karte(zustand() === 'ziel', 'Geplanter Zustand', 'Was bleibt, was neu ist und was abgebrochen wird – jedes Bauteil ist so gekennzeichnet. Dazu die Leistungen mit Menge und Kostengruppe, ohne Preise.', () => setZustand('ziel'))}
-        {karte(zustand() === 'bestand', 'Bestand heute', 'Nur, was jetzt dasteht.', () => setZustand('bestand'))}
-      </div>
-      <p class="feld-titel">Worein wird geschrieben?</p>
-      <div class="beleg-wahl" role="radiogroup" aria-label="Grundlage">
-        <For each={passend()}>{(p) => karte(plan() === p.id, `In den Plan „${p.quelle}“`, p.liegtVor ? `Für den Weg zurück ins Zeichenprogramm: Die Datei bleibt, wie sie ist, und bekommt Zustand, Aufbau und Herkunft dazu.${p.datum ? ` Eingelesen am ${datumText(p.datum)}.` : ''}`
-          : 'Diese Datei liegt noch nicht vor. Lies den Plan einmal neu ein, dann geht es.', () => setPlan(p.id), !p.liegtVor)}</For>
-        {karte(plan() === '', 'In eine neue Datei', alle.length ? 'Aus dem Gebäudemodell, mit den Körpern aus dem Plan als feste Körper.' : 'Aus dem Gebäudemodell. Ohne Plan ist der Körper angenommen: je Geschoss ein Rechteck 1,5 : 1, so steht es auch in der Datei.', () => setPlan(''))}
-      </div>
+      <Kartenwahl frage="Welcher Zustand?" name="Zustand" wert={zustand()} onWert={setZustand} optionen={[
+        { wert: 'ziel', titel: 'Geplanter Zustand', text: 'Was bleibt, was neu ist und was abgebrochen wird – jedes Bauteil ist so gekennzeichnet. Dazu die Leistungen mit Menge und Kostengruppe, ohne Preise.' },
+        { wert: 'bestand', titel: 'Bestand heute', text: 'Nur, was jetzt dasteht.' }]} />
+      <Kartenwahl frage="Worein wird geschrieben?" name="Grundlage" wert={plan()} onWert={setPlan} optionen={[...passend().map((p) => ({ wert: p.id, titel: `In den Plan „${p.quelle}“`, gesperrt: !p.liegtVor,
+          text: p.liegtVor ? `Für den Weg zurück ins Zeichenprogramm: Die Datei bleibt, wie sie ist, und bekommt Zustand, Aufbau und Herkunft dazu.${p.datum ? ` Eingelesen am ${datumText(p.datum)}.` : ''}` : 'Diese Datei liegt noch nicht vor. Lies den Plan einmal neu ein, dann geht es.' })),
+        { wert: '', titel: 'In eine neue Datei', text: alle.length ? 'Aus dem Gebäudemodell, mit den Körpern aus dem Plan als feste Körper.' : 'Aus dem Gebäudemodell. Ohne Plan ist der Körper angenommen: je Geschoss ein Rechteck 1,5 : 1, so steht es auch in der Datei.' }]} />
       <Haken text titel="Schichten auch als eigene Teile, mit Fläche, Dicke und Volumen" wert={schichten()} onWert={setSchichten} />
       <p class="still-text klein-text">Für die Mengenermittlung. Schalte es aus, wenn dein Zeichenprogramm damit nicht zurechtkommt. Der Aufbau steht in jedem Fall am Bauteil.</p>
     </Dialog>;

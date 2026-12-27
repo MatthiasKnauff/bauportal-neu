@@ -100,6 +100,8 @@ export const projektNummer = (w: { nummer?: unknown } | null | undefined): strin
 export const euro0 = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${Math.round(n).toLocaleString('de-DE')} €`);
 /** Prozent mit höchstens einer Nachkommastelle („12,5 %“) – Baukosten und Honorar */
 export const prozentText = (v: number): string => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+/** „1 Position“, „3 Positionen“ */
+export const anzahlText = (n: number, eins: string, viele: string): string => `${n} ${n === 1 ? eins : viele}`;
 /** Zahl mit genau so vielen Nachkommastellen: zahlFest(3, 2) = „3,00“ */
 export const zahlFest = (n: number, stellen = 0): string => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 /** Zahl mit höchstens so vielen Nachkommastellen: zahlBis(3, 2) = „3“ */

@@ -23,6 +23,7 @@ import { springeZu } from './sprung';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
+import { Chipwahl } from './baukasten/optionen';
 import { Verlauf } from './baukasten/verlauf';
 import { FeldEingabe, anzeige } from './baukasten/feld';
 import { beiBelegstufe, beiOffen, beiOhneBeleg } from './baukasten/belegstufe';
@@ -316,9 +317,7 @@ function AltFenster(p: { projekt: string }) {
     <Dialog titel="Werte von früher" onAbbrechen={zu} geaendert={() => !!z() || w.geaendert()}
       knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>OK</button></>}>
       <p class="still-text">In diesem Projekt stehen {stand.werte.toLocaleString('de-DE')} Werte an {stand.befehle.length.toLocaleString('de-DE')} Bausteinen, die vor der Umstellung von Hand eingetragen wurden – noch ohne Beleg. Sie werden zu Aussagen. Als was sie gelten, wählst du hier; nichts wird still vergeben. Werte aus einem Plan oder einer Schätzung bleiben, wie sie sind.</p>
-      <div class="rh-feld" role="radiogroup" aria-label="Gilt für den Zustand"><span>Gilt für den Zustand</span>
-        <span><For each={['bestand', 'ziel'] as Zustand[]}>{(x) =>
-          <button type="button" role="radio" class="chip" aria-checked={z() === x} classList={{ aktiv: z() === x }} onClick={() => setZ(x)}>{KURZ[x]}</button>}</For></span></div>
+      <Chipwahl titel="Gilt für den Zustand" wert={z()} onWert={setZ} optionen={[['bestand', KURZ.bestand], ['ziel', KURZ.ziel]]} />
       <h4 class="rh-gruppe">Woher stammen die Werte?</h4>
       <w.Ansicht />
     </Dialog>

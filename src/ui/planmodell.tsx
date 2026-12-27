@@ -12,11 +12,10 @@ import { FOLGT_MODELL, schwaechsteStufe } from '../module/gebaeudewissen/gefuehr
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Belegstufe, Stufe } from './baukasten/belegstufe';
 import { mengenstufe, mengeZeigen } from './gebaeudeeingabe';
-import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { Haken } from './baukasten/haken';
-import { Zeichen } from './baukasten/zeichen';
 import { zahlText } from './lvbearbeiten';
+import { ModellFolge, aenderungenText, type Aenderung } from './modellfolge';
 import { lvVersion } from './lvquelle';
 import { positionenGeholt, positionenZu } from './positionen';
 import { gueltigeVersion } from './projekt';
@@ -24,13 +23,13 @@ import { appOeffnen, springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, geaendert, gemerkt, lebende, lebendeMit, rueckgaengig, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, istAdmin, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { anzahlText } from '../kern/werttext';
 
 /** Welcher Reiter rechts im Bauzeitenplan gilt (null: Details, sonst sein Titel). */
 export const PLAN_REITER = 'Gebäudemodell';
 export const [planReiter, setPlanReiter] = createSignal<string | null>(null);
 
-const zahlWort = (n: number, eins: string, viele: string) => `${n} ${n === 1 ? eins : viele}`;
-const tage = (n: number) => zahlWort(n, 'Tag', 'Tage');
+const tage = (n: number) => anzahlText(n, 'Tag', 'Tage');
 const zeitplanVon = (version: string): Zeile | undefined => lebendeMit('zeitplan', 'version', version)[0];
 const vomFrueheren = (v: Zeile) => String(v.werte.kennung ?? '').startsWith('assistent:');
 /** Folgt diese Version von selbst? Nur die gültige – eine andere ist ein festgehaltener Stand, sie folgt auf Knopfdruck. */
@@ -67,42 +66,29 @@ export function PlanAusModellAnlegen(p: { projekt: string; ersteVersion: boolean
     const f = planFolgen({ projekt: p.projekt, version, zeitplan: { id: zp, werte }, vorgaenge: [], geloescht: [], verbindungen: [], verbindungenGeloescht: [] }, x);
     ausfuehrenMehrere(einVorgang([{ objekt: 'version', art: 'anlegen', objektId: version, werte: { projekt: p.projekt, bereich: 'bauzeitenplan', name: 'Aus dem Gebäudemodell', gueltig: p.ersteVersion, notiz: '' } },
       { objekt: 'zeitplan', art: 'anlegen', objektId: zp, werte }, ...befehle(f, p.projekt)], neueKennung), 'Terminplan aus dem Gebäudemodell anlegen');
-    p.gewaehlt(version); hinweis(`${zahlWort(f.soll.vorgaenge.length, 'Leistung', 'Leistungen')} aus dem Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
-  return <Show when={n() && darf('version', 'schreiben') && darf('vorgang', 'schreiben') && darf('zeitplan', 'schreiben')}><button type="button" class="knopf" onClick={anlegen}>Aus dem Gebäudemodell erzeugen ({zahlWort(n(), 'Leistung', 'Leistungen')})</button></Show>;
+    p.gewaehlt(version); hinweis(`${anzahlText(f.soll.vorgaenge.length, 'Leistung', 'Leistungen')} aus dem Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
+  return <Show when={n() && darf('version', 'schreiben') && darf('vorgang', 'schreiben') && darf('zeitplan', 'schreiben')}><button type="button" class="knopf" onClick={anlegen}>Aus dem Gebäudemodell erzeugen ({anzahlText(n(), 'Leistung', 'Leistungen')})</button></Show>;
 }
 
 // ---------- Das Band über dem Plan ----------
-interface Aenderung { name: string; art: 'neu' | 'anders' | 'weg'; vorher: string; jetzt: string }
 const gefolgt = (vorgaenge: Zeile[], zp: Zeile | undefined): Aenderung[] => [...vorgaenge.flatMap((v): Aenderung[] => { const m = planVorher(v.werte); if (!m) return []; const name = String(v.werte.name ?? ''), d = Number(v.werte.dauer ?? 0);
-  if (m.weg) return [{ name, art: 'weg', vorher: tage(d), jetzt: 'steht nicht mehr im Gebäudemodell – du hattest hier etwas eingetragen, deshalb steht die Leistung noch da' }];
-  if (m.neu) return [{ name, art: 'neu', vorher: '', jetzt: tage(d) }];
-  return [{ name, art: 'anders', vorher: [...(m.name !== undefined ? [`„${m.name}“`] : []), ...(m.dauer !== undefined ? [tage(m.dauer)] : [])].join(', '), jetzt: m.dauer !== undefined ? tage(d) : name }]; }),
-...planEntfallen(zp?.werte).map((x): Aenderung => ({ name: x.name, art: 'weg', vorher: tage(x.dauer), jetzt: 'steht nicht mehr im Gebäudemodell und ist aus dem Plan genommen' }))];
-const anstehend = (f: PlanFolge): Aenderung[] => [...f.anders.map(({ v, werte }): Aenderung => ({ name: String(v.werte.name ?? ''), art: 'anders', vorher: werte.dauer !== undefined ? tage(Number(v.werte.dauer ?? 0)) : '', jetzt: [...(werte.name !== undefined ? [`„${String(werte.name)}“`] : []), ...(werte.dauer !== undefined ? [tage(Number(werte.dauer))] : [])].join(', ') })),
-  ...f.neu.map((x): Aenderung => ({ name: x.name, art: 'neu', vorher: '', jetzt: tage(x.dauer) })), ...f.weg.map((v): Aenderung => ({ name: String(v.werte.name ?? ''), art: 'weg', vorher: tage(Number(v.werte.dauer ?? 0)), jetzt: 'steht nicht mehr im Gebäudemodell' }))];
-const inWorten = (L: Aenderung[]) => (['anders', 'neu', 'weg'] as const).map((a) => ({ a, n: L.filter((x) => x.art === a).length })).filter((x) => x.n).map(({ a, n }) => `${n} ${a === 'anders' ? 'geändert' : a === 'neu' ? 'neu' : 'entfallen'}`).join(', ');
-const Tabelle = (p: { zeilen: Aenderung[] }) => <table class="form-tabelle lvf-tabelle"><colgroup><col /><col class="lvf-alt" /><col class="lvf-neu" /></colgroup><thead><tr><th>Leistung</th><th>vorher</th><th>jetzt</th></tr></thead>
-  <tbody><For each={p.zeilen}>{(z) => <tr class={`plf-${z.art}`}><td>{z.name}</td><td>{z.vorher}</td><td>{z.art === 'neu' ? <b>neu: </b> : null}{z.jetzt}</td></tr>}</For></tbody></table>;
-
+  if (m.weg) return [{ name, art: 'weg', was: [{ vorher: tage(d), jetzt: 'steht nicht mehr im Gebäudemodell – du hattest hier etwas eingetragen, deshalb steht die Leistung noch da' }] }];
+  if (m.neu) return [{ name, art: 'neu', was: [{ neu: true, vorher: '', jetzt: tage(d) }] }];
+  return [{ name, art: 'anders', was: [{ vorher: [...(m.name !== undefined ? [`„${m.name}“`] : []), ...(m.dauer !== undefined ? [tage(m.dauer)] : [])].join(', '), jetzt: m.dauer !== undefined ? tage(d) : name }] }]; }),
+...planEntfallen(zp?.werte).map((x): Aenderung => ({ name: x.name, art: 'weg', was: [{ vorher: tage(x.dauer), jetzt: 'steht nicht mehr im Gebäudemodell und ist aus dem Plan genommen' }] }))];
+const anstehend = (f: PlanFolge): Aenderung[] => [...f.anders.map(({ v, werte }): Aenderung => ({ name: String(v.werte.name ?? ''), art: 'anders', was: [{ vorher: werte.dauer !== undefined ? tage(Number(v.werte.dauer ?? 0)) : '', jetzt: [...(werte.name !== undefined ? [`„${String(werte.name)}“`] : []), ...(werte.dauer !== undefined ? [tage(Number(werte.dauer))] : [])].join(', ') }] })),
+  ...f.neu.map((x): Aenderung => ({ name: x.name, art: 'neu', was: [{ neu: true, vorher: '', jetzt: tage(x.dauer) }] })), ...f.weg.map((v): Aenderung => ({ name: String(v.werte.name ?? ''), art: 'weg', was: [{ vorher: tage(Number(v.werte.dauer ?? 0)), jetzt: 'steht nicht mehr im Gebäudemodell' }] }))];
 /** Gleiche Namen zusammengezählt, in der Reihenfolge ihres ersten Vorkommens – 16 gleiche Fenster sind eine Zeile. */
 const jeName = (namen: string[]): [string, number][] => { const m = new Map<string, number>(); for (const n of namen) m.set(n, (m.get(n) ?? 0) + 1); return [...m]; };
 
 export function PlanFolgeBand(p: { projekt: string; version: string }): JSX.Element {
-  const [offen, setOffen] = createSignal<'gefolgt' | 'uebernehmen' | null>(null), schreiben = () => darf('vorgang', 'schreiben');
+  const schreiben = () => darf('vorgang', 'schreiben');
   const vorgaenge = createMemo(() => lebendeMit('vorgang', 'version', p.version)), hat = createMemo(() => vorgaenge().some((v) => istAusModell(v.werte.kennung)));
   const schon = createMemo(() => gefolgt(vorgaenge(), zeitplanVon(p.version)));
-  const folge = createMemo(() => { if (!hat() || vonSelbst(p.projekt, p.version)) return null; const f = folgeVon(p.projekt, p.version); return f?.sichtbar ? f : null; }), kommt = createMemo(() => (folge() ? anstehend(folge()!) : []));
-  const gesehen = () => { ausfuehrenMehrere(planGesehen(vorgaenge(), zeitplanVon(p.version)), 'Änderungen aus dem Gebäudemodell gesehen'); setOffen(null); };
-  const uebernehmen = () => { const f = folge(); if (!f) return; const was = inWorten(kommt()); ausfuehrenMehrere(einVorgang(befehle(f, p.projekt, true), neueKennung), 'Terminplan dem Gebäudemodell nachziehen'); setOffen(null); hinweis(`Terminplan: ${was}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
-  return <>
-    <Show when={schon().length}><div class="lvf-band" role="status"><Zeichen name="bausteine" groesse={16} /><span><b>{schon().length === 1 ? '1 Leistung ist' : `${schon().length} Leistungen sind`} dem Gebäudemodell gefolgt</b> <span class="still-text">{inWorten(schon())}</span></span>
-      <button type="button" class="knopf klein" onClick={() => setOffen('gefolgt')}>Was hat sich geändert?</button><Show when={schreiben()}><button type="button" class="knopf klein" onClick={gesehen}>Gesehen</button></Show></div></Show>
-    <Show when={folge()}><div class="lvf-band" role="status"><Zeichen name="bausteine" groesse={16} /><span><b>Das Gebäudemodell weicht ab:</b> {inWorten(kommt())}</span>
-      <button type="button" class="knopf klein" onClick={() => setOffen('uebernehmen')}>{schreiben() ? 'Übernehmen …' : 'Ansehen'}</button></div></Show>
-    <Show when={offen() === 'gefolgt'}><Dialog titel="Aus dem Gebäudemodell geändert" breite={760} onAbbrechen={() => setOffen(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setOffen(null)}>Schließen</button><Show when={schreiben()}><button type="button" class="knopf haupt" onClick={gesehen}>Gesehen</button></Show></>}><Tabelle zeilen={schon()} /></Dialog></Show>
-    <Show when={offen() === 'uebernehmen' && folge()}><Dialog titel="Aus dem Gebäudemodell übernehmen" breite={760} onAbbrechen={() => setOffen(null)} knoepfe={<><button type="button" class="knopf" onClick={() => setOffen(null)}>{schreiben() ? 'Abbrechen' : 'Schließen'}</button><Show when={schreiben()}><button type="button" class="knopf haupt" onClick={uebernehmen}>Übernehmen</button></Show></>}>
-      <p class="still-text">Was du selbst gesetzt hast, bleibt.</p><Tabelle zeilen={kommt()} /></Dialog></Show>
-  </>;
+  const folge = createMemo(() => { if (!hat() || vonSelbst(p.projekt, p.version)) return null; const f = folgeVon(p.projekt, p.version); return f?.sichtbar ? f : null; }), kommt = createMemo(() => (folge() ? anstehend(folge()!) : undefined));
+  const gesehen = () => ausfuehrenMehrere(planGesehen(vorgaenge(), zeitplanVon(p.version)), 'Änderungen aus dem Gebäudemodell gesehen');
+  const uebernehmen = () => { const f = folge(); if (!f) return; const was = aenderungenText(anstehend(f)); ausfuehrenMehrere(einVorgang(befehle(f, p.projekt, true), neueKennung), 'Terminplan dem Gebäudemodell nachziehen'); hinweis(`Terminplan: ${was}.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
+  return <ModellFolge eins="Leistung" viele="Leistungen" breite={760} gefolgt={schon()} onGesehen={schreiben() ? gesehen : undefined} kommt={kommt()} onUebernehmen={schreiben() ? uebernehmen : undefined} hinweis="Was du selbst gesetzt hast, bleibt." />;
 }
 
 // ---------- Der Reiter „Gebäudemodell“ ----------
@@ -111,7 +97,7 @@ export function PlanAusModell(p: { projekt: string; version: string }): JSX.Elem
   const vorgaenge = createMemo(() => lebendeMit('vorgang', 'version', p.version)), eigene = createMemo(() => vorgaenge().filter((v) => istAusModell(v.werte.kennung))), frueher = createMemo(() => vorgaenge().filter(vomFrueheren));
   const folge = createMemo(() => folgeVon(p.projekt, p.version)), dazu = () => dazuLesen(zp()?.werte.dazu);
   const tauschen = (weg: Zeile[]): Vorlage[] => { const ids = new Set(weg.map((v) => v.id)); return [...lebendeMit('verknuepfung', 'version', p.version).filter((l) => ids.has(String(l.werte.von)) || ids.has(String(l.werte.nach))).map((l): Vorlage => ({ objekt: 'verknuepfung', art: 'loeschen', objektId: l.id })), ...weg.map((v): Vorlage => ({ objekt: 'vorgang', art: 'loeschen', objektId: v.id }))]; };
-  const erzeugen = () => { const f = folge(); if (!f) return; const n = f.soll.vorgaenge.length; ausfuehrenMehrere(einVorgang([...tauschen(frueher()), ...befehle(f, p.projekt)], neueKennung), 'Terminplan aus dem Gebäudemodell erzeugen'); hinweis(`${zahlWort(n, 'Leistung', 'Leistungen')} aus dem Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
+  const erzeugen = () => { const f = folge(); if (!f) return; const n = f.soll.vorgaenge.length; ausfuehrenMehrere(einVorgang([...tauschen(frueher()), ...befehle(f, p.projekt)], neueKennung), 'Terminplan aus dem Gebäudemodell erzeugen'); hinweis(`${anzahlText(n, 'Leistung', 'Leistungen')} aus dem Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
   // ein- und ausschalten wirkt gleich im Plan, solange er aus dem Modell kommt – vorher ist es nur gemerkt
   const schalten = (id: string, an: boolean) => { const z = zp(); if (!z) return; const d = dazu(), ab = id === REGEL_DACH || DAZU_AB_WERK.includes(id), text = JSON.stringify({ an: ab ? d.an : an ? [...d.an, id] : d.an.filter((x) => x !== id), aus: ab ? (an ? d.aus.filter((x) => x !== id) : [...d.aus, id]) : d.aus });
     const f = eigene().length ? folgeVon(p.projekt, p.version, text) : null; ausfuehrenMehrere(einVorgang([{ objekt: 'zeitplan', art: 'aendern', objektId: z.id, werte: { dazu: text } }, ...(f ? befehle(f, p.projekt, true) : [])], neueKennung), id === REGEL_DACH ? `Ausbau erst unter dem gedeckten Dach: ${an ? 'an' : 'aus'}` : `${katalog().get(id)?.name ?? 'Leistung'} ${an ? 'dazunehmen' : 'weglassen'}`); };
@@ -130,15 +116,15 @@ export function PlanAusModell(p: { projekt: string; version: string }): JSX.Elem
       <Show when={lvVersion(p.projekt)} fallback={<><p>Für das Projekt gibt es noch kein Gebäudemodell. Beschreibe dort das Haus und was gebaut wird – daraus entsteht der Terminplan.</p><button type="button" class="knopf haupt" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Zum Gebäudemodell</button></>}>
         <Show when={folge()} fallback={<p class="still-text">Die Zeitansätze werden geholt …</p>}>{(f) => <>
           <Show when={f().soll.vorgaenge.length} fallback={<><p>Im Gebäudemodell steht noch nichts, was gebaut wird und einen Zeitansatz hat.</p><button type="button" class="knopf haupt" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Zum Gebäudemodell</button></>}>
-            <p>Das Gebäudemodell hat Arbeit für <b>{zahlText(Math.round(stunden()))} Stunden</b> – dieselben Leistungen wie in Kosten und Ausschreibung. Daraus {eigene().length ? 'sind' : 'werden'} <b>{zahlWort(eigene().length || f().soll.vorgaenge.length, 'Leistung', 'Leistungen')}</b> im Plan{eigene().length ? '' : `, etwa ${zahlWort(f().soll.tage, 'Arbeitstag', 'Arbeitstage')}`}.</p>
+            <p>Das Gebäudemodell hat Arbeit für <b>{zahlText(Math.round(stunden()))} Stunden</b> – dieselben Leistungen wie in Kosten und Ausschreibung. Daraus {eigene().length ? 'sind' : 'werden'} <b>{anzahlText(eigene().length || f().soll.vorgaenge.length, 'Leistung', 'Leistungen')}</b> im Plan{eigene().length ? '' : `, etwa ${anzahlText(f().soll.tage, 'Arbeitstag', 'Arbeitstage')}`}.</p>
             <Show when={zp()}>{(z) => <FeldEingabe feld={{ ...modell('zeitplan').felder.find((x) => x.name === 'anfang')!, titel: 'Baubeginn' }} wert={z().werte.anfang ?? null} objekt="zeitplan" gesperrt={!schreiben()} onWert={(w) => ausfuehren({ objekt: 'zeitplan', art: 'aendern', objektId: z().id, werte: { anfang: w } }, 'Baubeginn ändern')} />}</Show>
             <Show when={eigene().length} fallback={<>
-              <Show when={frueher().length}><p class="lvf-karte offen">Ersetzt {zahlWort(frueher().length, 'Leistung', 'Leistungen')} des früheren Planungsassistenten in dieser Version. Eigene Leistungen bleiben. Rückgängig holt alles zurück.</p></Show>
+              <Show when={frueher().length}><p class="lvf-karte offen">Ersetzt {anzahlText(frueher().length, 'Leistung', 'Leistungen')} des früheren Planungsassistenten in dieser Version. Eigene Leistungen bleiben. Rückgängig holt alles zurück.</p></Show>
               <button type="button" class="knopf haupt" disabled={!schreiben()} onClick={erzeugen}>Terminplan erzeugen</button></>}>
               <div class="pam-zeile"><span>Folgt dem Gebäudemodell</span><Auswahlliste titel="Folgt dem Gebäudemodell" optionen={FOLGT_MODELL} wert={String(wirksameWerte(modell('zeitplan'), zp()?.werte).folgt_modell || 'selbst')} gesperrt={!schreiben()} onWert={(w) => ausfuehren({ objekt: 'zeitplan', art: 'aendern', objektId: zp()!.id, werte: { folgt_modell: w } }, 'Folgen umstellen')} /></div>
               <p class="still-text klein-text">Was du selbst setzt – Dauer, Leute, Beginn, Reihenfolge –, bleibt.</p></Show>
           </Show>
-          <Show when={f().soll.ohneZeit.length}><details class="pam-ohne"><summary>{zahlWort(f().soll.ohneZeit.length, 'Bauteil oder Leistung', 'Bauteile und Leistungen')} ohne Zeitansatz – nicht im Plan</summary>
+          <Show when={f().soll.ohneZeit.length}><details class="pam-ohne"><summary>{anzahlText(f().soll.ohneZeit.length, 'Bauteil oder Leistung', 'Bauteile und Leistungen')} ohne Zeitansatz – nicht im Plan</summary>
             <p class="still-text klein-text">Ein Balken entsteht aus den Stunden der Positionen. Diese haben keinen Aufbau, oder ihr Aufbau nennt keine Positionen – so ist es bei Bauteilen aus einem Plan, bis im Gebäudemodell unter „Aufbauten“ einer aus dem Baukasten gewählt ist.</p>
             <ul><For each={jeName(f().soll.ohneZeit.map((x) => String(x.werte.name ?? '')))}>{([name, n]) => <li>{n > 1 ? `${n} × ` : ''}{name}</li>}</For></ul></details></Show>
           <Show when={f().soll.vorgaenge.length}>

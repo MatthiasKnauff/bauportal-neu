@@ -43,7 +43,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
-import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gpMit, lvZahlen, nachtragNeu, nachtragStandSetzen, name, positionenVon, preiseVon } from './avadaten';
+import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gpMit, lvZahlen, nachtragStandSetzen, nachtragUmschalten, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { PositionElement } from './lvelement';
 import { rechenweg } from '../kern/rechenweg';
@@ -313,16 +313,7 @@ export function PositionSchalter(p: { pos: Zeile; nur?: 'nachtrag' }): JSX.Eleme
   const w = () => p.pos.werte, art = () => String(w().art ?? 'normal'), bedarf = () => art() === 'bedarf';
   const schreiben = () => darf('lv_position', 'schreiben');
   const setze = (werte: Werte, titel: string) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte }, titel);
-  const nachtrag = () => {
-    if (w().nachtrag) {   // aufheben: die Position wird wieder eine normale Position; der Nachtrag geht weg, wenn nichts mehr daran hängt
-      const nt = String(w().nachtrag), bleibt = lebende('lv_position').some((x) => x.werte.nachtrag === nt && x.id !== p.pos.id);
-      ausfuehrenMehrere([{ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { nachtrag: null } }, ...(bleibt ? [] : [{ objekt: 'nachtrag', art: 'loeschen' as const, objektId: nt }])], 'Nachtragsposition aufheben');
-      return;
-    }
-    const lv = sicht.lv?.[String(w().lv)]; if (!lv) return;
-    const n = nachtragNeu(lv, String(w().kurztext ?? ''));
-    ausfuehrenMehrere([n.befehl, { objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { nachtrag: n.id } }], `Nachtrag ${n.nr}`);
-  };
+  const nachtrag = () => nachtragUmschalten(p.pos, [p.pos.id], 'Nachtragsposition aufheben');
   const schalter = (titel: string, an: boolean, tun: () => void, gesperrt = false) => (
     <label class="pos-schalter" classList={{ gesperrt: gesperrt || !schreiben() }}><button type="button" role="switch" class="schalter" classList={{ aktiv: an }} aria-checked={an} disabled={gesperrt || !schreiben()} onClick={tun}><span /></button> {titel}</label>);
   const nt = () => (w().nachtrag ? sicht.nachtrag?.[String(w().nachtrag)]?.werte : undefined);
@@ -402,17 +393,7 @@ export function BieterKnopf(p: { pos: Zeile }): JSX.Element {
 export function GliederungNachtrag(p: { titel: Zeile }): JSX.Element {
   const nt = () => (p.titel.werte.nachtrag ? sicht.nachtrag?.[String(p.titel.werte.nachtrag)] : undefined);
   const unter = () => { const oz = String(p.titel.werte.oz ?? ''); return lebende('lv_position').filter((x) => x.werte.lv === p.titel.werte.lv && String(x.werte.oz ?? '').startsWith(`${oz}.`)); };
-  const umschalten = () => {
-    const ids = [p.titel.id, ...unter().map((x) => x.id)], alt = nt()?.id;
-    if (alt) {
-      const bleibt = lebende('lv_position').some((x) => x.werte.nachtrag === alt && !ids.includes(x.id));
-      ausfuehrenMehrere([...ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag: null } })), ...(bleibt ? [] : [{ objekt: 'nachtrag', art: 'loeschen' as const, objektId: alt }])], 'Nachtrag aufheben');
-      return;
-    }
-    const lv = sicht.lv?.[String(p.titel.werte.lv)]; if (!lv) return;
-    const n = nachtragNeu(lv, String(p.titel.werte.kurztext ?? ''));
-    ausfuehrenMehrere([n.befehl, ...ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag: n.id } }))], `Nachtrag ${n.nr}`);
-  };
+  const umschalten = () => nachtragUmschalten(p.titel, [p.titel.id, ...unter().map((x) => x.id)], 'Nachtrag aufheben');
   const m = () => modell('nachtrag'), f = (n: string) => m().felder.find((x) => x.name === n)!;
   const schreiben = () => darf('nachtrag', 'schreiben') && darf('lv_position', 'schreiben');
   return <>

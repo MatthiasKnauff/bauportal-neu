@@ -3,7 +3,7 @@
 // bearbeitet mit bearbeiten.ts; jede Handlung ist ein Schritt für Strg+Z.
 // Bedienung wie gewohnt: Zelle anklicken und lostippen, F2, Enter/Tab/Esc; Einfg, Entf; Alt+Umschalt+Pfeile gliedern und
 // verschieben; Balken ziehen (verschieben), rechte Kante ziehen (Dauer), Punkt am Balkenende auf einen anderen ziehen (verknüpfen).
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, anzahlText } from '../kern/werttext';
 import { ziehenAmFenster } from './unterbau/ziehen';
 import { tasteAusFenster } from './baukasten/tasten';
 import { leistungOeffnen } from './leistungsfenster';
@@ -453,7 +453,7 @@ export function Balkenplan(p: Mitte) {
   const [ablage, setAblageRoh] = createSignal<Ablage | null>(holen<Ablage | null>('bzp.ablage', null));
   const setAblage = (a: Ablage) => { setAblageRoh(a); merken('bzp.ablage', a); };
   const werteVon = (id: string) => { const v = vorgaenge().find((x) => x.id === id)!; return Object.fromEntries(KOPIERT.map((k) => [k, v.werte[k] ?? null])); };
-  const anzahlText = (n: number) => `${n} ${n === 1 ? 'Leistung' : 'Leistungen'}`;
+  const leistungen = (n: number) => anzahlText(n, 'Leistung', 'Leistungen');
   const einfuegenBei = (a: Ablage, ziel: number, ebene: number | undefined, titel: string) => {
     if (!schreiben() || !a.zeilen.length) return;
     const r = ablageEinfuegen(V_(), ziel, a, zu(), neueKennung, ebene);
@@ -463,9 +463,9 @@ export function Balkenplan(p: Mitte) {
   };
   /** unter der markierten Zeile, hinter ihrer Gruppe, auf ihrer Ebene (ohne Markierung am Ende) */
   const unterMarkierter = (): [number, number | undefined] => { const v = V_(), i = v.findIndex((x) => x.id === markiert()); return i < 0 ? [v.length, undefined] : [block(v, i), v[i]!.ebene]; };
-  const kopieren = () => { const ids = gewaehlt(); if (!ids.length) return; setAblage(ablageAus(V_(), L_(), ids, werteVon)); hinweis(`${anzahlText(ablage()!.zeilen.length)} kopiert – mit Strg+V unter einer Zeile einfügen.`); };
+  const kopieren = () => { const ids = gewaehlt(); if (!ids.length) return; setAblage(ablageAus(V_(), L_(), ids, werteVon)); hinweis(`${leistungen(ablage()!.zeilen.length)} kopiert – mit Strg+V unter einer Zeile einfügen.`); };
   const ausschneiden = () => { const ids = gewaehlt(); if (!ids.length) return; setAblage(ablageAus(V_(), L_(), ids, werteVon)); entfernen(ids); };
-  const ablageEinfuegenHier = () => { const a = ablage(); if (!a) return hinweis('Nichts zum Einfügen – erst Leistungen kopieren (Strg+C).', { art: 'fehler' }); const [z, e] = unterMarkierter(); einfuegenBei(a, z, e, `${anzahlText(a.zeilen.length)} einfügen`); };
+  const ablageEinfuegenHier = () => { const a = ablage(); if (!a) return hinweis('Nichts zum Einfügen – erst Leistungen kopieren (Strg+C).', { art: 'fehler' }); const [z, e] = unterMarkierter(); einfuegenBei(a, z, e, `${leistungen(a.zeilen.length)} einfügen`); };
   // Änderung am Master → auf Nachfrage in alle Kopien (gerechnet in module/bauzeitenplan/master.ts)
   const masterSchritt = ({ wieder, gegen }: { wieder: KernVorlage[]; gegen: KernVorlage[] }) => {
     const r = masterNachziehen(wieder, gegen, { v: V_, l: L_, werte: (id) => sicht.vorgang?.[id]?.werte, linkAlt: (id) => sicht.verknuepfung?.[id]?.werte,
@@ -506,7 +506,7 @@ export function Balkenplan(p: Mitte) {
       const posten = umlegenVorschlag(UV(), L_(), ids);
       if (posten.some((x) => x.ziel)) { setUmlegeFrage({ ids, posten }); return; }
     }
-    const i = zeileIndex(), name = ids.length === 1 ? `„${String(vorgaenge().find((v) => v.id === ids[0])?.werte.name ?? '')}“` : anzahlText(ids.length);
+    const i = zeileIndex(), name = ids.length === 1 ? `„${String(vorgaenge().find((v) => v.id === ids[0])?.werte.name ?? '')}“` : leistungen(ids.length);
     tun([...(zuordnung ? umlegen(UV(), zuordnung) : []), ...loeschen(V_(), L_(), ids, zu(), neueKennung, autom())], `${name} löschen`);
     queueMicrotask(() => waehle(i));
   };
@@ -703,8 +703,8 @@ export function Balkenplan(p: Mitte) {
       onZug: (z) => setZeilenZug(z ? { ids: z.ids, ziel: z.ziel, kopie: z.kopie } : null),
       onAblegen: (z) => {
         const l = sichtbar(), v = V_(), i = z.ziel, ziel = i < l.length ? v.findIndex((x) => x.id === l[i]!.id) : v.length;
-        if (z.kopie) einfuegenBei(ablageAus(v, L_(), z.ids, werteVon), ziel, undefined, `${anzahlText(bloeckeVon(v, z.ids).reduce((n, [a, b]) => n + b - a, 0))} kopieren`);
-        else tun(verschiebenNach(v, z.ids, ziel), `${anzahlText(z.ids.length)} verschieben`);
+        if (z.kopie) einfuegenBei(ablageAus(v, L_(), z.ids, werteVon), ziel, undefined, `${leistungen(bloeckeVon(v, z.ids).reduce((n, [a, b]) => n + b - a, 0))} kopieren`);
+        else tun(verschiebenNach(v, z.ids, ziel), `${leistungen(z.ids.length)} verschieben`);
       },
     });
   };
@@ -750,7 +750,7 @@ export function Balkenplan(p: Mitte) {
     // auf einer gewählten Zeile gilt das Menü für alle gewählten (wie im Explorer)
     if (istGewaehlt(v.id) && auswahl().size > 1) {
       wahl.zeiger(v.id);
-      const n = anzahlText(auswahl().size);
+      const n = leistungen(auswahl().size);
       return zeigeMenue(e, [
         ...(schreiben() ? [{ titel: `${n} ändern …`, tun: () => feldSetzenOeffnen('vorgang', gewaehlt(), ['projekt', 'version'], 'gewählt') }] : []),   // wie bisher „Mehrere Leistungen bearbeiten“
         { titel: `${n} kopieren`, tun: kopieren },
@@ -939,7 +939,7 @@ export function Balkenplan(p: Mitte) {
                 </div>
               );
             }}</For>
-            <Show when={zeilenZug()}>{(z) => <div class="bzp-zug-linie" classList={{ kopie: z().kopie }} style={{ top: `${z().ziel * H() - 1}px`, width: `${breiteT()}px` }}><span>{z().kopie ? `+ ${anzahlText(z().ids.length)} kopieren` : `${anzahlText(z().ids.length)} hierher`}</span></div>}</Show>
+            <Show when={zeilenZug()}>{(z) => <div class="bzp-zug-linie" classList={{ kopie: z().kopie }} style={{ top: `${z().ziel * H() - 1}px`, width: `${breiteT()}px` }}><span>{z().kopie ? `+ ${leistungen(z().ids.length)} kopieren` : `${leistungen(z().ids.length)} hierher`}</span></div>}</Show>
             <Show when={schreiben()}>
               <div class="bzp-links bzp-zeile bzp-neu" onClick={() => bearbeiten('neu', 'name')}>
                 <div class="bzp-zelle" style={{ width: `${spalten()[0]!.breite}px` }} />

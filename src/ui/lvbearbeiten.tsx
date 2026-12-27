@@ -43,7 +43,7 @@ import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from '
 import { lvTeilWahl } from '../kern/druck';
 import { druckOeffnen } from './druck';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
-import { allePositionenVon, LV_STAND, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, lvStandVon, lvVersandt, nachtragAnlegen, nachtragNeu } from './avadaten';
+import { allePositionenVon, LV_STAND, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, lvStandVon, lvVersandt, nachtragAnlegen, nachtragUmschalten } from './avadaten';
 import { LvExcelFenster, lvExcelAusgeben } from './lvexcel';
 import { LvAusDateiFenster } from './lvausdatei';
 import { lvImport, lvImportDatei } from './lvimport';
@@ -872,16 +872,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
   /** NT: der Gliederungspunkt wird ein Nachtrag – er und alles darunter gehören dazu; noch einmal: wieder normale Positionen. */
   const nachtragTitel = (z: LvZeile) => {
     const q = nachId(z.id); if (!q || !lv()) return;
-    const ids = mitUnterzeilen(zeilen(), z.id).map((x) => x.id), alt = q.werte.nachtrag ? String(q.werte.nachtrag) : null;
-    if (alt) {
-      const bleibt = lebende('lv_position').some((x) => x.werte.nachtrag === alt && !ids.includes(x.id));
-      ausfuehrenMehrere([...ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag: null } })),
-        ...(bleibt ? [] : [{ objekt: 'nachtrag', art: 'loeschen' as const, objektId: alt }])], 'Nachtrag aufheben');
-      return;
-    }
-    const { id, nr, befehl } = nachtragNeu(lv()!, String(q.werte.kurztext ?? ''));
-    ausfuehrenMehrere([befehl,
-      ...ids.map((x) => ({ objekt: 'lv_position', art: 'aendern' as const, objektId: x, werte: { nachtrag: id } }))], `Nachtrag ${nr}`);
+    nachtragUmschalten(q, mitUnterzeilen(zeilen(), z.id).map((x) => x.id), 'Nachtrag aufheben');
   };
   /** Erg.: der Gliederungspunkt und alles darunter sind eine Ergänzung nach dem Versand; noch einmal: wieder normale Positionen. */
   const ergaenzungTitel = (z: LvZeile) => {
