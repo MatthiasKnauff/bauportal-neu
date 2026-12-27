@@ -460,6 +460,36 @@ def _ebenen(namen: list[tuple[str | None, str | None]], unten: int) -> list[int]
     return [i + start for i in range(len(namen))]
 
 
+def _geschossfolge(datei: list, inhalt: dict, lage_z: dict, koerper: dict) -> tuple[list, list[dict]]:
+    """Die Geschosse eines Gebäudes von unten nach oben, mit Ebene und Höhe; `lage_z` bekommt die Höhenlagen aus den Wänden."""
+    # Höhenlage aus den Wänden: verlässlicher als die Angabe am Geschoss (die bei Allplan teils fehlt oder für mehrere
+    # Geschosse gleich ist). Genommen wird sie, wenn sie die Geschosse eindeutig trennt.
+    aus_waenden = {}
+    for s in datei:
+        zs = sorted(koerper[e.id()][0][2] for e in inhalt[s.id()] if e.is_a("IfcWall") and e.id() in koerper)
+        if zs:
+            aus_waenden[s.id()] = round(float(zs[len(zs) // 4]), 2)   # unteres Viertel: einzelne tiefer reichende Wände zählen nicht
+    if len(aus_waenden) > 1 and len({round(z, 1) for z in aus_waenden.values()}) == len(aus_waenden):
+        lage_z.update(aus_waenden)
+    # Reihenfolge: belegte Geschosse nach ihrer Höhenlage. Ein leeres Geschoss (z. B. ein noch ungezeichnetes Dachgeschoss)
+    # hat oft keine brauchbare Höhe – es bleibt dort, wo es in der Datei steht, also hinter seinem Vorgänger.
+    belegt = sorted((s for s in datei if inhalt[s.id()]), key=lambda s: lage_z[s.id()])
+    etagen = list(belegt) if belegt else sorted(datei, key=lambda s: lage_z[s.id()])
+    if belegt:
+        for i, s in enumerate(datei):
+            if s not in etagen:
+                davor = next((v for v in reversed(datei[:i]) if v in etagen), None)
+                etagen.insert(etagen.index(davor) + 1 if davor is not None else 0, s)
+    leer = {s.id() for s in etagen if belegt and not inhalt[s.id()]}
+    unten = min((i for i in range(len(etagen)) if etagen[i].id() not in leer), key=lambda i: abs(lage_z[etagen[i].id()]), default=0)   # das Geschoss nächst ±0,00 ist Ebene 0
+    ebene_von = _ebenen([(s.LongName, s.Name) for s in etagen], unten)
+    geschosse = []
+    for i, s in enumerate(etagen):
+        hoehe = round(lage_z[etagen[i + 1].id()] - lage_z[s.id()], 3) if i + 1 < len(etagen) and s.id() not in leer and etagen[i + 1].id() not in leer else None
+        geschosse.append({"kennung": s.GlobalId, "name": s.LongName or s.Name or f"Geschoss {i + 1}", "ebene": ebene_von[i], "hoehe": hoehe if hoehe and hoehe > 0 else None})
+    return etagen, geschosse
+
+
 class _Uhr:
     """Zeit je Schritt – steht am Ende als eine Zeile im Protokoll des Dienstes (wo bleibt die Zeit bei großen Plänen?)."""
     def __init__(self, was: str):
@@ -506,34 +536,16 @@ def auswerten(pfad: str) -> dict:
         if ort is not None and ort.id() in inhalt:
             inhalt[ort.id()].append(e)
     lage_z = {s.id(): round((s.Elevation or 0) * laenge, 3) for s in etagen}
-    # Höhenlage aus den Wänden: verlässlicher als die Angabe am Geschoss (die bei Allplan teils fehlt oder für mehrere
-    # Geschosse gleich ist). Genommen wird sie, wenn sie die Geschosse eindeutig trennt.
-    aus_waenden = {}
+    # Jedes Gebäude hat seine eigene Geschossfolge: Stehen zwei Häuser in einer Datei, liegt jedes Erdgeschoss auf Ebene 0 (27.12.2026)
+    haus_von = {s.id(): next((e.GlobalId for e in [el.get_aggregate(s)] if e is not None and e.is_a("IfcBuilding")), None) for s in etagen}
+    je_haus: dict = {}
     for s in etagen:
-        zs = sorted(koerper[e.id()][0][2] for e in inhalt[s.id()] if e.is_a("IfcWall") and e.id() in koerper)
-        if zs:
-            aus_waenden[s.id()] = round(float(zs[len(zs) // 4]), 2)   # unteres Viertel: einzelne tiefer reichende Wände zählen nicht
-    if len(aus_waenden) > 1 and len({round(z, 1) for z in aus_waenden.values()}) == len(aus_waenden):
-        lage_z.update(aus_waenden)
-    # Reihenfolge: belegte Geschosse nach ihrer Höhenlage. Ein leeres Geschoss (z. B. ein noch ungezeichnetes Dachgeschoss)
-    # hat oft keine brauchbare Höhe – es bleibt dort, wo es in der Datei steht, also hinter seinem Vorgänger.
-    datei = list(etagen)
-    belegt = sorted((s for s in datei if inhalt[s.id()]), key=lambda s: lage_z[s.id()])
-    etagen = list(belegt) if belegt else sorted(datei, key=lambda s: lage_z[s.id()])
-    if belegt:
-        for i, s in enumerate(datei):
-            if s not in etagen:
-                davor = next((v for v in reversed(datei[:i]) if v in etagen), None)
-                etagen.insert(etagen.index(davor) + 1 if davor is not None else 0, s)
-    leer = {s.id() for s in etagen if belegt and not inhalt[s.id()]}
-    unten = min((i for i in range(len(etagen)) if etagen[i].id() not in leer), key=lambda i: abs(lage_z[etagen[i].id()]), default=0)   # das Geschoss nächst ±0,00 ist Ebene 0
-    ebene_von = _ebenen([(s.LongName, s.Name) for s in etagen], unten)
-    geschosse = []
-    for i, s in enumerate(etagen):
-        eltern = el.get_aggregate(s)
-        hoehe = round(lage_z[etagen[i + 1].id()] - lage_z[s.id()], 3) if i + 1 < len(etagen) and s.id() not in leer and etagen[i + 1].id() not in leer else None
-        geschosse.append({"kennung": s.GlobalId, "name": s.LongName or s.Name or f"Geschoss {i + 1}", "ebene": ebene_von[i], "hoehe": hoehe if hoehe and hoehe > 0 else None,
-                          "gebaeude": eltern.GlobalId if eltern is not None and eltern.is_a("IfcBuilding") else None})
+        je_haus.setdefault(haus_von[s.id()], []).append(s)
+    etagen, geschosse = [], []
+    for haus_kennung, gruppe in je_haus.items():
+        folge, g = _geschossfolge(gruppe, inhalt, lage_z, koerper)
+        etagen += folge
+        geschosse += [{**x, "gebaeude": haus_kennung} for x in g]
 
     raeume, raum_gerechnet = [], 0
     for r in f.by_type("IfcSpace"):

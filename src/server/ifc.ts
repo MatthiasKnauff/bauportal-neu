@@ -14,7 +14,7 @@ import type { Werte } from '../kern/modell';
 import { codeAusText, kombis } from '../module/kataloge/allplan';
 import { ohneRaumLesen } from '../module/gebaeudemodell/grundriss';
 import { GENERATOR, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
-import { IFC_BELEG, hausLesen } from '../module/gebaeudewissen/planhaus';
+import { IFC_BELEG, hausLesen, teilDesPlans } from '../module/gebaeudewissen/planhaus';
 import { NAME, wertText } from '../module/gebaeudewissen/namen';
 import { endeVon, gehoertZumFeld, istBeziehungsfeld } from '../module/gebaeudewissen/darstellung';
 import { MIT_GIBT_ES, alsWert } from '../module/gebaeudewissen/eingabe';
@@ -245,9 +245,10 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       (_e, vorhanden) => (wie.gebaeude !== 'neu' && gebaeude.length === 1 && vorhanden.length === 1 && vonHand(vorhanden[0]!) ? vorhanden[0] : undefined));
     if (gewaehlt) ort.gebaeude!.set(gebaeude[0]!.kennung, String(gewaehlt.id));
     const erstes = ort.gebaeude!.get(gebaeude[0]!.kennung)!;
-    // Ein geschätztes Geschoss derselben Ebene wird zum Geschoss aus dem Plan.
-    const geschosseVorher = await bausteine('geschoss', d.geschosse.map((g) => ({ kennung: g.kennung, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, flaeche: g.flaeche ?? null, gebaeude: (g.gebaeude && ort.gebaeude!.get(g.gebaeude)) || erstes } })),
-      (e, vorhanden) => vorhanden.find((x) => (String(x.kennung).startsWith(ASSISTENT) || istGefuehrt(x.kennung)) && (!x.gebaeude || [...ort.gebaeude!.values()].includes(String(x.gebaeude))) && Number(x.ebene) === Number((d.geschosse.find((g) => g.kennung === e.kennung) ?? {}).ebene)));
+    // Ein geschätztes Geschoss derselben Ebene wird zum Geschoss aus dem Plan – das desselben Gebäudes.
+    const hausDes = (g: { gebaeude: string | null }) => (g.gebaeude && ort.gebaeude!.get(g.gebaeude)) || erstes, imPlan = new Map(d.geschosse.map((g) => [g.kennung, g]));
+    const geschosseVorher = await bausteine('geschoss', d.geschosse.map((g) => ({ kennung: g.kennung, werte: { name: g.name, ebene: g.ebene, hoehe: g.hoehe, flaeche: g.flaeche ?? null, gebaeude: hausDes(g) } })),
+      (e, vorhanden) => { const g = imPlan.get(e.kennung)!; return vorhanden.find((x) => (String(x.kennung).startsWith(ASSISTENT) || istGefuehrt(x.kennung)) && (!x.gebaeude || x.gebaeude === hausDes(g)) && Number(x.ebene) === g.ebene); });
     // Aus den Wänden ermittelte Flächen, die im Grundriss „kein Raum“ oder „Schacht“ sind, bleiben weg
     const ohneRaum = new Set(geschosseVorher.flatMap((g) => ohneRaumLesen(g.ohne_raum).map((x) => x.k)));
     const mitGeschoss = d.raeume.filter((r) => r.geschoss && ort.geschoss!.has(r.geschoss) && !ohneRaum.has(r.kennung));
@@ -277,12 +278,13 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     }));
     // Zeigt die Datei das ganze Haus, sagt sie auch etwas über das Haus: Geschosse, Grundfläche, Dach, Keller (planhaus.ts) – als Aussagen am Gebäude
     // für den Zustand, den sie zeigt: der Bestandsplan für heute, die Planung für „Geplant“ (dort steht dann z. B. das ausgebaute Dach)
-    const vomHaus = wie.umfang === 'ganz' && gebaeude.length === 1 ? Object.entries(hausLesen(datei)) : [];
-    for (const [eigenschaft, w] of vomHaus) {
-      const alt = neuester(gesagtA.filter((z) => z.gebaeude === erstes && !z.traeger && z.eigenschaft === eigenschaft && z.zustand === wie.zustand)), wert = typeof w === 'number' ? { zahl: w, wort: '' } : { wort: String(w), zahl: null };
+    // … je Gebäude der Datei; steht nur eines darin, zählt auch, was kein Geschoss hat
+    const vomHaus = wie.umfang !== 'ganz' ? [] : gebaeude.map((g) => ({ id: ort.gebaeude!.get(g.kennung)!, name: g.name, sagt: Object.entries(hausLesen(gebaeude.length === 1 ? datei : teilDesPlans(datei, g.kennung))) })).filter((h) => h.sagt.length);
+    for (const h of vomHaus) for (const [eigenschaft, w] of h.sagt) {
+      const alt = neuester(gesagtA.filter((z) => z.gebaeude === h.id && !z.traeger && z.eigenschaft === eigenschaft && z.zustand === wie.zustand)), wert = typeof w === 'number' ? { zahl: w, wort: '' } : { wort: String(w), zahl: null };
       if (alt && (typeof w === 'number' ? Number(alt.zahl) === w : alt.wort === w)) continue;
       if (alt?.beleg === beleg) liste.push({ ...kopf(), objekt: 'angabe', art: 'aendern', objektId: alt.id, werte: wert } as Befehl);
-      else liste.push({ ...kopf(), objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, gebaeude: erstes, eigenschaft, ...wert, zustand: wie.zustand, beleg } } as Befehl);
+      else liste.push({ ...kopf(), objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { projekt, version, gebaeude: h.id, eigenschaft, ...wert, zustand: wie.zustand, beleg } } as Befehl);
     }
     // Die Datei zeigt das ganze Gebäude im geplanten Zustand: Was es im Bestand gibt und hier fehlt, wird abgebrochen (Entscheidung 3) –
     // gesagt als Aussage dieser Datei für den geplanten Zustand. Was das Programm selbst führt, bleibt außen vor.
@@ -312,7 +314,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
       abbruch > 0 && `${abbruch} Bauteile des Bestands stehen nicht im Plan – sie gelten im geplanten Zustand als Abbruch.`,
       ersetzt && `${ersetzt} geschätzte Bauteile aus dem früheren Assistenten werden durch die Bauteile aus dem Plan ersetzt.`,
       ab.eintraege.length && `${ab.von.size} Bauteile teilen sich ${ab.eintraege.length} Aufbauten (gleiche Schichtfolge = ein Aufbau). Die Wärmeleitfähigkeit λ der Schichten steht nicht im Plan – sie lässt sich unter Aufbauten eintragen.`,
-      vomHaus.length > 0 && `Zum Haus sagt der Plan – ${vomHaus.map(([e, w]) => `${NAME[e] ?? e}: ${wertText(e, w)}`).join(' · ')}.`,
+      ...vomHaus.map((h) => `${gebaeude.length === 1 ? 'Zum Haus' : `Zu „${h.name}“`} sagt der Plan – ${h.sagt.map(([e, w]) => `${NAME[e] ?? e}: ${wertText(e, w)}`).join(' · ')}.`),
       'Übernommen wird nur, was im Plan steht – ohne Baugrube, Gerüst und Technik.',
       d.bauteile.some((b) => b.wand) && `${d.bauteile.filter((b) => b.wand).length} Fenster und Türen kennen ihre Wand. Wandflächen sind ohne Öffnungen gerechnet.`,
       d.flaechen_aus_geometrie && `Bei ${d.flaechen_aus_geometrie} Bauteilen oder Räumen stand keine Menge in der Datei – die Fläche ist aus der Geometrie gerechnet.`,

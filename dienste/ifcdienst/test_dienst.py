@@ -226,6 +226,15 @@ def haus_pruefen() -> None:
     kueche = next(x for x in d["raeume"] if x["nummer"] == "0.03")
     assert (kueche["flaeche"], kueche["umfang"], kueche["hoehe"]) == (11.09, 13.37, 2.6), kueche   # 3,055 × 3,63 m, 2,60 m hoch
     assert not [x for x in d["raeume"] if x["geschoss"] == d["geschosse"][3]["kennung"]], "unter dem Dach zeigt der Plan keine Räume"
+    # zwei Häuser in einer Datei: Jedes zählt seine Geschosse für sich, auch bei gleichen Namen und Höhen (27.12.2026)
+    with tempfile.TemporaryDirectory() as ordner:
+        pfad = os.path.join(ordner, "hof.ifc")
+        ganzhaus.schreiben(pfad, hof=True)
+        d = dienst.auswerten(pfad)
+    haeuser = {g["kennung"]: g["name"] for g in d["gebaeude"]}
+    assert [(haeuser[g["gebaeude"]], g["name"], g["ebene"], g["hoehe"], g["flaeche"]) for g in d["geschosse"]] == [
+        ("Wohnhaus Musterweg 7", "KG", -1, 2.5, 89.25), ("Wohnhaus Musterweg 7", "EG", 0, 2.95, 89.25), ("Wohnhaus Musterweg 7", "OG", 1, 2.95, 89.25), ("Wohnhaus Musterweg 7", "DG", 2, None, None),
+        ("Hinterhaus", "EG", 0, 2.95, 48.0), ("Hinterhaus", "OG", 1, None, 48.0)], d["geschosse"]
 
 
 def ebenen_pruefen() -> None:
@@ -399,6 +408,7 @@ def main() -> None:
             dachdatei(f"{sys.argv[1]}/dachhaus.ifc", schichten=(("Betondachstein", 50.0), ("Unterspannbahn", 1.0), ("Mineralwolle zwischen den Sparren", 120.0), ("Gipskarton", 12.5)))
             raumdatei(f"{sys.argv[1]}/raeume-teil.ifc", mit_raum=True)
             ganzhaus.schreiben(f"{sys.argv[1]}/ganzhaus.ifc", f"{sys.argv[1]}/ganzhaus-planung.ifc")
+            ganzhaus.schreiben(f"{sys.argv[1]}/zweihaeuser.ifc", hof=True)
         c = TestClient(dienst.app)
         assert c.post("/auswerten", content=open(pfad, "rb").read()).status_code == 403
         r = c.post("/auswerten", content=open(pfad, "rb").read(), headers={"X-Schluessel": "test"})
