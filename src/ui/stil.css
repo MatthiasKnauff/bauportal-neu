@@ -4009,6 +4009,8 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 [aria-checked="true"] > .teilzeichen { position: relative; width: calc(16 * var(--px)); height: calc(16 * var(--px)); vertical-align: calc(-3 * var(--px)); background: #fff; }
 [aria-checked="true"] > .teilzeichen::after { content: ''; position: absolute; inset: calc(2 * var(--px)); border-radius: calc(2 * var(--px)); background: var(--teilfarbe); }
 [aria-checked="true"] > .teilzeichen.gebaeude::after { border-radius: 0; clip-path: polygon(50% 0, 100% 45%, 100% 100%, 0 100%, 0 45%); }
+.errechnet-hinweis { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) 0; padding: calc(8 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--akzent-hell); }
+.errechnet-hinweis > span { flex: 1 1 100%; }
 .gehoert-zu { margin: 0; padding: calc(4 * var(--px)) calc(12 * var(--px)); }
 .teillegende .teilzeichen { vertical-align: 0; } .wert-beleg > .teilzeichen { align-self: center; }
 .teilregister.teillegende { margin: 0; padding: calc(4 * var(--px)) calc(8 * var(--px)); font-size: calc(13 * var(--px)); }

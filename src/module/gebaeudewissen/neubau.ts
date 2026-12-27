@@ -23,6 +23,11 @@ export const programmFlaeche = (l: Programmzeile[]): number => l.reduce((s, z) =
  *  dort stehen die Bauteile schon, aus dem Plan oder von Hand. */
 export const istNeubau = (g: Werte): boolean => (Array.isArray(g.massnahme) ? g.massnahme.map(String) : String(g.massnahme ?? '').split(',')).includes('neubau') && g.nutzung !== 'wohnung' && programmLesen(g.programm).length > 0;
 
+/** Wofür Vorlagen, Mengenansätze und Technik des Neubaus gemacht sind – jede andere Gebäudeart bekäme die Bauteile eines Wohnhauses. */
+export const WOHNBAU = ['efh', 'mfh'];
+/** Ein Neubau, den der Assistent erzeugt, für den er aber keine Kosten nennen kann. */
+export const ohneNeubaukosten = (g: Werte | undefined): boolean => !!g && istNeubau(g) && !WOHNBAU.includes(String(g.nutzung ?? ''));
+
 /** Der Baukörper: was die Mengen brauchen. */
 export interface Baukoerper {
   hausart: 'efh' | 'mfh' | null; geschosse: { ebene: number; name: string; hoehe: number; flaeche: number }[]; waende: { ebene: number; name: string; netto: number; fenster: number }[];

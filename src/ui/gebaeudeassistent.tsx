@@ -2,6 +2,7 @@
 // anlegen · Modell erzeugen · Unsicherheiten erkennen · gezielt rückfragen · Modell verbessern). Fünf Schritte, jeder lässt sich wieder öffnen. Er speichert
 // nur Aussagen mit Beleg und Entscheidungen; Bauteile legt allein der Generator am Server an. Die frühere Ansicht „Wissen (Versuch)“ ist darin aufgegangen:
 // „alles auf einer Seite“ zeigt sie zusammen.
+import { ohneNeubaukosten } from '../module/gebaeudewissen/neubau';
 import { For, Match, Show, Switch, createSignal } from 'solid-js';
 import { euro0, zahlFest } from '../kern/werttext';
 import { LEUTE } from '../module/bauzeitenplan/arbeiten';
@@ -16,7 +17,7 @@ import { Anlegen } from './wissen/anlegen';
 import { Ergebnis } from './wissen/ergebnis';
 import { Rueckfragen, gerundet } from './wissen/fragen';
 import { Haus } from './wissen/haus';
-import { Entscheidungen, NeubauErgebnis, NeubauHaus } from './wissen/neubau';
+import { Entscheidungen, KeineNeubaukosten, NeubauErgebnis, NeubauHaus } from './wissen/neubau';
 import { spanne, wissenRechnung, type WissenRechnung } from './wissen/rechnung';
 import { Unterlagen } from './wissen/unterlagen';
 import { Teilzeichen as Zeichen, einheit } from './gebaeudeteile';
@@ -47,6 +48,7 @@ const AnbauEntscheidungen = (p: { w: WissenRechnung; e: () => Durchstich }) => <
 
 export function GebaeudeAssistent(p: Mitte) {
   const w: WissenRechnung = wissenRechnung(p), { gebaeude, gebaeudeDa, gebaeudeWaehlen, baujahr, neubau, d, landFenster, setLandFenster, landUebernehmen, geantwortet, warum } = w;
+  const ohneKosten = () => ohneNeubaukosten(gebaeude()?.werte);
   const projekt = () => String(p.fest().projekt ?? ''), version = () => String(p.fest().version ?? '');
   // ohne Gebäude oder Baujahr beginnt es immer vorn
   const steht = () => !!gebaeude() && (neubau() || !!baujahr()), hier = () => (steht() ? schritt() : 'anlegen'), alles = () => hier() === 'alles';
@@ -62,15 +64,15 @@ export function GebaeudeAssistent(p: Mitte) {
     <Show when={gebaeudeDa().length > 1 || (gebaeudeDa().length && !gebaeude())}><div class="wahl-chips" role="radiogroup" aria-label="Gebäude"><For each={gebaeudeDa()}>{(g) =>
       <button type="button" role="radio" aria-checked={gebaeude()?.id === g.id} classList={{ aktiv: gebaeude()?.id === g.id }} onClick={() => gebaeudeWaehlen(g.id)}><Zeichen von={einheit(version(), g.id)} stumm />{String(g.werte.name ?? '') || 'Gebäude'}</button>}</For></div></Show>
     <Show when={landFenster() && gebaeude()}><LandeshausFenster projekt={projekt()} dachform={geantwortet('dachform') ? String(geantwortet('dachform')!.werte.wort) : String(gebaeude()!.werte.dachform ?? '')} onZu={() => setLandFenster(false)} onWahl={landUebernehmen} /></Show>
-    <Show when={!alles()} fallback={<Show when={!neubau()} fallback={<><Zweck w={w} />{mitErgebnis((e) => <><NeubauHaus w={w} e={e} /><Entscheidungen w={w} e={e} /><NeubauErgebnis w={w} e={e} /></>)}</>}><Angaben w={w} /><Zweck w={w} /><Ziel w={w} />{mitErgebnis((e) => <><Haus w={w} e={e} /><Rueckfragen w={w} e={e} /><Unterlagen w={w} /><AnbauEntscheidungen w={w} e={e} /><Ergebnis w={w} e={e} /></>)}</Show>}>
+    <Show when={!alles()} fallback={<Show when={!neubau()} fallback={<><Zweck w={w} />{mitErgebnis((e) => <><NeubauHaus w={w} e={e} /><Show when={!ohneKosten()}><Entscheidungen w={w} e={e} /><NeubauErgebnis w={w} e={e} /></Show></>)}</>}><Angaben w={w} /><Zweck w={w} /><Ziel w={w} />{mitErgebnis((e) => <><Haus w={w} e={e} /><Rueckfragen w={w} e={e} /><Unterlagen w={w} /><AnbauEntscheidungen w={w} e={e} /><Ergebnis w={w} e={e} /></>)}</Show>}>
       <Switch>
         <Match when={hier() === 'anlegen'}><Show when={gebaeude()?.id ?? 'neu'} keyed>{(_id) => <Anlegen w={w} projekt={projekt()} version={version()} onFertig={() => gehe('haus')} onNeubau={setGewaehlt} />}</Show></Match>
         <Match when={hier() === 'haus'}>{mitErgebnis((e) => <Show when={!neubau()} fallback={<NeubauHaus w={w} e={e} />}><Teilregister w={w} /><Show when={teilZeigen(HAUS)}><Haus w={w} e={e} /></Show><AnbauTafel w={w} e={e} /></Show>)}{weiter('anlegen', 'ziel', 'Weiter: Wofür brauchst du es?')}</Match>
         <Match when={hier() === 'ziel'}><Zweck w={w} /><Show when={!neubau()}><Ziel w={w} /></Show>{weiter('haus', 'fragen', neubau() ? 'Weiter zu den Entscheidungen' : 'Weiter zu den Rückfragen')}</Match>
-        <Match when={hier() === 'fragen'}><div class="as-zwei"><div>{mitErgebnis((e) => <Show when={!neubau()} fallback={<Entscheidungen w={w} e={e} />}><Rueckfragen w={w} e={e} /><Unterlagen w={w} /><AnbauEntscheidungen w={w} e={e} /></Show>)}
+        <Match when={hier() === 'fragen'}><div class="as-zwei"><div>{mitErgebnis((e) => <Show when={!neubau()} fallback={<Show when={!ohneKosten()} fallback={<KeineNeubaukosten />}><Entscheidungen w={w} e={e} /></Show>}><Rueckfragen w={w} e={e} /><Unterlagen w={w} /><AnbauEntscheidungen w={w} e={e} /></Show>)}
           <Show when={!neubau()}><details class="as-weitere"><summary>Weitere Angaben – alles, was du über das Haus weißt</summary><Angaben w={w} /></details></Show></div>
-          <div><Show when={d()}>{(e) => <Zwischenstand e={e()} neubau={neubau()} />}</Show></div></div>{weiter('ziel', 'ergebnis', 'Zum Ergebnis')}</Match>
-        <Match when={hier() === 'ergebnis'}>{mitErgebnis((e) => <Show when={!neubau()} fallback={<NeubauErgebnis w={w} e={e} />}><Ergebnis w={w} e={e} /></Show>)}{weiter('fragen', null)}</Match>
+          <div><Show when={!ohneKosten() && d()}>{(e) => <Zwischenstand e={e()} neubau={neubau()} />}</Show></div></div>{weiter('ziel', 'ergebnis', 'Zum Ergebnis')}</Match>
+        <Match when={hier() === 'ergebnis'}>{mitErgebnis((e) => <Show when={!neubau()} fallback={<Show when={!ohneKosten()} fallback={<KeineNeubaukosten />}><NeubauErgebnis w={w} e={e} /></Show>}><Ergebnis w={w} e={e} /></Show>)}{weiter('fragen', null)}</Match>
       </Switch>
     </Show>
   </div>;

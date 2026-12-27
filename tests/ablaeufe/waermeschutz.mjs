@@ -34,6 +34,7 @@ await bef([{ objekt: 'beziehung', werte: { projekt: pr.id, version: gm, von: alt
 await a.goto(B + '/?app=waermeschutz&ansicht=grundlagen'); await a.waitForTimeout(1200);
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).click(); await a.waitForTimeout(800);
 ok(await a.locator('.abfolge li').count() === 4 && /Grundlagen[\s\S]*Bauteile[\s\S]*Prüfung[\s\S]*Nachweis/.test(await a.locator('.abfolge').innerText()), 'Abfolge Grundlagen → Bauteile → Prüfung → Nachweis');
+for (const [ansicht, titel] of [['bauteile', 'Bauteile'], ['pruefung', 'Prüfung'], ['nachweis', 'Nachweis'], ['grundlagen', 'Grundlagen']]) { await a.locator('.abfolge').getByRole('button', { name: new RegExp(titel) }).click(); await a.waitForTimeout(500); ok((await a.locator('.abfolge [aria-current=step]').innerText()).includes(titel), `die Leiste zeigt, wo man ist: ${titel} (${ansicht})`); }
 ok(/GModG \(seit 29\.07\.2026\) – maßgeblich: heute/.test(await a.locator('.platz-mitte').innerText()), 'Fassung: GModG, ohne Antrag „heute“');
 ok(/GModG § 36 mit Anlage 7/.test(await a.locator('.platz-mitte').innerText()), 'Anforderung ab Werk: Anlage 7 mit Quelle');
 await a.screenshot({ path: '/tmp/pruef/ws-1.png' });

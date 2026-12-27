@@ -394,7 +394,7 @@ export function ObjektAnsicht(p: {
               <button type="button" role="radio" aria-checked={!ps().an} classList={{ aktiv: !ps().an }} onClick={() => ps().setzen(false)}>Alle</button></div>}</Show>
             <div class="kachel-sortierung">
               <span class="still-text">{zeilen().length} {zeilen().length === 1 ? m.titel : m.titelMehrzahl}</span>
-              <Auswahlliste titel="Sortieren nach" breite={180} wert={sort().feld} optionen={m.felder.filter((f) => f.inListe && !f.verborgen).map((f) => ({ wert: f.name, titel: f.titel }))} onWert={(f) => setSort({ feld: f, ab: false })} />
+              <Auswahlliste titel="Sortieren nach" breite={180} wert={sort().feld} optionen={m.felder.filter((f) => (f.inListe || f.imFilter) && !f.verborgen).map((f) => ({ wert: f.name, titel: f.titel }))} onWert={(f) => setSort({ feld: f, ab: false })} />
               <button type="button" class="knopf klein still" aria-label={sort().ab ? 'absteigend – umkehren' : 'aufsteigend – umkehren'} title="Richtung umkehren" onClick={() => setSort({ ...sort(), ab: !sort().ab })}>{sort().ab ? '↓' : '↑'}</button>
             </div>
             <Kacheln zeilen={kachelZeilen()} gewaehlt={gewaehlt()} leer={leer()} inhalt={kachelInhalt()!} breite={a.kachelBreite} dicht={a.kachelDicht} onWahl={setGewaehlt} onOeffnen={() => rahmen.detailsZeigen()}

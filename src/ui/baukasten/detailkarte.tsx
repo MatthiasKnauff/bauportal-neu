@@ -24,6 +24,7 @@ export function gruppen(m: ObjektModell, werte: Werte, verborgen: string[] = [])
   const aus: { titel: string; felder: Feld[] }[] = [];
   for (const f of kartenFolge(m.felder)) {
     if (f.verborgen || f.nurLesen || verborgen.includes(f.name) || !gilt(f, werte, m)) continue;   // nurLesen: unten als Vermerk
+    if (f.ohneWenn && [f.ohneWenn.beginnt].flat().some((x) => String(werte[f.ohneWenn!.feld] ?? '').startsWith(x))) continue;
     if (f.karteWenn && !gilt({ ...f, wenn: f.karteWenn }, werte, m)) continue;   // steht nur als Spalte – in der Karte führt es ein eigener Baustein
     const t = f.gruppe ?? '';
     let g = aus.find((x) => x.titel === t);
@@ -151,7 +152,7 @@ export function Detailkarte(p: {
   const gruppenTitel = createMemo(() => gruppenListe().map((g) => g.titel), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
   const erbe = (f: Feld) => erbeAmFeld(p.modell, p.zeile, f);
   // ein Feld der Karte – in den Gruppen wie in den Reitern gleich
-  const feldZeile = (f: Feld, ohneBeschriftung?: boolean, ohneEinschub?: boolean) => <><FeldEingabe feld={f} ohneBeschriftung={ohneBeschriftung} ohneKi={p.ohneKi} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || !!f.nurLesen || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} marke={p.zeile.beleg?.[f.name] ? <Belegstufe zeile={p.zeile} feld={f.name} /> : undefined} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{ohneEinschub ? null : p.einschub?.[f.name]?.(p.zeile)}</>;
+  const feldZeile = (f: Feld, ohneBeschriftung?: boolean, ohneEinschub?: boolean) => <><FeldEingabe feld={f} ohneBeschriftung={ohneBeschriftung} ohneKi={p.ohneKi} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || !!f.nurLesen || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={f.festWenn?.karteSagt && fest(p.modell.name, p.zeile.werte, f.name) ? undefined : p.zeile.herkunft?.[f.name]} marke={p.zeile.beleg?.[f.name] ? <Belegstufe zeile={p.zeile} feld={f.name} /> : undefined} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{ohneEinschub ? null : p.einschub?.[f.name]?.(p.zeile)}</>;
   // Reiter statt Gruppen: die Felder, die gerade gelten (wenn, verborgen), in der Reihenfolge des Reiters
   const geltende = createMemo(() => new Map(gruppenListe().flatMap((g) => g.felder).map((f) => [f.name, f])));
   const tabs = () => p.angabenReiter?.(p.zeile);

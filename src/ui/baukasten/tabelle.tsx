@@ -383,6 +383,8 @@ export function Tabelle(p: {
   // Vorläufige Summe unten: je Menge mit Einheitsfeld (Stellschraube „einheit“ im Datenmodell) über alle gezeigten Zeilen –
   // eine Summe, wenn die Einheiten passen; sonst „Einheiten gemischt“ mit den Summen je Einheit im Hinweis.
   const summenSpalten = createMemo(() => spalten.sichtbare().filter((f) => f.art === 'zahl' && f.einheit));
+  /** Eine Menge steht mit ihrer Einheit da, solange die Einheit keine eigene Spalte hat. */
+  const mitEinheit = (f: Feld, z: Zeile) => { const t = anzeige(f, z.werte[f.name]), e = f.einheit && t && !spalten.sichtbare().some((x) => x.name === f.einheit) ? String(z.werte[f.einheit] ?? '') : ''; return e ? `${t} ${einheitText(f, e)}` : t; };
   const einheitText = (f: Feld, e: string) => { const ef = m.felder.find((x) => x.name === f.einheit); return ef ? anzeige(ef, e) || e : e; };
   // Summe je Spalte (Stellschraube summe): eine Zeile unter den gezeigten Zeilen, in der Reihenfolge der gewählten Spalten
   const spaltenSumme = () => <tr class="summenzeile spaltensumme"><Show when={p.auswahl}><td /></Show><Show when={p.zeilenNummern}><td /></Show>
@@ -474,7 +476,7 @@ export function Tabelle(p: {
                       <i class="fuellgriff" title="Ziehen: nach unten ausfüllen (Zahlen und Nummern zählen hoch) · Doppelklick: bis zur letzten Zeile" onPointerDown={(e) => { e.stopPropagation(); e.preventDefault(); ziehen = 'fuellen'; }}
                         onDblClick={(e) => { e.stopPropagation(); ziehen = null; setFuellZiel(null); const bis = sortiert().length - 1; if (bis > bereich()!.r2) ausfuellen('unten', true, bis); }} />
                     </Show>
-                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} /><Show when={hatStufe(z, f.name)} fallback={<>{vorZeichen(f, z)}{anzeige(f, z.werte[f.name])}</>}><WertMitBeleg zeile={z} feld={f.name} vor={vorZeichen(f, z)}>{anzeige(f, z.werte[f.name])}</WertMitBeleg></Show></>)}>
+                    <Show when={inArbeit()?.id === z.id && inArbeit()?.feld === f.name} fallback={p.zelle?.(f, z) ?? (f.art === 'schlagworte' ? <span class="marken"><For each={woerter(String(z.werte[f.name] ?? ''))}>{(w) => <span class="marke-klein">{w}</span>}</For></span> : <><Verbinden f={f} w={z.werte[f.name]} /><Show when={hatStufe(z, f.name)} fallback={<>{vorZeichen(f, z)}{mitEinheit(f, z)}</>}><WertMitBeleg zeile={z} feld={f.name} vor={vorZeichen(f, z)}>{mitEinheit(f, z)}</WertMitBeleg></Show></>)}>
                       <input ref={(el) => fokus(el, () => { if (inArbeit()?.start === undefined) el.select?.(); })} type="text" placeholder={f.art === 'datum' ? 'TT.MM.JJJJ' : undefined} inputMode={f.art === 'zahl' ? 'decimal' : undefined} value={inArbeit()?.start ?? zeigen(f, z.werte[f.name])}
                         aria-label={f.titel} aria-invalid={!!inArbeit()?.fehler} title={inArbeit()?.fehler} classList={{ falsch: !!inArbeit()?.fehler }}
                         onKeyDown={(e) => eingabeTaste(e, z, f)} onBlur={(e) => fertig(z, f, e.currentTarget)} onClick={(e) => e.stopPropagation()} onDblClick={(e) => e.stopPropagation()} />

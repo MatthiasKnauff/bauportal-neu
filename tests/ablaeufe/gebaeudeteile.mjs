@@ -3,6 +3,7 @@
 // Läuft nach gebaeudewissen.mjs (das spielt die Kataloge ein).
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { belegVorgeben } from './_beleg.mjs';
 import { alsGesagt, pruefbeleg } from './_sagen.mjs';
 mkdirSync('/tmp/pruef', { recursive: true });
 let rot = 0; const ok = (gut, was) => { console.log(`${gut ? 'ok   ' : 'FEHLT'} ${was}`); if (!gut) rot++; };
@@ -24,7 +25,7 @@ const stand = async () => { const o = (await (await a.request.get(B + '/api/schn
 const bis = async (gilt) => { for (let i = 0; i < 60; i++) { const s = await stand(), w = gilt(s); if (w) return w; await a.waitForTimeout(250); } return null; };
 { const s = await stand(), r = Object.fromEntries(s('gebaeude').map((g) => [g.werte.name, g.werte.reihe])); ok(r.Vorderhaus === 1 && r.Hinterhaus === 2, 'der Server vergibt beim Anlegen die Reihenfolge der Gebäude'); }
 
-await a.reload(); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Hofprobe/ }).first().click();
+await belegVorgeben(a, B); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Hofprobe/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click();
 const reiter = (name) => a.getByRole('tab', { name, exact: true }).click(), reg = a.locator('.teilregister.teillegende'), zeile = (name) => a.locator('tbody tr').filter({ hasText: name });
 await reiter('Gebäude'); await zeile('Vorderhaus').first().waitFor();

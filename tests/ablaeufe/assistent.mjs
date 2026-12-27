@@ -1,6 +1,7 @@
 // Gebäudemodell → „Assistent“ (Entscheidungen von Matthias, 22. und 24.12.2026): aus vier Angaben ein Haus, Zweck und Ziel, eine Rückfrage nach der anderen,
 // Ergebnis. Läuft nach f2.mjs, positionen.mjs und gebaeudewissen.mjs (die Kataloge sind dann eingespielt); eigenes Projekt, damit nichts vermischt wird.
 import { chromium } from 'playwright';
+import { belegJetzt } from './_beleg.mjs';
 const B = 'http://localhost:8000', br = await chromium.launch(), ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }, fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1000 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.st-raster').waitFor();
@@ -32,9 +33,13 @@ const erste = await frage(), vorher = await stand(); ok(/\d+ % → rund [\d.]+ �
 const angaben = (await mein()).angabe.length; await gw.getByRole('button', { name: /weiß ich nicht/ }).click(); await a.waitForTimeout(500);
 const zweite = await frage(); ok(zweite !== erste && (await mein()).angabe.length === angaben && /Weißt du nicht: /.test(await text()), `„weiß ich nicht“: nichts gespeichert, die nächste Frage – „${zweite}“`);
 await gw.getByRole('button', { name: 'noch einmal fragen' }).click(); await a.waitForTimeout(400); ok(await frage() === erste, 'noch einmal fragen: Sie steht wieder vorn');
-const klick = []; for (let n = 0; n < 25 && await gw.locator('.as-frage').count(); n++) { klick.push(await frage()); await gw.locator('.as-antwort').first().click(); await a.waitForTimeout(900); }
+// ohne gewählten Beleg gilt keine Antwort von selbst als „vor Ort festgestellt“: Die erste fragt „Woher weißt du das?“, die übrigen nicht mehr (28.12.2026)
+ok(/Das fragt das Bauportal bei der ersten Antwort/.test(await text()), 'vor der ersten Antwort steht kein Beleg da');
+const klick = [await frage()]; await gw.locator('.as-antwort').first().click(); const dlg = a.getByRole('dialog', { name: 'Woher weißt du das?' }); await dlg.waitFor(); ok((await mein()).angabe.length === angaben, 'die erste Antwort fragt nach dem Beleg, gespeichert ist noch nichts');
+await belegJetzt(a, 'vor Ort festgestellt'); await a.waitForTimeout(900);
+for (let n = 0; n < 25 && await gw.locator('.as-frage').count(); n++) { klick.push(await frage()); await gw.locator('.as-antwort').first().click(); await a.waitForTimeout(900); ok(!(await dlg.count()), `Antwort ${n + 2}: keine Frage nach dem Beleg mehr`); }
 const nachher = await stand(); ok(/Keine Rückfrage mehr, die sich lohnt/.test(await text()) && klick.length >= 3 && new Set(klick).size === klick.length && spanne(nachher) < spanne(vorher), `nach ${klick.length} Antworten ist Schluss, die Spanne ist enger (${spanne(vorher)} → ${spanne(nachher)} €) · ${klick.join(' ')}`);
-{ const m = await mein(), b = m.beleg.find((x) => x.werte.quelle === 'vor Ort festgestellt'); ok(b?.werte.stufe === 'A' && m.angabe.filter((x) => x.werte.beleg === b.id).length === klick.length, 'jede Antwort ist eine Aussage mit dem Beleg „vor Ort festgestellt“ (A)'); }
+{ const m = await mein(), b = m.beleg.find((x) => x.werte.quelle === 'vor Ort festgestellt'); ok(b?.werte.stufe === 'A' && m.angabe.filter((x) => x.werte.beleg === b.id).length === klick.length, `${m.angabe.filter((x) => x.werte.beleg === b?.id).map((x) => x.werte.eigenschaft).join()} · jede Antwort ist eine Aussage mit dem Beleg „vor Ort festgestellt“ (A)`); }
 await gw.locator('.as-weitere summary').click(); ok(await gw.locator('.fb-zeile').filter({ hasText: 'Landesteil' }).isVisible(), 'Weitere Angaben: alles andere lässt sich trotzdem sagen'); await a.screenshot({ path: '/tmp/pruef/assistent-4b.png' });
 await gw.getByRole('button', { name: 'Zum Ergebnis' }).click(); await gw.locator('.gw-zahlen').waitFor();
 // 5 Ergebnis

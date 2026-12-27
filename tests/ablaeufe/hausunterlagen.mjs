@@ -2,6 +2,7 @@
 // die Frage selbst); was sich in der Unterlage nicht wiederfindet, fehlt im Fenster, gespeichert wird nur Angehaktes. Läuft nach f2, positionen und
 // gebaeudewissen (Kataloge eingespielt), mit dem Dateidienst; eigenes Projekt.
 import { chromium } from 'playwright';
+import { belegVorgeben } from './_beleg.mjs';
 const B = 'http://localhost:8000', br = await chromium.launch(), ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }, fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1000 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabel('Kennwort').fill('ein-langes-kennwort'); await a.getByRole('button', { name: 'Anmelden' }).click(); await a.locator('.st-raster').waitFor();
@@ -12,7 +13,7 @@ await bef({ objekt: 'projekt', objektId: pid, werte: { nummer: 'U-1', name: 'Unt
 const angabe = (eigenschaft, wert, beleg) => ({ objekt: 'angabe', objektId: crypto.randomUUID(), werte: { ...zus, gebaeude: gid, eigenschaft, zustand: 'bestand', beleg, ...(typeof wert === 'number' ? { zahl: wert } : { wort: wert }) } });
 const r = await bef({ objekt: 'beleg', objektId: ortstermin, werte: { projekt: pid, quelle: 'Ortstermin 12.12.', methode: 'gemessen', stufe: 'A' } }, { objekt: 'gebaeude', objektId: gid, werte: { ...zus, name: 'Haus', nutzung: 'efh', grundflaeche: 90, geschosszahl: 2 } }, angabe('baujahr', 1962, ortstermin), angabe('verglasung', 'einscheiben', ortstermin));
 ok(r.every((x) => !x.fehler), 'Haus mit Baujahr und Verglasung vom Ortstermin ' + (r.find((x) => x.fehler)?.fehler ?? ''));
-await a.reload(); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Unterlagenprojekt/ }).first().click();
+await belegVorgeben(a, B); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Unterlagenprojekt/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await a.locator('.gw').waitFor();
 await a.locator('.gw').getByRole('list', { name: 'Abfolge' }).getByRole('button', { name: /Rückfragen/ }).click(); await a.locator('.gw .as-stand').waitFor({ timeout: 20000 });
 const kasten = a.getByRole('region', { name: 'Unterlagen' }), meine = async () => { const o = await S(), da = (l) => (l ?? []).filter((x) => !x.geloescht && x.werte.projekt === pid), b = da(o.beleg).find((x) => String(x.werte.kennung ?? '').startsWith('unterlage:')); return { b, l: b ? da(o.angabe).filter((x) => x.werte.beleg === b.id) : [], alle: da(o.angabe) }; };
@@ -30,7 +31,7 @@ ok(/Bisher gesagt: eine Scheibe \(A, Ortstermin 12.12.\) – das bleibt gültig/
 ok(await fenster.locator('input:checked').count() === 0 && await fenster.getByRole('button', { name: /übernehmen/ }).isDisabled() && (await meine()).alle.length === vorher, 'nichts ist vorgewählt, gespeichert ist nichts'); await a.screenshot({ path: '/tmp/pruef/unterlagen.png' });
 { const h = (n) => fenster.locator('li').filter({ hasText: n }).locator('input'); await h(/Dämmstärke im Dach/).check(); const mit = await h(/Dach schon gedämmt/).isChecked(); await h(/Dach schon gedämmt/).uncheck();
   ok(mit && !await h(/Dämmstärke im Dach/).isChecked(), 'die Dämmstärke nimmt „gedämmt: ja“ mit, ohne das geht sie auch'); }
-for (const n of [/Dicke des Mauerwerks/, /^Heizung/, /Verglasung/]) await fenster.locator('li').filter({ hasText: n }).locator('input').check();
+for (const n of [/Dicke des Mauerwerks/, /^\s*Heizung/, /Verglasung/]) await fenster.locator('li').filter({ hasText: n }).locator('input').check();
 await fenster.getByRole('button', { name: '3 Angaben übernehmen' }).click(); await a.waitForTimeout(2500);
 { const { b, l } = await meine(); ok(b?.werte.stufe === 'B' && b.werte.methode === 'plan' && b.werte.von_ki === true && b.werte.quelle === 'Baubeschreibung.txt' && /Heizung: „Heizung: Ölkessel im Keller“/.test(b.werte.notiz), 'ein Beleg je Unterlage, Stufe B, mit den Stellen');
   ok(l.length === 3 && l.every((x) => x.werte.bestaetigt === true && x.werte.zustand === 'bestand') && l.some((x) => x.werte.zahl === 36.5 && x.werte.einheit === 'cm'), 'drei bestätigte Aussagen für den Bestand heute · ' + l.map((x) => `${x.werte.eigenschaft} ${x.werte.zahl ?? x.werte.wort}`).join(', ')); }

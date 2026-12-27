@@ -1,5 +1,6 @@
 // Altbau (25.12.2026): die Luftschicht einer zweischaligen Wand ausblasen, und was in alten Dächern und obersten Decken ist – ein Haus von 1955. Nach gebaeudewissen.mjs (spielt die Kataloge ein).
 import { chromium } from 'playwright';
+import { belegVorgeben } from './_beleg.mjs';
 import { assistentAlles } from './_assistent.mjs';
 const B = 'http://localhost:8000', br = await chromium.launch(), fehler = [], ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1500 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -11,7 +12,7 @@ await senden([{ objekt: 'projekt', objektId: p, werte: { name: 'A955 Altbau' } }
 await senden([{ objekt: 'version', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Start', gueltig: true } }, { objekt: 'beleg', objektId: beleg, werte: { projekt: p, quelle: 'Ortstermin', methode: 'gemessen', stufe: 'A' } }]);
 await senden([{ objekt: 'gebaeude', objektId: g, werte: { projekt: p, version: v, name: 'Altbau 1955', nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, keller: 'wu', kellernutzung: 'nutz', dach_oben: 'ausgebaut', dachform: 'sattel', nachbarn: 'frei' } }]);
 await senden([sagt('baujahr', '1949–1957'), sagt('gedaemmt', 'nein'), sagt('dach_gedaemmt', 'nein')]);
-await a.reload(); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /A955 Altbau/ }).first().click();
+await belegVorgeben(a, B); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /A955 Altbau/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1500);
 await assistentAlles(a);
 await a.locator('.gw-zahlen').waitFor({ timeout: 30000 });

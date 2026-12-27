@@ -2,7 +2,7 @@
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
 import { Wertstand, istOffen } from './baukasten/belegstufe';
 import { Objektlegende, hatObjektzeichen } from './baukasten/objektzeichen';
-import { BelegVorgabe, Eigenschaftskarte, WerteVonFrueher, Zustandswahl, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
+import { BelegVorgabe, Eigenschaftskarte, ErrechnetHinweis, WerteVonFrueher, Zustandswahl, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { BaustoffVerwendung } from './baustoffverwendung';
 import { personenVon } from '../kern/personen';
 import { dateiZeigen } from './baukasten/ansehen';
@@ -686,7 +686,7 @@ for (const o of ['bauteil', 'geschoss', 'raum']) { const vor = ANPASSUNG[o]!;
 ANPASSUNG.gebaeude = { ...ANPASSUNG.gebaeude, vorName: (z) => <BausteinTeilzeichen objekt="gebaeude" zeile={z} /> };
 ANPASSUNG.bauteil = { ...ANPASSUNG.bauteil, karteFelder: ['geschoss', 'menge', 'aufbau', 'zustand'] };   // am Handy: wo, wie viel, woraus
 // Gebäudemodell: oben in der Karte eines Bausteins die Eigenschaftskarte des gewählten Werts (Klick auf die Belegstufe)
-for (const o of ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht', 'leistung']) { const vor = ANPASSUNG[o]?.kartenOben; ANPASSUNG[o] = { ...ANPASSUNG[o], kartenOben: (z) => <><Eigenschaftskarte objekt={o} zeile={z} /><Show when={!o.startsWith('aufbau')}><GehoertZu objekt={o} zeile={z} /></Show>{vor?.(z)}</> }; }
+for (const o of ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht', 'leistung']) { const vor = ANPASSUNG[o]?.kartenOben; ANPASSUNG[o] = { ...ANPASSUNG[o], detailsHinweis: ANPASSUNG[o]?.detailsHinweis ?? 'Eine Zeile anklicken – hier stehen dann alle Angaben. Was das Bauportal errechnet, änderst du im Assistenten.', kartenOben: (z) => <><ErrechnetHinweis objekt={o} zeile={z} /><Eigenschaftskarte objekt={o} zeile={z} /><Show when={!o.startsWith('aufbau')}><GehoertZu objekt={o} zeile={z} /></Show>{vor?.(z)}</> }; }
 { const vor = ANPASSUNG.gebaeude!.kartenOben; ANPASSUNG.gebaeude!.kartenOben = (z) => <><GehoertZu objekt="gebaeude" zeile={z} />{vor?.(z)}</>; }
 
 // Anpassung je Objekt; eine einzelne Ansicht kann darüber eigene Stellschrauben haben (Schlüssel „modul.ansicht“, z. B. die 3D-Ansicht der Bauteile)

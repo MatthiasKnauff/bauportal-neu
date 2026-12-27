@@ -9,7 +9,7 @@ import type { BelegDaten } from '../src/module/gebaeudewissen/aussagen';
 import { zusammenlegen } from '../src/module/gebaeudewissen/faelle';
 import { moeglichLesen, sollAus } from '../src/module/gebaeudewissen/generator';
 import { BANK_BREIT, BANK_SCHMAL, GERUEST, OGD, annahmeWerte, annahmenAus, eigeneZeilen, faelleAus, hausAus, katalogAus, vorlagenAus, vorlagenNummern, type KatPos, type Neubaustand } from '../src/module/gebaeudewissen/haus';
-import { NEUBAU_VORLAGEN, istNeubau, programmFlaeche, programmLesen } from '../src/module/gebaeudewissen/neubau';
+import { NEUBAU_VORLAGEN, istNeubau, ohneNeubaukosten, programmFlaeche, programmLesen } from '../src/module/gebaeudewissen/neubau';
 import { eigeneArten } from '../src/module/gebaeudewissen/plan';
 import { durchstich, merker } from '../src/module/gebaeudewissen/wand';
 import haeufig from './daten/baualtersklassen.json' with { type: 'json' };
@@ -138,4 +138,10 @@ test('Neubau: eine Entscheidung rechnet in unter 50 ms neu', () => {
   const lauf = (wahl: string) => { const z = [...zeilen, { id: 'w', werte: { gebaeude: 'H', eigenschaft: 'neu_fenster', wort: wahl, zustand: 'ziel', beleg: 'E' } as Werte }], eigen = eigeneZeilen(z, belege), t = performance.now();
     const f = faelleAus(mfh, eigen, false, HK).map((x) => { const h = hausAus(mfh, 'H', z, belege, null, HK, undefined, x.wahl, { vorlagen: vorlagen.bau })!, s = JSON.stringify(x.wahl); if (!merk.has(s)) merk.set(s, merker()); return { ...x, d: durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256, merk.get(s)) }; }); const d = zusammenlegen(f, 'H', 'kosten'); void d.kosten; void d.rueckfragen; return performance.now() - t; };
   for (let i = 0; i < 6; i++) lauf('334.01'); const zeiten = ['334.02', '334.03', '334.01', '334.02', '334.03'].map(lauf).sort((a, b) => a - b); assert.ok(zeiten[2]! < 50, `${zeiten[2]!.toFixed(1)} ms`);
+});
+
+test('Kosten nennt der Neubau nur für Wohnhäuser (28.12.2026): Büro, Laden oder Halle bekämen sonst die Summe eines Wohnhauses', () => {
+  const g = { massnahme: 'neubau', programm: JSON.stringify([{ was: 'Fläche', zimmer: 0, anzahl: 1, flaeche: 1300 }]) };
+  assert.deepEqual(['efh', 'mfh', 'buero', 'handel', 'gewerbe', 'wohn_geschaeft', ''].map((nutzung) => ohneNeubaukosten({ ...g, nutzung })), [false, false, true, true, true, true, true]);
+  assert.equal(ohneNeubaukosten({ nutzung: 'handel' }), false);   // im Bestand rechnet der Assistent nur, was sich an der Hülle ändert
 });

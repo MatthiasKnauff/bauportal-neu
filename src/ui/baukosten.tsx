@@ -1,6 +1,7 @@
 // App Baukosten (wie im bisherigen Bauportal „Kosten“): Übersicht · Bauteile · DIN 276 · Mittelabfluss. Kosten = Bauteile des
 // Gebäudemodells × Preis der Positionen ihres Aufbaus (Rechnung: module/baukosten/rechnen.ts). Hier nur Preise und Mengen überschreiben
 // (Kostenansatz), Zuschläge und Stufe (Kostenermittlung, angelegt beim ersten Eintragen). Mehrere Kostenermittlungen sind Versionen.
+import { ohneNeubaukosten } from '../module/gebaeudewissen/neubau';
 import { Objektlegende, Objektzeichen } from './baukasten/objektzeichen';
 import { For, Show, createMemo, createSignal, onMount } from 'solid-js';
 import { holen, merken } from './unterbau/speicher';
@@ -238,13 +239,18 @@ function ExcelHinweise(p: { d: Daten; m: NonNullable<ReturnType<Daten['excel']>>
   </Show>;
 }
 
+/** Ein Neubau aus dem Assistenten, der kein Wohnhaus ist: Seine Bauteile folgen dem Muster eines Wohnhauses, die Summe also auch. */
+function KeinWohnbau(p: { projekt: string }) {
+  const g = () => lebendeMit('gebaeude', 'version', modellVersion(p.projekt)?.id).filter((x) => ohneNeubaukosten(x.werte));
+  return <Show when={g().length}><p class="kos-hinweis" role="note"><b>Diese Summe ist keine brauchbare Schätzung.</b> {g().map((x) => String(x.werte.name ?? '') || 'Das Gebäude').join(', ')}: Der Assistent kennt im Neubau nur Ein- und Mehrfamilienhäuser und hat die Bauteile nach dem Muster eines Wohnhauses angelegt. <button type="button" class="knopf klein" onClick={() => appOeffnen('baukosten', 'kennwerte')}>Kennwerte ansehen</button></p></Show>;
+}
 function Uebersicht(p: Mitte) {
   const d = daten(p);
   // wie bisher: Fläche der Räume und Bauwerkskosten je m²
   const flaeche = () => { const ids = new Set(modellBauteile(d.projekt()).map((b) => String(b.werte.version))); return lebende('raum').filter((r) => ids.has(String(r.werte.version))).reduce((s, r) => s + (Number(r.werte.flaeche) || 0), 0); };
   return (
     <div class="kos-seite">
-      <OhneBauteile d={d} />
+      <OhneBauteile d={d} /><KeinWohnbau projekt={d.projekt()} />
       <Knopfreihe titel="Stufe" optionen={STUFEN} wert={String(d.e().stufe ?? '')} gesperrt={!d.schreiben()} onWert={(w) => d.eintragen('stufe', w)} />
       <div class="kos-zwei">
         <section class="kos-karte"><h3>Kosten</h3><Kosten d={d} />
@@ -285,7 +291,7 @@ function Bauteile(p: Mitte) {
   });
   return (
     <div class="kos-seite">
-      <OhneBauteile d={d} />
+      <OhneBauteile d={d} /><KeinWohnbau projekt={d.projekt()} />
       <Show when={d.ergebnis().zeilen.length}>
         <Knopfreihe klein titel="Gruppieren nach" optionen={[{ wert: 'kg', titel: 'nach Kostengruppe' }, { wert: 'bereich', titel: 'nach Bereich' }, ...(teile().length ? [{ wert: 'teil', titel: 'nach Gebäudeteil' }] : [])]} wert={nach()} onWert={(w) => umschalten(w as Nach)} />
         <div class="legendenzeile"><Objektlegende /></div>

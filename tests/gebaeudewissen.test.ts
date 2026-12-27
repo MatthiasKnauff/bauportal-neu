@@ -1071,6 +1071,10 @@ test('Dachausbau (24.12.2026): Heute ist das Dach kalt, geplant ist das Dachgesc
   assert.equal(arten(rech(g).h), 'dachwand,dach'); const oben = [a('o', 'dach_oben', 'kalt'), a('f', 'dachform', 'sattel')];
   const kalt = rech(g, ...oben); assert.equal(arten(kalt.h), 'dachwand,decke_oben');   // die Dachwand ist hier der Giebel am kalten Dachraum (25.12.2026)
   assert.deepEqual(kalt.h.elemente, rech({ ...g, dach_oben: 'kalt', dachform: 'sattel' }).h.elemente);
+  // wer nur sagt, was über dem obersten Geschoss liegt, verliert das Dach nicht: Ohne Dachform wird mit einem Satteldach gerechnet, als Annahme gekennzeichnet (28.12.2026)
+  for (const [was, dachteile] of [['ausgebaut', 'dachwand,dach'], ['kalt', 'dachwand,decke_oben']] as const) {
+    const ohneForm = rech(g, a('o', 'dach_oben', was)); assert.equal(arten(ohneForm.h), dachteile); assert.deepEqual(ohneForm.h.elemente, rech(g, a('o', 'dach_oben', was), a('f', 'dachform', 'sattel')).h.elemente);
+    assert.deepEqual(ohneForm.h.aussagen.filter((x) => x.eigenschaft === 'dachform').map((x) => [x.wert, x.stufe]), [['sattel', 'D']]); }
   // das Dachgeschoss soll ausgebaut werden: das Dach und die Wand des Dachgeschosses kommen dazu, ohne Wahl mit der dünnsten Dämmung (als offen gekennzeichnet)
   const aus = rech(g, ...oben, a('z', 'dach_oben', 'ausgebaut', 'ziel')); assert.equal(arten(aus.h), 'dachwand,decke_oben,dach');
   assert.deepEqual(aus.h.aussagen.filter((x) => x.eigenschaft === 'dach_verfahren').map((x) => [x.wert, x.stufe]), [['innen', 'D']]);

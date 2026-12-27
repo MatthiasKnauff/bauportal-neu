@@ -2,6 +2,7 @@
 // Wohnungssanierung in einem Haus durchspielen“). Wohnung und Räume aus zwei Angaben, was innen neu wird, Rückbau, dieselbe Summe in der App
 // Baukosten. Läuft nach f2.mjs, positionen.mjs und gebaeudewissen.mjs (Kataloge).
 import { chromium } from 'playwright';
+import { belegVorgeben } from './_beleg.mjs';
 import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000', br = await chromium.launch(), ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }, fehler = [];
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1000 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -9,7 +10,7 @@ await a.goto(B); await a.getByLabel('Anmeldename').fill('mk'); await a.getByLabe
 const S = async () => (await (await a.request.get(B + '/api/schnappschuss')).json()).objekte;
 const bef = (objekt, objektId, werte) => a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt, art: 'anlegen', objektId, werte }] } });
 const [pid, vid] = [crypto.randomUUID(), crypto.randomUUID()]; await bef('projekt', pid, { nummer: 'W-1', name: 'Wohnungssanierung' }); await bef('version', vid, { projekt: pid, bereich: 'gebaeudemodell', name: 'Start', gueltig: true });
-await a.reload(); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Wohnungssanierung/ }).first().click();
+await belegVorgeben(a, B); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Wohnungssanierung/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.getByRole('tab', { name: 'Assistent', exact: true }).click(); await a.locator('.gw').waitFor();
 const gw = a.locator('.gw'), text = async () => (await gw.innerText()).replace(/\s+/g, ' '), schritt = (n) => gw.getByRole('list', { name: 'Abfolge' }).getByRole('button', { name: n }), innen = gw.getByRole('region', { name: 'Innen' }), itext = async () => (await innen.innerText()).replace(/\s+/g, ' ');
 const mein = async () => { const o = await S(), da = (l) => (l ?? []).filter((x) => !x.geloescht && x.werte.version === vid); return { raum: da(o.raum), zone: da(o.zone), angabe: da(o.angabe), geschoss: da(o.geschoss), bauteil: da(o.bauteil), leistung: da(o.leistung), aufbau: da(o.aufbau), schicht: da(o.aufbau_schicht), beziehung: da(o.beziehung), beleg: (o.beleg ?? []).filter((x) => !x.geloescht) }; };

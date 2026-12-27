@@ -9,15 +9,18 @@ import { NACHBARSCHAFT } from '../../module/gebaeudewissen/flaechen';
 import { DACH_IM_PLAN, WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import type { WissenRechnung } from './rechnung';
 import { zahlFest } from '../../kern/werttext';
+import { ausfuehren } from '../unterbau/abgleich';
 
 // Der Bestand der Außenwand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“ (je Bauart ein Eintrag), die Rechenwerte der
 // Baustoffe aus dem Katalog „Baustoffe (Wärmeschutz)“.
 const MAUERMASSE = [24, 30, 36.5, 49];   // übliche Wanddicken zum Anklicken, neben denen des Katalogs
+const RAUMHOEHEN = [2.3, 2.4, 2.5, 2.6, 2.75, 3, 3.25, 3.5];
 const LUFT = [4, 5, 6, 7, 8, 10];
 const DREMPEL = [0, 0.3, 0.5, 0.8, 1, 1.25, 1.5, 1.8];
 export function Angaben({ w }: { w: WissenRechnung }) {
   const { gebaeude, eigene, wort, baujahr, region, bauart, gedaemmt, zeit, setze, setLandFenster, landZeilen, landWert, groesseAus, landEntfernen, vorOrt, bestand, haeufigkeiten, haeuser, elemente, ausPlan, mitFenster, rahmen, dachOben, daecher, keller, kellerFrage, decken, anlagen, wohnhaus, geschaetzt, umgebung } = w;
   const hausart = () => (['efh', 'mfh'] as const).find((x) => x === gebaeude()?.werte.nutzung), haeuserArt = () => ({ efh: 'Ein-/Zweifamilienhäusern', mfh: 'Mehrfamilienhäusern', '': 'Wohngebäuden' })[hausart() ?? ''];
+  const hoch = () => Number(gebaeude()?.werte.raumhoehe) || 0;
   const stoffe = (was: 'dach' | 'decke') => [...new Set((bestand()?.oben?.[was][0]?.optionen ?? []).map((o) => o.w))].map((x): [string, string] => [x, x]);
   return <>
         <section class="gw-kasten"><h4>Was über das Haus bekannt ist</h4>
@@ -33,6 +36,9 @@ export function Angaben({ w }: { w: WissenRechnung }) {
                 <button type="button" class="knopf klein" onClick={() => setLandFenster(true)}>Neu holen …</button><button type="button" class="knopf klein" onClick={landEntfernen}>Entfernen</button>
               </Show></div></div>
           </Show>
+          {/* die eine Stelle für die Höhe der Geschosse: Geschosshöhe = Raumhöhe und Decke (gebaeudemodell/schaetzung.ts) */}
+          <Show when={!ausPlan()}><Wahl titel="Raumhöhe" werte={[['', 'unbekannt'], ...[...new Set([...RAUMHOEHEN, ...(hoch() ? [hoch()] : [])])].sort((a, b) => a - b).map((m): [string, string] => [String(m), `${zahlFest(m, 2)} m`])]} wert={hoch() ? String(hoch()) : ''}
+            onWert={(x) => ausfuehren({ objekt: 'gebaeude', art: 'aendern', objektId: gebaeude()!.id, werte: { raumhoehe: x === '' ? null : Number(x) } }, 'Raumhöhe setzen')} /></Show>
           <For each={[['Zur Außenwand', WAND_IM_PLAN], ['Zum Dach', DACH_IM_PLAN]] as const}>{([wo, eig]) => { const l = () => w.planSagt().filter((x) => eig.includes(x.eigenschaft));
             return <Show when={l().length}><p class="still-text klein-text">{wo} sagt der Plan: {l().map((x) => `${(NAME[x.eigenschaft] ?? x.eigenschaft).replace(/\?$/, '')} ${wertText(x.eigenschaft, x.wert)}`).join(', ')} ({l()[0]!.quelle}). Eine Angabe hier gilt statt dessen, wenn ihr Beleg stärker ist.</p></Show>; }}</For>
           <Wahl titel="Bauart der Außenwand" werte={[['', 'unbekannt'], ['einschalig', 'einschalig'], ['zweischalig', 'zweischalig']]} wert={bauart()} onWert={vorOrt('bauart', 'Bauart der Außenwand setzen')} />

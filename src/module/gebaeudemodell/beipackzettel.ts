@@ -104,8 +104,8 @@ const teilFeld = (gruppe: string, leer: string, mehr: Partial<Feld> = {}): Feld 
 
 /** Das Feld „Zustand“ (neu · Bestand · Abbruch) an Geschoss, Raum, Aufbau und Bauteil – errechnet aus den Aussagen „gibt es“ je Zustand
  *  (Entscheidungen von Matthias, 23.12.2026: Entscheidung 7 und „wie beim Bauteil“). Ohne Aussage zählt ein Baustein als neu. */
-const zustandFeld = (gruppe: string): Feld => ({ name: 'zustand', errechnet: 'gibt_es', titel: 'Zustand', art: 'auswahl', inListe: true, breite: 90, gruppe,
-  optionen: [{ wert: '', titel: 'neu' }, { wert: 'bestand', titel: 'Bestand' }, { wert: 'abbruch', titel: 'Abbruch' }] });
+const zustandFeld = (gruppe: string, mehr: Partial<Feld> = {}): Feld => ({ name: 'zustand', errechnet: 'gibt_es', titel: 'Zustand', art: 'auswahl', inListe: true, breite: 90, gruppe,
+  optionen: [{ wert: '', titel: 'neu' }, { wert: 'bestand', titel: 'Bestand' }, { wert: 'abbruch', titel: 'Abbruch' }], ...mehr });
 
 export const geschoss: ObjektModell = {
   ...basis, name: 'geschoss', titel: 'Geschoss', titelMehrzahl: 'Geschosse', anzeigeFeld: 'name',
@@ -258,21 +258,22 @@ export const bauteil: ObjektModell = {
   ...basis, name: 'bauteil', titel: 'Bauteil', titelMehrzahl: 'Bauteile', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
-    { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Bauteil' },
-    { name: 'art', errechnet: true, titel: 'Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Bauteil', optionen: BAUTEILARTEN },
+    // ab Werk fünf Spalten: was, wo, wie viel, woraus und was damit geschieht (28.12.2026; elf waren auf keinem Bildschirm zu lesen) – die übrigen über die Spaltenwahl
+    { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 260, gruppe: 'Bauteil' },
+    { name: 'art', errechnet: true, titel: 'Bauteilart', art: 'auswahl', spalte: true, imFilter: true, breite: 150, gruppe: 'Bauteil', optionen: BAUTEILARTEN },
     { name: 'geschoss', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 130, gruppe: 'Bauteil' },
     teilFeld('Bauteil', 'wie Raum oder Geschoss'),
-    { name: 'lage', errechnet: true, titel: 'Lage', art: 'auswahl', inListe: true, breite: 100, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'offen' }, { wert: 'aussen', titel: 'außen' }, { wert: 'innen', titel: 'innen' }] },
+    { name: 'lage', errechnet: true, titel: 'Lage', art: 'auswahl', spalte: true, imFilter: true, breite: 100, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'offen' }, { wert: 'aussen', titel: 'außen' }, { wert: 'innen', titel: 'innen' }] },
     GRENZT_AN,   // was auf der anderen Seite liegt (Beziehung „grenzt an“, 24.12.2026) – danach rechnet der Wärmeschutz; „Lage“ ordnet nach DIN 276
     // Zustand (21.12.2026, wie IFC „Status“ und die Planungsprogramme): Bestand steht im Modell (Flächen, Wärmeschutz), kostet aber nichts und kommt nicht ins LV
-    zustandFeld('Bauteil'),
+    zustandFeld('Bauteil', { inListe: false, spalte: true, imFilter: true }),   // „Im Zustand“ sagt es für den gewählten Zustand
     { name: 'tragend', errechnet: true, titel: 'Tragend', art: 'auswahl', gruppe: 'Bauteil', wenn: { art: WAENDE }, optionen: [{ wert: '', titel: 'offen' }, { wert: 'ja', titel: 'tragend' }, { wert: 'nein', titel: 'nicht tragend' }] },
     { name: 'wand', errechnet: { beziehung: 'sitzt_in' }, titel: 'sitzt in Wand', art: 'verweis', ziel: 'bauteil', gruppe: 'Bauteil', wenn: { art: ['fenster', 'tuer'] } },
-    { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276)', art: 'verweis', ziel: 'kostengruppe', inListe: true, breite: 170, gruppe: 'Bauteil' },
+    { name: 'kostengruppe', titel: 'Kostengruppe (DIN 276)', art: 'verweis', ziel: 'kostengruppe', spalte: true, imFilter: true, breite: 170, gruppe: 'Bauteil' },
     { name: 'gewerk', errechnet: true, spalte: true, titel: 'Gewerk', art: 'text', gruppe: 'Bauteil' },
-    { name: 'menge', errechnet: true, titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Menge', einheit: 'einheit' },
-    { name: 'einheit', errechnet: true, titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }, { wert: 'psch', titel: 'psch' }] },
-    { name: 'abmessung', errechnet: true, titel: 'Abmessung', art: 'text', inListe: true, breite: 120, gruppe: 'Menge' },
+    { name: 'menge', errechnet: true, titel: 'Menge', art: 'zahl', inListe: true, breite: 120, gruppe: 'Menge', einheit: 'einheit' },
+    { name: 'einheit', errechnet: true, titel: 'Einheit', art: 'auswahl', spalte: true, imFilter: true, breite: 90, gruppe: 'Menge', optionen: [{ wert: 'm2', titel: 'm²' }, { wert: 'm', titel: 'm' }, { wert: 'stk', titel: 'Stück' }, { wert: 'm3', titel: 'm³' }, { wert: 'psch', titel: 'psch' }] },
+    { name: 'abmessung', errechnet: true, titel: 'Abmessung', art: 'text', spalte: true, breite: 120, gruppe: 'Menge' },
     // Maße einzeln (Plan, Zielbild; BBSR 2023: Mengen je Leistung brauchen die Maße des Bauteils, nicht nur eine Menge): Länge (bei Fenstern und
     // Türen die Breite), Höhe, Dicke, Fläche mit und ohne Öffnungen, Volumen – jedes aus seiner Aussage
     { name: 'laenge', errechnet: true, titel: 'Länge / Breite in m', art: 'zahl', gruppe: 'Maße', spalte: true, breite: 110 },
@@ -298,8 +299,8 @@ export const bauteil: ObjektModell = {
   ],
 };
 
-// Zeilen, die das Programm führt (Kennung gw:, raumbuch: …), rechnet es selbst (Punkt 40): Ihre errechneten Felder sind nicht einzugeben
-for (const m of [geschoss, raum, aufbau, aufbauSchicht, bauteil]) for (const f of m.felder) if (f.errechnet) f.festWenn = FEST_GEFUEHRT;
+// Zeilen, die das Programm führt (Kennung gw:, raumbuch: …), rechnet es selbst (Punkt 40): Ihre errechneten Felder sind nicht einzugeben, ihre innere Kennung steht nicht in der Karte
+for (const m of [geschoss, raum, aufbau, aufbauSchicht, bauteil]) for (const f of m.felder) { if (f.errechnet) f.festWenn = FEST_GEFUEHRT; if (f.name === 'kennung') f.ohneWenn = FEST_GEFUEHRT; }
 
 export const gebaeudemodell: Beipackzettel = {
   id: 'gebaeudemodell',

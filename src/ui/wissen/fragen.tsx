@@ -48,8 +48,16 @@ export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }
   const zeile = (f: Rangfrage) => <p class="gw-zeile"><b>{NAME[f.eigenschaft] ?? f.eigenschaft}</b> <span class="klein-text">{klaert(f) ? `klärt ${klaert(f)}` : 'davon hängt ab, was danach gefragt wird'}</span></p>;
   // was jemand gesagt hat oder festgestellt ist – mit seinem Beleg, ohne die Annahmen der Bibliotheken
   const gesagt = createMemo(() => gespeichert().filter((z) => z.werte.zustand === 'bestand').map((z) => { const b = belege().get(String(z.werte.beleg ?? '')), eig = String(z.werte.eigenschaft); return { eig, text: wertText(eig, (z.werte.zahl != null ? Number(z.werte.zahl) : String(z.werte.wort ?? ''))), stufe: b?.stufe ?? 'D', quelle: b?.quelle ?? '' }; }).concat(w.planSagt().map((x) => ({ eig: x.eigenschaft, text: wertText(x.eigenschaft, x.wert), stufe: x.stufe, quelle: x.quelle }))));
+  // Die Dachform entscheidet über Dachfläche und Giebel. Eine Häufigkeit dafür gibt es nicht, also ordnet keine Rechnung sie ein: Sie kommt zuerst, sobald feststeht, dass das Dach geneigt ist – außer das alte Dach geht mit einer Aufstockung weg
+  const DACHFORM = 'bestand.dachform', geneigt = () => ['ausgebaut', 'kalt'].includes(w.dachOben()) && !w.dachformGesagt() && !!e().bauteile.length && !w.dachAusPlan() && !w.aufstockung();
+  const nachForm = () => geneigt() && !uebersprungen().has(DACHFORM), formUnbekannt = () => geneigt() && uebersprungen().has(DACHFORM);
+  const danach = () => offen().slice(nachForm() ? 0 : 1);
+  const Woher = () => <p class="gw-zeile klein-text">Woher weißt du das? <Show when={beleg()} fallback={<><span class="still-text">Das fragt das Bauportal bei der ersten Antwort.</span> <button type="button" class="verweis-knopf" onClick={() => belegWaehlen(projekt())}>jetzt wählen</button></>}>{(b) => <><span class={`belegstufe stufe-${b().stufe.toLowerCase()}`}>{b().stufe}</span> {b().quelle} <button type="button" class="verweis-knopf" onClick={() => belegWaehlen(projekt())}>ändern</button></>}</Show></p>;
   return <>
-    <Show when={jetzt()} keyed fallback={<section class="gw-kasten"><h4>Keine Rückfrage mehr, die sich lohnt</h4>
+    <Show when={nachForm()}><section class="gw-kasten as-frage" aria-label="Rückfrage"><p class="still-text klein-text as-frage-kopf">Zuerst das – daran hängen Dachfläche und Giebel</p><h4>Welche Form hat das Dach?</h4>
+      <div class="as-antworten"><For each={['sattel', 'walm', 'pult']}>{(f) => <button type="button" class="as-antwort" onClick={() => vorOrt('dachform', 'Dachform setzen')(f)}><b>{wertText('dachform', f)}</b></button>}</For>
+        <button type="button" class="as-antwort still" onClick={() => setUebersprungen((s) => new Set([...s, DACHFORM]))}><b>weiß ich nicht</b><small>bleibt offen, gerechnet wird mit einem Satteldach</small></button></div><Woher /></section></Show>
+    <Show when={!nachForm()}><Show when={jetzt()} keyed fallback={<section class="gw-kasten"><h4>Keine Rückfrage mehr, die sich lohnt</h4>
       <p class="still-text">{rang().some((f) => f.anteil > 0) || spaeter().length ? `Was noch offen ist, klärt jeweils weniger als ${zahlFest(GRENZE * 100)} % der Unsicherheit${spaeter().length ? ' – oder du weißt es nicht' : ''}.` : massVon(zwecke()).includes('waerme') ? 'Alles, was für dieses Ergebnis zählt, ist gesagt.' : e().kosten?.mitte ? 'Was am Haus noch offen ist, ändert an diesem Ergebnis nichts.' : 'Noch ist nichts geplant – ohne Ziel kostet es nichts, und keine Angabe ändert etwas. Ein Ziel steht in Schritt 3.'} Genauer wird es jetzt am ehesten mit einem Plan: Er ersetzt die geschätzten Flächen.</p></section>}>{(f) =>
       <section class="gw-kasten as-frage" aria-label="Rückfrage">
         <p class="still-text klein-text as-frage-kopf">{offen().some((x) => x.anteil > f.anteil) ? 'Zuerst das – daran hängen die nächsten Fragen' : 'Bringt gerade am meisten'}{offen().length > 1 ? ` · danach noch ${offen().length - 1}` : ''}</p>
@@ -60,12 +68,12 @@ export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }
         <div class="as-antworten"><For each={f.moeglich.slice(0, 10)}>{(m) => <button type="button" class="as-antwort" classList={{ vorgeschlagen: dazu(f)?.wert === m.wert }} onClick={() => antworten(f, m.wert)}>
           <b>{wertText(f.eigenschaft, m.wert)}</b><span>{zahlFest(m.gewicht * 100)} %</span><small>{f.je.flatMap((x) => { const y = x.anteil >= 0.005 ? x.folgen.find((z) => z.wert === m.wert) : undefined; return y ? [`→ ${MASS[x.mass].folge(y.mittel)}`] : []; }).join(' · ')}</small></button>}</For>
           <button type="button" class="as-antwort still" onClick={() => weissNicht(f)}><b>weiß ich nicht</b><small>bleibt offen, gerechnet wird mit allen Möglichkeiten</small></button></div>
-        <p class="gw-zeile klein-text">Woher weißt du das? <span class={`belegstufe stufe-${beleg().stufe.toLowerCase()}`}>{beleg().stufe}</span> {beleg().quelle} <button type="button" class="verweis-knopf" onClick={() => belegWaehlen(projekt())}>ändern</button></p>
+        <Woher />
         <p class="still-text klein-text">Klärt {klaert(f)}. Etwas anderes als hier steht? Unten unter „Weitere Angaben“. Quelle der Häufigkeiten: {f.quelle}</p>
-      </section>}</Show>
-    <Show when={offen().length > 1 || spaeter().length || wenig().length}><section class="gw-kasten"><h4>{offen().length > 1 ? 'Was danach kommt' : 'Was offen bleibt'}</h4>
-      <For each={offen().slice(1)}>{zeile}</For>
-      <Show when={spaeter().length}><p class="gw-zeile still-text klein-text">Weißt du nicht: {spaeter().map((f) => NAME[f.eigenschaft] ?? f.eigenschaft).join(', ')} <button type="button" class="verweis-knopf" onClick={() => setUebersprungen(new Set<string>())}>noch einmal fragen</button></p></Show>
+      </section>}</Show></Show>
+    <Show when={danach().length || spaeter().length || formUnbekannt() || wenig().length}><section class="gw-kasten"><h4>{danach().length ? 'Was danach kommt' : 'Was offen bleibt'}</h4>
+      <For each={danach()}>{zeile}</For>
+      <Show when={spaeter().length || formUnbekannt()}><p class="gw-zeile still-text klein-text">Weißt du nicht: {[...(formUnbekannt() ? ['Dachform'] : []), ...spaeter().map((f) => NAME[f.eigenschaft] ?? f.eigenschaft)].join(', ')} <button type="button" class="verweis-knopf" onClick={() => setUebersprungen(new Set<string>())}>noch einmal fragen</button></p></Show>
       <Show when={wenig().length}><p class="gw-zeile still-text klein-text">Bringt weniger als {zahlFest(GRENZE * 100)} %: {wenig().map((f) => NAME[f.eigenschaft] ?? f.eigenschaft).join(', ')}</p></Show>
       <p class="still-text klein-text">Der Anteil sagt, wie viel der Streuung des Ergebnisses im Mittel wegfällt, wenn die Angabe bekannt ist (gemessen an der Varianz). Gemeint ist nur, was am Gebäude offen ist – die Preisstreuung am Markt bleibt bis zur Vergabe. Die Grenze von {zahlFest(GRENZE * 100)} % ist gesetzt, nicht belegt.</p>
     </section></Show>

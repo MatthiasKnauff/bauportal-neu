@@ -81,7 +81,10 @@ export interface Feld {
   grenze?: number;         // höchstens so viele Zeichen (ab Werk Text 300, langer Text 20000) – mehr nur für Daten, die das Programm selbst führt (z. B. Formularfelder eines Vordrucks)
   nurLesen?: boolean;      // steht in der Karte, lässt sich aber nicht ändern (z. B. „Angelegt von“ – wer es angelegt hat, 05.12.2026)
   /** Fest, solange ein anderes Feld so beginnt (z. B. die Menge einer LV-Position aus dem Gebäudemodell) – nur für die Eingabe; das Programm schreibt es weiter */
-  festWenn?: { feld: string; beginnt: string | string[] };
+  festWenn?: { feld: string; beginnt: string | string[]; /** die Karte sagt oben einmal, woher die Werte kommen – am Feld steht es nicht noch einmal */ karteSagt?: boolean };
+  imFilter?: boolean;      // steht links als Filter und bei „Sortieren nach“, auch wenn die Spalte ab Werk ausgeblendet ist
+  /** Steht nicht in der Karte, solange ein anderes Feld so beginnt (z. B. die Kennung einer Zeile, die das Programm führt) */
+  ohneWenn?: { feld: string; beginnt: string | string[] };
   verborgen?: boolean;     // führt das Programm selbst (z. B. die Reihenfolge) – steht in keiner Karte
   nurMit?: string;         // Feld gilt nur, wenn es das im Büro gibt (Merkmal, z. B. „ki_extern“: eine externe KI ist eingerichtet) – sonst steht es nirgends
   geld?: boolean;          // bei art = zahl: außerhalb der Eingabe und im Ausdruck mit Tausenderpunkten und zwei Nachkommastellen (z. B. anrechenbare Kosten 850.000,00)

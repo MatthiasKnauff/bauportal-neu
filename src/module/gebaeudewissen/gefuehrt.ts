@@ -12,7 +12,7 @@ export const WECHSEL = 'bauteil:';
 const GEFUEHRT = [GW, RAUMBUCH, ABBRUCH, WECHSEL];
 export const istGefuehrt = (kennung: unknown): boolean => { const k = String(kennung ?? ''); return GEFUEHRT.some((x) => k.startsWith(x)); };
 /** Stellschraube `festWenn` für die errechneten Felder: an einer geführten Zeile nicht einzugeben. */
-export const FEST_GEFUEHRT = { feld: 'kennung', beginnt: GEFUEHRT };
+export const FEST_GEFUEHRT = { feld: 'kennung', beginnt: GEFUEHRT, karteSagt: true };
 
 /** Der geplante Aufbau einer Wand, die im Plan ihre eigenen Schichten hat, heißt wie der für das ganze Haus und nennt dahinter den Aufbau, an den er kommt:
  *  Verschieden ist die Wand dahinter, die Arbeit ist dieselbe – im LV stehen solche Aufbauten zusammen. */

@@ -4,6 +4,7 @@
 // „Bestandsaufbauten nach Baualter“ – Stein und Dicke sind offen, bis jemand nachgesehen hat. Was gewählt ist, führt der Server als
 // Bauteile, Aufbauten und Schichten ins Gebäudemodell nach (Woher: aus dem Gebäudewissen). Läuft nach f2.mjs und positionen.mjs
 import { chromium } from 'playwright';
+import { belegVorgeben } from './_beleg.mjs';
 import { assistentAlles } from './_assistent.mjs';
 import { alsGesagt } from './_sagen.mjs';
 const B = 'http://localhost:8000';
@@ -26,7 +27,7 @@ let s = await S(); let v = s.version?.find((x) => x.werte.projekt === p.id && x.
 if (!v) { v = { id: crypto.randomUUID() }; await bef('version', 'anlegen', v.id, { projekt: p.id, bereich: 'gebaeudemodell', name: 'Start', gueltig: true }); }
 if (!(s.gebaeude ?? []).some((x) => x.werte.version === v.id && !x.geloescht))
   await bef('gebaeude', 'anlegen', crypto.randomUUID(), { projekt: p.id, version: v.id, name: 'Wissenshaus', nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, keller: 'wu', dach_oben: 'ausgebaut', dachform: 'sattel', tragwerk: 'massiv' });
-await a.reload(); await a.locator('.st-raster').waitFor();
+await belegVorgeben(a, B); await a.locator('.st-raster').waitFor();
 await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /Musterprojekt/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1200);
 await assistentAlles(a);

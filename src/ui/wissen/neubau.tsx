@@ -12,7 +12,7 @@ import { innenwandKennwert } from '../../module/gebaeudewissen/haeufigkeiten';
 import { LEUTE } from '../../module/bauzeitenplan/arbeiten';
 import { NAME, WERT } from '../../module/gebaeudewissen/namen';
 import { ABSCHALTBAR } from '../../module/gebaeudewissen/anbau';
-import { NEUTEILE, RICHTWERTE, fehltImNeubau, koerperArt, neuEigenschaft, programmFlaeche, programmLesen, schichtenEigenschaft, type Bereich, type Neubaustueck, type Programmzeile } from '../../module/gebaeudewissen/neubau';
+import { NEUTEILE, RICHTWERTE, WOHNBAU, fehltImNeubau, koerperArt, neuEigenschaft, ohneNeubaukosten, programmFlaeche, programmLesen, schichtenEigenschaft, type Bereich, type Neubaustueck, type Programmzeile } from '../../module/gebaeudewissen/neubau';
 import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
 import type { Bauteilbild, Durchstich } from '../../module/gebaeudewissen/wand';
 import { Dialog } from '../baukasten/dialog';
@@ -30,7 +30,6 @@ import { positiveZahl } from '../../kern/modell';
 
 const lies = (t: string): number => positiveZahl(t) ?? 0;
 const ENTSCHEIDUNG = { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung' } as const;
-const WOHNEN = ['efh', 'mfh'];
 
 // ---------- Schritt 1: das Flächenprogramm ----------
 interface Eingabezeile { was: string; zimmer: string; anzahl: string; flaeche: string }
@@ -40,8 +39,8 @@ const vorgabe = (z: Programmzeile): Eingabezeile => ({ was: z.was, zimmer: z.zim
 export function programmEingabe(werte: () => Record<string, unknown> | undefined, art: () => string) {
   const [zeilen, setZeilen] = createSignal<Eingabezeile[]>((() => { const l = programmLesen(werte()?.programm).map(vorgabe); return l.length ? l : [leer(art())]; })());
   const [nachbarn, setNachbarn] = createSignal(String(werte()?.nachbarn ?? '') || 'frei');
-  const programm = (): Programmzeile[] => zeilen().map((z) => ({ was: z.was.trim() || (WOHNEN.includes(art()) ? 'Wohnung' : 'Nutzfläche'), zimmer: Math.round(lies(z.zimmer)), anzahl: Math.round(lies(z.anzahl)), flaeche: lies(z.flaeche) })).filter((z) => z.anzahl > 0 && z.flaeche > 0);
-  const wohnen = () => WOHNEN.includes(art());
+  const programm = (): Programmzeile[] => zeilen().map((z) => ({ was: z.was.trim() || (WOHNBAU.includes(art()) ? 'Wohnung' : 'Nutzfläche'), zimmer: Math.round(lies(z.zimmer)), anzahl: Math.round(lies(z.anzahl)), flaeche: lies(z.flaeche) })).filter((z) => z.anzahl > 0 && z.flaeche > 0);
+  const wohnen = () => WOHNBAU.includes(art());
   return { zeilen, setZeilen, nachbarn, setNachbarn, programm, wohnen,
     fehlt: () => (programm().length ? [] : ['Flächenprogramm (Anzahl und m²)']),
     werte: (): Record<string, Feldwert> => ({ massnahme: 'neubau', programm: JSON.stringify(programm()), wohnflaeche: programmFlaeche(programm()), grundflaeche: null, bgf: null, ...(wohnen() ? { einheiten: programm().reduce((s, z) => s + z.anzahl, 0), nachbarn: nachbarn() } : {}) }) };
@@ -74,26 +73,31 @@ const mengeVon = (st: Neubaustueck[]) => { const x = st[0]; if (!x) return ''; c
 const BEREICHE: Bereich[] = ['Baustelle', 'Rohbau', 'Hülle', 'Ausbau', 'Technik'];
 
 /** Die Teile, die gebaut werden, nach Bereichen: Menge, Weg, was noch nicht entschieden ist, Kosten – und ihre Schichten zum Wählen. */
+/** Ein Neubau, der kein Wohnhaus ist: warum hier keine Kosten stehen, und wo es welche gibt. */
+export const KeineNeubaukosten = () => <section class="gw-kasten" role="note"><h4>Für diese Gebäudeart gibt es hier keine Kosten</h4>
+  <p class="gw-zeile">Der Assistent kennt im Neubau nur Ein- und Mehrfamilienhäuser. Tragwerk, Hülle und Technik sind hier nach dem Muster eines Wohnhauses angelegt und passen nicht zu Büro, Laden, Halle oder Schule. Größe und Geschosse folgen deinen Angaben, die Bauteile sind nur ein Platzhalter.</p>
+  <p class="gw-zeile">Eine erste Zahl geben die Kennwerte in der App Kosten (NHK 2010, je m² Brutto-Grundfläche). Genauer wird es mit einem eingelesenen Plan und eigenen Aufbauten. <button type="button" class="knopf klein" onClick={() => appOeffnen('baukosten', 'kennwerte')}>Kennwerte öffnen</button></p></section>;
 export function Teiltafel({ w, teile, sagen }: { w: WissenRechnung; teile: () => Bauteilbild[]; sagen?: Schichtsagen }) {
+  const betrag = (n: number) => (ohneNeubaukosten(w.gebaeude()?.werte) ? '–' : euro0(gerundet(n)));
   const [auf, setAuf] = createSignal<Bauteilbild | null>(null);
   return <>
     <table class="tabelle nr-tabelle as-haus as-karten"><colgroup><col style={{ width: '26%' }} /><col style={{ width: '14%' }} /><col /><col style={{ width: '16%' }} /></colgroup>
       <thead><tr><th scope="col"><span>Teil</span></th><th scope="col" class="zahl"><span>Menge</span></th><th scope="col"><span>Wie es gebaut wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
-      <For each={BEREICHE}>{(bereich) => { const l = () => teile().filter((b) => teilVon(b)?.bereich === bereich); return <Show when={l().length}><tbody><tr class="as-bereich"><th scope="rowgroup" colSpan={3}>{bereich}</th><td class="zahl">{euro0(gerundet(l().reduce((s, b) => s + preisVon(b), 0)))}</td></tr>
+      <For each={BEREICHE}>{(bereich) => { const l = () => teile().filter((b) => teilVon(b)?.bereich === bereich); return <Show when={l().length}><tbody><tr class="as-bereich"><th scope="rowgroup" colSpan={3}>{bereich}</th><td class="zahl">{betrag(l().reduce((s, b) => s + preisVon(b), 0))}</td></tr>
         <For each={l()}>{(b) => <tr><td>{teilVon(b)?.name ?? b.name}</td><td class="zahl as-menge">{mengeVon(b.neu!.stuecke)}</td><td classList={{ 'as-offen': b.neu!.offen.length > 0 }}>{b.neu!.stuecke.map((s) => s.name).join(' · ') || (ABSCHALTBAR.some((x) => b.element.startsWith(`neu.${x}@`)) ? 'zählt nicht mit' : 'keine Anlage')}{' '}
           <Show when={b.neu!.stufe}>{(s) => <Show when={s() !== 'B'} fallback={<span class="still-text klein-text">festgelegt</span>}><span class={`belegstufe stufe-${s().toLowerCase()}`} title={`${s()} – ${STUFE[s()]}`}>{s()}</span></Show>}</Show>{b.neu!.offen.length ? ' noch nicht entschieden' : ''}
-          <Show when={b.neu!.stuecke.length}>{' '}<button type="button" class="verweis-knopf klein-text" onClick={() => setAuf(b)}>Schichten</button></Show></td><td class="zahl">{euro0(gerundet(preisVon(b)))}</td></tr>}</For></tbody></Show>; }}</For></table>
+          <Show when={b.neu!.stuecke.length}>{' '}<button type="button" class="verweis-knopf klein-text" onClick={() => setAuf(b)}>Schichten</button></Show></td><td class="zahl">{betrag(preisVon(b))}</td></tr>}</For></tbody></Show>; }}</For></table>
     <Show when={auf()} keyed>{(b) => <Schichten w={w} b={b} onZu={() => setAuf(null)} {...(sagen ? { sagen } : {})} />}</Show></>;
 }
 export function NeubauHaus({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   const teile = createMemo(() => e().bauteile.filter((b) => b.neu)), geschosse = () => w.aussagen()?.geschosse ?? [], offen = () => e().offen.length;
   const gestalt = () => [['dach_oben', 'Dach'], ['unter_eg', 'Keller']].filter(([eig]) => e().offen.some((o) => o.name.endsWith(`.${eig}`))).map(([, t]) => t);
-  return <section class="gw-kasten"><h4>Das Haus, wie es bisher dasteht</h4>
+  return <><Show when={ohneNeubaukosten(w.gebaeude()?.werte)}><KeineNeubaukosten /></Show><section class="gw-kasten"><h4>Das Haus, wie es bisher dasteht</h4>
     <p class="still-text klein-text">{geschosse().map((x) => `${x.name} ${zahlBis(x.flaeche, 0)} m²`).join(' · ')}. Der Baukörper folgt aus Flächenprogramm und Geschossen, die Bauteile aus den Vorlagen des Bauteil-Baukastens. Grau ist noch nicht entschieden: Gezeigt wird der erste übliche Weg, gerechnet mit allen{gestalt().length ? ` – auch ${gestalt().join(' und ')} ${gestalt().length > 1 ? 'sind' : 'ist'} noch offen` : ''}.</p>
     <Teiltafel w={w} teile={teile} />
     <Show when={w.aussagen()?.ausgelassen?.length}><p class="gw-warn klein-text">Schon als eigene Bauteile im Gebäudemodell: {w.aussagen()!.ausgelassen!.join(', ')} – der Assistent stellt sie nicht noch einmal daneben und rechnet sie hier nicht mit.</p></Show>
     <p class="still-text klein-text">{offen() ? `${offen()} ${offen() === 1 ? 'Entscheidung ist' : 'Entscheidungen sind'} offen. ` : 'Alles ist entschieden. '}Diese Bauteile stehen schon im Gebäudemodell – jede Entscheidung führt sie nach. <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'bauteile')}>Bauteile ansehen</button> · <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'modell3d')}>in 3D ansehen</button></p>
-  </section>;
+  </section></>;
 }
 
 /** Je Schicht eine andere Option der Vorlage wählen (Baustein „SchichtWahl“) – gespeichert als Entscheidung je Vorlage; sie gilt überall, wo die Vorlage am Haus vorkommt.
@@ -158,7 +162,7 @@ export function Entscheidungen({ w, e }: { w: WissenRechnung; e: () => Durchstic
 // ---------- Schritt 5: Ergebnis ----------
 const GRUPPE: Record<string, string> = { 310: 'Baugrube, Erdbau', 320: 'Gründung, Unterbau', 330: 'Außenwände', 340: 'Innenwände', 350: 'Decken', 360: 'Dächer', 390: 'Sonstiges, Baustelle', 410: 'Abwasser, Wasser, Gas', 420: 'Wärmeversorgung', 430: 'Lüftung', 440: 'Elektrische Anlagen', 450: 'Kommunikation', 456: 'Melder' };
 export function NeubauErgebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
-  const wohnen = () => WOHNEN.includes(String(w.gebaeude()?.werte.nutzung ?? '')), flaeche = () => programmFlaeche(programmLesen(w.gebaeude()?.werte.programm));
+  const wohnen = () => WOHNBAU.includes(String(w.gebaeude()?.werte.nutzung ?? '')), flaeche = () => programmFlaeche(programmLesen(w.gebaeude()?.werte.programm));
   const je = createMemo(() => { const m = new Map<string, number>(); for (const b of e().bauteile) for (const s of b.neu?.stuecke ?? []) { const kg = `${s.vorlage.slice(0, 2)}0`, alle = s.schichten.flatMap((l) => l.teile);
     m.set(kg, (m.get(kg) ?? 0) + s.mengen.reduce((x, y) => x + (y.leisten?.teile ?? alle).reduce((z, [code, f]) => z + y.menge * f * (w.preise()?.je.get(code)?.mittel ?? 0), 0), 0)); } return [...m].sort(([a], [b]) => a.localeCompare(b)); });
   const summe = () => je().reduce((s, [, x]) => s + x, 0);

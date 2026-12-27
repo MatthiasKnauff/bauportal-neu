@@ -175,6 +175,9 @@ export function gebaeudeMitAussagen(g: Werte, zeilen: { id: string; werte: Werte
 export const LANDESMODELL = 'landesmodell';   // Kennung des Belegs: 3D-Gebäudemodell des Landes
 export { HAUSMASS };
 
+/** Hat niemand die Dachform gesagt, wird mit einem Satteldach gerechnet (Aussage der Stufe D) – auch wenn schon feststeht, was über dem obersten Geschoss liegt. Ohne geneigtes Dach: leer. */
+export const dachformUeblich = (dachOben: string): string => (['ausgebaut', 'kalt'].includes(dachOben) ? 'sattel' : '');
+
 /** Was die Rechnung vom Gebäude vorab braucht: die Schätzung der Größe, je oberirdischem Geschoss eine Wand, das Dach, Bauzeit und Landesteil.
  *  `eigen`: die Aussagen, die jemand gesagt hat (ohne Annahmen); `fall`: was für einen von mehreren möglichen Fällen angenommen wird (faelleAus). null: Die
  *  Angaben zum Gebäude reichen für eine Schätzung nicht. */
@@ -188,7 +191,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   // wie viele volle Geschosse: hier gesagt (ein Plan zeigt sie, planhaus.ts) – sonst die Angabe am Gebäude
   const volle = Number(eigene('geschosszahl')?.werte.zahl); if (volle > 0) g = { ...g, geschosszahl: volle };
   // was über dem obersten Geschoss liegt und welche Form das Dach hat: hier gesagt – sonst die Angabe am Gebäude
-  const dachGesagt = wort('dach_oben') || String(g.dach_oben ?? ''), dachOben = dachGesagt || fall.dach_oben || '', form = wort('dachform') || String(g.dachform ?? '') || ((neu || !dachGesagt || g.aufgestockt) && dachOben && !['nichts', 'staffel'].includes(dachOben) ? 'sattel' : ''), steildach = ['sattel', 'walm', 'pult'].includes(form);
+  const dachGesagt = wort('dach_oben') || String(g.dach_oben ?? ''), dachOben = dachGesagt || fall.dach_oben || '', form = wort('dachform') || String(g.dachform ?? '') || dachformUeblich(dachOben), steildach = ['sattel', 'walm', 'pult'].includes(form);
   // … und wie groß das Haus ist: Die Grundfläche kann auch hier gesagt sein (aus dem 3D-Gebäudemodell des Landes)
   const ueblich = dachneigungen(h), grad = Object.fromEntries(Object.entries(ueblich).map(([f, x]) => [f, Number(x.wert)]));
   const s = schaetzen({ ...g, ...(auf ? { wohnflaeche: null } : {}), dach_oben: dachOben, dachform: form, grundflaeche: Number(eigene(HAUSMASS.grund)?.werte.zahl) || g.grundflaeche || null }, grad);

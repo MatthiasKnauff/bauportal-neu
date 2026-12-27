@@ -380,7 +380,7 @@ function abfolge(p: Mitte, ansicht: string) {
   const offen = z.filter((x) => x.u == null).length, nicht = z.filter((x) => x.ok === false).length;
   const schritte = [{ id: 'grundlagen', titel: 'Grundlagen' }, { id: 'bauteile', titel: 'Bauteile', offen }, { id: 'pruefung', titel: 'Prüfung', offen: nicht }, { id: 'nachweis', titel: d.nachweis()?.werte.eingereicht ? 'Eingereicht' : 'Nachweis' }];
   const stand = !z.length ? (d.nachweis() ? 'bauteile' : 'grundlagen') : offen ? 'bauteile' : nicht ? 'pruefung' : 'nachweis';
-  return { schritte, stand, hier: ansicht.split('.')[1] };
+  return { schritte, stand, hier: ansicht };
 }
 const wsKnoepfe = () => [
   ...(darf('version', 'schreiben') ? [{ titel: 'Nachweis', zeichen: 'neu', gruppe: 'Neu', tun: () => neueVersionOeffnen() }] : []),

@@ -167,7 +167,9 @@ test('Summe der Menge je Einheit, Sammelfilter aus dem Modell', () => {
   assert.deepEqual(mengenSumme([{ menge: 8.13, einheit: 'm2' }, { menge: 3.02, einheit: 'm2' }, { menge: null, einheit: 'm2' }], menge), [{ einheit: 'm2', summe: 11.15, anzahl: 2 }]);
   assert.equal(mengenSumme([{ menge: 1, einheit: 'm2' }, { menge: 2, einheit: 'stk' }], menge).length, 2);
   const f = sammelfilter(bauteil, ['art', 'geschoss']).map((x) => x.feld);
-  assert.ok(f.includes('lage') && !f.includes('art') && !f.includes('projekt') && !f.includes('version') && !f.includes('name'));
+  // ab Werk stehen vier Spalten da (dazu „Im Zustand“ aus der Ansicht); gefiltert wird trotzdem nach allem (28.12.2026)
+  assert.deepEqual(bauteil.felder.filter((x) => x.inListe && !x.verborgen).map((x) => x.name), ['name', 'geschoss', 'menge', 'aufbau']);
+  assert.ok(['lage', 'zustand', 'kostengruppe', 'einheit'].every((x) => f.includes(x)) && !f.includes('art') && !f.includes('projekt') && !f.includes('version') && !f.includes('name'));
 });
 
 test('Befehle: anwenden und Gegenbefehl heben sich auf', () => {

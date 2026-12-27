@@ -114,11 +114,15 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
   const gesagt = (z: ReturnType<typeof zeilen>[number]) => z.wert !== zahlBis(z.flaeche, 1), m2 = () => zeilen().reduce((s, z) => s + lies(z.wert), 0), geschossName = (id: string) => String(geschosse().find((x) => x.id === id)?.werte.name ?? '');
   const ok = () => {
     if (!zeilen().some((z) => lies(z.wert))) { hinweis('Bitte Fläche und Zahl der Zimmer nennen.', { art: 'fehler' }); return; }
-    const zus = { projekt: g().projekt ?? null, version: w.version() }, von = w.belegFuer(w.antwortBeleg()), schaetz = w.belegFuer(SCHAETZUNG), neueZone = wohnung ? neueKennung() : zone, befehle: Vorlage[] = [...von.befehle, ...schaetz.befehle];
+    // nur was jemand gesagt hat, braucht seinen Beleg: die Wohnung und die Zeilen, die in der Tabelle geändert sind
+    if (wohnung || zeilen().some(gesagt)) w.mitBeleg((b) => anlegen(w.belegFuer(b))); else anlegen(w.belegFuer(SCHAETZUNG));
+  };
+  const anlegen = (von: ReturnType<WissenRechnung['belegFuer']>) => {
+    const zus = { projekt: g().projekt ?? null, version: w.version() }, schaetz = w.belegFuer(SCHAETZUNG), neueZone = wohnung ? neueKennung() : zone, befehle: Vorlage[] = [...von.befehle, ...schaetz.befehle], geschaetzt = new Set<string>();   // ein vorgeschlagener Raum ist im Ganzen geschätzt – auch, in welchem Geschoss er liegt
     if (wohnung) befehle.push({ objekt: 'zone', art: 'anlegen', objektId: neueZone!, werte: { ...zus, gebaeude: gebaeude()!.id, name: name().trim() || 'Wohnung', geschoss: geschoss() } });
-    for (const z of zeilen()) { const m = lies(z.wert); if (!m) continue; const id = neueKennung();
+    for (const z of zeilen()) { const m = lies(z.wert); if (!m) continue; const id = neueKennung(); if (!gesagt(z)) geschaetzt.add(id);
       befehle.push({ objekt: 'raum', art: 'anlegen', objektId: id, werte: { ...zus, geschoss: z.geschoss, name: z.name.trim() || 'Raum', ...(neueZone ? { zone: neueZone } : {}) } }, aussage(w, id, 'flaeche', m, 'm²', gesagt(z) ? von.id : schaetz.id), aussage(w, id, 'umfang', umfangAus(m), 'm', schaetz.id), aussage(w, id, 'hoehe', RAUMHOEHE, 'm', schaetz.id)); }
-    eingabeFuerZustand('bestand', () => ausfuehrenMehrere(befehle, wohnung ? `Wohnung „${name()}“ anlegen` : 'Räume anlegen'), von.id);
+    eingabeFuerZustand('bestand', () => ausfuehrenMehrere(befehle, wohnung ? `Wohnung „${name()}“ anlegen` : 'Räume anlegen'), (v) => (geschaetzt.has(v.objektId) ? schaetz.id : von.id));
     hinweis(`${zeilen().length} Räume angelegt.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
     onZu(neueZone ?? undefined);
   };

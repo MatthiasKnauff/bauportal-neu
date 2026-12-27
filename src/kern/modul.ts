@@ -264,7 +264,7 @@ export class Modulregister {
  *  (UND, ODER, NICHT wie in den Adressen). Nicht dabei: was der Zusammenhang festlegt (Projekt, Version, fester Filter)
  *  und was schon der Baum gliedert. */
 export function sammelfilter(m: ObjektModell, ohne: string[]): LinksFilter[] {
-  return m.felder.filter((f) => !f.verborgen && f.inListe && !ohne.includes(f.name) && f.name !== m.projektFeld && f.name !== 'version'
+  return m.felder.filter((f) => !f.verborgen && (f.inListe || f.imFilter) && !ohne.includes(f.name) && f.name !== m.projektFeld && f.name !== 'version'
     && (f.art === 'auswahl' || f.art === 'verweis' || f.art === 'mehrfach' || f.art === 'schlagworte'))
     .map((f) => ({ feld: f.name, titel: f.titel, art: f.titel, auto: true }));
 }

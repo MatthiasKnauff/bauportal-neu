@@ -19,7 +19,7 @@ import { alsAussagen, istEingabe, werteVonFrueher } from '../module/gebaeudewiss
 import { METHODEN, STUFEN, STUFE_DER_METHODE } from '../module/gebaeudemodell/wissenmodell';
 import { ableitenMit, ausfuehren, ausfuehrenMehrere, eingabeUebersetzen, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { neueKennung, zustand } from './unterbau/api';
-import { springeZu } from './sprung';
+import { appOeffnen, springeZu } from './sprung';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { Dialog } from './baukasten/dialog';
@@ -168,6 +168,20 @@ const offenAn = (z: Zeile, feld: string) => { if (feld === 'material') return mo
   if (feld === 'dicke') { const m = moeglichLesen(z.werte.moeglich); return m?.dicke && m.dicke[0] !== m.dicke[1] ? m : null; }
   return moeglichLesen(feld === 'aufbau' ? sicht.aufbau?.[String(z.werte.aufbau ?? '')]?.werte.moeglich : feld === 'name' ? z.werte.moeglich : null); };
 const prozent = (x: number) => `${Math.round(x * 100)} %`;
+/** Die Kennung eines Bausteins – eine Schicht gehört zu ihrem Aufbau: Ob das Programm sie führt, sagt dessen Kennung. */
+const kennungVon = (objekt: string, zeile: Zeile) => String((objekt === 'aufbau_schicht' ? sicht.aufbau?.[String(zeile.werte.aufbau ?? '')] : zeile)?.werte.kennung ?? '');
+/** Woraus das Programm eine geführte Zeile errechnet – leer: Es führt sie nicht. */
+const woherVon = (kennung: string) => (kennung.startsWith(RAUMBUCH) ? 'den Räumen (Raumbuch)' : kennung.startsWith(GW) ? 'den Angaben zum Gebäude' : kennung.startsWith(ABBRUCH) ? 'dem Bauteil, das entfällt' : kennung.startsWith(WECHSEL) ? 'dem Vergleich von Bestand und Planung' : '');
+/** Oben in der Karte einer Zeile, die das Programm führt: dass ihre Werte errechnet sind – und der Weg dorthin, wo man sie ändert. */
+export function ErrechnetHinweis(p: { objekt: string; zeile: Zeile }) {
+  const kennung = () => kennungVon(p.objekt, p.zeile), gebaeude = () => String(p.zeile.werte.gebaeude ?? '');
+  return <Show when={woherVon(kennung())}>{(woher) => <div class="errechnet-hinweis klein-text" role="note">
+    <span>Die grauen Felder rechnet das Bauportal aus {woher()}. Geändert werden sie dort.</span>
+    <Show when={kennung().startsWith(GW)}><button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Im Assistenten ändern</button></Show>
+    <Show when={kennung().startsWith(GW) && p.objekt === 'geschoss' && gebaeude()}><button type="button" class="knopf klein" title="Die Geschosshöhe folgt aus der Raumhöhe, die am Gebäude steht" onClick={() => springeZu('gebaeude', gebaeude(), { projekt: String(p.zeile.werte.projekt ?? ''), version: String(p.zeile.werte.version ?? ''), ansicht: 'gebaeude' })}>Raumhöhe am Gebäude ändern</button></Show>
+    <Show when={kennung().startsWith(RAUMBUCH)}><button type="button" class="knopf klein" onClick={() => appOeffnen('gebaeudemodell', 'nachraum')}>In „Nach Raum“ ändern</button></Show>
+  </div>}</Show>;
+}
 /** Oben in der Karte eines Bausteins: die Eigenschaftskarte des Werts, der gerade gewählt ist. */
 export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
   const feld = () => { const g = gewaehlt(); return g && g.id === p.zeile.id ? modellVon(p.objekt)?.felder.find((f) => f.name === g.feld) : undefined; };
@@ -187,7 +201,7 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
     // eine Zeile, die das Programm führt (aus dem Raumbuch, vom Generator): An ihr selbst ist nichts gesagt – ihr Wert ist errechnet, der Beleg der
     // schwächste seiner Eingänge; geändert wird er dort, wo er herkommt
     // … eine Schicht gehört zu ihrem Aufbau: Ob das Programm sie führt, sagt dessen Kennung
-    const kennung = String((p.objekt === 'aufbau_schicht' ? sicht.aufbau?.[String(p.zeile.werte.aufbau ?? '')] : p.zeile)?.werte.kennung ?? ''), woher = kennung.startsWith(RAUMBUCH) ? 'den Räumen (Raumbuch)' : kennung.startsWith(GW) ? 'den Angaben zum Gebäude' : kennung.startsWith(ABBRUCH) ? 'dem Bauteil, das entfällt' : kennung.startsWith(WECHSEL) ? 'dem Vergleich von Bestand und Planung' : '';
+    const kennung = kennungVon(p.objekt, p.zeile), woher = woherVon(kennung);
     const schwach = () => { const id = woher ? p.zeile.beleg?.[f.name] : undefined, b = id ? sicht.beleg?.[id] : undefined; return b && !b.geloescht ? b : undefined; };
     // Abhängigkeiten (Konzept, Ebene 5; Entwurf vom 23.12.2026): woraus ein errechneter Wert folgt, und worauf ein Wert wirkt
     const bezuege = createMemo(() => { const m = modellsicht(String(p.zeile.werte.version ?? ''));
@@ -273,10 +287,12 @@ export function BelegFrageFenster() { return <><Show when={frage()} keyed>{(f) =
 /** Einmal beim Start: Eingaben am Gebäudemodell werden Aussagen; die Anzeige folgt sofort. */
 // Eingaben, die ausdrücklich für einen Zustand gelten (Entscheidungen von Matthias, 23.12.2026: Vorschläge des Raumbuchs sind geplant; Werte
 // von früher gelten für den Zustand, der je Projekt gewählt wird) – nicht für den, in dem der Baustein schon steht
-let festerZustand: Zustand | null = null, festerBeleg: string | null = null, bestaetigt = false;
+/** Der Beleg für alle Befehle eines Vorgangs – oder je Befehl der seine (Räume: die gesagten und die geschätzten). */
+type Belegwahl = string | ((v: Vorlage) => string);
+let festerZustand: Zustand | null = null, festerBeleg: Belegwahl | null = null, bestaetigt = false;
 /** `tun` trägt ein (ausfuehren, ausfuehrenMehrere): Was dabei an Bausteinen gesagt wird, gilt für den Zustand z. Der Beleg muss gewählt sein.
  *  `ja`: Die KI hat es gelesen, und jemand hat es gerade bestätigt. */
-export function eingabeFuerZustand(z: Zustand, tun: () => void, beleg: string | null = null, ja = false): void {
+export function eingabeFuerZustand(z: Zustand, tun: () => void, beleg: Belegwahl | null = null, ja = false): void {
   const vor = [festerZustand, festerBeleg, bestaetigt] as const; festerZustand = z; festerBeleg = beleg; bestaetigt = ja;
   try { tun(); } finally { [festerZustand, festerBeleg, bestaetigt] = vor; }
 }
@@ -341,7 +357,7 @@ export function gebaeudeeingabeStarten(): void {
     const aus = vs.flatMap((v) => {
       const m = modellVon(v.objekt);
       if (!istEingabe(m, v, zeile(v))) return [v];
-      const r = alsAussagen(m, v, { zeile: (o, id) => sicht[o]?.[id], aussagen: aussagenAn, beziehungen: beziehungenVon, quelle: (id) => String(sicht.beleg?.[id]?.werte.quelle ?? ''), neueKennung }, { beleg, zustand: festerZustand ?? gewaehlterZustand(), fest: !!festerZustand, bestaetigt });
+      const r = alsAussagen(m, v, { zeile: (o, id) => sicht[o]?.[id], aussagen: aussagenAn, beziehungen: beziehungenVon, quelle: (id) => String(sicht.beleg?.[id]?.werte.quelle ?? ''), neueKennung }, { beleg: typeof beleg === 'function' ? beleg(v) : beleg, zustand: festerZustand ?? gewaehlterZustand(), fest: !!festerZustand, bestaetigt });
       hinweise.push(...r.hinweise);
       return r.befehle;
     });

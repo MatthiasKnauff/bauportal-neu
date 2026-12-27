@@ -1,5 +1,6 @@
 // Dämmstoff der Fassade (27.12.2026): im Assistenten ein anderer Dämmstoff als EPS – Preis, U-Wert, Gebäudemodell. Nach gebaeudewissen.mjs (spielt die Kataloge ein).
 import { chromium } from 'playwright';
+import { belegVorgeben } from './_beleg.mjs';
 import { assistentAlles } from './_assistent.mjs';
 const B = 'http://localhost:8000', br = await chromium.launch(), fehler = [], ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
 const a = await (await br.newContext({ viewport: { width: 1500, height: 1500 } })).newPage(); a.on('pageerror', (e) => fehler.push(e.message));
@@ -11,7 +12,7 @@ await senden([{ objekt: 'projekt', objektId: p, werte: { name: 'A960 Fassadensto
 await senden([{ objekt: 'version', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Start', gueltig: true } }, { objekt: 'beleg', objektId: beleg, werte: { projekt: p, quelle: 'Ortstermin', methode: 'gemessen', stufe: 'A' } }]);
 await senden([{ objekt: 'gebaeude', objektId: g, werte: { projekt: p, version: v, name: 'Haus 1965', nutzung: 'efh', wohnflaeche: 140, geschosszahl: 2, keller: 'wu', kellernutzung: 'nutz', dach_oben: 'ausgebaut', dachform: 'sattel', nachbarn: 'frei' } }]);
 await senden([sagt('baujahr', '1958–1968'), sagt('bauart', 'einschalig'), sagt('gedaemmt', 'nein')]);
-await a.reload(); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /A960/ }).first().click();
+await belegVorgeben(a, B); await a.locator('.st-raster').waitFor(); await a.locator('.projektwahl-knopf').click(); await a.getByRole('option', { name: /A960/ }).first().click();
 await a.locator('.kachel').filter({ has: a.locator('strong', { hasText: /^Gebäudemodell$/ }) }).click(); await a.waitForTimeout(1500);
 await assistentAlles(a); await a.locator('.gw-zahlen').waitFor({ timeout: 30000 });
 const text = async () => { await a.waitForTimeout(900); return (await a.locator('.gw').innerText()).replace(/\s+/g, ' '); };
