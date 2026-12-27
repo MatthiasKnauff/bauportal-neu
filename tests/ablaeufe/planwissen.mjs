@@ -48,7 +48,13 @@ ok(geschaetzteGeschosse.map((x) => `${x.werte.ebene} ${x.werte.name}`).join() ==
   ok(/^Außenwand im Bestand: .+ · \d+ % ?D$/.test(t), 'offener Aufbau grau mit Trefferchance · ' + t);
   await z.locator('.belegstufe').last().click(); const k = (await a.locator('.eigenschaftskarte').innerText()).replace(/\s+/g, ' ');
   ok(/offen/.test(k) && /Trefferchance \d+ %/.test(k) && /Spanne Wandstärke [\d,]+ bis [\d,]+ cm/.test(k) && /Möglichkeiten .+ \d+ % .+ \d+ %/.test(k) && /Belegstufe D/.test(k) && /Folgt aus .*C ?Bauart der Außenwand: /.test(k), 'die Karte: Trefferchance, Spanne, Möglichkeiten, schwächste Stufe D, und woraus er folgt · ' + k.slice(0, 260));
-  await a.screenshot({ path: '/tmp/pruef/wissen-offen.png' }); }
+  await a.screenshot({ path: '/tmp/pruef/wissen-offen.png' });
+  // … und an jeder Schicht des Aufbaus (27.12.2026): in seiner Karte grau mit Trefferchance, ein Klick nennt die Möglichkeiten
+  await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click(); await a.locator('.platz-mitte tbody tr').filter({ hasText: 'Außenwand im Bestand' }).first().click();
+  const schichten = a.getByRole('group', { name: /^Schichten/ }), zeilen = schichten.locator('.unterliste-zeile.wert-offen'); await zeilen.first().waitFor({ timeout: 10000 });
+  await zeilen.nth(await zeilen.count() - 2).locator('.belegstufe').click(); const s = (await a.locator('.eigenschaftskarte').innerText()).replace(/\s+/g, ' ');
+  ok(/· \d+ % ?D/.test((await zeilen.first().innerText()).replace(/\s+/g, ' ')) && /Trefferchance \d+ %/.test(s) && /Möglichkeiten .+ \d+ %/.test(s) && /· Material/.test(s), 'an der Schicht: Trefferchance und Möglichkeiten · ' + s.slice(0, 220));
+  await a.screenshot({ path: '/tmp/pruef/wissen-offen-schicht.png' }); }
 const lies = async (umfang, datei = 'haus.ifc', neuerStand = true) => {
   await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(500);
   const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: /IFC\) einlesen|IFC einlesen|Plan einlesen/ }).first().click()]); await w.setFiles(`${DATEIEN}/${datei}`);

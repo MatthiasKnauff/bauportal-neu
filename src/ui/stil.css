@@ -234,6 +234,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .unterliste-text { flex: 1; min-width: 0; min-height: calc(30 * var(--px)); border: 0; background: transparent; padding: calc(5 * var(--px)) calc(4 * var(--px)); font: inherit; line-height: 1.35; resize: none; overflow: hidden; box-sizing: border-box; }
 .unterliste-text:focus { outline: 2px solid var(--akzent); border-radius: calc(calc(5 * var(--px)) * var(--rund)); }
 .unterliste-neu-zeile { display: flex; align-items: flex-start; gap: calc(6 * var(--px)); } .unterliste-neu-zeile .unterliste-neu { flex: 1; min-width: 0; padding: calc(6 * var(--px)) calc(10 * var(--px)); resize: none; overflow: hidden; line-height: 1.35; box-sizing: border-box; }
+.unterliste-zeile.wert-offen input { color: inherit; }
 .unterliste-zeile input:focus { outline: 2px solid var(--akzent); border-radius: calc(calc(5 * var(--px)) * var(--rund-bedien)); }
 .unterliste-name { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: calc(4 * var(--px)); }
 .unterliste-neben { display: grid; grid-template-columns: 1fr 1fr; gap: calc(6 * var(--px)) calc(8 * var(--px)); padding: calc(4 * var(--px)) 2px 2px; }

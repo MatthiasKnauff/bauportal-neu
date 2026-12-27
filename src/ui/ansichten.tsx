@@ -1,5 +1,6 @@
 // Ansichten der Module. Die Ansicht eines Objekts kommt von selbst (ObjektAnsicht: Baum, Tabelle, Detailkarte im Rahmen).
 // Hier steht nur, was ein Modul darüber hinaus zeigt – und was es an den Bausteinen über die Stellschrauben einstellt.
+import { Wertstand, istOffen } from './baukasten/belegstufe';
 import { Objektlegende, hatObjektzeichen } from './baukasten/objektzeichen';
 import { BelegVorgabe, Eigenschaftskarte, WerteVonFrueher, Zustandswahl, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { BaustoffVerwendung } from './baustoffverwendung';
@@ -285,7 +286,9 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
   return (
     <Show when={darf('aufbau_schicht', 'lesen')}>
       <Unterliste titel="Schichten (Reihenfolge wie im Plan)" objekt="aufbau_schicht" fest={{ projekt: p.aufbau.werte.projekt ?? null, version: p.aufbau.werte.version ?? null, aufbau: p.aufbau.id }}
-        haupt="material" neben={['dicke', 'lambda', 'baustoff']} platzhalter="Material eingeben und Enter" />
+        haupt="material" neben={['dicke', 'lambda', 'baustoff']} platzhalter="Material eingeben und Enter" offen={(z) => istOffen(z, 'material')} zusatz={(z) => <Wertstand zeile={z} feld="material" />} />
+      {/* was zu einer Schicht gesagt ist oder was sie noch sein kann – ein Klick auf ihre Belegstufe */}
+      <For each={alle()}>{(s) => <Eigenschaftskarte objekt="aufbau_schicht" zeile={s} />}</For>
       <p class="still-text">
         Gesamtdicke {zahl(dicke())} cm · U-Wert {u() == null ? '– (dafür braucht jede Schicht ein λ)' : `≈ ${zahl(u()!, 2)} W/(m²K)`} · verwendet von {bauteile()} {bauteile() === 1 ? 'Bauteil' : 'Bauteilen'}
       </p>

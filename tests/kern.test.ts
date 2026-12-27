@@ -5842,9 +5842,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.deepEqual(m.schichten.filter((x) => x.aufbau === wandHeute.id).map((x) => [x.kennung, Number(x.dicke), x.baustoff, x.teile || null]), [['aussenputz', 2, stoffId[KALKZEMENT], null], ['trag', 30, stoffId.hb, null], ['innenputz', 1.5, stoffId[BAUSTOFF.innenputz], null]]);
     // im Protokoll: jede Zeile einmal angelegt, nichts gelöscht – die Regel schlug achtmal an und lief einmal. Dazu je einmal der Beleg des Aufbaus: an den
     // drei Wänden, den Fenstern darin, der Heizung und an ihren Bezeichnungen, und der Beleg der Fläche (Flächenschätzverfahren) an Wänden, Fenstern, Decken und Dach
-    // (ein Befehl trägt einen Beleg)
+    // (ein Befehl trägt einen Beleg) – und seit 27.12.2026 der Beleg des Aufbaus an jeder seiner Schichten
     const befehle = async (objekt: string, ver = v) => Object.fromEntries((await db.query(`select b.art, count(*)::int n from kern_befehl b join o_${objekt} o on o.id = b.objekt_id where b.objekt = $1 and b.herkunft = 'gebaeudewissen' and o.version = $2 group by b.art`, [objekt, ver])).rows.map((r) => [r.art, r.n]));
-    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 11, aendern: 18 }, { anlegen: 4, aendern: 4 }, { anlegen: 8 }]);
+    assert.deepEqual([await befehle('bauteil'), await befehle('aufbau'), await befehle('aufbau_schicht')], [{ anlegen: 11, aendern: 18 }, { anlegen: 4, aendern: 4 }, { anlegen: 8, aendern: 8 }]);
     // geführt ist jedes Feld, das der Generator geschrieben hat – auch ein leeres; die Kostengruppe im Bestand führt er nicht
     const dach = m.bauteile.find((b) => b.kennung === 'gw:dach:bestand')!;
     assert.deepEqual([dach.aufbau, woher(dach, 'aufbau'), woher(dach, 'menge'), woher(dach, 'kennung'), woher(dach, 'kostengruppe')], [m.aufbauten.find((a) => a.kennung === 'gw:dach:bestand')!.id, 'gebaeudewissen', 'gebaeudewissen', 'gebaeudewissen', undefined]);

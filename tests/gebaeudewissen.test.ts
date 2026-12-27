@@ -1159,11 +1159,17 @@ test('Offene Werte (Entscheidung 23.12.2026): Der Aufbau der Wand im Bestand tr�
   assert.equal(heute.werte.name, `Außenwand im Bestand: ${m.wahl[0]![0]}`, 'die gezeigte Möglichkeit steht zuerst');
   assert.equal(belege.get(b.beleg!)!.stufe, 'D');   // Baustoff und Dicke sind nur aus dem Katalog angenommen
   assert.deepEqual([heute.belege!.name, soll.bauteile.find((x) => /:bestand$/.test(x.kennung) && x.aufbau)!.belege!.aufbau, belege.get(b.belegZiel!)!.stufe], [b.beleg, b.beleg, 'D']);
+  // … und dasselbe an jeder Schicht: was sie noch sein kann und wie dick (27.12.2026)
+  const trag = heute.schichten.find((s) => s.kennung === 'trag')!, mt = moeglichLesen(trag.werte.moeglich)!;
+  assert.ok(String(trag.werte.material).endsWith(mt.wahl[0]![0]) && mt.wahl.length > 2 && mt.dicke![0] <= mt.dicke![1] && mt.wahl.reduce((s, x) => s + x[1], 0) <= 1.001, trag.werte.moeglich as string);
+  assert.deepEqual([trag.belege!.material, trag.belege!.dicke], [b.beleg, b.beleg]);
+  assert.ok(moeglichLesen(heute.schichten[0]!.werte.moeglich)!.wahl.some(([x]) => x === 'keine solche Schicht'), 'die Vormauerschale gibt es nur bei einer zweischaligen Wand');
+  assert.ok(soll.aufbauten.filter((x) => /:ziel/.test(x.kennung)).every((x) => x.schichten.every((s) => s.werte.moeglich === '')), 'was geplant ist, trägt keine Möglichkeiten');
   // jemand hat nachgesehen: eine Möglichkeit, nichts mehr offen – der Beleg ist der des Ortstermins, am geplanten Aufbau der schwächere der Entscheidung
   for (const [eig, w] of Object.entries({ bauart: 'einschalig', wandbaustoff: 'Hohlblock', dicke_cm: 30, gedaemmt: 'nein' })) zeilen.push({ id: `o-${eig}`, werte: { gebaeude: 'H', eigenschaft: eig, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand: 'bestand', beleg: 'ort' } });
   const fest = rech(), sollFest = sollAus('H', fest.bauteile, stoffquelle(k), new Map(), fest.bestand);
   assert.deepEqual([fest.bestand.wand!.moeglich.length, fest.bestand.wand!.beleg, fest.bestand.wand!.belegZiel], [1, 'ort', 'wahl']);
-  assert.equal(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.werte.moeglich, '');
+  assert.equal(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.werte.moeglich, ''); assert.ok(sollFest.aufbauten.find((a) => a.kennung === 'gw:wand:bestand')!.schichten.every((s) => s.werte.moeglich === '' && s.belege!.material === 'ort'));
 });
 
 test('Folgt aus und wirkt auf (Konzept, Ebene 5): abgelesen an den Zeilen, die dastehen – Raum und Sammelzeile, Wand aus dem Plan und Geplantes, Aufbau und seine Aussagen, Leistung, Wärmeschutz', async () => {

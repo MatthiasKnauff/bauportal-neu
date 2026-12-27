@@ -421,7 +421,11 @@ export interface Rueckbauschicht { lage: string; text: string; variante: string;
 /** Was die Außenwand oder die Fenster heute sein können, solange Angaben offen sind: die möglichen Aufbauten mit ihrer Wahrscheinlichkeit – der
  *  gezeigte (aus dem gewichtigsten Gebäude) zuerst –, die Spannen der Wandstärke in cm und des U-Werts und der schwächste Beleg der Aussagen, aus denen der gezeigte folgt
  *  (`belegZiel`: dazu die Entscheidung über das Ziel – für den geplanten Aufbau, der den Bestand mit enthält). */
-export interface Bestandswissen { moeglich: { text: string; gewicht: number }[]; dicke: Band | null; u: Band | null; beleg: string | null; belegZiel: string | null; /** woraus der gezeigte folgt */ aus: Eingang[]; /** … und der geplante: dazu die Entscheidung */ ausZiel: Eingang[]; /** … und wo ein eigenes Ziel gilt, nach der Kennung des Geschosses oder der Wohnung */ orte?: Record<string, { belegZiel: string | null; ausZiel: Eingang[] }> }
+/** Was eine einzelne Schicht des gezeigten Aufbaus noch sein kann, und wie dick – nur, wo es offen ist. */
+/** Diese Schicht gibt es in einem anderen möglichen Aufbau nicht. */
+export const OHNE_SCHICHT = 'keine solche Schicht';
+export interface Schichtwissen { moeglich: { text: string; gewicht: number }[]; dicke: Band | null }
+export interface Bestandswissen { moeglich: { text: string; gewicht: number }[]; dicke: Band | null; u: Band | null; /** nach der Kennung der Schicht */ schichten?: Record<string, Schichtwissen>; beleg: string | null; belegZiel: string | null; /** woraus der gezeigte folgt */ aus: Eingang[]; /** … und der geplante: dazu die Entscheidung */ ausZiel: Eingang[]; /** … und wo ein eigenes Ziel gilt, nach der Kennung des Geschosses oder der Wohnung */ orte?: Record<string, { belegZiel: string | null; ausZiel: Eingang[] }> }
 export interface Eingang { eigenschaft: string; wert: Wert; beleg: string | null }
 /** Ein Bauteil des wahrscheinlichsten Gebäudes, wie es ins Gebäudemodell geschrieben wird: Fläche, die Schichten heute und danach (soweit die
  *  Rechnung den Aufbau Schicht für Schicht führt – bei Außenwänden und Fenstern), der Rückbau und alles, was an ihm zu leisten ist. */
@@ -768,6 +772,12 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
       dicken.push({ x: (t.lagen ?? []).reduce((s, l) => s + (l.d ?? 0), 0) * 100, g: v.gewicht });
       if (t.uBestand != null) u.push({ x: t.uBestand, g: v.gewicht });
     }
+    // … und dasselbe je Schicht des gezeigten Aufbaus. Viele Zustände teilen sich denselben Aufbau: Jeder wird einmal gelesen, mit dem Gewicht aller
+    const jeAufbau = new Map<Wandlage[], number>(); for (const { v, t } of g.zustaende) if (t.lagen) jeAufbau.set(t.lagen, (jeAufbau.get(t.lagen) ?? 0) + v.gewicht);
+    const schichten: Record<string, Schichtwissen> = {};
+    for (const l of z0.t.lagen) { const worte = new Map<string, number>([[l.text, 0]]), cm: Verteilung = [];
+      for (const [lagen, gewicht] of jeAufbau) { const x = lagen.find((y) => y.id === l.id), text = x?.text ?? OHNE_SCHICHT; worte.set(text, (worte.get(text) ?? 0) + gewicht); if (x?.d != null) cm.push({ x: x.d * 100, g: gewicht }); }
+      if (worte.size > 1) { const [erste, ...andere] = [...worte]; schichten[l.id] = { moeglich: [erste!, ...andere.sort((x, y) => y[1] - x[1])].map(([text, gewicht]) => ({ text, gewicht })), dicke: cm.length ? bandAus(cm, g.zustaende.length, g.abgedeckt) : null }; } }
     const gezeigt = wandText(z0.t.lagen), rest = [...je].filter(([text]) => text !== gezeigt).sort((x, y) => y[1] - x[1]);
     // die Aussagen, aus denen der gezeigte Aufbau folgt: festgestellte und angenommene – was es bei dieser Bauart nicht gibt, zählt nicht
     const eingang = (e: string) => { const n = `${huelle.id}.${e}`, w = z0.v.werte[n] ?? fest[n]; return w === undefined || w === '' || w === 0 || w === 'keine' || (e.startsWith('ziel_kerndaemmung') && w !== 'ja') || !woraus.has(n) ? [] : [{ e, w, a: woraus.get(n)!(w) }]; };
@@ -775,7 +785,7 @@ export function durchstich(elemente: Element[], aussagen: Aussage[], k: Katalog,
     const stufe = new Map([...danach, ...an.flatMap((x) => x.von)].flatMap(({ a }) => (a?.beleg ? [[a.beleg, a.stufe] as const] : []))), beleg = (von: typeof danach) => schwaechster(von.map(({ a }) => a?.beleg), (id) => stufe.get(id));
     const aus = (von: typeof danach): Eingang[] => von.map(({ e, w, a }) => ({ eigenschaft: e, wert: w, beleg: a?.beleg ?? null }));
     const band = (v: Verteilung) => bandAus(v, g.zustaende.length, g.abgedeckt);
-    return { moeglich: [[gezeigt, je.get(gezeigt)!] as const, ...rest].map(([text, gewicht]) => ({ text, gewicht })), dicke: art === 'wand' ? band(dicken) : null, u: band(u), beleg: beleg(heute), belegZiel: beleg(danach), aus: aus(heute), ausZiel: aus(danach), ...(an.length ? { orte: Object.fromEntries(an.map((x) => [x.id, { belegZiel: beleg(x.von), ausZiel: aus(x.von) }])) } : {}) };
+    return { moeglich: [[gezeigt, je.get(gezeigt)!] as const, ...rest].map(([text, gewicht]) => ({ text, gewicht })), dicke: art === 'wand' ? band(dicken) : null, u: band(u), schichten, beleg: beleg(heute), belegZiel: beleg(danach), aus: aus(heute), ausZiel: aus(danach), ...(an.length ? { orte: Object.fromEntries(an.map((x) => [x.id, { belegZiel: beleg(x.von), ausZiel: aus(x.von) }])) } : {}) };
   };
 
   const positionen = new Map<string, { code: string; kurz: string; einheit: string; menge: number }>();

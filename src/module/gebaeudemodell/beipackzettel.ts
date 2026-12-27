@@ -241,6 +241,7 @@ export const aufbauSchicht: ObjektModell = {
     { name: 'gefach_abstand', errechnet: true, titel: 'Gefach: Abstand (Achsmaß) in cm', art: 'zahl', kartenBreite: 2, gruppe: 'Gefach' },
     { name: 'gefach_flucht', errechnet: true, titel: 'in Flucht mit dem Gefach davor (Holz über Holz)', art: 'ja_nein', gruppe: 'Gefach' },
     { name: 'teile', titel: 'Positionen (Code und Faktor)', art: 'text', verborgen: true, grenze: 4000 },   // vom Programm geführt (JSON aus dem Baukasten)
+    { name: 'moeglich', titel: 'Möglichkeiten', art: 'text', verborgen: true, grenze: 4000 },   // vom Generator geführt: was die Schicht noch sein kann (JSON, generator.ts)
     { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung (Plan oder Schätzung)', art: 'text', verborgen: true },
   ],
