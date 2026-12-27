@@ -5,11 +5,11 @@
 // Stellschrauben je Objekt (loeschKette): weitere Kinder, eine Bestätigung durch Eintippen, Befehle, die beim Löschen mitgehen.
 import { Haken } from './haken';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
-import type { Vorlage, Zeile } from '../../kern/befehl';
+import { einVorgang, type Vorlage, type Zeile } from '../../kern/befehl';
 import { ketteVon, umschalten, type Knoten, type Ref } from '../../kern/loeschkette';
 import { Dialog } from './dialog';
 import { ausfuehrenMehrere, lebende, objektname, rueckgaengig, sicht } from '../unterbau/abgleich';
-import { darf, zustand } from '../unterbau/api';
+import { darf, neueKennung, zustand } from '../unterbau/api';
 import { hinweis } from '../unterbau/meldungen';
 import { handy } from '../unterbau/geraet';
 import { Eintippen } from './eintippen';
@@ -72,7 +72,8 @@ function Fenster(p: { start: Ref; onZu: () => void }) {
     const dazu = ids.flatMap((id) => { const o = objektVon(id), z = zeile(o, id); return z ? loeschKette[o]?.dazu?.(z, alle) ?? [] : []; });
     const titel = k()?.knoten.find((x) => x.key === k()!.startKey)?.titel ?? 'Eintrag';
     p.onZu();
-    ausfuehrenMehrere([...dazu, ...ids.map((id): Vorlage => ({ objekt: objektVon(id), art: 'loeschen', objektId: id }))], `Löschen: ${titel}${ids.length > 1 ? ` und ${ids.length - 1} weitere` : ''}`);
+    // ein Vorgang: alles geht oder nichts – ein Geschoss verliert seine Verbindung zum Gebäude nur zusammen mit ihm (27.12.2026)
+    ausfuehrenMehrere(einVorgang([...dazu, ...ids.map((id): Vorlage => ({ objekt: objektVon(id), art: 'loeschen', objektId: id }))], neueKennung), `Löschen: ${titel}${ids.length > 1 ? ` und ${ids.length - 1} weitere` : ''}`);
     hinweis(`${ids.length} ${ids.length === 1 ? 'Eintrag' : 'Einträge'} im Papierkorb.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
   };
   const kaestchen = (x: Knoten) => (

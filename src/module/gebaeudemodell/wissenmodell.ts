@@ -25,7 +25,7 @@ export const zone: ObjektModell = {
   ...basis, name: 'zone', titel: 'Wohnung / Nutzungseinheit', titelMehrzahl: 'Wohnungen und Nutzungseinheiten', anzeigeFeld: 'name',
   felder: [
     ...zusammenhang,
-    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', pflicht: true, verborgen: true, errechnet: GEHOERT_ZU },
+    { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', eltern: true, pflicht: true, verborgen: true, errechnet: GEHOERT_ZU },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 240, gruppe: 'Wohnung' },
     { name: 'geschoss', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 150, gruppe: 'Wohnung' },
     { name: 'umriss', errechnet: true, titel: 'Umriss (Grundfläche in Metern)', art: 'langtext', gruppe: 'Lage', zeilen: 2 },
@@ -171,7 +171,7 @@ export const leistung: ObjektModell = {
     { name: 'kennung', titel: 'Kennung', art: 'text', verborgen: true },
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 280, gruppe: 'Leistung' },
     { name: 'art', titel: 'Art der Leistung', art: 'auswahl', optionen: LEISTUNGSARTEN, inListe: true, breite: 150, gruppe: 'Leistung' },
-    { name: 'massnahme', errechnet: GEHOERT_ZU, titel: 'Maßnahme', art: 'verweis', ziel: 'massnahme', pflicht: true, inListe: true, breite: 220, gruppe: 'Leistung' },
+    { name: 'massnahme', errechnet: GEHOERT_ZU, titel: 'Maßnahme', art: 'verweis', ziel: 'massnahme', eltern: true, pflicht: true, inListe: true, breite: 220, gruppe: 'Leistung' },
     { name: 'raum', errechnet: GEHOERT_ZU, titel: 'Raum', art: 'verweis', ziel: 'raum', inListe: true, breite: 160, gruppe: 'Leistung' },
     { name: 'menge', errechnet: true, titel: 'Menge', art: 'zahl', inListe: true, breite: 100, gruppe: 'Leistung' },
     { name: 'einheit', errechnet: true, titel: 'Einheit', art: 'auswahl', inListe: true, breite: 90, gruppe: 'Leistung',
