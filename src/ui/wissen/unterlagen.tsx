@@ -5,18 +5,16 @@ import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import { pruefsumme } from '../../kern/pruefsumme';
 import { EINHEIT, NAME, wertText } from '../../module/gebaeudewissen/namen';
-import { FOLGT, UNTERLAGE, gesuchteAngaben, inTeilen, unterlageFrage, unterlagePruefen, type Gefunden } from '../../module/gebaeudewissen/unterlagen';
+import { FOLGT, UNTERLAGE, gesuchteAngaben, unterlageFrage, unterlagePruefen, type Gefunden } from '../../module/gebaeudewissen/unterlagen';
 import { dateiWaehlen } from '../baukasten/dateiwahl';
 import { Dialog } from '../baukasten/dialog';
-import { kiAn, kiFragenJson } from '../baukasten/ki';
-import { DOKUMENTE, ocrText, vorschlagAus } from '../dateilesen';
+import { kiAn } from '../baukasten/ki';
+import { DOKUMENTE } from '../dateilesen';
+import { unterlageLesen } from '../kiunterlage';
 import { ausfuehrenMehrere } from '../unterbau/abgleich';
 import { neueKennung } from '../unterbau/api';
-import { hinweis } from '../unterbau/meldungen';
 import type { WissenRechnung } from './rechnung';
 
-/** So viel Text geht auf einmal an die KI (mit den gesuchten Angaben bleibt es unter der Grenze des KI-Ausgangs) – und so viele Teile höchstens. */
-const TEIL = 14000, TEILE = 12;
 const schluessel = (f: Gefunden) => `${f.eigenschaft}=${f.wert}`;
 const name = (eig: string) => (NAME[eig] ?? eig).replace(/\?$/, '');
 
@@ -26,17 +24,10 @@ export function Unterlagen({ w }: { w: WissenRechnung }) {
   // was schon gelesen ist: je Unterlage ihre Aussagen an diesem Gebäude
   const gelesen = createMemo(() => w.belegZeilen().filter((b) => String(b.werte.kennung ?? '').startsWith(UNTERLAGE)).flatMap((b) => { const aussagen = w.gespeichert().filter((z) => z.werte.beleg === b.id); return aussagen.length ? [{ beleg: b, aussagen }] : []; }));
   const lesen = () => dateiWaehlen(DOKUMENTE, async (f) => {
-    setLiest('Die Datei wird gelesen …');
     try {
-      const g = await vorschlagAus(f); if (!g) return;
-      const zeilen = g.zeilen.map((z) => z.text), text = zeilen.join('\n'), alle = inTeilen(zeilen, TEIL), teile = alle.slice(0, TEILE), gesucht = gesuchteAngaben(w.bestand(), new Date().getFullYear()), angaben: unknown[] = [];
-      if (!teile.length) { hinweis('In der Datei ist kein Text zu erkennen.', { art: 'fehler' }); return; }
-      for (const [i, teil] of teile.entries()) {
-        setLiest(teile.length > 1 ? `Die KI liest Teil ${i + 1} von ${teile.length} …` : 'Die KI liest …');
-        const j = await kiFragenJson<{ angaben?: unknown }>('unterlage_lesen', unterlageFrage(gesucht, teil), { projekt: projekt() }); if (!j) return;
-        if (Array.isArray(j.angaben)) angaben.push(...j.angaben);
-      }
-      setAn(new Set<string>()); setFund({ datei: f.name, kennung: UNTERLAGE + pruefsumme(text), ...unterlagePruefen({ angaben }, gesucht, text), ocr: ocrText(g), gekuerzt: alle.length > teile.length });
+      const gesucht = gesuchteAngaben(w.bestand(), new Date().getFullYear()), g = await unterlageLesen<{ angaben?: unknown }>(f, 'unterlage_lesen', (teil) => unterlageFrage(gesucht, teil), projekt(), setLiest); if (!g) return;
+      const angaben = g.antworten.flatMap((j) => (Array.isArray(j.angaben) ? j.angaben as unknown[] : []));
+      setAn(new Set<string>()); setFund({ datei: f.name, kennung: UNTERLAGE + pruefsumme(g.text), ...unterlagePruefen({ angaben }, gesucht, g.text), ocr: g.ocr, gekuerzt: g.gekuerzt });
     } finally { setLiest(''); }
   });
   // zu jeder Eigenschaft höchstens ein Wert: Nennt die Unterlage zwei, entscheidet der Haken. Eine Dämmstärke nimmt „gedämmt: ja“ mit – ohne das zählt sie nicht

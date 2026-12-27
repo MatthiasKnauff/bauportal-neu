@@ -22,7 +22,7 @@ export interface Bestand {
 }
 /** `fest`: Der Zustand gilt ausdrücklich für diese Eingabe (z. B. Vorschläge des Raumbuchs: geplant; Werte von früher: je Projekt gewählt) –
  *  sonst steht der Baustein in dem Zustand, in dem an ihm schon etwas gesagt ist. */
-export interface Wahl { beleg: string; zustand: Zustand; fest?: boolean }
+export interface Wahl { beleg: string; zustand: Zustand; fest?: boolean; /** ein Mensch hat bestätigt, was die KI gelesen hat */ bestaetigt?: boolean }
 
 /** Die Felder eines Befehls, die eine Aussage oder Beziehung werden: alle errechneten – auch die Pflicht-Verbindungen (Raum im Geschoss,
  *  Schicht im Aufbau …, Punkt 42): Baustein und Beziehung gehen als ein Vorgang, geprüft wird an dessen Ende. */
@@ -61,7 +61,7 @@ export const alsWert = (f: Feld, w: Wert): { zahl: number } | { wort: string } =
 export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl): { befehle: Vorlage[]; hinweise: string[] } {
   const felder = aussageFelder(m, v.werte), namen = new Set(felder.map((f) => f.name));
   const rest: Werte = Object.fromEntries(Object.entries(v.werte ?? {}).filter(([k]) => !namen.has(k)));
-  const befehle: Vorlage[] = [], hinweise: string[] = [];
+  const befehle: Vorlage[] = [], hinweise: string[] = [], ja: Werte = wahl.bestaetigt ? { bestaetigt: true } : {};
   if (v.art === 'anlegen' || Object.keys(rest).length) befehle.push({ ...v, werte: rest });
   const da = v.art === 'aendern' ? b.zeile(m.name, v.objektId) : undefined;
   const zusammenhang: Werte = { projekt: (v.werte?.projekt ?? da?.werte.projekt ?? null) as Wert, version: (v.werte?.version ?? da?.werte.version ?? null) as Wert };
@@ -72,7 +72,7 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
   const feldGibt = felder.find((f) => f.errechnet === 'gibt_es'), sollFeld = feldGibt ? String(v.werte![feldGibt.name] ?? '') : '';
   const seit = (['ursprung', 'bestand', 'ziel', 'ausfuehrung', 'fertig'] as Zustand[]).find((z) => gibt.some((a) => a.werte.zustand === z && a.werte.wort === 'ja'));
   const zustand = wahl.fest ? wahl.zustand : sollFeld ? 'bestand' : String(seit ?? sonst[0]?.werte.zustand ?? beziehungen[0]?.werte.zustand ?? wahl.zustand);
-  const sagAnlegen = (eigenschaft: string, wort: string, z: string) => befehle.push({ objekt: 'angabe', art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, traeger: v.objektId, traeger_art: m.name, eigenschaft, wort, zustand: z, beleg: wahl.beleg } });
+  const sagAnlegen = (eigenschaft: string, wort: string, z: string) => befehle.push({ objekt: 'angabe', art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, traeger: v.objektId, traeger_art: m.name, eigenschaft, wort, zustand: z, beleg: wahl.beleg, ...ja } });
   // „gibt es“: ein neuer Baustein ohne ausdrücklichen Zustand gibt es im Zustand der Eingabe; das Feld „Zustand“ (Bestand, Abbruch, neu) sagt es
   // für Bestand heute und geplant
   if (v.art === 'anlegen' && MIT_GIBT_ES.has(m.name) && !sollFeld) sagAnlegen(GIBT_ES, 'ja', zustand);
@@ -107,12 +107,12 @@ export function alsAussagen(m: ObjektModell, v: Vorlage, b: Bestand, wahl: Wahl)
     }
     if (alsBeziehung) {
       if (eigene) { if (eigene.werte[ende.spalte] !== w) befehle.push({ objekt, art: 'aendern', objektId: eigene.id, werte: { [ende.spalte]: w } }); }
-      else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, von: v.objektId, von_art: m.name, art: alsBeziehung.errechnet.beziehung, ...(alsBeziehung.errechnet.rolle ? { rolle: alsBeziehung.errechnet.rolle } : {}), [ende.spalte]: w, ...ende.mehr, zustand, beleg: wahl.beleg } });
+      else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, von: v.objektId, von_art: m.name, art: alsBeziehung.errechnet.beziehung, ...(alsBeziehung.errechnet.rolle ? { rolle: alsBeziehung.errechnet.rolle } : {}), [ende.spalte]: w, ...ende.mehr, zustand, beleg: wahl.beleg, ...ja } });
       continue;
     }
     const wert = alsWert(f, w);
     if (eigene) { if (eigene.werte.zahl !== ('zahl' in wert ? wert.zahl : null) || (eigene.werte.wort ?? '') !== ('wort' in wert ? wert.wort : '')) befehle.push({ objekt, art: 'aendern', objektId: eigene.id, werte: 'zahl' in wert ? { zahl: wert.zahl, wort: '' } : { wort: wert.wort, zahl: null } }); }
-    else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, traeger: v.objektId, traeger_art: m.name, eigenschaft: f.name, ...wert, zustand, beleg: wahl.beleg } });
+    else befehle.push({ objekt, art: 'anlegen', objektId: b.neueKennung(), werte: { ...zusammenhang, traeger: v.objektId, traeger_art: m.name, eigenschaft: f.name, ...wert, zustand, beleg: wahl.beleg, ...ja } });
   }
   // was aus einer Eingabe wird, gilt zusammen: ein Vorgang (alle oder keiner)
   if (befehle.length > 1) { const vorgang = v.vorgang ?? b.neueKennung(); for (const x of befehle) x.vorgang = vorgang; }

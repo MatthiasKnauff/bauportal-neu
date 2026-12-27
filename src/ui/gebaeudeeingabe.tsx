@@ -272,11 +272,12 @@ export function BelegFrageFenster() { return <><Show when={frage()} keyed>{(f) =
 /** Einmal beim Start: Eingaben am Gebäudemodell werden Aussagen; die Anzeige folgt sofort. */
 // Eingaben, die ausdrücklich für einen Zustand gelten (Entscheidungen von Matthias, 23.12.2026: Vorschläge des Raumbuchs sind geplant; Werte
 // von früher gelten für den Zustand, der je Projekt gewählt wird) – nicht für den, in dem der Baustein schon steht
-let festerZustand: Zustand | null = null, festerBeleg: string | null = null;
-/** `tun` trägt ein (ausfuehren, ausfuehrenMehrere): Was dabei an Bausteinen gesagt wird, gilt für den Zustand z. Der Beleg muss gewählt sein. */
-export function eingabeFuerZustand(z: Zustand, tun: () => void, beleg: string | null = null): void {
-  const vor = [festerZustand, festerBeleg] as const; festerZustand = z; festerBeleg = beleg;
-  try { tun(); } finally { [festerZustand, festerBeleg] = vor; }
+let festerZustand: Zustand | null = null, festerBeleg: string | null = null, bestaetigt = false;
+/** `tun` trägt ein (ausfuehren, ausfuehrenMehrere): Was dabei an Bausteinen gesagt wird, gilt für den Zustand z. Der Beleg muss gewählt sein.
+ *  `ja`: Die KI hat es gelesen, und jemand hat es gerade bestätigt. */
+export function eingabeFuerZustand(z: Zustand, tun: () => void, beleg: string | null = null, ja = false): void {
+  const vor = [festerZustand, festerBeleg, bestaetigt] as const; festerZustand = z; festerBeleg = beleg; bestaetigt = ja;
+  try { tun(); } finally { [festerZustand, festerBeleg, bestaetigt] = vor; }
 }
 
 // ---------- Werte von früher (Altbestand, Entscheidungen 43 und 23.12.2026): je Projekt Belegstufe und Zustand wählen ----------
@@ -341,7 +342,7 @@ export function gebaeudeeingabeStarten(): void {
     const aus = vs.flatMap((v) => {
       const m = modellVon(v.objekt);
       if (!istEingabe(m, v, zeile(v))) return [v];
-      const r = alsAussagen(m, v, { zeile: (o, id) => sicht[o]?.[id], aussagen: aussagenAn, beziehungen: beziehungenVon, quelle: (id) => String(sicht.beleg?.[id]?.werte.quelle ?? ''), neueKennung }, { beleg, zustand: festerZustand ?? gewaehlterZustand(), fest: !!festerZustand });
+      const r = alsAussagen(m, v, { zeile: (o, id) => sicht[o]?.[id], aussagen: aussagenAn, beziehungen: beziehungenVon, quelle: (id) => String(sicht.beleg?.[id]?.werte.quelle ?? ''), neueKennung }, { beleg, zustand: festerZustand ?? gewaehlterZustand(), fest: !!festerZustand, bestaetigt });
       hinweise.push(...r.hinweise);
       return r.befehle;
     });

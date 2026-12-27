@@ -2,6 +2,7 @@
 // Gelesen wird die übliche Liste: Geschoss als Überschrift, darunter „Wohnfläche“ bzw. „Zubehörfläche“,
 // dann je Raum entweder eine Zeile mit der Fläche hinten oder der Name, Teilflächen darunter und eine Zeile „Summe“. Reine Rechnung, ohne KI.
 import type { Werte } from '../../kern/modell';
+import { nackt } from '../gebaeudewissen/unterlagen';
 
 /** `flaeche`: was die Datei als Ergebnis nennt, meist die Fläche nach WoFlV; `grund`: die Grundfläche, wenn sie eine eigene Spalte dafür hat – unter
  *  Dachschrägen und auf Balkonen ist sie größer, und der Boden eines Raums hat sie. */
@@ -40,6 +41,21 @@ export function wohnflaechenLesen(zeilen: string[][]): RaumAngabe[] {
   }
   schliessen();
   return aus;
+}
+
+/** Die Räume, die die KI in einem Grundriss oder einer Wohnflächenberechnung gefunden hat (KI-Schicht), geprüft: Es zählt nur ein Raum, dessen Name und dessen
+ *  Fläche so in der Datei stehen. Räume gleichen Namens in einem Geschoss (Zimmer, Bad je Wohnung) bleiben einzeln und bekommen eine Nummer. Nennt die Datei zu
+ *  einem Raum kein Geschoss, bleibt es leer – gefragt wird im Fenster. */
+export function raeumePruefen(antworten: unknown[], datei: string): { raeume: RaumAngabe[]; verworfen: number } {
+  const text = nackt(datei), zahlen = new Set((datei.match(/\d+(?:[.,]\d+)?/g) ?? []).map((z) => Number(z.replace(',', '.')))), aus: RaumAngabe[] = [], je = new Map<string, number>(); let verworfen = 0;
+  const zahl = (x: unknown) => (typeof x === 'number' ? x : typeof x === 'string' ? zahlVon(x) ?? NaN : NaN), steht = (x: number) => x >= 0.3 && x <= 5000 && zahlen.has(x);
+  for (const x of antworten.flatMap((a) => { const l = (a as { raeume?: unknown } | null)?.raeume; return Array.isArray(l) ? l as Record<string, unknown>[] : []; })) {
+    const satz = (t: unknown) => String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 80), name = satz(x?.name), flaeche = zahl(x?.flaeche), grund = zahl(x?.grundflaeche), g = satz(x?.geschoss);
+    if (!nackt(name) || !text.includes(nackt(name)) || !steht(flaeche)) { verworfen++; continue; }
+    const geschoss = g && text.includes(nackt(g)) ? g : '', k = `${geschoss}\u0000${name}`.toLowerCase(), n = (je.get(k) ?? 0) + 1; je.set(k, n);
+    aus.push({ geschoss, name: n > 1 ? `${name} ${n}` : name, flaeche, ...(grund !== flaeche && steht(grund) ? { grund } : {}), art: 'wohn' });
+  }
+  return { raeume: aus, verworfen };
 }
 
 /** Ebene eines Geschosses nach seinem Namen (KG −1, EG 0, 1. OG 1 …, DG über dem obersten Vollgeschoss) – null, wenn unklar. */

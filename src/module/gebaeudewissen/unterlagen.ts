@@ -47,7 +47,7 @@ export function unterlageFrage(gesucht: Gesucht[], teil: string): string {
 }
 
 /** Nur Buchstaben und Ziffern: Zeilenumbrüche, Trennstriche und Anführungszeichen sind beim Abschreiben nicht dieselben. */
-const nackt = (t: string) => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+export const nackt = (t: string) => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
 /** Die Antwort der KI, geprüft: `gefunden` mit der Stelle in der Unterlage (derselbe Wert einmal), `verworfen`: wie viele keinen gültigen Wert oder keine solche
  *  Stelle hatten. */
