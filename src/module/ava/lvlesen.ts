@@ -8,6 +8,7 @@
 //   (gleiche OZ noch einmal) fällt weg.
 // Reine Rechnung (Browser und Server), nichts wird gespeichert; was übernommen wird, entscheidet der Mensch.
 import { ART, EXCEL_KOPF } from './lvexcel';
+import { mengeText } from '../../kern/werttext';
 
 export type Wort = [number, number, number, number, string];   // x0, y0, x1, y1 als Anteil der Seite (oben links), Text
 export interface Seite { bild: string | null; woerter: Wort[] }
@@ -356,7 +357,6 @@ export function gliederung(v: Vorschlag[]): { eltern: number | null; ebene: numb
 /** Der Vorschlag als Tabelle wie beim Excel-Einlesen (module/ava/lvexcel.ts) – danach derselbe Weg: Vorschau, doppelte OZ, Übernehmen.
  *  mengen/preise: Menge bzw. EP (im LV als Schätzpreis, im Angebot als Preis der Bieter:in) mitnehmen. */
 export function alsTabelle(v: Vorschlag[], o: { mengen: boolean; preise: boolean }): string[][] {
-  const zahl = (n: number | null) => (n === null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: 3 }));
   return [EXCEL_KOPF.slice(0, 7), ...v.map((x) => x.art === 'titel' || x.art === 'hinweis' ? [x.oz, ART[x.art]!, x.kurztext, x.langtext, '', '', '']
-    : [x.oz, ART[x.art] ?? 'Normal', x.kurztext, x.langtext, o.mengen ? zahl(x.menge) : '', x.einheit, o.preise ? zahl(x.ep) : ''])];
+    : [x.oz, ART[x.art] ?? 'Normal', x.kurztext, x.langtext, o.mengen ? mengeText(x.menge) : '', x.einheit, o.preise ? mengeText(x.ep) : ''])];
 }

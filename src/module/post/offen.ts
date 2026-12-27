@@ -3,7 +3,7 @@
 // Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
 import { personenVon } from '../../kern/personen';
-import { datumText, plusTage, tagBerlin } from '../../kern/datum';
+import { datumText, plusTage, tagBerlin, datumKurz } from '../../kern/datum';
 import { EINWILLIGUNG_ROT_NACH } from '../personal/beipackzettel';
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
@@ -300,7 +300,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
       const lvs = (q.lvs ?? []).filter((x) => x.werte.projekt === b.projekt).filter((x) => { const g = nurZeichen(q.name('gewerk', String(x.werte.gewerk ?? ''))), n = nurZeichen(x.werte.name); return (!!g && (g.includes(f) || f.includes(g))) || n.includes(f); });
       if (lvs.some((x) => ['vergeben', 'abgerechnet', 'aufgehoben'].includes(String(x.werte.status ?? '')) || (q.angebote ?? []).some((a) => a.werte.lv === x.id && a.werte.beauftragt === true))) continue;
       const stand = !lvs.length ? 'noch kein LV in der Ausschreibung' : lvs.every((x) => (x.werte.status ?? 'bearbeitung') === 'bearbeitung') ? 'LV noch in Bearbeitung' : 'LV versandt, noch nicht vergeben';
-      aus.push({ key: `g:${k}`, art: 'vergabe', titel: `${b.gewerk}: vergeben vor Baubeginn ${b.anfang.slice(8, 10)}.${b.anfang.slice(5, 7)}.`, projekt: b.projekt, faellig: plus(b.anfang, -14) < q.heute ? q.heute : plus(b.anfang, -14),
+      aus.push({ key: `g:${k}`, art: 'vergabe', titel: `${b.gewerk}: vergeben vor Baubeginn ${datumKurz(b.anfang)}`, projekt: b.projekt, faellig: plus(b.anfang, -14) < q.heute ? q.heute : plus(b.anfang, -14),
         text: stand, ziel: lvs[0] ? { objekt: 'lv', id: lvs[0].id } : { objekt: 'projekt', id: b.projekt }, regel: 'vergabe' });
     }
   }
@@ -316,7 +316,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     for (const pr of new Set((q.laufend ?? []).filter((l) => l.firma).map((l) => l.projekt))) {
       const l = letzter.get(pr);
       if (l && arbeitstageZwischen(l, q.heute) < Math.max(1, w.berichtTage)) continue;
-      aus.push({ key: `h:${pr}`, art: 'bericht', titel: l ? `Tagesbericht fehlt seit ${l.slice(8, 10)}.${l.slice(5, 7)}.` : 'Noch kein Tagesbericht', projekt: pr, faellig: q.heute,
+      aus.push({ key: `h:${pr}`, art: 'bericht', titel: l ? `Tagesbericht fehlt seit ${datumKurz(l)}` : 'Noch kein Tagesbericht', projekt: pr, faellig: q.heute,
         text: 'Firmen laut Bauzeitenplan auf der Baustelle', ziel: { objekt: 'projekt', id: pr }, regel: 'tagesbericht' });
     }
   }

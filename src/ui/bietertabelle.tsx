@@ -19,14 +19,14 @@ import { darf, ich, modell, neueKennung } from './unterbau/api';
 import { alsFensterOeffnen } from './baukasten/detailkarte';
 import { loeschAssistent } from './baukasten/loeschassistent';
 import { hinweis } from './unterbau/meldungen';
-import { datumKurz as kurz, heuteIso } from '../kern/datum';
+import { datumKurz as kurz, heuteIso, datumText } from '../kern/datum';
 import { nummerUndName, projektNummer, projektTitel } from '../kern/werttext';
 import { fokus } from './baukasten/fokus';
 
 export const heute = heuteIso;
 const jetzt = () => { const d = new Date(); return `${d.toLocaleDateString('sv')}T${d.toTimeString().slice(0, 5)}`; };
 export const datum = (w: unknown) => (w ? new Date(String(w).slice(0, 10)).toLocaleDateString('de-DE') : '–');
-const zeitText = (w: unknown) => { const s = String(w ?? ''); return s ? `${s.slice(8, 10)}.${s.slice(5, 7)}.${s.slice(0, 4)}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : ''; };
+const zeitText = (w: unknown) => { const s = String(w ?? ''); return s ? `${datumText(s)}${s.length > 10 ? ` ${s.slice(11, 16)}` : ''}` : ''; };
 export const STAND_RUECKLAUF: Record<Ruecklauf, string> = { abgegeben: 'abgegeben', will_abgeben: 'will abgeben', gibt_nicht_ab: 'gibt nicht ab', offen: 'offen' };
 export const HOECHSTENS_NOTIZEN = 10;
 

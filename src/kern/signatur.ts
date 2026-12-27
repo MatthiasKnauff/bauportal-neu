@@ -3,7 +3,7 @@
 // steht dafür {signatur}; die HTML-Fassung setzt der Versand ein, wenn die Person eine hat (server/versand.ts).
 import type { Werte } from './modell';
 import { xmlText as esc } from './xml';
-import { textVon as s } from './werttext';
+import { textVon as s, ortText } from './werttext';
 
 export const SIGNATUR_STANDARD = '{name}\n{funktion}\n{buero}\n{buero_strasse}, {buero_ort}\nTel. {telefon} · {email}\n{buero_web}';
 export const SIGNATUR_PLATZHALTER: Record<string, string> = {
@@ -17,7 +17,7 @@ export function signaturWerte(b: Werte | undefined, buero: Werte | undefined): R
   const name = s(b?.name), teile = name.split(/\s+/);
   return { name, vorname: teile.length > 1 ? teile.slice(0, -1).join(' ') : name, nachname: teile.length > 1 ? teile.at(-1)! : '', funktion: s(b?.funktion),
     telefon: s(b?.telefon) || s(buero?.telefon), email: s(b?.email), buero: s(buero?.name), buero_strasse: s(buero?.strasse),
-    buero_ort: [s(buero?.plz), s(buero?.ort)].filter(Boolean).join(' '), buero_telefon: s(buero?.telefon), buero_email: s(buero?.email), buero_web: s(buero?.web) };
+    buero_ort: ortText(buero), buero_telefon: s(buero?.telefon), buero_email: s(buero?.email), buero_web: s(buero?.web) };
 }
 
 /** Die Signatur als Text: eigene oder ab Werk. Eine Zeile, deren Platzhalter alle leer sind, fällt weg (kein „Tel.  · “). */

@@ -7,7 +7,7 @@ import type { Werte } from '../../kern/modell';
 import { ZAHLUNGSPLAN_VORGABE, istPauschal, preisText, verguetungVon } from './verguetung';
 import { istText } from '../../kern/lvarten';
 import { datumText as de } from '../../kern/datum';
-import { geld as eur, nummerUndName, projektTitel } from '../../kern/werttext';
+import { geld as eur, nummerUndName, projektTitel, anschriftText } from '../../kern/werttext';
 
 /** Vertragsgrundlagen ab Werk: (Feld, Beschriftung, Vorgabe) – wie im Vordruck des bisherigen Bauportals. */
 export const GRUNDLAGEN: [string, string, string][] = [
@@ -35,7 +35,7 @@ export const GRUNDLAGE_UEBLICH: Record<string, string[]> = {
 export const PREIS_VORGABE = preisText('ep', 0);
 
 const zeilen = (...t: unknown[]) => t.map((x) => String(x ?? '').trim()).filter(Boolean).join('\n');
-const anschrift = (w: Werte | undefined) => (w ? [w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(', ') : '');
+const anschrift = (w: Werte | undefined) => (w ? anschriftText(w) : '');
 
 export interface Quellen {
   projekt?: Werte; buero?: Werte; bieter?: Werte; angebot?: Werte; lv?: Werte;

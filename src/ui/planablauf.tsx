@@ -9,8 +9,7 @@ import type { Mitte } from './baukasten/anpassung';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { ausfuehrenMehrere } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
-import { kurz as datum } from '../module/bauzeitenplan/kalender';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumKurzJahr as datum } from '../kern/datum';
 import { planGrundlage } from './plangrundlage';
 
 const B = 210, HK = 92, LUECKE_X = 70, LUECKE_Y = 30;

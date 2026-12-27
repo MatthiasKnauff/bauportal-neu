@@ -13,8 +13,8 @@ import { Anbauten } from './anbau';
 import { Innen } from './innen';
 import { kernWahl } from './kern';
 import type { WissenRechnung } from './rechnung';
+import { zahlFest } from '../../kern/werttext';
 
-const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 export function Ziel({ w }: { w: WissenRechnung }) {
   const { eigene, ziel, setze, preise, staerken, katalog, elemente, mitFenster, dachOben, dachform, daecher, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage } = w;
   const { kern, nicht: kernNicht, geht: kernGeht } = kernWahl(w);
@@ -57,7 +57,7 @@ export function Ziel({ w }: { w: WissenRechnung }) {
               onWert={(w) => setze('dach_oben', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Dachausbau wählen' })} />
           </Show>
           <Show when={!w.aufstockung() && daecher().length && katalog()?.dach}>
-            <Wahl titel={ausbau() ? 'Dämmung der Dachschräge (Mineralwolle 035)' : 'Dach dämmen'} werte={[['', ausbau() ? 'noch offen' : 'nein'], ...schraegen().map((w): [string, string] => [w.wert, `${ausbau() ? '' : 'von innen, '}${zahl(w.cm)} cm zwischen den Sparren`]),
+            <Wahl titel={ausbau() ? 'Dämmung der Dachschräge (Mineralwolle 035)' : 'Dach dämmen'} werte={[['', ausbau() ? 'noch offen' : 'nein'], ...schraegen().map((w): [string, string] => [w.wert, `${ausbau() ? '' : 'von innen, '}${zahlFest(w.cm)} cm zwischen den Sparren`]),
               ...(!ausbau() || dachWahl() === 'aussen' ? [['aussen', 'von außen, auf den Sparren (14 cm), neue Deckung'] as [string, string]] : [])]} wert={dachWahl() === 'innen' ? schraegen()[0]?.wert ?? '' : dachWahl()}
               onWert={(w) => setze('dach_verfahren', w, { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung', titel: 'Verfahren für das Dach wählen' })} />
           </Show>

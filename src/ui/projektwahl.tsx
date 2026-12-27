@@ -2,7 +2,7 @@
 // am Rechner rechts die Vorschau (Karte, Angaben, Bearbeiten). Tastatur: ↑↓ wählen, Enter öffnen, F2 bearbeiten.
 // Bearbeiten öffnet die Projektkarte im Schwebefenster. Ordner auf dem Dateiserver, zu denen es noch kein Projekt gibt,
 // lassen sich beim Suchen direkt als Projekt anlegen. Favoriten und Zuletzt merkt sich der Server je Benutzer (projekt_merker).
-import { projektNummer, projektTitel } from '../kern/werttext';
+import { projektNummer, projektTitel, anschriftText } from '../kern/werttext';
 import { projektordnerFragen } from './projektordner';
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -16,7 +16,6 @@ import { handy } from './unterbau/geraet';
 import { Mittetext } from './baukasten/leereseite';
 
 type Filter = 'meine' | 'alle' | 'archiv';
-const adresse = (p: Zeile) => [p.werte.strasse, [p.werte.plz, p.werte.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 const titel = (p: Zeile) => projektTitel(p.werte, ' · ');
 const natur = (a: Zeile, b: Zeile) => titel(a).localeCompare(titel(b), 'de', { numeric: true });
 
@@ -53,7 +52,7 @@ export function Projektwahl() {
       <div class="projektwahl">
         <button type="button" ref={knopf} class="projektwahl-knopf" aria-haspopup="dialog" aria-label={`Projekt: ${aktuell() ? titel(aktuell()!) : 'keine Auswahl'}`} onClick={() => setOffen(!offen())}>
           <span class="pw-titel"><b>{aktuell() && !aktuell()!.geloescht ? titel(aktuell()!) : 'Projekt wählen …'}</b>
-            <Show when={aktuell() && !aktuell()!.geloescht && adresse(aktuell()!)}><small>{adresse(aktuell()!)}</small></Show></span><span aria-hidden="true">▾</span>
+            <Show when={aktuell() && !aktuell()!.geloescht && anschriftText(aktuell()!.werte)}><small>{anschriftText(aktuell()!.werte)}</small></Show></span><span aria-hidden="true">▾</span>
         </button>
       </div>
       <Show when={offen()}>
@@ -126,7 +125,7 @@ function WahlFenster(p: { unter?: HTMLElement; onZu: () => void; onNeu: (werte: 
   const rollen = () => queueMicrotask(() => liste.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest' }));
   const bauleitung = (id: string) => lebendeMit('projekt_mitglied', 'projekt', id).map((m) => sicht.benutzer?.[String(m.werte.benutzer)])
     .filter((b) => b && b.werte.rolle === rolleId('bauleitung')).map((b) => String(b!.werte.name)).join(', ');
-  const karte = (x: Zeile) => `https://www.google.com/maps?q=${encodeURIComponent(adresse(x) || String(x.werte.name))}&hl=de&z=14&output=embed`;
+  const karte = (x: Zeile) => `https://www.google.com/maps?q=${encodeURIComponent(anschriftText(x.werte) || String(x.werte.name))}&hl=de&z=14&output=embed`;
 
   return (
     <Schwebefenster titel="Projekt wählen" schluessel="projektwahl" breite={960} hoehe={600} unter={p.unter} onZu={p.onZu}
@@ -166,7 +165,7 @@ function WahlFenster(p: { unter?: HTMLElement; onZu: () => void; onNeu: (werte: 
           <aside class="pw-vorschau" aria-label="Vorschau">
             <iframe class="pw-karte" loading="lazy" referrerpolicy="no-referrer-when-downgrade" title="Karte" src={karte(x())} />
             <b>{titel(x())}</b>
-            <Show when={adresse(x())}><small class="still-text">{adresse(x())}</small></Show>
+            <Show when={anschriftText(x().werte)}><small class="still-text">{anschriftText(x().werte)}</small></Show>
             <dl>
               <dt>Bauherr:in</dt><dd>{bauherrVon(x().werte, sicht.kontakt) || '–'}</dd>
               <dt>Bauleitung</dt><dd>{bauleitung(x().id) || '–'}</dd>

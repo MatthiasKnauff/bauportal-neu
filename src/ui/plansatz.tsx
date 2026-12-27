@@ -6,10 +6,11 @@ import type { Wert } from '../kern/modell';
 import type { Vorlage } from '../module/bauzeitenplan/bearbeiten';
 import type { Plan } from '../module/bauzeitenplan/plan';
 import { satzVerstehen, type SatzV } from '../module/bauzeitenplan/saetze';
-import { isoAus, tagAus, kurz as datum } from '../module/bauzeitenplan/kalender';
+import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { Dialog } from './baukasten/dialog';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { FeldEingabe } from './baukasten/feld';
+import { datumKurzJahr as datum } from '../kern/datum';
 
 const BEISPIELE = ['Malerarbeiten 5 Tage länger', 'Estrich auf 8 AT', 'Fliesen 1 Woche später', 'Maler nach Fliesen', 'Estrich 50 % fertig'];
 

@@ -1,3 +1,4 @@
+import { ortText } from './werttext';
 // Zensus 2022 im Gitter: „Beheizte Gebäude mit Wohnraum nach Baujahr, Gebäudetyp und Energieträger in Gitterzellen“ (Statistische Ämter des Bundes und der
 // Länder, 1 km, Stichtag 15.05.2022, erschienen 28.10.2025, Datenlizenz Deutschland – Namensnennung 2.0). Gezählt ist je Quadratkilometer, wie viele Häuser
 // welchen Baujahrs und welcher Art womit heizen – alle drei Merkmale gemeinsam. Der Katalog „Zensus 2022“ liegt nur am Server (ein Eintrag je Zelle);
@@ -46,7 +47,7 @@ export const umgebungLesen = (text: unknown): Umgebung | null => {
 export const umgebungFuer = (p: { strasse?: unknown; plz?: unknown; ort?: unknown; lat?: unknown; lon?: unknown }): string => {
   const zahl = (x: unknown) => x != null && x !== '' && Number.isFinite(Number(x));
   if (zahl(p.lat) && zahl(p.lon)) return `${Number(p.lat)},${Number(p.lon)}`;
-  const s = String(p.strasse ?? '').trim(), o = [String(p.plz ?? '').trim(), String(p.ort ?? '').trim()].filter(Boolean).join(' ');
+  const s = String(p.strasse ?? '').trim(), o = ortText(p);
   return s && o ? `${s}, ${o}` : '';
 };
 /** Der Auszug als Text fürs Feld `umgebung` des Projekts – aus dem Eintrag der Zelle und dem für ganz Deutschland. */

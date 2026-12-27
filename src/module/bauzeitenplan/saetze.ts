@@ -5,6 +5,7 @@
 import type { Wert } from '../../kern/modell';
 import type { Vorlage } from './bearbeiten';
 import { ohneUmlaute } from '../../kern/werttext';
+import { datumKurzJahr } from '../../kern/datum';
 
 export interface SatzV { id: string; name: string; dauer: number; fortschritt: number; gruppe: boolean; anfang: string /* ISO, wie gerechnet */; vorgaenger: string[] }
 export interface SatzSchritt { id: string; name: string; vorher: string; nachher: string }
@@ -39,7 +40,6 @@ function finden(v: SatzV[], wer: string): SatzV[] {
 /** Satz verstehen → Vorschau und Befehle (oder warum nicht). tag: Datum + n Arbeitstage (für „später/früher“). */
 export function satzVerstehen(text: string, v: SatzV[], tag: (iso: string, n: number) => string, z: Record<string, Wert>, neu: () => string): SatzErgebnis | null {
   const s = text.trim().replace(/[.!]+$/, '');
-  const datum = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}`;
   for (const M of MUSTER) {
     const m = M.re.exec(s); if (!m) continue;
     const a = M.f(m), T = finden(v, a.wer);
@@ -57,7 +57,7 @@ export function satzVerstehen(text: string, v: SatzV[], tag: (iso: string, n: nu
     } else for (const t of T) {
       if (M.art === 'dauer+' || M.art === 'dauer=') { const n = Math.max(1, Math.round(M.art === 'dauer+' ? t.dauer + a.d! : a.d!)); if (n !== t.dauer) aendern(t, { dauer: n }, `${t.dauer} AT`, `${n} AT`); }
       if (M.art === 'pct') { const p = Math.max(0, Math.min(100, Math.round(a.p!))); if (p !== t.fortschritt) aendern(t, { fortschritt: p }, `${t.fortschritt} %`, `${p} %`); }
-      if (M.art === 'schieb' && t.anfang) { const neuAb = tag(t.anfang, a.d!); aendern(t, { anfang_nicht_vor: neuAb }, datum(t.anfang), `ab ${datum(neuAb)}`); }
+      if (M.art === 'schieb' && t.anfang) { const neuAb = tag(t.anfang, a.d!); aendern(t, { anfang_nicht_vor: neuAb }, datumKurzJahr(t.anfang), `ab ${datumKurzJahr(neuAb)}`); }
     }
     if (!schritte.length) return { fehler: 'Das steht schon so im Plan – nichts zu ändern.' };
     return { schritte, befehle };

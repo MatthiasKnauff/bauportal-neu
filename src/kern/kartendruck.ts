@@ -7,6 +7,7 @@ import type { Ausschnitt } from './grundstueckskarte';
 import type { Flurstueck } from './kataster';
 import type { Richtwert } from './grundstueckskarte';
 import { htmlText } from './xml';
+import { zahlFest } from './werttext';
 
 /** Was der Druckauftrag mitbringt: Ort und Ausschnitt der Karte zum Zeitpunkt von „Drucken“ */
 export interface KartenAuftrag {
@@ -78,16 +79,15 @@ export function bildpunkte(mm: { breite: number; hoehe: number }, dpi: number): 
 export const kartenQuellen = (E: { titel: string; quelle: string }[]) =>
   `Ebenen: ${E.map((x) => x.titel).join(' · ')}. Quellen: ${[...new Set(E.map((x) => x.quelle))].join(' · ')} – Datenlizenz Deutschland (Zero bzw. Namensnennung 2.0). Keine amtliche Auskunft.`;
 
-const zahl = (v: number, n = 0) => v.toLocaleString('de-DE', { maximumFractionDigits: n, minimumFractionDigits: n });
 /** Die Angaben zum Grundstück als Zeilen (Beschriftung, Wert) – dieselben wie rechts neben der Karte */
 export function angabenZeilen(w: GrundstueckAngaben | null | undefined): [string, string][] {
   if (!w) return [];
   const fs = w.flurstuecke;
   return [
     ...fs.map((f): [string, string] => [`Flurstück (${f.gemarkung}, Flur ${f.flur})`, f.flurstueck]),
-    ...(fs.some((f) => f.flaeche != null) ? [['Fläche', `${zahl(fs.reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²`] as [string, string]] : []),
-    ...(w.werte.hoehe_nhn != null ? [['Geländehöhe', `${zahl(Number(w.werte.hoehe_nhn), 2)} m ü. NHN`] as [string, string]] : []),
-    ...w.richtwerte.map((r): [string, string] => [`Bodenrichtwert${r.stichtag ? ` (${datumText(r.stichtag)})` : ''}`, r.wert != null ? `${zahl(r.wert)} ${r.einheit}` : '–']),
+    ...(fs.some((f) => f.flaeche != null) ? [['Fläche', `${zahlFest(fs.reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²`] as [string, string]] : []),
+    ...(w.werte.hoehe_nhn != null ? [['Geländehöhe', `${zahlFest(Number(w.werte.hoehe_nhn), 2)} m ü. NHN`] as [string, string]] : []),
+    ...w.richtwerte.map((r): [string, string] => [`Bodenrichtwert${r.stichtag ? ` (${datumText(r.stichtag)})` : ''}`, r.wert != null ? `${zahlFest(r.wert)} ${r.einheit}` : '–']),
   ];
 }
 

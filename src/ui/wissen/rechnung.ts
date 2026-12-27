@@ -45,9 +45,9 @@ import { MIT_SCHICHTEN, PLANARTEN, artenAb, eigeneArten, istPlanteil, planSchich
 import { mitWarteHinweis, rufOhneUhr } from '../unterbau/api';
 import { vomServer } from '../unterbau/vomserver';
 import type { LandesHaus } from '../../kern/landeshaus';
+import { zahlFest } from '../../kern/werttext';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
-const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 /** Woran eine Aussage hängt, die nicht für das ganze Gebäude gilt. */
 export interface Ort { art: 'zone' | 'geschoss' | 'gebaeudeteil'; id: string }
 /** „12 bis 15“ – oder eine Zahl, wenn beide Enden gleich zu lesen sind. */
@@ -260,11 +260,11 @@ export function wissenRechnung(p: Mitte) {
   const d = createMemo(() => { const l = rechnungen(); return l ? zusammenlegen(l, hid(), 'kosten') : null; });
   /** Dachausbau: Reicht die Höhe für Aufenthaltsräume? Ein Hinweis – die Rechnung läuft weiter. */
   const raumhoehe = () => {
-    const regel = `Aufenthaltsräume im Dach brauchen auf mindestens der Hälfte ihrer Fläche ${zahl(RAUMHOEHE.hoehe, 2)} m lichte Höhe, Flächen bis ${zahl(RAUMHOEHE.ohne, 2)} m zählen nicht mit (${RAUMHOEHE.quelle}).`;
+    const regel = `Aufenthaltsräume im Dach brauchen auf mindestens der Hälfte ihrer Fläche ${zahlFest(RAUMHOEHE.hoehe, 2)} m lichte Höhe, Flächen bis ${zahlFest(RAUMHOEHE.ohne, 2)} m zählen nicht mit (${RAUMHOEHE.quelle}).`;
     const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, drempel = eigene('drempel_m')?.werte.zahl, breite = Number(aussagen()?.aussagen.find((x) => x.element === 'dach' && x.eigenschaft === 'haus_breite')?.wert) || 0;
     const fehlt = [...(neigung ? [] : ['Dachneigung']), ...(drempel == null ? ['Drempelhöhe'] : [])]; if (fehlt.length) return `${regel} Ob das hier reicht, hängt an ${fehlt.join(' und ')} – noch nicht festgestellt.`;
     const n = anteilHoch(dachform() || 'sattel', breite, neigung, Number(drempel)); if (n == null) return `${regel} Bei dieser Dachform bitte am Schnitt prüfen.`;
-    return `${regel} Hier sind es nach Neigung, Drempel und geschätzter Hausbreite (${zahl(breite, 1)} m) rund ${zahl(n * 100)} % – ${n >= RAUMHOEHE.anteil ? 'das reicht voraussichtlich' : 'das reicht voraussichtlich nicht'}. Kehlbalken, neue Bekleidung und Fußboden gehen davon noch ab.`;
+    return `${regel} Hier sind es nach Neigung, Drempel und geschätzter Hausbreite (${zahlFest(breite, 1)} m) rund ${zahlFest(n * 100)} % – ${n >= RAUMHOEHE.anteil ? 'das reicht voraussichtlich' : 'das reicht voraussichtlich nicht'}. Kehlbalken, neue Bekleidung und Fußboden gehen davon noch ab.`;
   };
   // womit beim Rückbau zu rechnen ist – am gezeigten Haus
   const verdacht = createMemo(() => { const e = d(), k = katalog(), z = zeit(); return e && k && z ? verdachtAmHaus(k.schadstoffe ?? [], { wand: k.vorlagen.rueckbauFassade, dach: k.vorlagen.dachRueckbau, unten: k.vorlagen.daemmungRueckbau }, e.bauteile, z, befunde(), k.preis) : []; });

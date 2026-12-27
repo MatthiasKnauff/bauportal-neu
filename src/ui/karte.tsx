@@ -3,7 +3,7 @@
 // Höhe, Bodenrichtwert). Dieselben Bausteine wie die Grundstückskarte der Projektdaten (Karte, Ebenenwahl, Werte).
 // Datenschutz (Entscheidung 04.12.2026): gesucht wird nur im Bauportal; eine Kontaktanschrift geht erst hinaus, wenn sie gewählt ist,
 // und dann nur die Anschrift – kein Name.
-import { projektTitel as projektTitelVon } from '../kern/werttext';
+import { projektTitel as projektTitelVon, anschriftText } from '../kern/werttext';
 import { Show, createEffect, createMemo, createRoot, createSignal, onMount, type JSX } from 'solid-js';
 import { STUFEN } from '../kern/grundstueckskarte';
 import { GrundstueckWerte, Karte, ebenenWahl, karteAlsPdf, type Ansicht, type Marke } from './grundstueckskarte';
@@ -22,7 +22,6 @@ import { Karte3d } from './karte3d';
 
 type Wo = { projekt?: string; anschrift?: string; punkt?: { e: number; n: number } };
 type Punkt = { e: number; n: number };
-const anschrift = (w: Record<string, unknown>) => [t(w.strasse), [t(w.plz), t(w.ort)].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 
 // Lage der Baustellen: einmal je Sitzung erfragt (der Server fragt den Ortsdienst und merkt sich die Antwort)
 const lagen = new Map<string, Punkt | null>();
@@ -101,7 +100,7 @@ function KartenApp(p: Mitte) {
   };
   const waehlen = (w: string) => {
     if (w.startsWith('p:')) projektWaehlen(w.slice(2));
-    else if (w.startsWith('k:')) { const k = kontakte().find((x) => x.id === w.slice(2)); if (k) setWahl({ wert: w, wo: { anschrift: anschrift(k.werte) }, titel: t(k.werte.name) }); }
+    else if (w.startsWith('k:')) { const k = kontakte().find((x) => x.id === w.slice(2)); if (k) setWahl({ wert: w, wo: { anschrift: anschriftText(k.werte) }, titel: t(k.werte.name) }); }
   };
   const frei = (text: string) => setWahl({ wert: '', wo: { anschrift: text }, titel: text });
   // Klick auf eine Stelle der Karte (Wunsch 04.12.2026): diese Stelle wählen – Werte dazu, die Karte bleibt, wo sie ist
@@ -118,16 +117,16 @@ function KartenApp(p: Mitte) {
     void baustellenOrten(projekte().map((x) => x.id));
   });
   const marken = createMemo((): Marke[] => { stand();
-    const L: Marke[] = projekte().flatMap((x) => { const l = lagen.get(x.id); return l ? [{ id: x.id, ...l, titel: `${projektTitel(x.werte)}\n${anschrift(x.werte)}`, an: wahl()?.wo.projekt === x.id }] : []; });
+    const L: Marke[] = projekte().flatMap((x) => { const l = lagen.get(x.id); return l ? [{ id: x.id, ...l, titel: `${projektTitel(x.werte)}\n${anschriftText(x.werte)}`, an: wahl()?.wo.projekt === x.id }] : []; });
     const z = ziel(); if (z && !wahl()?.wo.projekt) L.push({ id: '', ...z, titel: wahl()?.titel ?? 'Anschrift', an: true });
     return L; });
 
-  const optionen = () => projekte().map((x) => ({ wert: `p:${x.id}`, titel: `${projektTitel(x.werte)} – ${anschrift(x.werte)}` }));
+  const optionen = () => projekte().map((x) => ({ wert: `p:${x.id}`, titel: `${projektTitel(x.werte)} – ${anschriftText(x.werte)}` }));
   return (
     <div class="blatt kt">
       <div class="kt-kopf">
         <Auswahlliste titel="Anschrift, Projekt oder Adresse" platzhalter="Anschrift eingeben oder Projekt bzw. Adresse suchen …" optionen={optionen()} wert={wahl()?.wert || null} onWert={waehlen}
-          weitere={{ titel: 'Adressen', optionen: kontakte().map((k) => ({ wert: `k:${k.id}`, titel: `${t(k.werte.name)} – ${anschrift(k.werte)}` })) }}
+          weitere={{ titel: 'Adressen', optionen: kontakte().map((k) => ({ wert: `k:${k.id}`, titel: `${t(k.werte.name)} – ${anschriftText(k.werte)}` })) }}
           neu={{ titel: 'auf der Karte suchen', tun: frei }} />
         <Show when={wahl() && !wahl()!.wert}><span class="still-text">{wahl()!.titel}</span></Show>
         <span class="luecke" />

@@ -34,14 +34,14 @@ import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { Dialog } from './baukasten/dialog';
 import { handy } from './unterbau/geraet';
 import { bauherrVon, projektId, setProjektId } from './projekt';
-import { heuteIso as heute } from '../kern/datum';
+import { heuteIso as heute, datumKurz, datumText } from '../kern/datum';
 import { merkenText as merke, holenText as hole } from './unterbau/speicher';
 import { Knopfreihe } from './baukasten/knopfreihe';
+import { anschriftText } from '../kern/werttext';
 
 /** Berichte nach Datum und Nummer – aufsteigend (Ausdruck mehrerer) oder neueste zuerst (Liste, Wahl, Aufschlagen). */
 const folge = (a: Zeile, b: Zeile) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || Number(a.werte.nummer ?? 0) - Number(b.werte.nummer ?? 0);
 const neuesteZuerst = (l: Zeile[]) => [...l].sort((a, b) => folge(b, a));
-const datumText = (d: unknown) => (d ? new Date(`${String(d)}T12:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) : '');
 
 // Was rechts steht: ein Eintrag des Berichts, der Bericht selbst zum Bearbeiten – oder nichts
 const [eintrag, setEintrag] = createSignal<string | null>(null);
@@ -178,7 +178,6 @@ function planZumBericht(b: Zeile) {
   const g = v.find((x) => x.werte.gueltig) ?? v[0];
   return g ? planDerVersion(g.id) : null;
 }
-const kurzDatum = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
 const atText = (n: number) => `${String(n).replace('.', ',')} AT`;
 
 /** Fortschritt einer Firma: ihre laufenden Leistungen mit Balken, „laut Plan“ und Prozent zum Anklicken – geht direkt in den Bauzeitenplan. */
@@ -190,7 +189,7 @@ function Fortschritt(p: { leistungen: Laufend[] }) {
       <div class="fs-zeile">
         <div class="fs-name"><b>{l.name}</b>
           <span class="fs-balken" title={`gemeldet ${l.ist} %`}><i style={{ width: `${l.ist}%` }} classList={{ hinten: l.verzug >= RUEGE_AB, knapp: l.verzug >= 1 && l.verzug < RUEGE_AB }} /><em style={{ left: `${l.soll}%` }} title={`laut Plan ${l.soll} %`} /></span>
-          <small>laut Plan {l.soll} % · Ende {kurzDatum(l.ende)}{l.verzug >= RUEGE_AB ? <span class="fs-verzug"> · ≈ {atText(l.verzug)} im Verzug – Terminrüge möglich</span> : l.verzug >= 1 ? ` · ≈ ${atText(l.verzug)} hinterher` : ''}</small>
+          <small>laut Plan {l.soll} % · Ende {datumKurz(l.ende)}{l.verzug >= RUEGE_AB ? <span class="fs-verzug"> · ≈ {atText(l.verzug)} im Verzug – Terminrüge möglich</span> : l.verzug >= 1 ? ` · ≈ ${atText(l.verzug)} hinterher` : ''}</small>
         </div>
         <Prozent wert={l.ist} onWert={(w) => setzen(l, w)} titel={`Fortschritt ${l.name}`} gesperrt={!schreiben()} markiert={Math.round(l.soll / 25) * 25} hinweis="etwa laut Plan" />
       </div>
@@ -432,7 +431,7 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge; neu?: () => void; loesc
   const schreiben = () => darf('tagesbericht', 'schreiben');
   const nichtHeute = () => !!w().datum && w().datum !== heute();
   const projekt = () => (w().projekt ? sicht.projekt?.[String(w().projekt)]?.werte : undefined);
-  const baustelle = () => { const x = projekt(); return x ? [x.strasse, [x.plz, x.ort].filter(Boolean).join(' ')].filter(Boolean).map(String).join(', ') : ''; };
+  const baustelle = () => { const x = projekt(); return x ? anschriftText(x) : ''; };
   return (
     <>
     {/* am Handy plakativer (Entscheidung 15.12.2026, Variante B): Kopf in einer Zeile – Nr. · heute, darunter Datum, Uhrzeit, Bauleitung; die Kontrollen als Chips */}

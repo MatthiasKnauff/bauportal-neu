@@ -25,7 +25,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';
 import { heuteIso } from '../kern/datum';
-import { jsonAus } from '../kern/werttext';
+import { jsonAus, anschriftText } from '../kern/werttext';
 
 
 /** Die Quellen eines Angebots: Projekt, Büro, Bieter:in, Angebot, LV und die Termine des Gewerks im Bauzeitenplan. */
@@ -270,7 +270,7 @@ export function BauherrWahl(p: { z: Zeile }) {
     const ids = [String(sicht.projekt?.[projekt()]?.werte.bauherrschaft ?? ''), ...lebende('projekt_kontakt').filter((x) => x.werte.projekt === projekt()).map((x) => String(x.werte.kontakt ?? ''))];
     return [...new Set(ids.filter(Boolean))].map((id) => sicht.kontakt?.[id]).filter((k): k is Zeile => !!k && !k.geloescht);
   });
-  const text = (k: Zeile) => [String(k.werte.name ?? ''), [k.werte.strasse, [k.werte.plz, k.werte.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(', ')].filter(Boolean).join('\n');
+  const text = (k: Zeile) => [String(k.werte.name ?? ''), anschriftText(k.werte)].filter(Boolean).join('\n');
   return (
     <Show when={darf('besprechung', 'schreiben') && p.z.werte.stand !== 'abgeschlossen' && kontakte().length}>
       <Auswahlliste titel="Aus den Beteiligten" aussehen="chip" platzhalter="Aus den Beteiligten wählen …" wert={null}

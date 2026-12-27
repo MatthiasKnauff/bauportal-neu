@@ -5,6 +5,7 @@
 import type { Stand } from './druck';
 import { abzugVon } from './rechnen';
 import { xmlText as esc } from '../../kern/xml';
+import { datumText } from '../../kern/datum';
 
 export interface ERechnungDaten {
   nr: string; datum: string; art: string;                         // art: abschlag | schluss
@@ -55,7 +56,7 @@ export function zeilenVon(s: Stand): { text: string; cent: number }[] {
   if (s.nk) z.push({ text: s.nk_art === 'pauschal' ? `Nebenkosten ${s.nk_p} %` : 'Nebenkosten nach Aufwand', cent: cent(s.nk) });
   for (const f of s.fremd) z.push({ text: f.text, cent: cent(f.betrag) });
   // abgezogen: die Zahlungen auf die Rechnungen davor (17.12.2026) – Stände von vorher: die Rechnungen selbst
-  for (const f of s.frueher) z.push({ text: `abzüglich ${f.zahlung != null ? 'Zahlung auf ' : ''}${f.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${f.nr}${f.zahlung == null ? ` vom ${f.datum.slice(8, 10)}.${f.datum.slice(5, 7)}.${f.datum.slice(0, 4)}${f.zahlung === null ? ' (offen)' : ''}` : ''}`, cent: -cent(abzugVon(f)) });
+  for (const f of s.frueher) z.push({ text: `abzüglich ${f.zahlung != null ? 'Zahlung auf ' : ''}${f.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${f.nr}${f.zahlung == null ? ` vom ${datumText(f.datum)}${f.zahlung === null ? ' (offen)' : ''}` : ''}`, cent: -cent(abzugVon(f)) });
   return z.filter((x) => x.cent !== 0);
 }
 

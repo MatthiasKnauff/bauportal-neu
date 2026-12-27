@@ -68,7 +68,7 @@ import { datumText, heuteIso as heute } from '../kern/datum';
 import { rechnungAnlegen } from './rechnungpruefen';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
-import { geld as eur, nummerUndName, projektTitel } from '../kern/werttext';
+import { geld as eur, nummerUndName, projektTitel, euro0, prozentText } from '../kern/werttext';
 import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
@@ -93,12 +93,12 @@ export function LvUeberblick(p: { lv: Zeile }): JSX.Element {
         <For each={STUFEN}>{(s, i) => <div classList={{ fertig: i() < lage().stufe || (i() === 3 && lage().stufe === 3), jetzt: i() === lage().stufe && lage().stufe < 3 }}><i /><span>{s}</span></div>}</For>
       </div>
       <div class="lvu-kacheln">
-        <div><small>Schätzung</small><b>{z().schaetzung ? e0(z().schaetzung) : '–'}</b></div>
-        <div><small>Auftrag</small><b>{z().auftrag ? e0(z().haupt) : '–'}</b><Show when={z().auftrag}><span>{name(z().auftrag!.werte.bieter)}</span></Show></div>
-        <div><small>Nachträge</small><b>{z().stand.beauftragt ? `+ ${e0(z().stand.beauftragt)}` : '–'}</b><Show when={z().stand.offen}><span>offen {e0(z().stand.offen)}</span></Show></div>
+        <div><small>Schätzung</small><b>{z().schaetzung ? euro0(z().schaetzung) : '–'}</b></div>
+        <div><small>Auftrag</small><b>{z().auftrag ? euro0(z().haupt) : '–'}</b><Show when={z().auftrag}><span>{name(z().auftrag!.werte.bieter)}</span></Show></div>
+        <div><small>Nachträge</small><b>{z().stand.beauftragt ? `+ ${euro0(z().stand.beauftragt)}` : '–'}</b><Show when={z().stand.offen}><span>offen {euro0(z().stand.offen)}</span></Show></div>
       </div>
       <Show when={z().auftrag && gesamt() > 0}>
-        <div class="lvu-balken"><div><span>Leistungsfortschritt (Aufmaß)</span><span>{e0(z().leistung)} · {pct(z().leistung, gesamt())} %</span></div>
+        <div class="lvu-balken"><div><span>Leistungsfortschritt (Aufmaß)</span><span>{euro0(z().leistung)} · {pct(z().leistung, gesamt())} %</span></div>
           <div class="lvu-spur"><i classList={{ ueber: z().leistung > gesamt() }} style={{ width: `${Math.min(100, pct(z().leistung, gesamt()))}%` }} /></div></div>
       </Show>
       <dl class="angaben">
@@ -106,9 +106,9 @@ export function LvUeberblick(p: { lv: Zeile }): JSX.Element {
         <dt>Gliederungspunkte</dt><dd>{lage().titel}</dd>
         <dt>Vorbemerkungen</dt><dd>{lage().vorbemerkungen ? `✓ ${lage().vorbemerkungen} ${lage().vorbemerkungen === 1 ? 'Text' : 'Texte'}` : '–'}</dd>
         <Show when={lage().angeschrieben || lage().angebote}><dt>{lage().angeschrieben ? 'Versendet' : 'Angebote'}</dt>
-          <dd>{lage().angeschrieben ? `an ${lage().angeschrieben} · ` : ''}{lage().angebote} {lage().angebote === 1 ? 'Angebot' : 'Angebote'}{z().bestes != null ? ` · günstigstes ${e0(z().bestes!)} (${z().besterBieter})` : ''}</dd></Show>
-        <Show when={zahl(p.lv.werte.budget)}><dt>Kostenansatz</dt><dd>{e0(zahl(p.lv.werte.budget))}</dd></Show>
-        <Show when={z().rechnungen}><dt>abgerechnet</dt><dd>{e0(z().abgerechnet)}{gesamt() ? ` (${pct(z().abgerechnet, gesamt())} %)` : ''} · {z().rechnungen} {z().rechnungen === 1 ? 'Rechnung' : 'Rechnungen'}</dd></Show>
+          <dd>{lage().angeschrieben ? `an ${lage().angeschrieben} · ` : ''}{lage().angebote} {lage().angebote === 1 ? 'Angebot' : 'Angebote'}{z().bestes != null ? ` · günstigstes ${euro0(z().bestes!)} (${z().besterBieter})` : ''}</dd></Show>
+        <Show when={zahl(p.lv.werte.budget)}><dt>Kostenansatz</dt><dd>{euro0(zahl(p.lv.werte.budget))}</dd></Show>
+        <Show when={z().rechnungen}><dt>abgerechnet</dt><dd>{euro0(z().abgerechnet)}{gesamt() ? ` (${pct(z().abgerechnet, gesamt())} %)` : ''} · {z().rechnungen} {z().rechnungen === 1 ? 'Rechnung' : 'Rechnungen'}</dd></Show>
       </dl>
       <Show when={lage().warnungen.length}><p class="lvu-warn" role="note">{lage().warnungen.join(' · ')}</p></Show>
       <div class="reihe">
@@ -145,13 +145,13 @@ export function ProjektUeberblick(p: { projekt: Zeile }): JSX.Element {
   return (
     <div class="lv-ueberblick">
         <div class="lvu-kacheln">
-          <div><small>{d().rahmen ? 'Kostenrahmen netto' : 'Prognose'}</small><b>{e0(d().rahmen || d().prognose)}</b></div>
-          <div><small>beauftragt</small><b>{d().auftrag ? e0(d().auftrag) : '–'}</b></div>
-          <div><small>abgerechnet</small><b>{d().abgerechnet ? e0(d().abgerechnet) : '–'}</b></div>
+          <div><small>{d().rahmen ? 'Kostenrahmen netto' : 'Prognose'}</small><b>{euro0(d().rahmen || d().prognose)}</b></div>
+          <div><small>beauftragt</small><b>{d().auftrag ? euro0(d().auftrag) : '–'}</b></div>
+          <div><small>abgerechnet</small><b>{d().abgerechnet ? euro0(d().abgerechnet) : '–'}</b></div>
         </div>
         {balken('Budget ausgeschöpft (Prognose)', d().prognose, d().rahmen, `${pct(d().prognose, d().rahmen)} %`)}
         <Show when={!d().rahmen}><p class="still-text klein-text">Ohne Kostenrahmen in den Projektdaten steht hier die Prognose aus den LVs.</p></Show>
-        {balken('Leistungsfortschritt', d().leistung, d().auftrag, `${e0(d().leistung)} · ${pct(d().leistung, d().auftrag)} %`)}
+        {balken('Leistungsfortschritt', d().leistung, d().auftrag, `${euro0(d().leistung)} · ${pct(d().leistung, d().auftrag)} %`)}
         <dl class="angaben">
           <dt>LVs in Ausschreibung</dt><dd>{d().stufen[0]}</dd>
           <dt>in Vergabe (Angebote da)</dt><dd>{d().stufen[1]}</dd>
@@ -181,16 +181,16 @@ export function GliederungUeberblick(p: { titel: Zeile }): JSX.Element {
       {/* wie bisher „OZ Bezeichnung“ oben – der Kopf der Karte trägt in der Seitenleiste die Reiter */}
       <h3 class="lvu-titel">{[String(p.titel.werte.oz ?? ''), String(p.titel.werte.kurztext ?? '')].filter(Boolean).join(' ')}</h3>
       <div class="lvu-kacheln">
-        <div><small>Summe</small><b>{g().summe ? e0(g().summe) : '–'}</b></div>
+        <div><small>Summe</small><b>{g().summe ? euro0(g().summe) : '–'}</b></div>
         <div><small>Anteil am LV</small><b>{g().lvSumme ? `${pct(g().summe, g().lvSumme)} %` : '–'}</b></div>
         <div><small>Positionen</small><b>{g().positionen}</b></div>
       </div>
       <Show when={g().teuerste.length}><ul class="lvu-liste">
-        <For each={g().teuerste.slice(0, 4)}>{(x) => <li><button type="button" class="verweis" title="Im LV zeigen" onClick={() => positionZeigen(x.id, 'lv')}>{String(pos(x.id)?.oz ?? '')} {String(pos(x.id)?.kurztext ?? '').slice(0, 40)}</button><span>{e0(x.gp)}</span></li>}</For>
+        <For each={g().teuerste.slice(0, 4)}>{(x) => <li><button type="button" class="verweis" title="Im LV zeigen" onClick={() => positionZeigen(x.id, 'lv')}>{String(pos(x.id)?.oz ?? '')} {String(pos(x.id)?.kurztext ?? '').slice(0, 40)}</button><span>{euro0(x.gp)}</span></li>}</For>
         <Show when={g().teuerste.length > 4}><li class="still-text">und {g().teuerste.length - 4} weitere</li></Show>
       </ul></Show>
       <Show when={vergeben() && g().summe > 0}>
-        <div class="lvu-balken"><div><span>Leistungsfortschritt (Aufmaß)</span><span>{e0(g().aufgemessen)} · {pct(g().aufgemessen, g().summe)} %</span></div>
+        <div class="lvu-balken"><div><span>Leistungsfortschritt (Aufmaß)</span><span>{euro0(g().aufgemessen)} · {pct(g().aufgemessen, g().summe)} %</span></div>
           <div class="lvu-spur"><i classList={{ ueber: g().aufgemessen > g().summe }} style={{ width: `${Math.min(100, pct(g().aufgemessen, g().summe))}%` }} /></div></div>
       </Show>
       <Show when={g().kostengruppen.length}><dl class="angaben"><dt>Kostengruppen</dt><dd>{g().kostengruppen.map(([k, n]) => `${kg(k)} (${n})`).join(', ')}</dd></dl></Show>
@@ -268,10 +268,9 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'geschaetzt' | 'auftrag' | 
   // Anteil an der geschätzten Summe des LV; nach der Vergabe GP des Auftrags und der Unterschied zur Schätzung (Wunsch 18.12.2026)
   const anteil = createMemo(() => { const summe = lvZahlen(lvId()).schaetzung; return summe ? gpMit(p.pos) / summe * 100 : null; });
   const gpAuftrag = createMemo(() => gpMit(p.pos, undefined, epVon(lvId())));
-  const prozent = (x: number) => `${x.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
-  const abweichung = () => { const d = gpAuftrag() - gpMit(p.pos); return `${d >= 0 ? '+' : '−'}${eur(Math.abs(d))} € · ${d >= 0 ? '+' : '−'}${prozent(Math.abs(d) / gpMit(p.pos) * 100)} zur Schätzung`; };
+  const abweichung = () => { const d = gpAuftrag() - gpMit(p.pos); return `${d >= 0 ? '+' : '−'}${eur(Math.abs(d))} € · ${d >= 0 ? '+' : '−'}${prozentText(Math.abs(d) / gpMit(p.pos) * 100)} zur Schätzung`; };
   return <Show when={!istText(p.pos.werte.art)}>
-    <Show when={!p.nur || p.nur === 'geschaetzt'}><p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : anteil() != null ? ` · ${prozent(anteil()!)} des LV` : ''}</p></Show>
+    <Show when={!p.nur || p.nur === 'geschaetzt'}><p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : anteil() != null ? ` · ${prozentText(anteil()!)} des LV` : ''}</p></Show>
     <Show when={(!p.nur || p.nur === 'auftrag') && epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b> · GP Auftrag: <b>{eur(gpAuftrag())} €</b>
       <Show when={gpMit(p.pos)}>{' '}({abweichung()})</Show></p></Show>
     {/* Aufmaß nur, wenn es eins gibt (21.12.2026: „Aufmaß: noch keins“ im LV war eine Zeile ohne Aussage, die das Fenster zum Rollen brachte) */}
@@ -534,7 +533,6 @@ function Sicherheiten(p: { lv: Zeile }): JSX.Element {
  *  beauftragte Nachträge, abgerechnet, noch offen und die Abweichung zur Schätzung. Klick öffnet das LV. */
 // Kostenkontrolle als Tabelle (Baustein): je LV eine Zeile – sortieren, Spalten wählen und ordnen wie überall
 /** ganze Euro (wie bisher in Überblicken und der Kostenkontrolle) */
-const e0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
 const KK_GELD = ['schaetzung', 'bestes', 'auftrag', 'nachtraege', 'abgerechnet', 'offen', 'abweichung'];
 const KOSTENKONTROLLE: ObjektModell = {
   name: 'ava_kostenkontrolle', titel: 'LV', titelMehrzahl: 'LVs', anzeigeFeld: 'lv', sortierFeld: 'nummer', rechte: { lesen: [], schreiben: [], loeschen: [] },
@@ -559,8 +557,8 @@ export function Kostenkontrolle(p: Mitte): JSX.Element {
     if (f.name === 'lv') return <span class="kk-zwei"><b>{String(z.werte.lv)}</b><small class="still-text">{String(z.werte.unter ?? '')}</small></span>;
     if (!KK_GELD.includes(f.name)) return undefined;
     const n = z.werte[f.name] as number | null;
-    if (f.name === 'bestes') return <span class="kk-zwei zahl"><span>{n == null ? '–' : e0(n)}</span><Show when={z.werte.angebote}><small class="still-text">{String(z.werte.angebote)} {z.werte.angebote === 1 ? 'Angebot' : 'Angebote'}</small></Show></span>;
-    if (f.name !== 'abweichung') return <span class="zahl">{n == null ? '–' : e0(n)}</span>;
+    if (f.name === 'bestes') return <span class="kk-zwei zahl"><span>{n == null ? '–' : euro0(n)}</span><Show when={z.werte.angebote}><small class="still-text">{String(z.werte.angebote)} {z.werte.angebote === 1 ? 'Angebot' : 'Angebote'}</small></Show></span>;
+    if (f.name !== 'abweichung') return <span class="zahl">{n == null ? '–' : euro0(n)}</span>;
     const pz = z.werte.prozent as number | null;
     return pz == null ? <span /> : <span class="zahl" classList={{ 'gefahr-text': pz > 5 }} title={`${n! > 0 ? '+' : ''}${eur(n!)} €`}>{`${pz >= 0 ? '+' : ''}${Math.round(pz)} %`}</span>;
   };
@@ -581,7 +579,7 @@ export function Kostenkontrolle(p: Mitte): JSX.Element {
           if (f.name === 'nummer') return ''; if (f.name === 'lv') return 'Summe netto';
           if (f.name === 'abweichung') { const v = l.reduce((s, z) => s + (z.werte.prozent == null ? 0 : (z.werte.schaetzung as number) + (z.werte.abweichung as number)), 0), sch = l.reduce((s, z) => s + (z.werte.prozent == null ? 0 : (z.werte.schaetzung as number)), 0);
             return sch ? `${v >= sch ? '+' : ''}${Math.round((v / sch - 1) * 100)} %` : ''; }
-          return KK_GELD.includes(f.name) ? e0(S(f.name)) : undefined; }} />
+          return KK_GELD.includes(f.name) ? euro0(S(f.name)) : undefined; }} />
     </div>
   );
 }
@@ -776,7 +774,7 @@ export function Versand(p: Mitte): JSX.Element {
     const l = lv(); if (!l) return '';
     const n = lebende('nachricht').filter((x) => String(x.werte.anhaenge ?? '').includes(`x83|${l.id}`));
     const am = n.map((x) => String(x.werte.verschickt_am ?? '')).filter(Boolean).sort().at(-1);
-    if (am) return `verschickt am ${am.slice(8, 10)}.${am.slice(5, 7)}.${am.slice(0, 4)}`;
+    if (am) return `verschickt am ${datumText(am)}`;
     return n.some((x) => x.werte.stand === 'wartet') ? 'wartet im Postausgang' : n.some((x) => x.werte.stand === 'zurueckgehalten') ? 'zurückgehalten (Testserver)' : 'noch nicht verschickt';
   });
   /** Ein Lauf über den einen Mail-Dialog: Unterlagen entstehen beim Versand, „angeschrieben am“ hält derselbe Schritt fest. nur: diese Firmen

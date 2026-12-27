@@ -3,7 +3,7 @@
 // nur Aussagen mit Beleg und Entscheidungen; Bauteile legt allein der Generator am Server an. Die frühere Ansicht „Wissen (Versuch)“ ist darin aufgegangen:
 // „alles auf einer Seite“ zeigt sie zusammen.
 import { For, Match, Show, Switch, createSignal } from 'solid-js';
-import { euro0 } from '../kern/werttext';
+import { euro0, zahlFest } from '../kern/werttext';
 import { LEUTE } from '../module/bauzeitenplan/arbeiten';
 import type { Durchstich } from '../module/gebaeudewissen/wand';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
@@ -28,7 +28,6 @@ const SCHRITTE = [{ id: 'anlegen', titel: 'Gebäude anlegen' }, { id: 'haus', ti
 const SCHRITTE_NEUBAU = SCHRITTE.map((s) => ({ ...s, titel: { ziel: 'Zweck', fragen: 'Entscheidungen' }[s.id] ?? s.titel }));
 /** Der offene Schritt („alles“: alle zusammen auf einer Seite) – gemerkt je Gerät. */
 const [schritt, setSchritt] = createSignal(holen('bp_gm_assistent', 'haus'));
-const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 
 /** Neben den Rückfragen: was das Ergebnis gerade ist – jede Antwort macht die Spanne enger. */
 function Zwischenstand(p: { e: Durchstich; neubau: boolean }) {
@@ -36,9 +35,9 @@ function Zwischenstand(p: { e: Durchstich; neubau: boolean }) {
     <Show when={p.e.kosten && p.e.kosten.mitte > 0} fallback={<p class="still-text klein-text">Noch keine Kosten – es ist nichts geplant (Schritt 3).</p>}>
       <p class="gw-zeile"><span class="still-text klein-text">Kosten netto, {p.neubau ? 'nicht entschieden' : 'Bestand offen'}</span><br /><b>{spanne(p.e.kosten, (n) => euro0(gerundet(n)))}</b></p>
       <p class="gw-zeile"><span class="still-text klein-text">dazu Preis am Markt</span><br />{spanne(p.e.kostenMarkt, (n) => euro0(gerundet(n)))}</p>
-      <p class="gw-zeile"><span class="still-text klein-text">Dauer mit {LEUTE} Leuten</span><br />{spanne(p.e.tage, (n) => zahl(Math.ceil(n)))} Arbeitstage</p></Show>
-    <Show when={!p.neubau}><p class="gw-zeile"><span class="still-text klein-text">U-Wert Außenwand heute</span><br />{spanne(p.e.uBestand, (n) => zahl(n, 2))} W/m²K</p></Show>
-    <Show when={p.e.uDachBestand}><p class="gw-zeile"><span class="still-text klein-text">U-Wert Dach heute</span><br />{spanne(p.e.uDachBestand, (n) => zahl(n, 2))} W/m²K</p></Show>
+      <p class="gw-zeile"><span class="still-text klein-text">Dauer mit {LEUTE} Leuten</span><br />{spanne(p.e.tage, (n) => zahlFest(Math.ceil(n)))} Arbeitstage</p></Show>
+    <Show when={!p.neubau}><p class="gw-zeile"><span class="still-text klein-text">U-Wert Außenwand heute</span><br />{spanne(p.e.uBestand, (n) => zahlFest(n, 2))} W/m²K</p></Show>
+    <Show when={p.e.uDachBestand}><p class="gw-zeile"><span class="still-text klein-text">U-Wert Dach heute</span><br />{spanne(p.e.uDachBestand, (n) => zahlFest(n, 2))} W/m²K</p></Show>
     <p class="still-text klein-text">8 von 10 möglichen Fällen liegen in der Spanne.</p></section>;
 }
 

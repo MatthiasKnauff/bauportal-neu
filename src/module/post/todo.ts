@@ -7,6 +7,7 @@ import type { Werte } from '../../kern/modell';
 import type { OffenPunkt } from './offen';
 import { personenVon } from '../../kern/personen';
 import { jsonAus } from '../../kern/werttext';
+import { datumKurz } from '../../kern/datum';
 
 /** art: was der Vorschlag war (Mangel, Weisung, Frist …) – die To-do trägt die Bezeichnung weiter (05.12.2026) */
 export interface Herkunft { key: string; objekt: string; id: string; haken?: OffenPunkt['haken']; art?: OffenPunkt['art'] }
@@ -58,7 +59,7 @@ export function erledigte(q: { aufgaben: { id: string; werte: Werte }[]; eintrae
   const mir = (w: Werte) => { const an = personenVon(w.personen, q.team); return an.includes(q.ich) || (!String(w.personen ?? '') && w.von === q.ich); };
   const todos = q.aufgaben.filter((a) => frisch(a.werte) && mir(a.werte));
   const schon = new Set(todos.map((a) => herkunftLesen(a.werte.herkunft)?.id).filter(Boolean));
-  const datum = (w: Werte) => `erledigt ${String(w.erledigt_am).slice(8, 10)}.${String(w.erledigt_am).slice(5, 7)}.`;
+  const datum = (w: Werte) => `erledigt ${datumKurz(String(w.erledigt_am))}`;
   const erste = (t: unknown) => String(t ?? '').split('\n')[0]!.trim();
   return {
     todos: todos.map((a) => ({ key: `ea:${a.id}`, art: 'aufgabe' as const, titel: erste(a.werte.titel) || 'Aufgabe', text: datum(a.werte), projekt: String(a.werte.projekt ?? ''), faellig: '',

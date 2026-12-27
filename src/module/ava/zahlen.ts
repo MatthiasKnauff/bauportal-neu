@@ -8,7 +8,8 @@ import { abgerechnetAus, standAus, zeilenBis } from './aufmass';
 import { epAus } from './freigabe';
 import { LV_STATUS } from './beipackzettel';
 import { BUERO_ID } from '../verwaltung/beipackzettel';
-import { nachNummer } from '../../kern/werttext';
+import { nachNummer, euro0 } from '../../kern/werttext';
+import { datumText } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
 /** Was zu den Zahlen eines LV gehört (alle Positionen mit Nachträgen, die Angebote und ihre Preise, Nachträge, Rechnungen, Aufmaß). */
@@ -46,7 +47,6 @@ export function kostenZeile(z: LvZahlenRoh) {
     abweichung: v == null || !z.schaetzung ? null : Math.round((v - z.schaetzung) * 100) / 100, prozent: v == null || !z.schaetzung ? null : (v - z.schaetzung) / z.schaetzung * 100 };
 }
 export const KK_STAND: Record<string, string> = Object.fromEntries(LV_STATUS.map((x) => [x.wert, x.titel]));
-const e0 = (n: number | null) => (n == null ? '–' : `${Math.round(n).toLocaleString('de-DE')} €`);
 const pz = (p: number | null) => (p == null ? '' : `${p >= 0 ? '+' : ''}${Math.round(p)} %`);
 
 /** Kostenkontrolle drucken (wie bisher „Drucken“): je LV des Projekts eine Zeile, darunter die Summe. */
@@ -66,11 +66,11 @@ export const KOSTENKONTROLLE_QUELLE: Druckquelle = {
       S.schaetzung += k.schaetzung ?? 0; S.bestes += k.bestes ?? 0; S.auftrag += k.auftrag ?? 0; S.nachtraege += k.nachtraege ?? 0; S.abgerechnet += k.abgerechnet ?? 0; S.offen += k.offen ?? 0;
       if (k.prozent != null) { S.v += (k.schaetzung ?? 0) + (k.abweichung ?? 0); S.s += k.schaetzung ?? 0; }
       return { zellen: [String(l.werte.nummer ?? ''), [String(l.werte.name ?? ''), gewerk, firma].filter(Boolean).join(' · '), KK_STAND[String(l.werte.status ?? '')] ?? '',
-        e0(k.schaetzung), `${e0(k.bestes)}${z.angebote ? ` (${z.angebote})` : ''}`, e0(k.auftrag), e0(k.nachtraege), e0(k.abgerechnet), e0(k.offen), pz(k.prozent)] };
+        euro0(k.schaetzung), `${euro0(k.bestes)}${z.angebote ? ` (${z.angebote})` : ''}`, euro0(k.auftrag), euro0(k.nachtraege), euro0(k.abgerechnet), euro0(k.offen), pz(k.prozent)] };
     });
     return [{ spalten: [{ titel: 'Nr.' }, { titel: 'LV' }, { titel: 'Stand' }, { titel: 'Schätzung', rechts: true }, { titel: 'bestes Angebot (Anzahl)', rechts: true }, { titel: 'Auftrag', rechts: true },
       { titel: 'Nachträge', rechts: true }, { titel: 'abgerechnet', rechts: true }, { titel: 'noch offen', rechts: true }, { titel: 'Abw. zur Schätzung', rechts: true }],
-      zeilen: [...zeilen, { art: 'summe' as const, zellen: ['', 'Summe netto', '', e0(S.schaetzung), e0(S.bestes), e0(S.auftrag), e0(S.nachtraege), e0(S.abgerechnet), e0(S.offen), S.s ? pz((S.v / S.s - 1) * 100) : ''] }] }];
+      zeilen: [...zeilen, { art: 'summe' as const, zellen: ['', 'Summe netto', '', euro0(S.schaetzung), euro0(S.bestes), euro0(S.auftrag), euro0(S.nachtraege), euro0(S.abgerechnet), euro0(S.offen), S.s ? pz((S.v / S.s - 1) * 100) : ''] }] }];
   },
 };
 
@@ -80,14 +80,14 @@ export const GEWAEHRLEISTUNG_QUELLE: Druckquelle = {
   braucht: [{ objekt: 'lv', feld: 'projekt', wert: 'id' }, { objekt: 'angebot', feld: 'lv', aus: { objekt: 'lv', feld: 'id' } }, { objekt: 'kontakt', feld: 'id', aus: { objekt: 'angebot', feld: 'bieter' } },
     { objekt: 'buero', feld: 'id', fest: BUERO_ID }],
   tabellen: (hole: Hole, projekt) => {
-    const buero = hole('buero', 'id', BUERO_ID)[0]?.werte ?? {}, de = (iso: string) => (iso ? iso.split('-').reverse().join('.') : '');
+    const buero = hole('buero', 'id', BUERO_ID)[0]?.werte ?? {};
     const geerbt = (l: { werte: Werte }, f: string) => [l.werte[f], projekt.werte[`lv_${f}`], buero[`lv_${f}`]].find((x) => x != null && x !== '') ?? null;
     const zeilen = hole('lv', 'projekt', projekt.id).filter((l) => !l.werte.archiviert).sort(nachNummer)
       .flatMap((l) => { const auftrag = hole('angebot', 'lv', l.id).find((a) => a.werte.beauftragt === true); if (!auftrag) return [];
         const w = { ...l.werte, gewaehrleistung_jahre: geerbt(l, 'gewaehrleistung_jahre'), ma_form: geerbt(l, 'ma_form') }, b = bedingungenAus(w), bis = gewaehrleistungBis(b);
         return [{ zellen: [String(l.werte.nummer ?? ''), String(l.werte.name ?? ''), String(hole('kontakt', 'id', String(auftrag.werte.bieter ?? ''))[0]?.werte.name ?? ''),
-          b.abnahme ? de(b.abnahme) : 'noch nicht abgenommen', `${b.gewaehrleistungJahre} Jahre`, de(bis),
-          w.ma_form === 'buergschaft' ? (l.werte.ma_rueckgabe ? `Bürgschaft, zurück am ${de(String(l.werte.ma_rueckgabe))}` : l.werte.ma_eingang ? 'Bürgschaft liegt vor' : 'Bürgschaft fehlt') : 'Einbehalt'] }]; });
+          b.abnahme ? datumText(b.abnahme) : 'noch nicht abgenommen', `${b.gewaehrleistungJahre} Jahre`, datumText(bis),
+          w.ma_form === 'buergschaft' ? (l.werte.ma_rueckgabe ? `Bürgschaft, zurück am ${datumText(String(l.werte.ma_rueckgabe))}` : l.werte.ma_eingang ? 'Bürgschaft liegt vor' : 'Bürgschaft fehlt') : 'Einbehalt'] }]; });
     return zeilen.length ? [{ spalten: [{ titel: 'Nr.' }, { titel: 'Leistung' }, { titel: 'Firma' }, { titel: 'Abnahme' }, { titel: 'Verjährung nach' }, { titel: 'Mängelansprüche bis' }, { titel: 'Sicherheit' }], zeilen }] : [];
   },
 };

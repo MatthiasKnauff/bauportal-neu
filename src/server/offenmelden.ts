@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumKurz } from '../kern/datum';
 import { benennen } from '../kern/druck';
 import type { Werte } from '../kern/modell';
 import { alsBenutzer, SYSTEM, tabelle, type Absender, type Db, type Verbindung } from './db';
@@ -75,7 +75,7 @@ export async function offenVon(db: Db, register: Modulregister, wer: Absender, o
   return offenFuer(d, dazu, { rg });
 }
 
-const zeile = (x: OffenPunkt, name: (o: string, id: string) => string) => `• ${OFFEN_WORT[x.herkunft ?? x.art]}${x.projekt ? ` · ${name('projekt', x.projekt)}` : ''}: ${x.titel}${x.faellig ? ` (${x.faellig.slice(8, 10)}.${x.faellig.slice(5, 7)}.)` : ''}`;
+const zeile = (x: OffenPunkt, name: (o: string, id: string) => string) => `• ${OFFEN_WORT[x.herkunft ?? x.art]}${x.projekt ? ` · ${name('projekt', x.projekt)}` : ''}: ${x.titel}${x.faellig ? ` (${datumKurz(x.faellig)})` : ''}`;
 
 /** Ein Durchgang für alle. Gibt die Zahl der neuen Mails zurück. */
 export async function offenMeldenLauf(db: Db, register: Modulregister, umgebung: string): Promise<number> {

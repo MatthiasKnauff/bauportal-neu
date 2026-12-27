@@ -4,7 +4,7 @@
 // Leistungen schreibt der Generator am Server.
 import { For, Index, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
-import { euro0 } from '../../kern/werttext';
+import { euro0, zahlBis } from '../../kern/werttext';
 import { RAUMHOEHE } from '../../module/gebaeudemodell/raumbuch';
 import { BLEIBT, HUELLTEILE, INNENTEILE, INNEN_RICHTWERTE, VORHABEN, innenEigenschaft, innenSchichten, innenteile, istInnen, raeumeVorschlag, umfangAus, type Huellteil, type Innenteil } from '../../module/gebaeudewissen/innen';
 import { istAufgesetzt } from '../../module/gebaeudewissen/anbau';
@@ -25,7 +25,6 @@ import { kernWahl } from './kern';
 import type { WissenRechnung } from './rechnung';
 import { positiveZahl } from '../../kern/modell';
 
-const zahl = (n: number, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
 const lies = (t: string): number => positiveZahl(t) ?? 0;
 const ENTSCHEIDUNG = { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung' } as const;
 const TEILE = Object.keys(INNENTEILE) as Innenteil[];
@@ -71,11 +70,11 @@ export function Innen({ w }: { w: WissenRechnung }) {
       <Show when={schreiben() && gebaeude()?.werte.nutzung !== 'wohnung'}><button type="button" class="knopf klein" onClick={() => setAnlegen('wohnung')}>＋ Wohnung …</button></Show></div>
     <Show when={dort().length} fallback={<p class="gw-zeile">{hier().id ? 'Hier' : 'In diesem Haus'} gibt es noch keine Räume. Aus ihnen kommen die Mengen für Böden, Wände und Decken – zwei Angaben genügen.{' '}
       <Show when={schreiben()}><button type="button" class="knopf klein" onClick={() => setAnlegen('haus')}>Räume anlegen …</button></Show></p>}>
-      <p class="still-text klein-text">{dort().length} {dort().length === 1 ? 'Raum' : 'Räume'}, {zahl(dort().reduce((s, r) => s + r.flaeche, 0))} m²: {dort().slice(0, 12).map((r) => `${r.name} ${zahl(r.flaeche)}`).join(' · ')}{dort().length > 12 ? ' …' : ''} <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'raeume')}>Räume ändern</button></p>
+      <p class="still-text klein-text">{dort().length} {dort().length === 1 ? 'Raum' : 'Räume'}, {zahlBis(dort().reduce((s, r) => s + r.flaeche, 0), 1)} m²: {dort().slice(0, 12).map((r) => `${r.name} ${zahlBis(r.flaeche, 1)}`).join(' · ')}{dort().length > 12 ? ' …' : ''} <button type="button" class="verweis-knopf" onClick={() => appOeffnen('gebaeudemodell', 'raeume')}>Räume ändern</button></p>
       <Show when={schreiben()}><div class="reihe as-knoepfe"><For each={VORHABEN}>{(v) => <button type="button" class="knopf klein" onClick={() => vorhaben(v)}>{v.titel}</button>}</For>
         <Show when={TEILE.some((t) => bereich().ziele[t]) || bereich().huelle}><button type="button" class="knopf klein" onClick={() => setze([...TEILE.map((t): [string, string] => [innenEigenschaft(t), '']), ...(an() ? Object.keys(HUELLTEILE).map((t): [string, string] => [t, '']) : [])], 'hier nichts geplant')}>Auswahl leeren</button></Show></div></Show>
     </Show>
-    <For each={kellerDrin()}>{(k) => <p class="gw-zeile klein-text">Zum ganzen Haus gehören hier auch {k.n} {k.n === 1 ? 'Raum' : 'Räume'} im {k.b.name} ({zahl(k.flaeche)} m²). <Show when={schreiben()}><button type="button" class="verweis-knopf" onClick={() => setzeAlle(k.offen.map((t): [string, string] => [innenEigenschaft(t), BLEIBT]), { ...ENTSCHEIDUNG, titel: `${k.b.name}: bleibt, wie es ist`, an: { art: 'geschoss', id: k.b.id } })}>{k.b.name} ausnehmen</button></Show></p>}</For>
+    <For each={kellerDrin()}>{(k) => <p class="gw-zeile klein-text">Zum ganzen Haus gehören hier auch {k.n} {k.n === 1 ? 'Raum' : 'Räume'} im {k.b.name} ({zahlBis(k.flaeche, 1)} m²). <Show when={schreiben()}><button type="button" class="verweis-knopf" onClick={() => setzeAlle(k.offen.map((t): [string, string] => [innenEigenschaft(t), BLEIBT]), { ...ENTSCHEIDUNG, titel: `${k.b.name}: bleibt, wie es ist`, an: { art: 'geschoss', id: k.b.id } })}>{k.b.name} ausnehmen</button></Show></p>}</For>
     <Show when={teile().length || huelle().length}>
       <table class="tabelle nr-tabelle as-haus as-innentafel as-karten"><colgroup><col style={{ width: '22%' }} /><col /><col style={{ width: '18%' }} /></colgroup><thead><tr><th scope="col"><span>Teil</span></th><th scope="col"><span>Was gemacht wird</span></th><th scope="col" class="zahl"><span>Kosten netto</span></th></tr></thead>
         <tbody><For each={teile()}>{(t) => { const teil = t.teil as Innenteil; return <tr><td>{t.name}</td><td><div class="as-wahlzeile"><Auswahlliste titel={t.name} wert={bereich().ziele[teil]?.wert ?? ''} gesperrt={!schreiben()} optionen={optionen(t)} onWert={(x) => setze([[innenEigenschaft(teil), x]], `${t.name} wählen`)} />
@@ -108,11 +107,11 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
   // weiß niemand, ob das Dachgeschoss ausgebaut ist, bekommt es keine Räume: Sie stünden sonst in einem Geschoss, das es vielleicht nicht gibt
   const einzeln = wohnung || !!zone, dachOffen = () => !w.dachOben() && ueberErde().some((x) => x.werte.name === 'Dachgeschoss'), alle = () => { const l = ueberErde().filter((x) => einzeln || !dachOffen() || x.werte.name !== 'Dachgeschoss'); return l.length ? l : geschosse(); };   // eine Wohnung liegt in einem Geschoss, ein Haus in allen
   const einheiten = Number(g().einheiten) || 0, wohnflaeche = Number(g().wohnflaeche) || 0;
-  const [name, setName] = createSignal(`Wohnung ${zonen().length + 1}`), [geschoss, setGeschoss] = createSignal(alle()[0]?.id ?? ''), [flaeche, setFlaeche] = createSignal(!wohnung && !zone && wohnflaeche ? zahl(wohnflaeche) : wohnung && einheiten && wohnflaeche ? zahl(wohnflaeche / einheiten, 0) : ''), [zimmer, setZimmer] = createSignal('');
-  const vorschlag = createMemo(() => { const m = lies(flaeche()), n = lies(zimmer()), orte = einzeln ? alle().filter((x) => x.id === geschoss()) : alle(); return m && n && orte.length ? raeumeVorschlag(m, n, orte.map((x) => ({ id: x.id, anteil: Number(x.werte.flaeche) || 1 }))).map((r) => ({ ...r, wert: zahl(r.flaeche) })) : []; });
+  const [name, setName] = createSignal(`Wohnung ${zonen().length + 1}`), [geschoss, setGeschoss] = createSignal(alle()[0]?.id ?? ''), [flaeche, setFlaeche] = createSignal(!wohnung && !zone && wohnflaeche ? zahlBis(wohnflaeche, 1) : wohnung && einheiten && wohnflaeche ? zahlBis(wohnflaeche / einheiten, 0) : ''), [zimmer, setZimmer] = createSignal('');
+  const vorschlag = createMemo(() => { const m = lies(flaeche()), n = lies(zimmer()), orte = einzeln ? alle().filter((x) => x.id === geschoss()) : alle(); return m && n && orte.length ? raeumeVorschlag(m, n, orte.map((x) => ({ id: x.id, anteil: Number(x.werte.flaeche) || 1 }))).map((r) => ({ ...r, wert: zahlBis(r.flaeche, 1) })) : []; });
   // von Hand geänderte Zeilen – ein neuer Vorschlag (andere Fläche, andere Zahl der Zimmer) beginnt von vorn
   const [eigen, setEigen] = createSignal<{ zu: unknown; zeilen: { name: string; geschoss: string; flaeche: number; wert: string }[] } | null>(null), zeilen = () => (eigen()?.zu === vorschlag() ? eigen()!.zeilen : vorschlag()), setZeilen = (l: ReturnType<typeof zeilen>) => setEigen({ zu: vorschlag(), zeilen: l });
-  const gesagt = (z: ReturnType<typeof zeilen>[number]) => z.wert !== zahl(z.flaeche), m2 = () => zeilen().reduce((s, z) => s + lies(z.wert), 0), geschossName = (id: string) => String(geschosse().find((x) => x.id === id)?.werte.name ?? '');
+  const gesagt = (z: ReturnType<typeof zeilen>[number]) => z.wert !== zahlBis(z.flaeche, 1), m2 = () => zeilen().reduce((s, z) => s + lies(z.wert), 0), geschossName = (id: string) => String(geschosse().find((x) => x.id === id)?.werte.name ?? '');
   const ok = () => {
     if (!zeilen().some((z) => lies(z.wert))) { hinweis('Bitte Fläche und Zahl der Zimmer nennen.', { art: 'fehler' }); return; }
     const zus = { projekt: g().projekt ?? null, version: w.version() }, von = w.belegFuer(w.antwortBeleg()), schaetz = w.belegFuer(SCHAETZUNG), neueZone = wohnung ? neueKennung() : zone, befehle: Vorlage[] = [...von.befehle, ...schaetz.befehle];
@@ -134,7 +133,7 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
         <table class="tabelle nr-tabelle as-programm"><thead><tr><th scope="col"><span>Raum</span></th><Show when={!einzeln}><th scope="col"><span>Geschoss</span></th></Show><th scope="col" class="zahl"><span>m²</span></th><th scope="col"><span class="nur-vorlesen">Zeile entfernen</span></th></tr></thead>
           <tbody><Index each={zeilen()}>{(z, i) => { const aendern = (x: Partial<ReturnType<typeof z>>) => setZeilen(zeilen().map((y, j) => (j === i ? { ...y, ...x } : y))); return <tr><td><input type="text" aria-label={`Raum, Zeile ${i + 1}`} value={z().name} onChange={(e) => aendern({ name: e.currentTarget.value })} /></td><Show when={!einzeln}><td>{geschossName(z().geschoss)}</td></Show>
             <td class="zahl"><input type="text" inputmode="decimal" aria-label={`m², Zeile ${i + 1}`} value={z().wert} onChange={(e) => aendern({ wert: e.currentTarget.value })} /></td><td><button type="button" class="knopf klein" aria-label={`${z().name} entfernen`} onClick={() => setZeilen(zeilen().filter((_, j) => j !== i))}>–</button></td></tr>; }}</Index></tbody>
-          <tfoot><tr><td>Zusammen</td><Show when={!einzeln}><td /></Show><td class="zahl"><b>{zahl(m2())}</b></td><td /></tr></tfoot></table>
+          <tfoot><tr><td>Zusammen</td><Show when={!einzeln}><td /></Show><td class="zahl"><b>{zahlBis(m2(), 1)}</b></td><td /></tr></tfoot></table>
         <button type="button" class="knopf klein" onClick={() => setZeilen([...zeilen(), { name: '', geschoss: einzeln ? geschoss() : alle()[0]!.id, flaeche: 0, wert: '' }])}>+ Raum</button>
         <p class="still-text klein-text">Die Aufteilung ist geschätzt (Stufe D, ohne Quelle), der Umfang als Rechteck angenommen. Was du in der Tabelle änderst, gilt als deine Angabe. Der Name zählt: „Bad“ und „WC“ bekommen Fliesen und Sanitär, ein „Flur“ keinen Heizkörper.{!einzeln && dachOffen() ? ' Ob das Dachgeschoss ausgebaut ist, hat noch niemand gesagt – es bekommt hier keine Räume.' : ''}</p></Show></Show>
   </Dialog>;

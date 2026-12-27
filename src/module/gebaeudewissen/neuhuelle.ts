@@ -9,13 +9,13 @@ import type { Wandlage } from './bestand';
 import { OBERSTE_DECKE, type Neubaustueck } from './neubau';
 import { schichtenU } from './stoffe';
 import type { Katalog } from './wand';
+import { zahlBis } from '../../kern/werttext';
 
 export interface Huellteil { id: 'wand' | 'fenster' | 'tuer' | 'oben' | 'unten'; name: string; typ: string; /** m²; null: in einer anderen enthalten (die Haustür in der Außenwand) */ flaeche: number | null; u: number | null; /** U-Wert des Referenzgebäudes */ ref: number;
   /** die Lagen, die zählen, von außen nach innen */ lagen: Wandlage[]; /** wovon der Baukasten den Querschnitt nicht nennt */ fehlt: string[]; hinweis?: string }
 /** Die Lagen eines Körpers von außen nach innen – an Decken und Böden von unten nach oben. Was nicht zählt (Lattung, Belag), steht ohne Dicke an seiner Stelle. */
 export interface Querschnitt { lagen: Wandlage[]; fehlt: string[]; hinweis?: string }
 
-const zahl = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 1 });
 /** Bringt die Lagen aller Vorlagen, die an einem Körper bauen, in die Reihenfolge des Bauteils. null: Eine von ihnen nennt keinen Querschnitt (Baukasten vor Fassung 4). */
 export function querschnitt(stuecke: Pick<Neubaustueck, 'vorlage' | 'schichten'>[]): Querschnitt | null {
   const alle = stuecke.flatMap((s) => s.schichten.filter((l) => l.schicht).map((l) => ({ l, unter: s.vorlage.startsWith('354') })));
@@ -27,7 +27,7 @@ export function querschnitt(stuecke: Pick<Neubaustueck, 'vorlage' | 'schichten'>
     if (!q.lagen) fehlt.push(l.text);
     if (!q.lagen?.length) return [{ o: stelle(q.stelle, unter), l: { id: l.id, name: l.name, text: l.text, teile: [], schicht: true } as Wandlage }];
     return q.lagen.map((x, i) => { const h = x.zwischen ? holz : x.holz, d = x.zwischen && holz?.h ? Math.min(x.d, holz.h) : x.d;
-      if (d < x.d) hinweis = `Die Dämmung (${zahl(x.d)} cm) ist dicker als die Sparren hoch sind (${zahl(d)} cm) – gerechnet ist mit der Sparrenhöhe`;
+      if (d < x.d) hinweis = `Die Dämmung (${zahlBis(x.d, 1)} cm) ist dicker als die Sparren hoch sind (${zahlBis(d, 1)} cm) – gerechnet ist mit der Sparrenhöhe`;
       return { o: stelle(x.o ?? q.stelle, unter), l: { id: i ? `${l.id}:${i + 1}` : l.id, name: l.name, text: x.t ?? l.text, teile: [], schicht: true, stoff: x.s, d: d / 100, ...(x.l != null ? { lambda: x.l } : {}),
         ...(h ? { gefach: { stoff: h.s, breite: h.b, abstand: h.a, ...(x.zwischen ? {} : { kreuz: true }) } } : {}) } as Wandlage }; }); });
   return { lagen: lagen.map((x, i) => ({ ...x, i })).sort((x, y) => x.o - y.o || x.i - y.i).map((x) => x.l), fehlt, ...(hinweis ? { hinweis } : {}) };

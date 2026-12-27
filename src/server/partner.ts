@@ -29,7 +29,7 @@ import { GAEB_MENGE, auftragPreise, ausFormular, eingereicht, gaebAnlage, einrei
 import { FRAGE_LAENGE, FRAGE_MELDUNGEN, fragenHtml, fragenVon } from './partnerfrage';
 import { lvAlsX83 } from '../module/ava/gaeb';
 import { ANGEBOT_SKRIPT, angebotZu, auftragHtml, angebotHtml, angebotLage, vorschauLage, entwurfAusFormular, entwurfAusGaeb, entwurfSpeichern, fehlt, quittungHtml, zeichnenHtml, type Entwurf, type Lage } from './partnerangebot';
-import { datumText as datum, heuteIso, zeitBerlin } from '../kern/datum';
+import { datumText as datum, heuteIso, zeitBerlin, datumKurz } from '../kern/datum';
 import { endungVon as endung } from '../kern/ablageordner';
 import { htmlText as sicher } from '../kern/xml';
 import { festlegen, passwortPruefen, sammelLinkVon, zugang, zugangHtml, zuruecksetzenAnfordern, zuruecksetzenGilt } from './partnerpasswort';
@@ -127,7 +127,7 @@ canvas.zeichnen{display:block;width:100%;height:170px;border:1px solid #cfcfc8;b
 .mitsehen-hinweis{display:none;margin:0 0 10px;padding:8px 12px;border-radius:8px;background:#fff4d6;color:#7a5200;font-weight:600}body.mitsehen .mitsehen-hinweis{display:block}
 body.mitsehen #pa-angebot{outline:3px solid #e0a100;outline-offset:6px;border-radius:4px;animation:mitsehen 1.2s ease-in-out infinite}@keyframes mitsehen{50%{outline-color:transparent}}</style>${nonce ? `<script nonce="${nonce}">${skript}</script>` : ''}</head><body>${innen}</body></html>`; };
 
-const kurzTag = (iso: string) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${iso}T12:00:00`).getDay()]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
+const kurzTag = (iso: string) => `${['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][new Date(`${iso}T12:00:00`).getDay()]} ${datumKurz(iso)}`;
 /** Partnerseite am Handy: der Plan als Liste wie im Bauportal am Handy („Jetzt“) – nur ansehen. */
 function jetztHtml(zeilen: Druckzeile[], ende: string, heute: string, fortschritt: boolean): string {
   const j = planJetzt(zeilen, ende, heute);

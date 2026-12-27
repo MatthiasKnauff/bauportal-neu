@@ -10,6 +10,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { dienst } from './ablage';
 import type { Db } from './db';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
+import { ortText } from '../kern/werttext';
 
 interface Art { typ: string; kopf: Buffer; groesse: number; fehler: string }
 const ARTEN: Record<string, Art> = {
@@ -54,7 +55,7 @@ export async function buerodateiSpeichern(db: Db, n: string, daten: unknown, vor
   const dazu: [string, Buffer][] = [];
   if (n === 'briefbogen') {
     const b = (await db.query('select name, strasse, plz, ort from o_buero where id = $1', [BUERO_ID])).rows[0] as Record<string, unknown> | undefined;
-    const absender = [b?.name, b?.strasse, [b?.plz, b?.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
+    const absender = [b?.name, b?.strasse, ortText(b)].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
     const r = (await (await dienst('/briefbogen', { inhalt: daten.toString('base64'), absender }, 120000)).json()) as { docx: string; brief: string; vorschau: string };
     dazu.push(['briefbogen.docx', Buffer.from(r.docx, 'base64')], ['geschaeftsbrief.docx', Buffer.from(r.brief, 'base64')], ['briefbogen.png', Buffer.from(r.vorschau, 'base64')]);
   }

@@ -10,7 +10,7 @@ import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { holenText, merkenText } from './unterbau/speicher';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
-import { jsonAus } from '../kern/werttext';
+import { jsonAus, ortText } from '../kern/werttext';
 
 interface Gruppe { ids: string[]; grund: string[] }
 interface Wahl { behalten: string; mit: Record<string, boolean> }
@@ -73,7 +73,7 @@ function AufraeumenFenster() {
                       <label class="doppelt-bleibt"><input type="radio" name={`bleibt-${gi()}`} checked={bleibt()} onChange={() => behaltenSetzen(gi(), id)} /> bleibt</label>
                       <label class="doppelt-mit"><input type="checkbox" disabled={bleibt()} checked={bleibt() || !!wahl[gi()]?.mit[id]} onChange={(e) => setWahl(gi(), 'mit', id, e.currentTarget.checked)} aria-label={`${String(k().name ?? '')} zusammenführen`} /></label>
                       <span class="doppelt-text"><strong>{String(k().name ?? '')}</strong>
-                        <span class="leise">{[k().gewerk, [k().plz, k().ort].filter(Boolean).join(' '), k().telefon, k().email].filter(Boolean).join(' · ')}</span></span>
+                        <span class="leise">{[k().gewerk, ortText(k()), k().telefon, k().email].filter(Boolean).join(' · ')}</span></span>
                     </div>
                   );
                 }}</For>

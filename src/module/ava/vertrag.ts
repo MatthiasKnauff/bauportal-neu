@@ -5,7 +5,8 @@ import type { Werte } from '../../kern/modell';
 import { GRUNDLAGEN } from './besprechung';
 import { pauschalZahlungText, verguetungText } from './verguetung';
 import { FRIST_WORT } from './rechnung';
-import { projektTitel } from '../../kern/werttext';
+import { projektTitel, ortText } from '../../kern/werttext';
+import { datumText } from '../../kern/datum';
 
 /** Art der Auftraggeber:in (wie bisher): sie baut die Texte – Privatperson nach BGB, sonst VOB/B; öffentlich mit Hinweis auf deren Muster. */
 export const AG_ARTEN = [{ wert: 'unternehmen', titel: 'Unternehmen / Verein' }, { wert: 'privat', titel: 'Privatperson' }, { wert: 'oeffentlich', titel: 'öffentlicher Auftraggeber:in' }];
@@ -17,7 +18,7 @@ export const AG_HINWEIS: Record<AgArt, string> = {
   oeffentlich: 'Öffentlicher Auftraggeber: dessen Vertragsmuster (z. B. VHB) und Vergaberecht gehen vor – dieser Text ist dann nur ein Entwurf.',
 };
 
-const anschrift = (w: Werte | undefined) => (w ? [w.name, w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n') : '');
+const anschrift = (w: Werte | undefined) => (w ? [w.name, w.strasse, ortText(w)].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n') : '');
 const zeilen = (...t: (string | false | undefined)[]) => t.filter((x): x is string => !!x && !!x.trim()).join('\n');
 
 export interface Vertragsquellen {
@@ -39,7 +40,7 @@ export function vertragAusDaten(q: Vertragsquellen): Werte {
   const pd = String(P.datum ?? '');
   const best = [
     'dieser Vertrag',
-    pd ? `das Protokoll der Angebotsbesprechung vom ${pd.slice(8, 10)}.${pd.slice(5, 7)}.${pd.slice(0, 4)}` : '',
+    pd ? `das Protokoll der Angebotsbesprechung vom ${datumText(pd)}` : '',
     `das Leistungsverzeichnis „${String(l.name ?? '')}“ mit Vorbemerkungen${P.angebot_vom ? ` und das Angebot vom ${String(P.angebot_vom)}` : ''}`,
     P.bauzeitenplan ? `der Bauzeitenplan (${String(P.bauzeitenplan)})` : '',
     'die Ausführungspläne der Architekt:in',
@@ -51,7 +52,7 @@ export function vertragAusDaten(q: Vertragsquellen): Werte {
     ag_art: q.agArt,
     ag: String(P.bauherr ?? anschrift(q.bauherr)),
     ag_vertreter: String(q.vertreter?.name ?? ''),
-    ort_datum: [q.bueroOrt, q.heute ? `${q.heute.slice(8, 10)}.${q.heute.slice(5, 7)}.${q.heute.slice(0, 4)}` : ''].filter(Boolean).join(', '),
+    ort_datum: [q.bueroOrt, q.heute ? datumText(q.heute) : ''].filter(Boolean).join(', '),
     an: anschrift(q.bieter),
     gegenstand: `${q.gewerkName || String(l.name ?? '')} für das Bauvorhaben ${projektTitel(p, ' · ')}`.trim(),
     bestandteile: `${best.map((x, i) => `${i + 1}. ${x}`).join('\n')}\nBei Widersprüchen gelten die Bestandteile in dieser Reihenfolge.`,

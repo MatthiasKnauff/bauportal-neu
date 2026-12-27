@@ -2,7 +2,7 @@
 // öffentlichen Geodaten um die Baustelle – Ebenen einzeln schaltbar (zuerst Kataster, dazu Luftbild und Bodenrichtwerte) – und daneben
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // Über den Rand des Browsers gezogen steht sie als eigenes Fenster außerhalb (unterbau/ausserhalb). Die Bilder holt der Server (kern/grundstueckskarte).
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, zahlFest } from '../kern/werttext';
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { EBENEN, STUFEN, STUFE_AB_WERK, ausDienst, flaecheInhalt, streckeLaenge, timOnlineAdresse, type Messpunkt, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
@@ -24,7 +24,6 @@ const [offen, setOffen] = createSignal<{ projekt: string } | null>(null);
 /** Aus den Projektdaten: die Karte zur Baustelle des Projekts öffnen. */
 export const grundstueckOeffnen = (projekt: string) => setOffen({ projekt });
 
-const zahl = (v: number, st = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: st, maximumFractionDigits: st });
 
 /** Die Karte: Bilder der eingeschalteten Ebenen übereinander, verschieben mit der Maus, Maßstab mit Rad oder ＋/−. */
 export interface Marke { id: string; e: number; n: number; titel: string; an?: boolean }
@@ -114,13 +113,13 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
         <div class="gk-messwert" role="status" onPointerDown={(e) => e.stopPropagation()}>
           <Show when={werkzeug() === 'koordinate'} fallback={<>
             <span>{werkzeug() === 'strecke'
-              ? (mess().length > 1 ? `Strecke ${zahl(streckeLaenge(mess()), 2)} m` : 'Punkte anklicken – die Strecke läuft von Punkt zu Punkt')
-              : (mess().length > 2 ? `Fläche ${zahl(flaecheInhalt(mess()), 2)} m² · Umfang ${zahl(streckeLaenge(mess(), true), 2)} m` : 'Ecken der Fläche nacheinander anklicken')}</span>
+              ? (mess().length > 1 ? `Strecke ${zahlFest(streckeLaenge(mess()), 2)} m` : 'Punkte anklicken – die Strecke läuft von Punkt zu Punkt')
+              : (mess().length > 2 ? `Fläche ${zahlFest(flaecheInhalt(mess()), 2)} m² · Umfang ${zahlFest(streckeLaenge(mess(), true), 2)} m` : 'Ecken der Fläche nacheinander anklicken')}</span>
             <Show when={mess().length}><button type="button" class="knopf klein still" onClick={() => setMess(mess().slice(0, -1))}>Letzten Punkt weg</button>
               <button type="button" class="knopf klein still" onClick={() => setMess([])}>Neu</button></Show></>}>
             <Show when={koord()} fallback={<span>Stelle anklicken – Koordinate und Geländehöhe</span>}>{(k) => <>
-              <span>E {zahl(k().e, 2)} · N {zahl(k().n, 2)} <small class="still-text">(UTM 32, ETRS89)</small>
-                {k().hoehe === undefined ? ' · Höhe …' : k().hoehe == null ? '' : ` · ${zahl(k().hoehe!, 2)} m ü. NHN`}</span>
+              <span>E {zahlFest(k().e, 2)} · N {zahlFest(k().n, 2)} <small class="still-text">(UTM 32, ETRS89)</small>
+                {k().hoehe === undefined ? ' · Höhe …' : k().hoehe == null ? '' : ` · ${zahlFest(k().hoehe!, 2)} m ü. NHN`}</span>
               <button type="button" class="knopf klein still" title="Rechtswert und Hochwert kopieren" onClick={() => navigator.clipboard?.writeText(`${k().e.toFixed(2)} ${k().n.toFixed(2)}`)}>Kopieren</button></>}</Show>
           </Show>
         </div>
@@ -130,7 +129,7 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
         <button type="button" class="knopf klein" aria-label="Weiter weg" disabled={p.stufe === STUFEN.length - 1} onClick={() => p.onStufe(p.stufe + 1)}>−</button>
         <Show when={p.ziel}><button type="button" class="knopf klein" title="Gewählten Ort in die Mitte" aria-label="Zur Baustelle" onClick={() => p.onMitte(p.ziel!)}>◎</button></Show>
       </div>
-      <span class="gk-massstab">{zahl(mpp() * 100)} m</span>
+      <span class="gk-massstab">{zahlFest(mpp() * 100)} m</span>
     </div>
   );
 }
@@ -178,12 +177,12 @@ export function GrundstueckWerte(p: { wo: { projekt?: string; anschrift?: string
             <td>Flurstück<div class="still-text klein-text">{f.gemarkung}, Flur {f.flur}</div>
               {/* Flurstücksauskunft wie in TIM-online (Wunsch 19.12.2026): Kennzeichen, Lage, Gemeinde */}
               <div class="still-text klein-text">{[f.kennzeichen && `Kennzeichen ${f.kennzeichen}`, f.lage, f.gemeinde].filter(Boolean).join(' · ')}</div></td><td class="z">{f.flurstueck}</td></tr>}</For>
-          <Show when={fs().some((f) => f.flaeche != null)}><tr class="gk-wert" onClick={() => ein('kataster')}><td>Fläche</td><td class="z">{zahl(fs().reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²</td></tr></Show>
+          <Show when={fs().some((f) => f.flaeche != null)}><tr class="gk-wert" onClick={() => ein('kataster')}><td>Fläche</td><td class="z">{zahlFest(fs().reduce((s, f) => s + (f.flaeche ?? 0), 0))} m²</td></tr></Show>
           <Show when={w().nutzungen?.length}><tr><td>Tatsächliche Nutzung</td><td>{w().nutzungen!.join('; ')}</td></tr></Show>
-          <Show when={w().werte.hoehe_nhn != null}><tr><td>Geländehöhe</td><td class="z">{zahl(Number(w().werte.hoehe_nhn), 2)} m ü. NHN</td></tr></Show>
+          <Show when={w().werte.hoehe_nhn != null}><tr><td>Geländehöhe</td><td class="z">{zahlFest(Number(w().werte.hoehe_nhn), 2)} m ü. NHN</td></tr></Show>
           <For each={w().richtwerte}>{(r) => <tr class="gk-wert" onClick={() => ein('bodenrichtwert')} title="Ebene Bodenrichtwerte einschalten">
             <td>Bodenrichtwert<div class="still-text klein-text">{[r.nutzung, r.zone, r.stichtag && `Stichtag ${datumText(r.stichtag)}`].filter(Boolean).join(' · ')}</div></td>
-            <td class="z">{r.wert != null ? `${zahl(r.wert)} ${r.einheit}` : '–'}</td></tr>}</For>
+            <td class="z">{r.wert != null ? `${zahlFest(r.wert)} ${r.einheit}` : '–'}</td></tr>}</For>
         </tbody></table>
         <Show when={!w().richtwerte.length}><p class="still-text klein-text">Kein Bodenrichtwert am Punkt.</p></Show>
         <For each={w().hinweise}>{(h) => <p class="still-text klein-text">{h}</p>}</For>

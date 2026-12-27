@@ -5,8 +5,9 @@ import type { LandesHaus } from '../kern/landeshaus';
 import { WERT } from '../module/gebaeudewissen/namen';
 import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
+import { datumText } from '../kern/datum';
+import { zahlBis } from '../kern/werttext';
 
-const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
 /** Der Umriss von oben, Norden oben – damit man sieht, ob es das richtige Haus ist. */
 function Umriss(p: { haus: LandesHaus }) {
   const alle = p.haus.umrisse.flat(), x0 = Math.min(...alle.map((q) => q[0])), x1 = Math.max(...alle.map((q) => q[0])), y0 = Math.min(...alle.map((q) => q[1])), y1 = Math.max(...alle.map((q) => q[1]));
@@ -20,11 +21,11 @@ export function LandeshausFenster(p: { projekt: string; dachform: string; onZu: 
   const [r] = createResource(() => ruf<{ haus: LandesHaus | null; quelle: string }>('/api/grundstueck/haus', { projekt: p.projekt }));
   const haus = () => (r.error ? null : r()?.haus ?? null);
   const zeilen = (h: LandesHaus): [string, string][] => [
-    ['Grundfläche', `${zahl(h.grundflaeche, 1)} m²`], ['Außenwände', `${zahl(h.umfang, 1)} m frei${h.amNachbarn > 0 ? `, ${zahl(h.amNachbarn, 1)} m am Nachbarhaus` : ''}`],
-    ['Fassade bis zur Traufe', `${zahl(h.fassade)} m², mit Fenstern`], ...(h.giebel > 0 ? [['Giebel darüber', `${zahl(h.giebel)} m²`] as [string, string]] : []), ['Dachfläche', `${zahl(h.dachflaeche)} m², ohne Überstand`],
-    ['Traufe / First', `${zahl(h.traufe, 1)} m / ${zahl(h.first, 1)} m über dem Gelände`],
+    ['Grundfläche', `${zahlBis(h.grundflaeche, 1)} m²`], ['Außenwände', `${zahlBis(h.umfang, 1)} m frei${h.amNachbarn > 0 ? `, ${zahlBis(h.amNachbarn, 1)} m am Nachbarhaus` : ''}`],
+    ['Fassade bis zur Traufe', `${zahlBis(h.fassade, 0)} m², mit Fenstern`], ...(h.giebel > 0 ? [['Giebel darüber', `${zahlBis(h.giebel, 0)} m²`] as [string, string]] : []), ['Dachfläche', `${zahlBis(h.dachflaeche, 0)} m², ohne Überstand`],
+    ['Traufe / First', `${zahlBis(h.traufe, 1)} m / ${zahlBis(h.first, 1)} m über dem Gelände`],
     ['Dach', `${h.dachform ? WERT[h.dachform] ?? h.dachform : 'keine einheitliche Form'}${h.neigung != null ? `, ${h.neigung}°` : ''}${h.dachform && p.dachform && h.dachform !== p.dachform ? ` – am Gebäude steht: ${WERT[p.dachform] ?? p.dachform}` : ''}`],
-    ...(h.teile > 1 ? [['Gebäudeteile', String(h.teile)] as [string, string]] : []), ...(h.stand ? [['Stand', h.stand.split('-').reverse().join('.')] as [string, string]] : [])];
+    ...(h.teile > 1 ? [['Gebäudeteile', String(h.teile)] as [string, string]] : []), ...(h.stand ? [['Stand', datumText(h.stand)] as [string, string]] : [])];
   return (
     <Dialog titel="Maße vom Land holen" unter="3D-Gebäudemodell, Geobasis NRW" breit onAbbrechen={p.onZu}
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!haus()} onClick={() => p.onWahl(haus()!)}>Übernehmen</button></>}>

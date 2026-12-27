@@ -16,11 +16,10 @@ import { projektId, waehleVersion } from './projekt';
 import { holen, merken } from './unterbau/speicher';
 import { modell } from './unterbau/api';
 import { desktopWaehlen } from './unterbau/geraet';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumKurz, datumKurzJahr } from '../kern/datum';
 
 const TAG = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-const kurz = (iso: string) => `${TAG[wochentag(tagAus(iso))]} ${iso.slice(8, 10)}.${iso.slice(5, 7)}.`;
-const mitJahr = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}`;
+const kurz = (iso: string) => `${TAG[wochentag(tagAus(iso))]} ${datumKurz(iso)}`;
 type Modus = 'jetzt' | 'ablauf' | 'gewerke';
 
 /** Die ganze Handyansicht der App (ansichten.tsx, HANDY_APPS): Version wählen, umschalten, Karten. */
@@ -94,7 +93,7 @@ export function PlanHandy(p: { plan: Plan; heute: string; onOeffnen: (id: string
     <div class="ph">
       <div class="mv-oben">
         {p.version}
-        <Show when={span()}>{(s) => <p class="still-text ph-kopf"><span>{mitJahr(s().a)} – {mitJahr(s().e)}</span><span>{lage()}</span><span>{s().pct} % erledigt</span></p>}</Show>
+        <Show when={span()}>{(s) => <p class="still-text ph-kopf"><span>{datumKurzJahr(s().a)} – {datumKurzJahr(s().e)}</span><span>{lage()}</span><span>{s().pct} % erledigt</span></p>}</Show>
         <div class="ph-umschalter" role="tablist">
           <For each={[['jetzt', 'Jetzt'], ['ablauf', 'Ablauf'], ['gewerke', 'Gewerke']] as const}>{([k, t]) =>
             <button role="tab" aria-selected={p.ansicht === k} classList={{ an: p.ansicht === k }} onClick={() => p.onModus(k)}>{t}</button>}</For>
@@ -110,7 +109,7 @@ export function PlanHandy(p: { plan: Plan; heute: string; onOeffnen: (id: string
         </Show>
         <Show when={p.ansicht === 'ablauf'}>
           <For each={ablauf()}>{(z) => (z.termin.gruppe
-            ? (z.ebene === 0 ? <h3>{z.name} <small class="still-text">{mitJahr(z.termin.anfang)} – {mitJahr(z.termin.ende)}</small></h3> : <p class="still-text ph-unter">{z.name}</p>)
+            ? (z.ebene === 0 ? <h3>{z.name} <small class="still-text">{datumKurzJahr(z.termin.anfang)} – {datumKurzJahr(z.termin.ende)}</small></h3> : <p class="still-text ph-unter">{z.name}</p>)
             : <Karte z={z} />)}</For>
         </Show>
         <Show when={p.ansicht === 'gewerke'}>

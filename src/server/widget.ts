@@ -6,14 +6,13 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumKurz } from '../kern/datum';
 import type { Db } from './db';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { offenVon } from './offenmelden';
 import { naechste, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { erledigen, teilen } from '../module/post/todo';
 
-const tag = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : '');
 
 export function widgetRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   const punkte = async (req: FastifyRequest) => offenVon(e.db, e.register, { id: req.benutzer!.id, name: req.benutzer!.name }, { mitBudget: false });
@@ -24,7 +23,7 @@ export function widgetRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const zahl = (art === 'todos' ? todos : alle).filter((x) => x.art !== 'warte').length;
     const faellig = (art === 'todos' ? todos : alle).filter((x) => x.art !== 'warte' && x.faellig && x.faellig <= heute).length;
     return { titel: art === 'todos' ? 'Meine To-dos' : 'Zu tun', zahl, faellig, unter: `${faellig ? `${faellig} fällig · ` : ''}${zahl} offen`, url: '/?app=post&ansicht=offen',
-      punkte: liste.map((x: OffenPunkt) => ({ key: x.key, titel: x.titel, art: OFFEN_WORT[x.herkunft ?? x.art], datum: tag(x.faellig), rot: !!x.faellig && x.faellig < heute, haken: !!x.haken })) };
+      punkte: liste.map((x: OffenPunkt) => ({ key: x.key, titel: x.titel, art: OFFEN_WORT[x.herkunft ?? x.art], datum: datumKurz(x.faellig), rot: !!x.faellig && x.faellig < heute, haken: !!x.haken })) };
   });
   app.post('/api/widget/haken', { preHandler: e.nurAngemeldet }, async (req) => {
     const key = String((req.body as { key?: unknown } | undefined)?.key ?? '');

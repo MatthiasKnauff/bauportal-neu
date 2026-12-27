@@ -5,9 +5,10 @@ import type { Werte } from '../../kern/modell';
 import { KAPITEL } from './beipackzettel';
 import { titelAus, wikiStand } from './wiki';
 import { xmlText } from '../../kern/xml';
+import { datumText } from '../../kern/datum';
 
 const html = (t: unknown) => xmlText(String(t ?? ''));
-const datum = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
+const datum = (iso: string) => (/^\d{4}-\d{2}-\d{2}/.test(iso) ? datumText(iso) : '');
 
 /** Inhalt ohne Datum der Erstellung – ändert er sich nicht, muss nichts neu abgelegt werden */
 export function wikiLesefassung(eintraege: { id: string; werte: Werte }[], pruefungen: { werte: Werte }[], name: (benutzer: string) => string, buero: string): string {

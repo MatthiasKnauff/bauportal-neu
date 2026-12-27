@@ -4,7 +4,7 @@ import { LoeschAssistentFenster } from './baukasten/loeschassistent';
 import './avaloeschen';
 import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
-import { zeitBerlin } from '../kern/datum';
+import { zeitBerlin, datumKurz } from '../kern/datum';
 import { projektnummerVerwenden } from '../kern/werttext';
 import { KopfLogo } from './kopflogo';
 import { DateiFrageFenster } from './dateifrage';
@@ -497,7 +497,7 @@ function Portal() {
     if (n) {
       if (n.app && module().some((m) => m.modul.id === n.app)) oeffne(n.app, n.ansicht ?? '');
       // der Rundgang zeigt auf sein Ziel – erst, wenn die geöffnete Ansicht es gezeichnet hat
-      const r = [{ titel: n.titel, text: n.text, ziel: n.ziel, ueber: `Was ist neu · ${n.zeit.slice(8, 10)}.${n.zeit.slice(5, 7)}.` }];
+      const r = [{ titel: n.titel, text: n.text, ziel: n.ziel, ueber: `Was ist neu · ${datumKurz(n.zeit)}` }];
       sobaldDa(() => (n.ziel ? document.querySelector(n.ziel) : document.body), () => setRundgang(r), { grenzeMs: 3000, sonst: () => setRundgang(r) });
     } else if (app && module().some((m) => m.modul.id === app)) oeffne(app, ans);
   });
@@ -620,7 +620,7 @@ function Portal() {
         // Rundgang (wie bisher): in die App, dann Schritt für Schritt durch ihre Neuigkeiten – ab der gewählten, neueste zuerst
         setWasNeu(false); oeffne(n.app!, n.ansicht ?? '');
         const l = alle.filter((x) => x.app === n.app && x.ansicht === n.ansicht), ab = l.findIndex((x) => x.id === n.id);
-        setRundgang([...l.slice(ab), ...l.slice(0, ab)].map((x) => ({ titel: x.titel, text: x.text, ziel: x.ziel, ueber: `Was ist neu · ${x.zeit.slice(8, 10)}.${x.zeit.slice(5, 7)}. ${x.zeit.slice(11, 16)}` })));
+        setRundgang([...l.slice(ab), ...l.slice(0, ab)].map((x) => ({ titel: x.titel, text: x.text, ziel: x.ziel, ueber: `Was ist neu · ${datumKurz(x.zeit)} ${x.zeit.slice(11, 16)}` })));
       }} /></Show>
       <Show when={rundgang()}>{(r) => <Scheinwerfer schritte={r()} onZu={() => setRundgang(null)} />}</Show>
       <Show when={aeltere()} keyed>{(o) => <Verlauf alle objekt={o} id="" titel={`Ältere Stände – ${modell(o).titelMehrzahl}`} steuerung={{ offen: () => true, zu: () => setAeltere(null) }} />}</Show>

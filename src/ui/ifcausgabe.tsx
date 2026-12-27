@@ -15,6 +15,7 @@ import { projektName } from './projekt';
 import { lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { ladeDatei, ruf } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
+import { datumText } from '../kern/datum';
 
 const [offen, setOffen] = createSignal<{ projekt: string; version: string } | null>(null);
 export const ifcAusgeben = (projekt: string, version: string): void => { setOffen({ projekt, version }); };
@@ -65,7 +66,7 @@ export function IfcAusgabeFenster() {
       </div>
       <p class="feld-titel">Worein wird geschrieben?</p>
       <div class="beleg-wahl" role="radiogroup" aria-label="Grundlage">
-        <For each={passend()}>{(p) => karte(plan() === p.id, `In den Plan „${p.quelle}“`, p.liegtVor ? `Für den Weg zurück ins Zeichenprogramm: Die Datei bleibt, wie sie ist, und bekommt Zustand, Aufbau und Herkunft dazu.${p.datum ? ` Eingelesen am ${p.datum.split('-').reverse().join('.')}.` : ''}`
+        <For each={passend()}>{(p) => karte(plan() === p.id, `In den Plan „${p.quelle}“`, p.liegtVor ? `Für den Weg zurück ins Zeichenprogramm: Die Datei bleibt, wie sie ist, und bekommt Zustand, Aufbau und Herkunft dazu.${p.datum ? ` Eingelesen am ${datumText(p.datum)}.` : ''}`
           : 'Diese Datei liegt noch nicht vor. Lies den Plan einmal neu ein, dann geht es.', () => setPlan(p.id), !p.liegtVor)}</For>
         {karte(plan() === '', 'In eine neue Datei', alle.length ? 'Aus dem Gebäudemodell, mit den Körpern aus dem Plan als feste Körper.' : 'Aus dem Gebäudemodell. Ohne Plan ist der Körper angenommen: je Geschoss ein Rechteck 1,5 : 1, so steht es auch in der Datei.', () => setPlan(''))}
       </div>

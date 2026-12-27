@@ -1,8 +1,9 @@
+import { ortText } from './werttext';
 // Umkreis um die Baustelle (Wunsch 01.12.2026): Filter „Ort: im Umkreis von 30 km“. Orte werden auf PLZ und Ort genau verortet –
 // hinaus zum Kartendienst geht nur „PLZ Ort“, nie ein Name oder eine Straße. Reine Rechnung, ohne Oberfläche und Server.
 
 /** Schlüssel eines Orts: „45127 Essen“ (leer, wenn weder PLZ noch Ort da sind). */
-export const ortSchluessel = (plz: unknown, ort: unknown): string => [String(plz ?? '').trim(), String(ort ?? '').trim()].filter(Boolean).join(' ').replace(/\s+/g, ' ').slice(0, 120);
+export const ortSchluessel = (plz: unknown, ort: unknown): string => ortText({ plz, ort }).replace(/\s+/g, ' ').slice(0, 120);
 
 /** Entfernung zweier Punkte in km (Luftlinie, Haversine). */
 export function km(a: { lat: number; lon: number }, b: { lat: number; lon: number }): number {

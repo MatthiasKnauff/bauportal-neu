@@ -5,7 +5,7 @@ import type { Druckquelle, DruckTabelle } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { BAUVORLAGEN } from './antrag';
 import { datumText as de } from '../../kern/datum';
-import { textVon as s } from '../../kern/werttext';
+import { textVon as s, anschriftText, ortText } from '../../kern/werttext';
 
 const VERFAHREN: Record<string, string> = { baugenehmigung: 'Antrag auf Baugenehmigung', vorbescheid: 'Antrag auf Vorbescheid', freistellung: 'Genehmigungsfreistellung – Bauvorlagen' };
 
@@ -17,7 +17,7 @@ export function ausfertigungen(antrag: Werte): { insgesamt: number; behoerde: nu
   const insgesamt = Math.max(1, Math.min(20, Math.round(Number(antrag.ausfertigungen) || 1))), bauherrschaft = !antrag.ohne_bh_anschreiben;
   return { insgesamt, bauherrschaft, behoerde: bauherrschaft ? Math.max(1, insgesamt - 1) : insgesamt };
 }
-const grundstueckVon = (p: Werte) => [[s(p.strasse), [s(p.plz), s(p.ort)].filter(Boolean).join(' ')].filter(Boolean).join(', '),
+const grundstueckVon = (p: Werte) => [anschriftText(p),
   [s(p.gemarkung) && `Gemarkung ${s(p.gemarkung)}`, s(p.flur) && `Flur ${s(p.flur)}`, s(p.flurstueck) && `Flurstück ${s(p.flurstueck)}`].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
 const betreffVon = (b: Briefdaten): string => {
   const bezug = s(b.antrag.bezug) || 'neu';
@@ -74,7 +74,7 @@ export function anlagenZeilen(b: Briefdaten): { titel: string; zeilen: { text: s
 }
 
 /** Anschrift der Bauaufsicht in Zeilen. */
-export const empfaenger = (k?: Werte): string[] => (k ? [s(k.name), s(k.zusatz), s(k.strasse), [s(k.plz), s(k.ort)].filter(Boolean).join(' ')].filter(Boolean) : []);
+export const empfaenger = (k?: Werte): string[] => (k ? [s(k.name), s(k.zusatz), s(k.strasse), ortText(k)].filter(Boolean) : []);
 
 const brieftabellen = (hole: Parameters<Druckquelle['tabellen']>[0], e: { id: string; werte: Werte }): Briefdaten => {
   const p = hole('projekt', 'id', s(e.werte.projekt))[0]?.werte ?? {};

@@ -35,7 +35,7 @@ import { nurZeichen } from '../kern/werttext';
 import type { Feld } from '../kern/modell';
 import { Knopfreihe } from './baukasten/knopfreihe';
 
-const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : '[Datum]'; };
+const datumDe = (iso: unknown) => { const t = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(t) ? datumText(t) : '[Datum]'; };
 
 /** Der Satz der Art im Schreiben an die Firma – mit Anrede, Projekt und Frist eingesetzt (der Ausdruck setzt in einem Wert nichts mehr ein);
  *  leer bei Notizen. */

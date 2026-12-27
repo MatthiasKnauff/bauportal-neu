@@ -13,9 +13,9 @@ import { VORORT_AB_WERK } from '../module/zeiten/beipackzettel';
 import { SYSTEM, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { lageZu } from './orte';
-import { abstand, anschriftVon as anschrift, wetterFuer } from './wetter';
+import { abstand, wetterFuer } from './wetter';
 import { minuteBerlin } from './zeiten';
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, anschriftText } from '../kern/werttext';
 
 const TOLERANZ = 60;   // Minuten vor bzw. nach der Arbeitszeit zählen Fahrten noch mit
 
@@ -29,7 +29,7 @@ async function baustelle(db: Db, o: Ort, radius: number): Promise<{ id: string; 
   let best: { d: number; p: (typeof P)[number] } | null = null;
   for (const p of P) {
     // der gespeicherte Standort des Projekts (wie bisher) vor der Anschrift
-    const l = p.lat != null && p.lon != null ? { lat: Number(p.lat), lon: Number(p.lon) } : await lage(db, anschrift(p)); if (!l) continue;
+    const l = p.lat != null && p.lon != null ? { lat: Number(p.lat), lon: Number(p.lon) } : await lage(db, anschriftText(p)); if (!l) continue;
     const d = abstand(o.lat, o.lon, l.lat, l.lon);
     if (d <= radius && (!best || d < best.d)) best = { d, p };
   }
@@ -101,7 +101,7 @@ export async function melden(db: Db, register: Modulregister, schluessel: string
       if (!richtung) {
         const ziel = await baustelle(db, { lat, lon }, e.radius);
         const b = (await db.query('select strasse, plz, ort from "o_buero" where id = $1', [BUERO_ID])).rows[0] as { strasse: string; plz: string; ort: string } | undefined;
-        const bl = b ? await lage(db, anschrift(b)) : null;
+        const bl = b ? await lage(db, anschriftText(b)) : null;
         if (ziel) { richtung = 'hin'; pid = ziel.id; }
         else if (bl && abstand(lat, lon, bl.lat, bl.lon) <= Math.max(e.radius, 300)) {
           richtung = 'zurueck';

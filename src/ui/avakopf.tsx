@@ -19,7 +19,7 @@ import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
 import { modell } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
-import { nummerUndName, nachNummer } from '../kern/werttext';
+import { nummerUndName, nachNummer, euro0 } from '../kern/werttext';
 
 const [aktivesLv, setAktivesLv] = createSignal<string | null>(null);
 export { setAktivesLv };
@@ -192,18 +192,17 @@ const kzSchieben = (was: Kz, wohin: Kz) => {
 };
 export function AvaKennzahlen(p: { lv: Zeile | undefined; ansicht: string }): JSX.Element {
   const z = createMemo(() => (p.lv ? lvZahlen(p.lv.id) : undefined));
-  const e0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
   const ohnePreis = createMemo(() => (p.lv ? positionenVon(p.lv.id).filter((q) => zaehlt(q) && !istZuschlag(q.werte.art) && (q.werte.ep == null || q.werte.ep === '')).length : 0));
   const inhalt = (k: Kz): { wert: string; zusatz?: string } => {
     const x = z(); if (!x) return { wert: '–' };
     const ges = x.haupt + x.stand.beauftragt;
     switch (k) {
-      case 'schaetzung': return { wert: e0(x.schaetzung), zusatz: ohnePreis() ? `${ohnePreis()} Pos. ohne Preis` : undefined };
-      case 'bestes': return { wert: x.bestes != null ? e0(x.bestes) : '–', zusatz: x.bestes != null ? x.besterBieter : angeboteVon(p.lv!.id).length ? undefined : 'noch keine' };
-      case 'auftrag': return { wert: x.auftrag ? e0(x.haupt) : '–', zusatz: x.auftrag && x.schaetzung ? `${Math.round((x.haupt / x.schaetzung - 1) * 100)} % zur Schätzung` : undefined };
-      case 'nachtraege': return { wert: x.auftrag && x.stand.beauftragt ? e0(x.stand.beauftragt) : '–', zusatz: x.stand.offen ? `angemeldet ${e0(x.stand.offen)}` : undefined };
-      case 'leistung': return { wert: x.auftrag && x.leistung ? e0(x.leistung) : '–', zusatz: ges && x.leistung ? `${Math.round((x.leistung / ges) * 100)} %` : undefined };
-      default: return { wert: x.rechnungen ? e0(x.abgerechnet) : '–' };
+      case 'schaetzung': return { wert: euro0(x.schaetzung), zusatz: ohnePreis() ? `${ohnePreis()} Pos. ohne Preis` : undefined };
+      case 'bestes': return { wert: x.bestes != null ? euro0(x.bestes) : '–', zusatz: x.bestes != null ? x.besterBieter : angeboteVon(p.lv!.id).length ? undefined : 'noch keine' };
+      case 'auftrag': return { wert: x.auftrag ? euro0(x.haupt) : '–', zusatz: x.auftrag && x.schaetzung ? `${Math.round((x.haupt / x.schaetzung - 1) * 100)} % zur Schätzung` : undefined };
+      case 'nachtraege': return { wert: x.auftrag && x.stand.beauftragt ? euro0(x.stand.beauftragt) : '–', zusatz: x.stand.offen ? `angemeldet ${euro0(x.stand.offen)}` : undefined };
+      case 'leistung': return { wert: x.auftrag && x.leistung ? euro0(x.leistung) : '–', zusatz: ges && x.leistung ? `${Math.round((x.leistung / ges) * 100)} %` : undefined };
+      default: return { wert: x.rechnungen ? euro0(x.abgerechnet) : '–' };
     }
   };
   let gezogen: Kz | null = null;

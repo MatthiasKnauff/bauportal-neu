@@ -1,10 +1,10 @@
 // Ausdruck des Balkenplans: eine reine Textfunktion, die im Browser (Vorschau) und auf dem Server (PDF über den
 // Druckdienst) dieselben Seiten baut. Formate von A6 bis A0, US- und ARCH-Formate, eigenes Maß und Rolle für Plotter;
 // an die Seitenbreite angepasst (auf N Seiten breit) oder mit fester Zeitskala; Tabelle auf jeder Seite wiederholt.
-import { isoAus, wochentag, type Kalender, kurz } from './kalender';
+import { isoAus, wochentag, type Kalender } from './kalender';
 import type { Termin } from './rechnung';
 import { htmlText as s } from '../../kern/xml';
-import { MONATE } from '../../kern/datum';
+import { MONATE, datumKurz, datumKurzJahr } from '../../kern/datum';
 
 export const FORMATE: Record<string, { titel: string; b: number; h: number }> = {
   A0: { titel: 'A0', b: 841, h: 1189 }, A1: { titel: 'A1', b: 594, h: 841 }, A2: { titel: 'A2', b: 420, h: 594 }, A3: { titel: 'A3', b: 297, h: 420 },
@@ -194,7 +194,7 @@ function seite(d: Plandaten, o: Druckoptionen, t: Teil): string {
       teile.push(`<text x="${X(tag) + t.mmTag / 2}" y="${t.achseMm - 1}" font-size="${fs * 0.85}" text-anchor="middle">${+iso.slice(8, 10)}</text>`);
     } else if (wochentag(tag) === 0) {
       teile.push(`<line x1="${X(tag)}" x2="${X(tag)}" y1="${oben}" y2="${hoehe}" stroke="#e2e2dc" stroke-width=".15"/>`);
-      if (7 * t.mmTag > fs * 2.2) teile.push(`<text x="${X(tag) + 0.6}" y="${t.achseMm - 1}" font-size="${fs * 0.85}">${7 * t.mmTag > fs * 6 ? `KW ${kw(tag)} · ${iso.slice(8, 10)}.${iso.slice(5, 7)}.` : kw(tag)}</text>`);
+      if (7 * t.mmTag > fs * 2.2) teile.push(`<text x="${X(tag) + 0.6}" y="${t.achseMm - 1}" font-size="${fs * 0.85}">${7 * t.mmTag > fs * 6 ? `KW ${kw(tag)} · ${datumKurz(iso)}` : kw(tag)}</text>`);
     }
   }
   teile.push(`<line x1="${links}" x2="${breite}" y1="${oben}" y2="${oben}" stroke="#ccc" stroke-width=".2"/><line x1="0" x2="${breite}" y1="${t.achseMm}" y2="${t.achseMm}" stroke="#111" stroke-width=".3"/>`);
@@ -266,10 +266,10 @@ function seite(d: Plandaten, o: Druckoptionen, t: Teil): string {
   }
   const gewerke = [...new Map(d.zeilen.filter((z) => z.gewerk).map((z) => [z.gewerk, z.farbe])).entries()];
   return `<div class="blatt">
-    ${o.kopf ? `<div class="kopf"><div><b>${s(d.titel)}</b>${s(d.unter)}</div><div class="r">${s(d.buero)}<br>Ende: ${kurz(d.ende)}</div></div>` : ''}
+    ${o.kopf ? `<div class="kopf"><div><b>${s(d.titel)}</b>${s(d.unter)}</div><div class="r">${s(d.buero)}<br>Ende: ${datumKurzJahr(d.ende)}</div></div>` : ''}
     <svg width="${breite}mm" height="${hoehe}mm" viewBox="0 0 ${breite} ${hoehe}">${teile.join('')}</svg>
     ${o.legende ? `<div class="legende">${gewerke.map(([g, f]) => `<span><i style="background:${f}"></i>${s(g)}</span>`).join('')}${o.kritisch ? '<span><i style="background:#fff;border:.4mm solid #d32f2f"></i>kritischer Weg</span>' : ''}<span><i style="background:#fbe3e0"></i>Feiertag / frei</span></div>` : ''}
-    ${o.seitenzahl ? `<div class="fuss"><span>${s(d.buero)} · ${s(d.titel)} · Stand ${kurz(d.heute)}</span><span>Seite ${t.nr} von ${t.gesamt}</span></div>` : ''}
+    ${o.seitenzahl ? `<div class="fuss"><span>${s(d.buero)} · ${s(d.titel)} · Stand ${datumKurzJahr(d.heute)}</span><span>Seite ${t.nr} von ${t.gesamt}</span></div>` : ''}
   </div>`;
 }
 
@@ -278,8 +278,8 @@ function zelle(z: Druckzeile, id: string): string {
     case 'nr': return String(z.nr);
     case 'name': return z.name;
     case 'dauer': return `${z.termin.gruppe ? z.termin.f - z.termin.s : z.dauer} T`;
-    case 'anfang': return kurz(z.termin.anfang);
-    case 'ende': return kurz(z.termin.ende);
+    case 'anfang': return datumKurzJahr(z.termin.anfang);
+    case 'ende': return datumKurzJahr(z.termin.ende);
     case 'vorg': return z.vorg;
     case 'gewerk': return z.gewerk;
     case 'unternehmer': return z.unternehmer;

@@ -7,7 +7,8 @@ import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
 import { lageZu } from './orte';
 import { regelAnmelden, vorgangAusfuehren } from './protokoll';
-import { anschriftVon, type Baustelle } from './wetter';
+import { anschriftText } from '../kern/werttext';
+import { type Baustelle } from './wetter';
 
 const HERKUNFT = 'kartendienst';
 const ANSCHRIFT = ['strasse', 'plz', 'ort'] as const;
@@ -27,7 +28,7 @@ export async function bundeslaenderSuchen(db: Db, register: Modulregister): Prom
     order by coalesce(status, '') = 'archiviert', id`)).rows as (Baustelle & { id: string })[];
   let n = 0;
   for (const p of projekte) {
-    const land = (await lageZu(db, anschriftVon(p)))?.land;
+    const land = (await lageZu(db, anschriftText(p)))?.land;
     if (!land) continue;   // nicht gefunden oder nicht in Deutschland: bundesweite Feiertage, im Plan wählbar
     // nur, wenn die Anschrift noch die gesuchte ist
     if (!(await db.query("select 1 from o_projekt where id = $1 and not geloescht and coalesce(strasse, '') = $2 and coalesce(plz, '') = $3 and coalesce(ort, '') = $4", [p.id, p.strasse ?? '', p.plz ?? '', p.ort ?? ''])).rows.length) continue;

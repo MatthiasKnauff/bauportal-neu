@@ -16,6 +16,7 @@ import { baustelleVon, ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { KACHEL, STUFEN, wmtsAdresse, ausDienst, ausschnittLesen, stadtDienste, type StadtThema, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
 import { angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
+import { anschriftText } from '../kern/werttext';
 
 const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht';
 const WCS = () => process.env.DGM_URL ?? 'https://www.wcs.nrw.de/geobasis/wcs_nw_dgm';
@@ -191,7 +192,7 @@ async function baustelle(db: Db, wer: Parameters<typeof alsBenutzer>[1], projekt
   if (!KENNUNG.test(projektId)) throw new Ablehnung('Projekt fehlt');
   const p = await baustelleVon(db, wer, projektId);
   if (!p.strasse || (!p.ort && !p.plz)) throw new Ablehnung('Am Projekt fehlt die Anschrift der Baustelle (Straße mit Hausnummer, PLZ, Ort)');
-  const ort = await ortSuchen([p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), true);
+  const ort = await ortSuchen(anschriftText(p), true);
   if (!inNrw(ort.lat, ort.lon)) throw new Ablehnung('Die Baustelle liegt nicht in Nordrhein-Westfalen – der Kataster kommt von Geobasis NRW');
   return { ...utm32(ort.lat, ort.lon), strasse: p.strasse };
 }

@@ -17,9 +17,8 @@ import { leistungJetzt, rechnungenVon } from './rechnungpruefen';
 import { lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { istHinweis, istText } from '../kern/lvarten';
 import { lvName } from './lvquelle';
-import { euro } from '../kern/werttext';
+import { euro, euro0 } from '../kern/werttext';
 
-const eur0 = (n: number) => `${Math.round(n).toLocaleString('de-DE')} €`;
 const zt = (n: unknown) => (n == null || n === '' ? '' : zahl(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 const pct = (a: number, b: number) => (b ? Math.max(0, Math.min(100, Math.round(a / b * 100))) : 0);
 const NT: Record<string, string> = Object.fromEntries(NACHTRAGSSTAENDE.map((x) => [x.wert, x.titel]));
@@ -90,7 +89,7 @@ function Lvs(p: { lvs: Zeile[]; oeffne: (id: string) => void }): JSX.Element {
         <button type="button" class="mv-karte" classList={{ gut: !!z.auftrag, warn: !z.auftrag && ang > 0 }} onClick={() => p.oeffne(l.id)}>
           <span class="mv-kopf"><b>{lvName(l)}</b><span class="pille" classList={{ gut: !!z.auftrag }}>{!z.auftrag && ang ? `${ang} Angebot${ang === 1 ? '' : 'e'}` : LV_STAND[lvStandVon(l)][0]}</span></span>
           <Show when={unter}><small>{unter}</small></Show>
-          <span class="mv-zeile"><span>{n} Positionen</span>{z.auftrag ? eur0(z.stand.aktuell) : z.schaetzung ? `Schätzung ${eur0(z.schaetzung)}` : ''}</span>
+          <span class="mv-zeile"><span>{n} Positionen</span>{z.auftrag ? euro0(z.stand.aktuell) : z.schaetzung ? `Schätzung ${euro0(z.schaetzung)}` : ''}</span>
         </button>);
     }}</For></div>
   );
@@ -101,13 +100,13 @@ function Auftraege(p: { lvs: Zeile[]; oeffne: (id: string) => void }): JSX.Eleme
   const S = createMemo(() => A().reduce((s, { z }) => ({ a: s.a + z.haupt, n: s.n + z.stand.beauftragt, p: s.p + z.stand.prognose, ab: s.ab + z.abgerechnet }), { a: 0, n: 0, p: 0, ab: 0 }));
   return (
     <Show when={A().length} fallback={<p class="still-text mv-leer">In diesem Projekt ist noch nichts vergeben.</p>}>
-      <Kennzahlen werte={[['Aufträge', eur0(S().a)], ['Nachträge beauftragt', eur0(S().n)], ['Prognose', eur0(S().p)], ['abgerechnet', eur0(S().ab), `${pct(S().ab, S().a + S().n)} %`]]} />
+      <Kennzahlen werte={[['Aufträge', euro0(S().a)], ['Nachträge beauftragt', euro0(S().n)], ['Prognose', euro0(S().p)], ['abgerechnet', euro0(S().ab), `${pct(S().ab, S().a + S().n)} %`]]} />
       <div class="mv-liste"><For each={A()}>{({ l, z }) => (
         <button type="button" class="mv-karte gut" onClick={() => p.oeffne(l.id)}>
           <span class="mv-kopf"><b>{lvName(l)}</b></span><small>{name(z.auftrag!.werte.bieter)}</small>
-          <span class="mv-zeile"><span>Auftrag</span>{eur0(z.haupt)}</span>
-          <Show when={z.stand.beauftragt || z.stand.offen}><span class="mv-zeile"><span>Nachträge</span>{eur0(z.stand.beauftragt)}<Show when={z.stand.offen}><small class="mv-offen"> + {eur0(z.stand.offen)} offen</small></Show></span></Show>
-          <span class="mv-zeile"><span>Leistungsstand · abgerechnet</span>{eur0(z.leistung)} · {eur0(z.abgerechnet)}</span>
+          <span class="mv-zeile"><span>Auftrag</span>{euro0(z.haupt)}</span>
+          <Show when={z.stand.beauftragt || z.stand.offen}><span class="mv-zeile"><span>Nachträge</span>{euro0(z.stand.beauftragt)}<Show when={z.stand.offen}><small class="mv-offen"> + {euro0(z.stand.offen)} offen</small></Show></span></Show>
+          <span class="mv-zeile"><span>Leistungsstand · abgerechnet</span>{euro0(z.leistung)} · {euro0(z.abgerechnet)}</span>
           <Balken leistung={z.leistung} abgerechnet={z.abgerechnet} von={z.stand.aktuell} />
         </button>)}</For></div>
     </Show>
@@ -126,9 +125,9 @@ function LvPositionen(p: { lv: Zeile; lang: string | null; setLang: (id: string 
   const klappe = (id: string) => { const s = new Set(p.zu); if (s.has(id)) s.delete(id); else s.add(id); p.setZu(s); };
   return (
     <div class="mv-lv">
-      <Kennzahlen werte={[[z().auftrag ? 'Auftrag' : 'Schätzung', eur0(z().auftrag ? z().haupt : z().schaetzung), z().auftrag ? name(z().auftrag!.werte.bieter) : undefined],
-        ['Nachträge beauftragt', eur0(z().stand.beauftragt), z().stand.offen ? `${eur0(z().stand.offen)} offen` : undefined],
-        ['Leistungsstand', eur0(z().leistung), `${pct(z().leistung, z().stand.aktuell)} %`], ['abgerechnet', eur0(z().abgerechnet)]]} />
+      <Kennzahlen werte={[[z().auftrag ? 'Auftrag' : 'Schätzung', euro0(z().auftrag ? z().haupt : z().schaetzung), z().auftrag ? name(z().auftrag!.werte.bieter) : undefined],
+        ['Nachträge beauftragt', euro0(z().stand.beauftragt), z().stand.offen ? `${euro0(z().stand.offen)} offen` : undefined],
+        ['Leistungsstand', euro0(z().leistung), `${pct(z().leistung, z().stand.aktuell)} %`], ['abgerechnet', euro0(z().abgerechnet)]]} />
       <h2 class="mv-titel">{lvName(p.lv)}</h2>
       <For each={alle()}>{(q) => (
         <Show when={!versteckt(q)}>
@@ -140,7 +139,7 @@ function LvPositionen(p: { lv: Zeile; lang: string | null; setLang: (id: string 
               <Show when={p.lang === q.id && q.werte.langtext}><p class="mv-lang">{String(q.werte.langtext)}</p></Show>
             </div>}>
             <h3 class="mv-gliederung" style={{ 'padding-left': `calc(${(String(q.werte.oz ?? '').split('.').length - 1) * 12} * var(--px))` }} onClick={() => klappe(q.id)}>
-              <span class="klappe" classList={{ zu: p.zu.has(q.id) }} aria-hidden="true" />{String(q.werte.oz ?? '')} {String(q.werte.kurztext ?? '')}<span class="mv-summe">{(() => { const s = summe(unter(q)); return s ? eur0(s) : ''; })()}</span></h3>
+              <span class="klappe" classList={{ zu: p.zu.has(q.id) }} aria-hidden="true" />{String(q.werte.oz ?? '')} {String(q.werte.kurztext ?? '')}<span class="mv-summe">{(() => { const s = summe(unter(q)); return s ? euro0(s) : ''; })()}</span></h3>
           </Show>
         </Show>)}</For>
       <p class="mv-zeile mv-gesamt"><span>Summe netto</span><b>{euro(summe(alle()))}</b></p>
@@ -157,7 +156,7 @@ function Aufmass(p: { lv: Zeile | undefined; lang: string | null; setLang: (id: 
   });
   return (
     <Show when={d()} fallback={<p class="still-text mv-leer">Kein LV gewählt.</p>}>{(x) => (<>
-      <Kennzahlen werte={[['Positionen mit Aufmaß', String(x().mit), `von ${x().P.length}`], ['Leistungsstand', eur0(x().z.leistung)]]} />
+      <Kennzahlen werte={[['Positionen mit Aufmaß', String(x().mit), `von ${x().P.length}`], ['Leistungsstand', euro0(x().z.leistung)]]} />
       <h2 class="mv-titel">{lvName(p.lv!)}</h2>
       <For each={x().P}>{(q) => { const m = () => x().stand.get(q.id) ?? 0, v = () => (zahl(q.werte.menge) ? Math.round(m() / zahl(q.werte.menge) * 100) : null);
         return (

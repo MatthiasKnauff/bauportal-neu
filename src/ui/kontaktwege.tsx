@@ -12,9 +12,8 @@ import { Dialog } from './baukasten/dialog';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { FeldEingabe } from './baukasten/feld';
 import { feldAendern, loesche } from './baukasten/detailkarte';
+import { anschriftText } from '../kern/werttext';
 
-/** Anschrift eines Kontakts in einer Zeile (Straße, PLZ Ort) – für Route und Karte. */
-export const anschriftVon = (w: Record<string, unknown>) => [w.strasse, [w.plz, w.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 /** Route dorthin (Kartendienst, mit dem Auto) – dieselbe in der Kontaktkarte und am Handy. */
 export const routeUrl = (anschrift: string) => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(anschrift)}&travelmode=driving`;
 
@@ -31,7 +30,7 @@ const wegeVon = (kontakt: string) => gemerkt('kontaktweg', `wege:${kontakt}`, ()
 /** Oben in der Karte: direkt anrufen, schreiben, hinfahren, ins Handy übernehmen. */
 export function KontaktOben(p: { kontakt: Zeile }) {
   const w = () => p.kontakt.werte;
-  const anschrift = () => anschriftVon(w());
+  const anschrift = () => anschriftText(w());
   // Mehrere Nummern bzw. Adressen: ein Knopf, der sie aufklappt (Name der Stelle bzw. der Person und die Nummer/Adresse)
   const wege = (art: 'telefon' | 'email') => [
     ...(w()[art] ? [{ text: art === 'telefon' ? 'Zentrale' : 'Firma', wert: String(w()[art]) }] : []),
@@ -93,7 +92,7 @@ function NetzSuche(p: { kontakt: Zeile }) {
           <p class="still-text klein-text">Ein Klick ergänzt, was am Kontakt noch leer ist – Vorhandenes bleibt.</p>
           <ul class="netz-liste"><For each={l()}>{(v) => (
             <li><button type="button" class="verweis-knopf" onClick={() => nehmen(v)}><strong>{v.name}</strong>
-              <small class="still-text">{[[v.strasse, [v.plz, v.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), v.telefon, v.email, v.web].filter(Boolean).join(' · ')}</small>
+              <small class="still-text">{[anschriftText(v), v.telefon, v.email, v.web].filter(Boolean).join(' · ')}</small>
               <Show when={!Object.keys(neu(v)).length}><small class="still-text"> – nichts Neues</small></Show></button></li>
           )}</For></ul>
         </Show>

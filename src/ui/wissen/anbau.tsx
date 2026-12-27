@@ -5,7 +5,7 @@ import { Haken } from '../baukasten/haken';
 import { For, Index, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../../kern/befehl';
 import type { Wert } from '../../kern/modell';
-import { euro0 } from '../../kern/werttext';
+import { euro0, zahlBis } from '../../kern/werttext';
 import { ABGESCHALTET, ABSCHALTBAR, STATIK, STATIK_LV, anbauLesen, istAnbauElement, istAufstockung, type Anbau } from '../../module/gebaeudewissen/anbau';
 import { HAUSMASS } from '../../module/gebaeudewissen/hausmass';
 import { unterDach } from '../../module/gebaeudewissen/haus';
@@ -24,7 +24,6 @@ import { Huelltafel } from './huelle';
 import type { WissenRechnung } from './rechnung';
 import { positiveZahl } from '../../kern/modell';
 
-const zahl = (n: number, stellen = 1) => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
 const lies = (t: string): number => positiveZahl(t) ?? 0;
 const kosten = (e: Durchstich | null, id: string) => (e?.bauteile ?? []).filter((b) => istAnbauElement(b.element) && anbauLesen(b.element).teil === id).reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0);
 
@@ -32,9 +31,9 @@ const kosten = (e: Durchstich | null, id: string) => (e?.bauteile ?? []).filter(
 export function Anbauten({ w }: { w: WissenRechnung }) {
   const [offen, setOffen] = createSignal<Zeile | 'neu' | 'auf' | 'ausplan' | null>(null), schreiben = () => darf('gebaeudeteil', 'schreiben');
   const entfernen = (id: string, name: string) => { ausfuehren({ objekt: 'gebaeudeteil', art: 'loeschen', objektId: id }, `„${name}“ entfernen`); hinweis(`„${name}“ ist entfernt.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
-  const dach = (t: Anbau) => (t.werte.dach_oben === 'ausgebaut' ? 'geneigtes Dach, ausgebaut' : t.werte.dach_oben === 'kalt' ? 'geneigtes Dach' : 'Flachdach'), raeume = (t: Anbau) => programmLesen(t.werte.programm).map((z) => `${z.was} ${zahl(z.anzahl * z.flaeche)} m²`).join(' · ');
+  const dach = (t: Anbau) => (t.werte.dach_oben === 'ausgebaut' ? 'geneigtes Dach, ausgebaut' : t.werte.dach_oben === 'kalt' ? 'geneigtes Dach' : 'Flachdach'), raeume = (t: Anbau) => programmLesen(t.werte.programm).map((z) => `${z.was} ${zahlBis(z.anzahl * z.flaeche, 1)} m²`).join(' · ');
   const text = (t: Anbau) => { if (!istAufstockung(t.werte)) return `${raeume(t)}, ${dach(t)}`; const n = Number(t.werte.geschosszahl), f = w.aussagen()?.aufgestockt?.geschosse[0]?.flaeche;
-    return [`${n} ${n === 1 ? 'Geschoss' : 'Geschosse'}${f ? ` mit ${n === 1 ? '' : 'je '}${zahl(f)} m²` : ''}`, dach(t), raeume(t)].filter(Boolean).join(', '); };
+    return [`${n} ${n === 1 ? 'Geschoss' : 'Geschosse'}${f ? ` mit ${n === 1 ? '' : 'je '}${zahlBis(f, 1)} m²` : ''}`, dach(t), raeume(t)].filter(Boolean).join(', '); };
   // Zeigt ein Plan des geplanten Hauses mehr Geschosse, als es heute hat, wird die Aufstockung vorgeschlagen – gespeichert erst, wenn jemand sie bestätigt
   // kommt ein Teil dazu, während das Fenster dafür offen war: ihn zeigen (Entscheidung T3 vom 26.12.2026)
   let bekannt = new Set(w.anbauten().map((t) => t.id));
@@ -55,13 +54,13 @@ export function Anbauten({ w }: { w: WissenRechnung }) {
 /** Räume mit ihrer Fläche: die Liste im Fenster eines Anbaus und einer Aufstockung. `leer`: Es darf auch keiner dastehen. */
 type Raumzeile = { was: string; flaeche: string };
 const alsProgramm = (l: Raumzeile[]): Programmzeile[] => l.map((z) => ({ was: z.was.trim() || 'Raum', zimmer: 0, anzahl: 1, flaeche: lies(z.flaeche) })).filter((z) => z.flaeche > 0);
-const alsZeilen = (l: Programmzeile[]): Raumzeile[] => l.map((z) => ({ was: z.was, flaeche: zahl(z.anzahl * z.flaeche) }));
+const alsZeilen = (l: Programmzeile[]): Raumzeile[] => l.map((z) => ({ was: z.was, flaeche: zahlBis(z.anzahl * z.flaeche, 1) }));
 function Raumliste(p: { zeilen: Raumzeile[]; setze: (f: (l: Raumzeile[]) => Raumzeile[]) => void; leer?: boolean }) {
   const setze = (i: number, x: Partial<Raumzeile>) => p.setze((l) => l.map((z, j) => (j === i ? { ...z, ...x } : z)));
   return <><Show when={p.zeilen.length}><table class="tabelle nr-tabelle as-programm"><thead><tr><th scope="col"><span>Raum</span></th><th scope="col" class="zahl"><span>m²</span></th><th scope="col"><span class="nur-vorlesen">Zeile entfernen</span></th></tr></thead>
       <tbody><Index each={p.zeilen}>{(z, i) => <tr><td><input type="text" aria-label={`Raum, Zeile ${i + 1}`} value={z().was} onChange={(e) => setze(i, { was: e.currentTarget.value })} /></td><td class="zahl"><input type="text" inputmode="decimal" aria-label={`m², Zeile ${i + 1}`} value={z().flaeche} onChange={(e) => setze(i, { flaeche: e.currentTarget.value })} /></td>
         <td><Show when={p.leer || p.zeilen.length > 1}><button type="button" class="knopf klein" aria-label={`Zeile ${i + 1} entfernen`} onClick={() => p.setze((l) => l.filter((_, j) => j !== i))}>–</button></Show></td></tr>}</Index></tbody>
-      <tfoot><tr><td>Zusammen</td><td class="zahl"><b>{zahl(programmFlaeche(alsProgramm(p.zeilen)))}</b></td><td /></tr></tfoot></table></Show>
+      <tfoot><tr><td>Zusammen</td><td class="zahl"><b>{zahlBis(programmFlaeche(alsProgramm(p.zeilen)), 1)}</b></td><td /></tr></tfoot></table></Show>
     <button type="button" class="knopf klein" onClick={() => p.setze((l) => [...l, { was: '', flaeche: '' }])}>+ Raum</button></>;
 }
 
@@ -77,8 +76,8 @@ function AufstockungFenster({ w, da, plan, onZu }: { w: WissenRechnung; da: Zeil
   /** Woher die Grundfläche des Hauses kommt – steht immer unter der Zahl. */
   const woher = () => { if (!unter) return ''; const an = Number(g.werte.grundflaeche); if (an > 0 && Math.abs(an - unter.flaeche) < 0.1 && (!quelle || quelle.stufe >= 'C')) return 'deine Angabe in Schritt 1'; return quelle ? `${quelle.stufe >= 'C' ? 'geschätzt: ' : 'aus '}„${quelle.quelle}“, Stufe ${quelle.stufe}` : 'geschätzt aus den Angaben zum Haus, Stufe D'; };
   const vorschlag = String(w.eigene('dach_oben', 'ziel')?.werte.wort ?? '');
-  const [name, setName] = createSignal(String(da?.werte.name ?? '') || 'Aufstockung'), [geschosse, setGeschosse] = createSignal(String(Number(da?.werte.geschosszahl) || plan || 1)), [flaeche, setFlaeche] = createSignal(zahl(eigene || unter?.flaeche || 0));
-  const [dach, setDach] = createSignal(String(da?.werte.dach_oben ?? '') || (plan && DAECHER_AUF.some(([x]) => x === vorschlag) ? vorschlag : 'nichts')), [zeilen, setZeilen] = createSignal<Raumzeile[]>(alsZeilen(vor)), [betrag, setBetrag] = createSignal(gesagt(STATIK) ? zahl(Number(gesagt(STATIK)!.werte.zahl)) : '');
+  const [name, setName] = createSignal(String(da?.werte.name ?? '') || 'Aufstockung'), [geschosse, setGeschosse] = createSignal(String(Number(da?.werte.geschosszahl) || plan || 1)), [flaeche, setFlaeche] = createSignal(zahlBis(eigene || unter?.flaeche || 0, 1));
+  const [dach, setDach] = createSignal(String(da?.werte.dach_oben ?? '') || (plan && DAECHER_AUF.some(([x]) => x === vorschlag) ? vorschlag : 'nichts')), [zeilen, setZeilen] = createSignal<Raumzeile[]>(alsZeilen(vor)), [betrag, setBetrag] = createSignal(gesagt(STATIK) ? zahlBis(Number(gesagt(STATIK)!.werte.zahl), 1) : '');
   const [imLv, setImLv] = createSignal(gesagt(STATIK_LV)?.werte.wort === 'ja');
   const [ohne, setOhne] = createSignal<string[]>(ABSCHALTBAR.filter((x) => gesagt(neuEigenschaft(x))?.werte.wort === ABGESCHALTET)), eigen = () => Math.abs(lies(flaeche()) - (unter?.flaeche ?? 0)) >= 0.05;
   // was mit dem alten Dach geht – gesagt, bevor es gespeichert wird
@@ -103,7 +102,7 @@ function AufstockungFenster({ w, da, plan, onZu }: { w: WissenRechnung; da: Zeil
     <div class="as-felder"><label class="feld as-feld"><span>Bezeichnung</span><input type="text" style={{ width: '190px' }} value={name()} onInput={(e) => setName(e.currentTarget.value)} /></label>
       <label class="feld as-feld"><span>Geschosse dazu</span><input type="text" inputmode="numeric" style={{ width: '90px' }} value={geschosse()} onInput={(e) => setGeschosse(e.currentTarget.value)} /><small>ohne ausgebautes Dach</small></label>
       <label class="feld as-feld"><span>Fläche je Geschoss in m²</span><input type="text" inputmode="decimal" style={{ width: '110px' }} value={flaeche()} onInput={(e) => setFlaeche(e.currentTarget.value)} />
-        <small>{eigen() ? <>deine Angabe – das Haus hat {zahl(unter?.flaeche ?? 0)} m² ({woher()}){' '}<button type="button" class="verweis-knopf klein-text" onClick={() => setFlaeche(zahl(unter?.flaeche ?? 0))}>wieder die des Hauses</button></> : <>Grundfläche des Hauses, {woher()}</>}</small></label></div>
+        <small>{eigen() ? <>deine Angabe – das Haus hat {zahlBis(unter?.flaeche ?? 0, 1)} m² ({woher()}){' '}<button type="button" class="verweis-knopf klein-text" onClick={() => setFlaeche(zahlBis(unter?.flaeche ?? 0, 1))}>wieder die des Hauses</button></> : <>Grundfläche des Hauses, {woher()}</>}</small></label></div>
     <Wahl titel="Dach danach" werte={DAECHER_AUF} wert={dach()} onWert={setDach} />
     <p class="gw-warn klein-text">Das alte Dach wird abgebrochen, mit Deckung und Dachstuhl.<Show when={bewohnt()}>{' '}<b>{w.dachOben() ? 'Das Dachgeschoss ist heute ausgebaut und geht mit' : 'Das Dachgeschoss ist heute vermutlich ausgebaut (angenommen) und geht dann mit'}</b>{raeumeOben().length ? `: ${raeumeOben().join(', ')}` : ', mit allen Räumen darin'}.</Show></p>
     <h4 class="as-zwischen">Zählt von selbst mit <span class="still-text klein-text">angenommen – Haken weg, wenn es das hier nicht braucht</span></h4>

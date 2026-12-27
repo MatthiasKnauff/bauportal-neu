@@ -18,7 +18,7 @@ import { modell, neueKennung } from './unterbau/api';
 import { imVieleck, ohneRaumLesen, punktLesen, type OhneRaum } from '../module/gebaeudemodell/grundriss';
 import type { Zeile } from '../kern/befehl';
 import { LeereSeite } from './baukasten/leereseite';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, zahlBis } from '../kern/werttext';
 
 type Dreiecke = { v: number[]; i: number[] };
 /** Dreiecke von oben als SVG-Pfad (m, y nach unten = Norden oben); senkrechte Flächen fallen weg, alle gleich herum (sonst heben sie sich auf).
@@ -41,7 +41,6 @@ function vonOben(teile: Dreiecke[], nurOben = false): { d: string; box: [number,
 }
 /** Umriss (m, Norden = +y) als SVG-Pfad im Bild (y gespiegelt). */
 const umrissPfad = (u: number[][]) => 'M' + u.map(([x, y]) => `${x!.toFixed(2)} ${(-y!).toFixed(2)}`).join('L') + 'Z';
-const zahl = (x: number) => x.toLocaleString('de-DE', { maximumFractionDigits: 2 });
 const nameVon = (z: Zeile) => nummerUndName(z.werte) || 'Raum';
 
 type Flaeche = NonNullable<Netz['flaechen']>[number];
@@ -151,7 +150,7 @@ export function Grundriss(p: Mitte) {
             <svg class="grundriss-bild" viewBox={b.viewBox} preserveAspectRatio="xMidYMid meet" role="img" aria-label={`Grundriss ${geschoss()?.name ?? ''}`}>
               <For each={b.raeume}>{(x) => (
                 <g class="gr-raum" classList={{ frei: !x.z, an: !!x.z && p.gewaehlt() === x.z.id }} data-raum={x.r.k} onClick={() => { if (x.z) { setFlaecheGewaehlt(null); p.onWahl(x.z.id); } }}>
-                  <title>{x.z ? `${nameVon(x.z)} – ${zahl(x.o.flaeche)} m²` : 'Raum aus dem Plan, nicht im Raumbuch'}</title>
+                  <title>{x.z ? `${nameVon(x.z)} – ${zahlBis(x.o.flaeche, 2)} m²` : 'Raum aus dem Plan, nicht im Raumbuch'}</title>
                   <path d={x.o.d} />
                   <text x={x.o.mitte[0]} y={x.o.mitte[1]} font-size={String(b.schrift)} text-anchor="middle" dominant-baseline="middle">{x.z ? String(x.z.werte.nummer || x.z.werte.name || '') : ''}</text>
                 </g>
@@ -159,8 +158,8 @@ export function Grundriss(p: Mitte) {
               <For each={b.stuecke}>{(s) => (
                 <g class={s.z ? 'gr-raum' : 'gr-flaeche'} classList={{ weg: !s.z && !!s.weg, an: s.z ? p.gewaehlt() === s.z.id : flaecheGewaehlt() === s.f.k }} data-flaeche={s.f.k}
                   onClick={() => klick(s)} onContextMenu={(e) => menue(e, s)}>
-                  <title>{s.z ? `${nameVon(s.z)} – ${zahl(Number(s.z.werte.flaeche) || s.f.f)} m²${s.z.werte.kennung ? ' (aus den Wänden ermittelt)' : ' (angenommen)'} – Entf: ${s.z.werte.kennung ? 'kein Raum / Schacht' : 'Raum entfernen'}`
-                    : s.weg ? `${s.weg.art === 'schacht' ? 'Schacht' : 'Kein Raum'} – ${zahl(s.f.f)} m² · „Doch ein Raum“ im Kontextmenü` : `Fläche ohne Raum – ${zahl(s.f.f)} m² · Klick nimmt sie als Raum an`}</title>
+                  <title>{s.z ? `${nameVon(s.z)} – ${zahlBis(Number(s.z.werte.flaeche) || s.f.f, 2)} m²${s.z.werte.kennung ? ' (aus den Wänden ermittelt)' : ' (angenommen)'} – Entf: ${s.z.werte.kennung ? 'kein Raum / Schacht' : 'Raum entfernen'}`
+                    : s.weg ? `${s.weg.art === 'schacht' ? 'Schacht' : 'Kein Raum'} – ${zahlBis(s.f.f, 2)} m² · „Doch ein Raum“ im Kontextmenü` : `Fläche ohne Raum – ${zahlBis(s.f.f, 2)} m² · Klick nimmt sie als Raum an`}</title>
                   <path d={umrissPfad(s.f.u)} />
                   <text x={s.f.p[0]} y={-s.f.p[1]} font-size={String(b.schrift)} text-anchor="middle" dominant-baseline="middle">
                     {s.z ? String(s.z.werte.nummer || s.z.werte.name || '') : s.weg ? (s.weg.art === 'schacht' ? 'Schacht' : '') : '＋ Raum'}</text>
@@ -174,7 +173,7 @@ export function Grundriss(p: Mitte) {
       <Show when={annehmen()}>{(start) => <NeuFenster modell={modell('raum')} start={start() as never} verborgen={[...Object.keys(p.fest()), 'geschoss', 'punkt', 'kennung']}
         unter="Fläche zwischen den Wänden als Raum annehmen – steht dann im Raumbuch" onZu={(id) => { setAnnehmen(null); if (id) p.onWahl(id); }} />}</Show>
       <Show when={wegFrage()}>{(w) => (
-        <Dialog titel={`${w().s.z ? `„${nameVon(w().s.z!)}“` : 'Die Fläche'} (${zahl(w().s.f.f)} m²) ist kein Raum?`} onAbbrechen={() => setWegFrage(null)}
+        <Dialog titel={`${w().s.z ? `„${nameVon(w().s.z!)}“` : 'Die Fläche'} (${zahlBis(w().s.f.f, 2)} m²) ist kein Raum?`} onAbbrechen={() => setWegFrage(null)}
           knoepfe={<><button class="knopf" data-abbrechen onClick={() => setWegFrage(null)}>Abbrechen</button>
             <button class="knopf" onClick={() => wegNehmen(w().s, 'schacht')}>Schacht</button>
             <button class="knopf haupt gefahr" onClick={() => wegNehmen(w().s, 'kein')}>Kein Raum</button></>}>

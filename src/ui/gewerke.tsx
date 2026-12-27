@@ -6,7 +6,7 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
-import { MONATE_KURZ as MONATE, isoAus, kurz } from '../module/bauzeitenplan/kalender';
+import { MONATE_KURZ as MONATE, isoAus } from '../module/bauzeitenplan/kalender';
 import { GEWERKFARBEN, gewerkFarbe, gewerkFarbenAus } from '../module/bauzeitenplan/plan';
 import { firmaInDenPlan, gewerkeAus, passtZumGewerk, type Gewerkzeile } from '../module/bauzeitenplan/gewerke';
 import type { Mitte } from './baukasten/anpassung';
@@ -25,13 +25,14 @@ import { projektId } from './projekt';
 import { verzeichnisDrucken } from './druck';
 import { mailAnAlle } from './versand';
 import { FeldEingabe } from './baukasten/feld';
+import { datumKurzJahr } from '../kern/datum';
 
 /** Die Firma eines Gewerks im Projekt (Eintrag der Beteiligten mit Aufgabe = Gewerk) – auch für die Handyansicht des Plans. */
 export const firmaDesGewerks = (projekt: string, gewerk: string): Zeile | undefined => {
   const b = lebende('projekt_kontakt').find((x) => x.werte.projekt === projekt && String(x.werte.aufgabe ?? '').trim().toLowerCase() === gewerk.toLowerCase());
   return b ? sicht.kontakt?.[String(b.werte.kontakt)] : undefined;
 };
-const datum = (tag: number) => kurz(isoAus(tag));
+const datum = (tag: number) => datumKurzJahr(isoAus(tag));
 const [offen, setOffen] = createSignal<Set<string>>(new Set());   // aufgeklappte Gewerke
 
 export function GewerkeFirmen(p: Mitte) {

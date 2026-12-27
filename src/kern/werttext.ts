@@ -79,6 +79,11 @@ export const vergleich = new Intl.Collator('de', { numeric: true, sensitivity: '
 export const nachNummer = (a: { werte: { nummer?: unknown } }, b: { werte: { nummer?: unknown } }): number => String(a.werte.nummer ?? '').localeCompare(String(b.werte.nummer ?? ''), 'de', { numeric: true });
 export const nummerUndName = (w: { nummer?: unknown; name?: unknown } | null | undefined): string => [w?.nummer, w?.name].filter(Boolean).join(' ');
 export const textVon = (w: unknown): string => (w == null ? '' : String(w)).trim();
+type Anschrift = { strasse?: unknown; plz?: unknown; ort?: unknown };
+/** „12345 Berlin“ – was davon da ist */
+export const ortText = (w: Anschrift | null | undefined): string => [textVon(w?.plz), textVon(w?.ort)].filter(Boolean).join(' ');
+/** „Musterstr. 5, 12345 Berlin“ – was davon da ist; trenner: z. B. ' · ' oder Zeilenumbruch */
+export const anschriftText = (w: Anschrift | null | undefined, trenner = ', '): string => [textVon(w?.strasse), ortText(w)].filter(Boolean).join(trenner);
 /** Der Tag (JJJJ-MM-TT) am Anfang eines Werts – '' wenn keiner dasteht */
 export const tagAus = (w: unknown): string => (/^\d{4}-\d{2}-\d{2}/.exec(textVon(w))?.[0] ?? '');
 /** Schalter des Büros „Projektnummer verwenden“ (08.12.2026, Vorgabe: aus): Ohne ihn zeigt das Bauportal Projekte überall nur mit ihrem Namen –
@@ -95,13 +100,17 @@ export const projektNummer = (w: { nummer?: unknown } | null | undefined): strin
 export const euro0 = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${Math.round(n).toLocaleString('de-DE')} €`);
 /** Prozent mit höchstens einer Nachkommastelle („12,5 %“) – Baukosten und Honorar */
 export const prozentText = (v: number): string => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+/** Zahl mit genau so vielen Nachkommastellen: zahlFest(3, 2) = „3,00“ */
+export const zahlFest = (n: number, stellen = 0): string => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+/** Zahl mit höchstens so vielen Nachkommastellen: zahlBis(3, 2) = „3“ */
+export const zahlBis = (n: number, stellen: number): string => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
 /** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */
 export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
-/** Betrag mit Cent und €: „1.234,50 €“ – ohne Betrag „leer“ (ab Werk „–“). Einmal hier statt je Datei (Prüfung 07.12.2026). */
 /** Menge als Text, bis drei Nachkommastellen; leer bleibt leer */
 export const mengeText = (n: unknown): string => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 /** Zahl aus einem Wert – null, wenn leer oder keine Zahl */
 export const zahlOderNull = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
+/** Betrag mit Cent und €: „1.234,50 €“ – ohne Betrag „leer“ (ab Werk „–“). Einmal hier statt je Datei (Prüfung 07.12.2026). */
 export const euro = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${geld(n)} €`);
 
 /** JSON aus einem Textfeld (Listen, Einstellungen in einem Feld): leer oder unlesbar → „sonst“. Einmal hier statt je Datei (Prüfung 07.12.2026). */

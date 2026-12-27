@@ -12,7 +12,7 @@ import { zahlAus } from './partnerangebot';
 import { htmlText as sicher } from '../kern/xml';
 import { datumText as datumDe } from '../kern/datum';
 import type { Werte } from '../kern/modell';
-import { mengeText } from '../kern/werttext';
+import { mengeText, geld } from '../kern/werttext';
 import type { FrageEingereicht } from './partnerfrage';
 import { gaebDekodieren, gaebMengen } from '../module/ava/gaeb';
 import { mengenZuordnen } from '../module/ava/aufmasslesen';
@@ -119,7 +119,6 @@ export function ausFormular(l: Lage, preise: Record<string, number>, feld: (n: s
   return { r, fehler: !nummer ? 'nummer' : !datum ? 'datum' : !Object.keys(mengen).length ? 'mengen' : null };
 }
 
-const geld = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 
 /** Abschnitt „Rechnung einreichen“ samt der bisher eingereichten. */
 export function rechnungHtml(l: Lage, s: string, preise: Record<string, number>, bisher: Eingereicht[]): string {

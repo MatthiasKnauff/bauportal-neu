@@ -10,12 +10,12 @@ import { abdruck, type LvZeilePlan } from './lvplan';
 import { aufmessen, rechenwegText, regelFuer, type Aufgemessen, type Oeffnungen, type Uebermessen } from './uebermessung';
 import { teileLesen, type Teil } from '../gebaeudemodell/baukasten';
 import { arbeitVon, schwaechsteStufe } from '../gebaeudewissen/gefuehrt';
+import { zahlBis } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export const MODELL = 'modell';
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
-const zahl = (n: number, s = 2) => n.toLocaleString('de-DE', { maximumFractionDigits: s });
 const nimmt = (b: E) => !!b.werte.aufbau && b.werte.art !== 'fenster' && b.werte.art !== 'tuer' && b.werte.zustand !== 'bestand';   // Bestand kommt nicht ins LV
 
 /** Fenster und Türen, die neu kommen: Sie gehen nicht aus dem Modell ins LV, sondern über Fensterliste und Türliste, jedes mit seinen Maßen (Entscheidung
@@ -23,7 +23,7 @@ const nimmt = (b: E) => !!b.werte.aufbau && b.werte.art !== 'fenster' && b.werte
 export function ueberListen(posten: E[]): string {
   const neu = posten.filter((b) => (b.werte.art === 'fenster' || b.werte.art === 'tuer') && b.werte.zustand !== 'bestand' && b.werte.zustand !== 'abbruch');
   const teil = (art: string, name: string) => { const je = new Map<string, number>(); for (const b of neu) if (b.werte.art === art) { const e = EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? ''; je.set(e, (je.get(e) ?? 0) + (Number(b.werte.menge) || 0)); }
-    return je.size ? `${name} (${[...je].map(([e, m]) => `${zahl(m, 0)} ${e === 'St' ? 'Stück' : e}`).join(', ')})` : ''; };
+    return je.size ? `${name} (${[...je].map(([e, m]) => `${zahlBis(m, 0)} ${e === 'St' ? 'Stück' : e}`).join(', ')})` : ''; };
   const l = [teil('fenster', 'Fenster'), teil('tuer', 'Türen')].filter(Boolean);
   return l.length ? `${l.join(' und ')} sind nicht dabei: Sie kommen über die Fensterliste und die Türliste ins LV, jedes Stück mit seinen Maßen.` : '';
 }
@@ -33,7 +33,7 @@ export const ohneAufbau = (bauteile: E[]) => bauteile.filter((b) => !b.werte.auf
 /** Der Anfang einer Kennung – genug, um ein Bauteil oder eine Schicht im selben Projekt wiederzuerkennen. */
 const kurz8 = (id: string) => id.slice(0, 8);
 /** Text einer Schicht: „Kalksandstein, d = 17,5 cm“. */
-export const schichtText = (s: E) => `${t(s.werte, 'material') || 'Schicht'}${Number(s.werte.dicke) ? `, d = ${zahl(Number(s.werte.dicke), 1)} cm` : ''}`;
+export const schichtText = (s: E) => `${t(s.werte, 'material') || 'Schicht'}${Number(s.werte.dicke) ? `, d = ${zahlBis(Number(s.werte.dicke), 1)} cm` : ''}`;
 
 /** Die Schichtenfolge von Aufbauten, an denen dieselbe Arbeit gemacht wird (das WDVS vor verschiedenen Wänden aus dem Plan): was alle haben, steht als Schicht da,
  *  wo sie sich unterscheiden, eine Zeile mit jeder Folge. Bei einem Aufbau sind es einfach seine Schichten. */
@@ -95,7 +95,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
       const a = aufbauten[aid]!, alle = [aid, ...new Set(bts.map((b) => String(b.werte.aufbau)).filter((x) => x !== aid))], je = new Map(alle.map((id) => [id, schichten.filter((s) => s.werte.aufbau === id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0))])), S = je.get(aid)!;
       const dicken = new Set([...je.values()].map((l) => Math.round(l.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0) * 10) / 10)), dicke = dicken.size === 1 ? [...dicken][0]! : 0, an = gemeinsamerName(alle.map((id) => t(aufbauten[id]!.werte, 'name')));
       const blk: Block = { kg, kgTitel, aufbau: aid, pos: [], ...(S.length ? { hinweis: { schluessel: `${k0}|${aid}`, art: 'hinweis' as const, kurztext: `Aufbau ${an}`, menge: null, einheit: '', herkunft: [],
-        langtext: [...schichtfolge([...je.values()].map((l) => l.map(schichtText))).map((s, i) => `${i + 1}. ${s}`), ...(dicke ? [`Gesamtdicke ${zahl(dicke, 1)} cm`] : [])].join('\n') } } : {}) };
+        langtext: [...schichtfolge([...je.values()].map((l) => l.map(schichtText))).map((s, i) => `${i + 1}. ${s}`), ...(dicke ? [`Gesamtdicke ${zahlBis(dicke, 1)} cm`] : [])].join('\n') } } : {}) };
       bloecke.push(blk);
       const jeEinheit = new Map<string, E[]>();
       for (const b of bts) { const e = t(b.werte, 'einheit') || 'm2'; (jeEinheit.get(e) ?? jeEinheit.set(e, []).get(e)!).push(b); }

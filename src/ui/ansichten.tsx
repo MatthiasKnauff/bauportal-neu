@@ -43,7 +43,7 @@ import { BauteilTeilzeichen, Teillegende } from './wissen/teile';
 import { NachRaum, raumBauteil, setRaumBauteil } from './nachraum';
 import { Vergleich } from './vergleich';
 import { Massnahmen } from './massnahmen';
-import { KontaktOben, Kontaktwege, anschriftVon, mitAnsprechpartner, routeUrl } from './kontaktwege';
+import { KontaktOben, Kontaktwege, mitAnsprechpartner, routeUrl } from './kontaktwege';
 import { Nachschlagen } from './baukasten/nachschlagen';
 import { LvDokument, lvDokumente } from './lvdokument';
 import { KORB_QUELLEN, KorbKnopf, baudatenKnoepfe, korbStellschrauben } from './korb';
@@ -159,7 +159,7 @@ import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstellung, KontoAnmeldung, MeinKonto, ProjektAktionen, ProjektOrdnerWahl, m365Holen } from './verwaltungsseiten';
 import { LeereSeite } from './baukasten/leereseite';
-import { projektNummer, projektTitel } from '../kern/werttext';
+import { projektNummer, projektTitel, anschriftText, ortText } from '../kern/werttext';
 import { PartnerportalStand } from './freigaben';
 import { OzBloecke } from './ozbloecke';
 import { istHinweis } from '../kern/lvarten';
@@ -359,7 +359,7 @@ function ProjektKachel(p: { projekt: Zeile }) {
       <span class="leise">{[w().nummer, status()].filter(Boolean).join(' · ')}</span>
       <strong>{String(w().name ?? '')}</strong>
       <Show when={bauherrVon(w(), sicht.kontakt)}>{(n) => <span>{n()}</span>}</Show>
-      <Show when={w().ort || w().strasse}><span class="leise">{[w().strasse, [w().plz, w().ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</span></Show>
+      <Show when={w().ort || w().strasse}><span class="leise">{anschriftText(w())}</span></Show>
       <Show when={inhalt()}><span class="leise klein-text">{inhalt()}</span></Show>
     </div>
   );
@@ -374,12 +374,12 @@ function KontaktKachel(p: { kontakt: Zeile }) {
       <strong>{String(w().name ?? '')}</strong>
       <span class="leise">{[art(), w().gewerk].filter(Boolean).join(' · ')}</span>
       <Show when={w().ansprechpartner}><span>{String(w().ansprechpartner)}</span></Show>
-      <Show when={w().ort}><span class="leise">{[w().plz, w().ort].filter(Boolean).join(' ')}</span></Show>
+      <Show when={w().ort}><span class="leise">{ortText(w())}</span></Show>
       <span class="kontakt-wege">
         <Show when={w().telefon}><a href={`tel:${tel(w().telefon)}`}>☎ {String(w().telefon)}</a></Show>
         <Show when={w().mobil}><a href={`tel:${tel(w().mobil)}`}>📱 {String(w().mobil)}</a></Show>
         <Show when={w().email}><a href={`mailto:${String(w().email)}`}>✉ {String(w().email)}</a></Show>
-        <Show when={w().strasse || w().ort}><a href={routeUrl(anschriftVon(w()))} target="_blank" rel="noopener noreferrer">🧭 Route</a></Show>
+        <Show when={w().strasse || w().ort}><a href={routeUrl(anschriftText(w()))} target="_blank" rel="noopener noreferrer">🧭 Route</a></Show>
       </span>
     </div>
   );

@@ -8,6 +8,7 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { impressumLesen } from './impressum';
+import { anschriftText } from '../kern/werttext';
 
 const geo = () => process.env.WETTER_GEO_URL ?? 'https://nominatim.openstreetmap.org';
 const dienst = (alt: boolean) => process.env.WETTER_URL ?? (alt ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast');
@@ -55,12 +56,11 @@ export function wetterlage(code: number, wind: number, temperatur: number): stri
 }
 
 export interface Baustelle { strasse: string; plz: string; ort: string; lat?: number | null; lon?: number | null }
-export const anschriftVon = (p: Pick<Baustelle, 'strasse' | 'plz' | 'ort'>) => [p.strasse, [p.plz, p.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
 /** Standort einer Baustelle: der gespeicherte des Projekts (wie bisher lat/lon), sonst aus der Anschrift gesucht. */
 export async function standortVon(p: Baustelle, genau = false): Promise<{ lat: number; lon: number }> {
   const r = (x: number) => (genau ? x : Math.round(x * 1000) / 1000);   // wie bei der Anschrift: fürs Wetter auf rund 100 m gerundet
   if (p.lat != null && p.lon != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon))) return { lat: r(Number(p.lat)), lon: r(Number(p.lon)) };
-  const o = await ortSuchen(anschriftVon(p), genau);
+  const o = await ortSuchen(anschriftText(p), genau);
   return { lat: o.lat, lon: o.lon };
 }
 
@@ -88,7 +88,7 @@ export async function wetterFuer(db: Db, wer: Benutzer, projektId: string, datum
     wetter: wetterlage(h.weather_code[stunde] ?? 0, h.wind_speed_10m[stunde] ?? 0, h.temperature_2m[stunde]!),
     temperatur: rund(h.temperature_2m[stunde]!), luftfeuchte: Math.round(h.relative_humidity_2m[stunde] ?? 0), wind: Math.round(h.wind_speed_10m[stunde] ?? 0),
     niederschlag: rund(h.precipitation.reduce((s, x) => s + (x ?? 0), 0)),   // Summe des Tages
-    ort: anschriftVon(p),
+    ort: anschriftText(p),
   };
 }
 

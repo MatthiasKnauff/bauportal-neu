@@ -412,12 +412,11 @@ function Mittelabfluss(p: Mitte) {
   const basis = () => d.ergebnis().bauwerk + d.ergebnis().extra + d.ergebnis().risiko;
   const monate = createMemo(() => mittelabfluss(basis(), leistungen(), d.e().rate, heuteIso()));
   const max = () => Math.max(1, ...monate().map((m) => m.mitSteigerung));
-  const tag = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}` : '');
   return (
     <div class="kos-seite">
       <Show when={plan() && monate().length} fallback={<p class="still-text">{!plan() ? 'Für das Projekt gibt es noch keinen Bauzeitenplan.' : 'Der Bauzeitenplan hat noch keine Leistungen mit Dauer.'}
         {' '}<button type="button" class="knopf klein" onClick={() => appOeffnen('bauzeitenplan', 'plan')}>Bauzeitenplan …</button></p>}>
-        <p class="kos-mittel-kopf">Bauzeitenplan „{plan()!.name}“ · {tag(leistungen().map((l) => l.anfang).sort()[0] ?? '')} – {tag(leistungen().map((l) => l.ende).sort().at(-1) ?? '')} · Basis {euro0(basis())} · mit Preissteigerung
+        <p class="kos-mittel-kopf">Bauzeitenplan „{plan()!.name}“ · {datumText(leistungen().map((l) => l.anfang).sort()[0] ?? '')} – {datumText(leistungen().map((l) => l.ende).sort().at(-1) ?? '')} · Basis {euro0(basis())} · mit Preissteigerung
           {' '}<Zahl d={d} name="rate" titel="Preissteigerung" /> % je Jahr: {euro0(monate().at(-1)?.kumuliert)}</p>
         <table class="kos-mittel" ref={spaltenZiehbar('baukosten.mittel')}>
           <thead><tr><th data-spalte="monat">Monat</th><th data-spalte="betrag" class="z">Betrag</th><th data-spalte="mit" class="z">mit Steigerung</th><th data-spalte="kum" class="z">kumuliert</th><th data-spalte="balken" /></tr></thead>

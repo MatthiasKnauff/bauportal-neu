@@ -19,7 +19,7 @@ import { For, Show, createEffect, createMemo, createSelector, createSignal, on, 
 import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import type { Vorlage as KernVorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
-import { BUNDESLAENDER, MONATE_KURZ as MONATE, datumLesen, isoAus, kurz, tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
+import { BUNDESLAENDER, MONATE_KURZ as MONATE, datumLesen, isoAus, tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { pfeilWege } from '../module/bauzeitenplan/pfeile';
 import { abschnitteLesen, abschnitteSchreiben, type Art, type Termin } from '../module/bauzeitenplan/rechnung';
 import { balkenFarbe, gewerkFarbenAus, gruppenFarbe, naechsterMontag as montag, planAus } from '../module/bauzeitenplan/plan';
@@ -52,7 +52,7 @@ import { SollFesthalten, SollZurueck } from './sollfenster';
 import { sollLesen, vergleichen, type SollZeile } from '../module/bauzeitenplan/soll';
 import { handy as geraetHandy } from './unterbau/geraet';
 import { dateiWaehlen } from './baukasten/dateiwahl';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumKurz, datumKurzJahr } from '../kern/datum';
 import { planGrundlage } from './plangrundlage';
 import { fokus } from './baukasten/fokus';
 import { FeldEingabe } from './baukasten/feld';
@@ -350,9 +350,9 @@ export function Balkenplan(p: Mitte) {
       case 'unternehmer': return String(v.werte.unternehmer ?? '');
       case 'gewerk': return String(v.werte.gewerk ?? '');
       case 'dauer': return wert(v, 'dauer');
-      case 'anfang': return kurz(t?.anfang ?? '');
-      case 'ende': return kurz(t?.ende ?? '');
-      case 'daten': return t ? `${kurz(t.anfang)} – ${kurz(t.ende)}` : '';
+      case 'anfang': return datumKurzJahr(t?.anfang ?? '');
+      case 'ende': return datumKurzJahr(t?.ende ?? '');
+      case 'daten': return t ? `${datumKurzJahr(t.anfang)} – ${datumKurzJahr(t.ende)}` : '';
       case 'pct': return `${Math.round(Number(v.werte.fortschritt ?? 0))} %`;
       default: return '';
     }
@@ -368,8 +368,8 @@ export function Balkenplan(p: Mitte) {
         const gd = gruppenDauer(), sum = summen().get(v.id) ?? 0;
         return gd === 'summe' ? `${sum} T` : gd === 'beides' ? `${sum} T · ${t.f - t.s} T` : `${t.f - t.s} T`;
       }
-      case 'anfang': return kurz(t?.anfang ?? '');
-      case 'ende': return kurz(t?.ende ?? '');
+      case 'anfang': return datumKurzJahr(t?.anfang ?? '');
+      case 'ende': return datumKurzJahr(t?.ende ?? '');
       case 'vorg': return vorgaengerText(v.id);
       case 'gewerk': return String(v.werte.gewerk ?? '');
       case 'stunden': return v.werte.stunden ? Number(v.werte.stunden).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '';
@@ -381,7 +381,7 @@ export function Balkenplan(p: Mitte) {
     if (!schreiben() || !BEARBEITBAR.has(s)) return;
     const v = id === 'neu' ? undefined : vorgaenge().find((x) => x.id === id);
     if (id === 'neu' && s !== 'name') s = 'name';
-    const roh = !v ? '' : s === 'dauer' ? String(v.werte.dauer ?? '') : s === 'anfang' ? kurz(String(v.werte.anfang_nicht_vor ?? '')) || kurz(erg().termine.get(v.id)?.anfang ?? '') : s === 'pct' ? String(v.werte.fortschritt ?? '') : wert(v, s);
+    const roh = !v ? '' : s === 'dauer' ? String(v.werte.dauer ?? '') : s === 'anfang' ? datumKurzJahr(String(v.werte.anfang_nicht_vor ?? '')) || datumKurzJahr(erg().termine.get(v.id)?.anfang ?? '') : s === 'pct' ? String(v.werte.fortschritt ?? '') : wert(v, s);
     setSpalte(s);
     setEdit({ id, spalte: s, text: start ?? roh });
   };
@@ -792,11 +792,11 @@ export function Balkenplan(p: Mitte) {
     for (let t = t0; t <= t1; t++) {
       const d = isoAus(t), wt = wochentag(t);
       if (tage) {
-        if (wt === 0 || t === t0) oben.push({ x: (t - t0) * b, w: 0, t: 7 * b >= 150 ? `KW ${kw(t)} · ${Number(d.slice(8, 10))}. ${MONATE[Number(d.slice(5, 7)) - 1]} ${d.slice(2, 4)}` : `KW ${kw(t)} · ${d.slice(8, 10)}.${d.slice(5, 7)}.` });
+        if (wt === 0 || t === t0) oben.push({ x: (t - t0) * b, w: 0, t: 7 * b >= 150 ? `KW ${kw(t)} · ${Number(d.slice(8, 10))}. ${MONATE[Number(d.slice(5, 7)) - 1]} ${d.slice(2, 4)}` : `KW ${kw(t)} · ${datumKurz(d)}` });
         unten.push({ x: (t - t0) * b, t: b >= 24 ? `${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][wt]} ${Number(d.slice(8, 10))}` : 'MDMDFSS'[wt]!, frei: !kal().arbeit(t) });
       } else {
         if (d.endsWith('-01') || t === t0) oben.push({ x: (t - t0) * b, w: 0, t: `${MONATE[Number(d.slice(5, 7)) - 1]} ${d.slice(0, 4)}` });
-        if (wt === 0) unten.push({ x: (t - t0) * b, t: b >= 6 ? `KW ${kw(t)} · ${d.slice(8, 10)}.${d.slice(5, 7)}.` : `${kw(t)}` });
+        if (wt === 0) unten.push({ x: (t - t0) * b, t: b >= 6 ? `KW ${kw(t)} · ${datumKurz(d)}` : `${kw(t)}` });
       }
     }
     oben.forEach((m, i) => (m.w = (oben[i + 1]?.x ?? (t1 - t0 + 1) * b) - m.x));
@@ -866,7 +866,7 @@ export function Balkenplan(p: Mitte) {
                           </>
                         )}</For>
                         <Show when={vgl()?.je.get(v.id)?.soll}>{(so) => (
-                          <rect x={(tagAus(so().anfang) - achse().t0) * px()} y={y() + 23} height={4} rx={2} width={Math.max(2, (tagAus(so().ende) + 1 - tagAus(so().anfang)) * px())} class="bzp-soll"><title>{`Soll: ${kurz(so().anfang)} – ${kurz(so().ende)}`}</title></rect>)}</Show>
+                          <rect x={(tagAus(so().anfang) - achse().t0) * px()} y={y() + 23} height={4} rx={2} width={Math.max(2, (tagAus(so().ende) + 1 - tagAus(so().anfang)) * px())} class="bzp-soll"><title>{`Soll: ${datumKurzJahr(so().anfang)} – ${datumKurzJahr(so().ende)}`}</title></rect>)}</Show>
                         <Show when={tt().ueberzug > 0}>{(_) => { const la = () => tt().abschnitte[tt().abschnitte.length - 1]!; return (
                           // später fertig als geplant: das Stück am Ende schraffiert (wie bisher), mit Grund als Hinweis
                           <rect x={xEnde(la().s, la().f - tt().ueberzug) + verschiebung(v.id)} y={y() + 6} height={18} width={Math.max(2, xEnde(la().s, la().f) - xEnde(la().s, la().f - tt().ueberzug))} class="bzp-ueberzug">

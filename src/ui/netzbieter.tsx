@@ -10,7 +10,8 @@ import type { Zeile } from '../kern/befehl';
 import { ruecklaufVon } from '../module/ava/rechnung';
 import { darf, neueKennung, ruf } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText } from '../kern/datum';
+import { anschriftText } from '../kern/werttext';
 
 const schluessel = (n: string) => n.toLowerCase().replace(/gmbh|&|co\.?|kg|e\.\s?k\.|[^a-zäöüß0-9]/g, '');
 
@@ -41,7 +42,7 @@ export function NetzBieter(p: { gewerk: string; ort: string; lvTitel: string; on
         if (alt) { ids.push(alt); return []; }
         const id = neueKennung(); ids.push(id);
         return [{ objekt: 'kontakt', art: 'anlegen' as const, objektId: id, werte: { name: f.name, art: 'firma', gewerk: gewerk() || null, strasse: f.strasse || null, plz: f.plz || null, ort: f.ort || null,
-          telefon: f.telefon || null, email: f.email || null, web: f.web || null, notiz: `aus dem Netz (OpenStreetMap) als Bieter:in für ${p.lvTitel}, ${heuteIso().split('-').reverse().join('.')}` } }];
+          telefon: f.telefon || null, email: f.email || null, web: f.web || null, notiz: `aus dem Netz (OpenStreetMap) als Bieter:in für ${p.lvTitel}, ${datumText(heuteIso())}` } }];
       });
       if (neu.length) ausfuehrenMehrere(neu, neu.length === 1 ? 'Firma aus dem Netz anlegen' : `${neu.length} Firmen aus dem Netz anlegen`);
       p.onFirmen(ids);
@@ -61,7 +62,7 @@ export function NetzBieter(p: { gewerk: string; ort: string; lvTitel: string; on
         <ul class="nb-liste"><For each={t()}>{(f, i) => { const da = () => vorhanden().has(schluessel(f.name));
           return <li><label class="nb-treffer"><input type="checkbox" checked={wahl().has(i())} onChange={() => umschalten(i())} />
             <span><b>{f.name}</b><Show when={da()}> <small class="still-text">· schon in den Adressen</small></Show>
-              <small class="still-text">{[f.strasse, [f.plz, f.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ')}</small>
+              <small class="still-text">{anschriftText(f)}</small>
               <small class="still-text">{[f.telefon, f.email, f.web.replace(/^https?:\/\//, '')].filter(Boolean).join(' · ') || 'ohne Telefon und E-Mail'}</small></span></label></li>; }}</For></ul>
       </Show>}</Show>
   </Dialog>;

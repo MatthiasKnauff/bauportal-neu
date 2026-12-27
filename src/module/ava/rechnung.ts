@@ -274,17 +274,16 @@ export const SICHERHEITS_ERINNERUNGEN = ['begehung', 'ma', 've'] as const;
 export const SICHERHEITS_FELDER = ['abnahme', 'gewaehrleistung_jahre', 've_form', 've_eingang', 've_rueckgabe', 'ma_form', 'ma_eingang', 'ma_rueckgabe', 'archiviert'];
 export function sicherheitsErinnerung(was: (typeof SICHERHEITS_ERINNERUNGEN)[number], lv: Werte, projekt: string): { betreff: string; text: string; faellig: string } | null {
   const b = bedingungenAus(lv), bis = gewaehrleistungBis(b), name = `LV ${[lv.nummer, lv.name].filter(Boolean).join(' ')}`.trim(), wo = `${projekt ? `${projekt} – ` : ''}${name}`;
-  const de = (iso: string) => iso.split('-').reverse().join('.');
   if (!b.abnahme || lv.archiviert === true) return null;
   if (was === 'begehung') {
     const d = new Date(`${bis}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 3);
-    return { faellig: d.toISOString().slice(0, 10), betreff: `Gewährleistung endet am ${de(bis)}: ${name}`,
-      text: `${wo}\nDie Verjährungsfrist für Mängelansprüche endet am ${de(bis)} (Abnahme ${de(b.abnahme)}, ${b.gewaehrleistungJahre} Jahre).\nJetzt begehen und Mängel rügen, solange die Frist läuft.` };
+    return { faellig: d.toISOString().slice(0, 10), betreff: `Gewährleistung endet am ${datumText(bis)}: ${name}`,
+      text: `${wo}\nDie Verjährungsfrist für Mängelansprüche endet am ${datumText(bis)} (Abnahme ${datumText(b.abnahme)}, ${b.gewaehrleistungJahre} Jahre).\nJetzt begehen und Mängel rügen, solange die Frist läuft.` };
   }
   if (was === 'ma') return lv.ma_form === 'buergschaft' && lv.ma_eingang && !lv.ma_rueckgabe
-    ? { faellig: bis, betreff: `Bürgschaft Mängelansprüche zurückgeben: ${name}`, text: `${wo}\nDie Verjährungsfrist für Mängelansprüche endet am ${de(bis)}. Sind keine Mängel offen, geht die Bürgschaft zurück (VOB/B § 17 Abs. 8).` } : null;
+    ? { faellig: bis, betreff: `Bürgschaft Mängelansprüche zurückgeben: ${name}`, text: `${wo}\nDie Verjährungsfrist für Mängelansprüche endet am ${datumText(bis)}. Sind keine Mängel offen, geht die Bürgschaft zurück (VOB/B § 17 Abs. 8).` } : null;
   return lv.ve_form === 'buergschaft' && lv.ve_eingang && !lv.ve_rueckgabe
-    ? { faellig: b.abnahme, betreff: `Bürgschaft Vertragserfüllung zurückgeben: ${name}`, text: `${wo}\nAbnahme am ${de(b.abnahme)}: die Bürgschaft für die Vertragserfüllung geht zurück, sobald die Sicherheit für Mängelansprüche gestellt ist (VOB/B § 17 Abs. 8).` } : null;
+    ? { faellig: b.abnahme, betreff: `Bürgschaft Vertragserfüllung zurückgeben: ${name}`, text: `${wo}\nAbnahme am ${datumText(b.abnahme)}: die Bürgschaft für die Vertragserfüllung geht zurück, sobald die Sicherheit für Mängelansprüche gestellt ist (VOB/B § 17 Abs. 8).` } : null;
 }
 
 /** Vertragsstrafe vorschlagen (Schlussrechnung): Tage zwischen vertraglicher Fertigstellung und Abnahme × Satz der Abrechnungssumme netto, höchstens die Obergrenze. */

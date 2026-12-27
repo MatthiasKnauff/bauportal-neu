@@ -7,6 +7,7 @@ import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { spaltenZiehbar } from './baukasten/spalten';
 import type { Geloescht, Vorschau } from '../kern/antworten';
+import { datumText } from '../kern/datum';
 export type { Vorschau };
 
 interface Quelle { titel: string; wartetext: string; fertig: string; zurueck?: () => void; danach?: () => void }
@@ -88,7 +89,7 @@ function IfcWahlFenster(p: { g: IfcGelesen }) {
         <p class="feld-titel">Ist das ein neuer Stand einer schon eingelesenen Datei?</p>
         <div class="beleg-wahl" role="radiogroup" aria-label="Stand">
           <For each={p.g.staende}>{(s) => karte(stand() === s.beleg, `Neuer Stand von „${s.quelle}“`,
-            `${s.datum ? `eingelesen am ${s.datum.split('-').reverse().join('.')} · ` : ''}${Math.round(s.anteil * 100)} % von dem, was diese Datei zeigt, stammt schon daraus${s.beleg === vorschlag() ? ' – Vorschlag' : ''}${s.zustand ? ` · eingelesen für „${s.zustand === 'bestand' ? 'Bestand heute' : 'Geplanter Zustand'}“` : ''}. Was sich geändert hat, steht danach neu daneben; was fehlt, wird entfernt (zurückholbar).`, () => setStand2(s.beleg))}</For>
+            `${s.datum ? `eingelesen am ${datumText(s.datum)} · ` : ''}${Math.round(s.anteil * 100)} % von dem, was diese Datei zeigt, stammt schon daraus${s.beleg === vorschlag() ? ' – Vorschlag' : ''}${s.zustand ? ` · eingelesen für „${s.zustand === 'bestand' ? 'Bestand heute' : 'Geplanter Zustand'}“` : ''}. Was sich geändert hat, steht danach neu daneben; was fehlt, wird entfernt (zurückholbar).`, () => setStand2(s.beleg))}</For>
           {karte(stand() === '', 'Eine weitere Datei', 'Kein neuer Stand: Die Datei kommt dazu, nichts wird entfernt.', () => setStand2(''))}
         </div>
       </Show>

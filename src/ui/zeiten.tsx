@@ -8,7 +8,7 @@ import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './unterbau/herunterladen';
 import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
-import { heuteIso, MONATE } from '../kern/datum';
+import { heuteIso, MONATE, datumKurz } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { ABW, ARTEN, RICHTUNG, TEAM_ART, WIRKUNG, feiertag, pausenLesen, artFuerProjekt, arbeitszeitLesen, dauer, hm, kalenderVon, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
@@ -370,7 +370,6 @@ function Zelle(p: { t: string; gewaehlt: boolean; onKlick: (e: MouseEvent) => vo
     title={[r().feiertag, r().abw && abwName[r().abw], r().bestaetigt && 'bestätigt'].filter(Boolean).join(' · ')} onClick={(e) => p.onKlick(e)} onDblClick={() => { setTag(p.t); appOeffnen('zeiten', 'tag'); }}>
     <b>{Number(p.t.slice(8))}</b><small>{r().abw ? abwName[r().abw] : beantragt() ? 'beantragt' : r().feiertag ? r().feiertag : r().bestaetigt || r().ist ? dauer(r().ist) : ''}</small></button>;
 }
-const kurzTag = (t: string) => `${t.slice(8, 10)}.${t.slice(5, 7)}.`;
 const statusText = (a: Zeile) => (a.werte.rueckzug ? 'Zurückziehen erbeten' : ANTRAG_STATUS.find((s) => s.wert === a.werte.status)?.titel ?? '');
 const ANTRAG_FELDER: Record<string, Feld> = { notiz: { name: 'notiz', titel: 'Notiz', art: 'text' }, vertretung: { name: 'vertretung', titel: 'Vertretung', art: 'text' } };
 /** Urlaub beantragen (wie bisher): Zeitraum aus der Auswahl, Art, Notiz, Vertretung – Arbeitstage gezählt. */
@@ -405,7 +404,7 @@ export function Antraege() {
   };
   const offen = () => liste()?.antraege.filter((a) => a.status === 'offen' || a.rueckzug) ?? [];
   const sonst = () => liste()?.antraege.filter((a) => !(a.status === 'offen' || a.rueckzug)) ?? [];
-  const Zeitraum = (q: { a: Antrag }) => <>{abwName[q.a.art]} {kurzTag(q.a.von)}{q.a.bis !== q.a.von ? `–${kurzTag(q.a.bis)}` : ''} · {q.a.tage.toLocaleString('de-DE')} Tage</>;
+  const Zeitraum = (q: { a: Antrag }) => <>{abwName[q.a.art]} {datumKurz(q.a.von)}{q.a.bis !== q.a.von ? `–${datumKurz(q.a.bis)}` : ''} · {q.a.tage.toLocaleString('de-DE')} Tage</>;
   return (
     <div class="zt-seite">
       <h3>Offen</h3>
@@ -413,7 +412,7 @@ export function Antraege() {
         <table class="kos-zeilen" aria-label="Offene Anträge"><tbody><For each={offen()}>{(a) => <tr>
           <td><b>{a.name}</b><div><Zeitraum a={a} /></div><div class="still-text klein-text">{[a.vertretung && `Vertretung: ${a.vertretung}`, a.notiz].filter(Boolean).join(' · ')}</div></td>
           <td class="klein-text">Resturlaub {a.rest.toLocaleString('de-DE')} Tage{a.beantragt ? `, davon ${a.beantragt.toLocaleString('de-DE')} beantragt` : ''}
-            <Show when={a.auchWeg.length}><div class="warn-text">auch weg: {a.auchWeg.map((x) => `${x.name} ${kurzTag(x.von)}–${kurzTag(x.bis)}${x.status === 'offen' ? ' (beantragt)' : ''}`).join(', ')}</div></Show></td>
+            <Show when={a.auchWeg.length}><div class="warn-text">auch weg: {a.auchWeg.map((x) => `${x.name} ${datumKurz(x.von)}–${datumKurz(x.bis)}${x.status === 'offen' ? ' (beantragt)' : ''}`).join(', ')}</div></Show></td>
           <td class="z zt-knoepfe"><Show when={a.rueckzug} fallback={<>
             <button type="button" class="knopf klein" onClick={() => { setGrund(''); setAblehnen({ a, aktion: 'ablehnen' }); }}>Ablehnen …</button>
             <button type="button" class="knopf klein haupt" onClick={() => void entscheiden(a, 'genehmigen')}>Genehmigen</button></>}>
@@ -576,7 +575,7 @@ function Monat(p: Mitte) {
           <MeinModell />
           <Show when={meine().length}><h4>Meine Anträge</h4>
             <table class="kos-summen klein" aria-label="Meine Anträge"><tbody><For each={meine()}>{(a) => <tr>
-              <td>{abwName[String(a.werte.art)]} {kurzTag(String(a.werte.von))}{a.werte.bis !== a.werte.von ? `–${kurzTag(String(a.werte.bis))}` : ''}
+              <td>{abwName[String(a.werte.art)]} {datumKurz(String(a.werte.von))}{a.werte.bis !== a.werte.von ? `–${datumKurz(String(a.werte.bis))}` : ''}
                 <div class="still-text klein-text">{statusText(a)}{a.werte.antwort ? ` · ${String(a.werte.antwort)}` : ''}</div></td>
               <td class="z"><Show when={(a.werte.status === 'offen' || (a.werte.status === 'genehmigt' && String(a.werte.von) > heuteIso())) && !a.werte.rueckzug}>
                 <button type="button" class="knopf klein" onClick={() => zurueckziehen(a)}>{a.werte.status === 'offen' ? 'Zurückziehen' : 'Zurückziehen erbitten'}</button></Show>
@@ -684,7 +683,7 @@ function WocheHandy() {
   const kurz = (t: string) => `${tagname(t).slice(0, 2)} ${Number(t.slice(8))}.`;
   return <div class="zt-seite zh">
     <div class="zh-nav"><button type="button" class="zh-rund" aria-label="Woche zurück" onClick={() => setTag(verschoben(tag(), -7))}>‹</button>
-      <b>KW {kw()} · {kurzTag(montag())} – {kurzTag(verschoben(montag(), 6))}</b>
+      <b>KW {kw()} · {datumKurz(montag())} – {datumKurz(verschoben(montag(), 6))}</b>
       <button type="button" class="zh-rund" aria-label="Woche vor" disabled={verschoben(montag(), 6) >= heuteIso()} onClick={() => setTag(verschoben(tag(), 7))}>›</button></div>
     <div class="zh-sum"><div><small>Ist</small><b>{dauer(T().reduce((s, r) => s + (r.bestaetigt || r.abw ? r.ist : 0), 0))}</b></div><div><small>Soll</small><b>{dauer(T().reduce((s, r) => s + r.soll, 0))}</b></div><div><small>Saldo gesamt</small><Saldo m={k().saldo} /></div></div>
     <For each={T().filter((r, i) => i < 5 || zeitenAm(r.tag).length)}>{(r) => {
@@ -733,7 +732,7 @@ function MonatHandy() {
       <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" fill="none" stroke="var(--akzent-hell)" stroke-width="4" />
         <Show when={k().urlaubAnspruch}>{bogen(Math.min(1, k().urlaubGenommen / k().urlaubAnspruch), 0, 'var(--akzent)')}<Show when={k().urlaubGeplant}>{bogen(Math.min(1, k().urlaubGeplant / k().urlaubAnspruch), Math.min(1, k().urlaubGenommen / k().urlaubAnspruch), 'color-mix(in srgb, var(--akzent) 45%, var(--flaeche))')}</Show></Show></svg>
       <div><b>{zahl(k().urlaubRest)} {k().urlaubRest === 1 ? 'Tag' : 'Tage'}</b><small>Urlaub übrig {tag().slice(0, 4)} · {zahl(k().urlaubGenommen)} genommen{k().urlaubGeplant ? ` · ${zahl(k().urlaubGeplant)} geplant` : ''} · {zahl(k().urlaubAnspruch)} Anspruch</small></div></div>
-      <For each={antraege()}>{(a) => <div class="zh-an"><span>{kurzTag(String(a.werte.von))}{a.werte.bis !== a.werte.von ? `–${kurzTag(String(a.werte.bis))}` : ''}</span><small>{abwName[String(a.werte.art)] ?? String(a.werte.art ?? '')}</small>
+      <For each={antraege()}>{(a) => <div class="zh-an"><span>{datumKurz(String(a.werte.von))}{a.werte.bis !== a.werte.von ? `–${datumKurz(String(a.werte.bis))}` : ''}</span><small>{abwName[String(a.werte.art)] ?? String(a.werte.art ?? '')}</small>
         <span class="zh-st" classList={{ ok: a.werte.status === 'genehmigt', of: a.werte.status === 'offen' }}>{ANTRAG_STATUS.find((x) => x.wert === a.werte.status)?.titel ?? String(a.werte.status ?? '')}</span></div>}</For>
       <button type="button" class="zh-neu" onClick={() => abwesenheitEintragen(ich().id, ich().name, h, h, () => undefined)}>＋ Urlaub, Krank, Frei eintragen</button>
     </div>
@@ -784,7 +783,7 @@ function MeinTagHandy() {
         </div>
       </div>
       <div class="zh-k zh-liste">
-        <h4>{heute() ? 'Heute' : kurzTag(tag())} · Erfasst<small>{dauer(r().projekt)} zugeordnet{fest() ? '' : ' · tippen zum Ändern'}</small></h4>
+        <h4>{heute() ? 'Heute' : datumKurz(tag())} · Erfasst<small>{dauer(r().projekt)} zugeordnet{fest() ? '' : ' · tippen zum Ändern'}</small></h4>
         <For each={liste()} fallback={<p class="zh-leer">Noch nichts erfasst.</p>}>{(x) => x.p
           ? <div class="zh-bl p"><span class="f" /><span class="z">{x.e.von}–{x.e.bis}</span><span class="n">Pause</span><span class="d" /></div>
           : <button type="button" class="zh-bl" disabled={fest()} onClick={() => setBlock({ art: 'e', e: x.e })}><span class="f" style={{ background: projektFarbe(x.e.projekt) }} /><span class="z">{x.e.von}–{x.e.bis}</span>

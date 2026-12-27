@@ -8,6 +8,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { schrittExtern } from './unterbau/abgleich';
 import { ruf } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { datumText } from '../kern/datum';
 
 interface Lage { benutzer: string; name: string; art: string; artText: string; von: string; bis: string; tage: string[]; offen: boolean; ab: string;
   an: { id: string; name: string; rolle: string; vor: boolean }[]; antrag: { status: string; entschieden_von: string } | null }
@@ -15,7 +16,6 @@ const [offen, setOffen] = createSignal<{ benutzer: string; tag: string; nachher:
 /** Fenster öffnen – benutzer und tag der angeklickten Abwesenheit; nachher: den Kalender neu lesen */
 export const abwesenheitOeffnen = (benutzer: string, tag: string, nachher: () => void) => setOffen({ benutzer, tag, nachher });
 
-const datumLang = (t: string) => new Date(`${t}T12:00:00`).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const datumKurz = (t: string) => new Date(`${t}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
 const zahl = (n: number) => String(n).replace('.', ',');
 const STATUS: Record<string, string> = { genehmigt: 'genehmigt', offen: 'beantragt, noch offen' };
@@ -63,7 +63,7 @@ function Fenster(p: { benutzer: string; tag: string; nachher: () => void; zu: ()
   };
   return (
     <Show when={l()}>{(x) => (
-      <Dialog titel={`${x().artText} · ${x().name}`} unter={`${x().von === x().bis ? datumLang(x().von) : `${datumLang(x().von)} – ${datumLang(x().bis)}`} · ${zahl(x().tage.length * faktor())} Arbeitstag${x().tage.length * faktor() === 1 ? '' : 'e'}${x().antrag ? ` · ${STATUS[x().antrag!.status] ?? x().antrag!.status}${x().antrag!.entschieden_von && x().antrag!.status === 'genehmigt' ? ` von ${x().antrag!.entschieden_von}` : ''}` : ''}`}
+      <Dialog titel={`${x().artText} · ${x().name}`} unter={`${x().von === x().bis ? datumText(x().von) : `${datumText(x().von)} – ${datumText(x().bis)}`} · ${zahl(x().tage.length * faktor())} Arbeitstag${x().tage.length * faktor() === 1 ? '' : 'e'}${x().antrag ? ` · ${STATUS[x().antrag!.status] ?? x().antrag!.status}${x().antrag!.entschieden_von && x().antrag!.status === 'genehmigt' ? ` von ${x().antrag!.entschieden_von}` : ''}` : ''}`}
         onAbbrechen={p.zu} geaendert={() => !!modus() || !!wahl().length || !!grund()} knoepfe={<>
           <button type="button" class="knopf" onClick={p.zu}>Abbrechen</button>
           <button type="button" class="knopf haupt" classList={{ gefahr: m() === 'loeschen' }} disabled={laeuft() || (m() === 'tage' && !gewaehlt().length)} onClick={() => void los()}>{knopf()}</button></>}>

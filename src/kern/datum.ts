@@ -51,5 +51,8 @@ export const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Ju
 /** JJJJ-MM-TT → TT.MM. (sonst leer). */
 export const datumKurz = (iso: unknown): string => { const s = String(iso ?? ''); return /^\d{4}-\d{2}-\d{2}/.test(s) ? `${s.slice(8, 10)}.${s.slice(5, 7)}.` : ''; };
 
+/** JJJJ-MM-TT → TT.MM.JJ (sonst leer) – wo es eng ist, das Jahr aber zählt. */
+export const datumKurzJahr = (iso: unknown): string => { const s = String(iso ?? ''); return datumKurz(s) && `${datumKurz(s)}${s.slice(2, 4)}`; };
+
 /** Vorschläge zum Antippen (Stellschraube am Feld); ab Werk +1 Woche · +2 Wochen · +1 Monat ab heute. */
 export const DATUM_VORSCHLAEGE: DatumVorschlag[] = [{ titel: '+1 Woche', wochen: 1 }, { titel: '+2 Wochen', wochen: 2 }, { titel: '+1 Monat', monate: 1 }];

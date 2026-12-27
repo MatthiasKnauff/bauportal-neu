@@ -8,8 +8,8 @@ import { NAME, WERT, wertText } from '../../module/gebaeudewissen/namen';
 import { NACHBARSCHAFT } from '../../module/gebaeudewissen/flaechen';
 import { DACH_IM_PLAN, WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import type { WissenRechnung } from './rechnung';
+import { zahlFest } from '../../kern/werttext';
 
-const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 // Der Bestand der Außenwand kommt aus dem Katalog „Bestandsaufbauten nach Baualter“ (je Bauart ein Eintrag), die Rechenwerte der
 // Baustoffe aus dem Katalog „Baustoffe (Wärmeschutz)“.
 const MAUERMASSE = [24, 30, 36.5, 49];   // übliche Wanddicken zum Anklicken, neben denen des Katalogs
@@ -29,7 +29,7 @@ export function Angaben({ w }: { w: WissenRechnung }) {
             <div class="fb-zeile"><span class="fb-titel">Maße des Hauses</span><div class="gw-masse">
               <Show when={landZeilen().length} fallback={<><span>{ausPlan() ? 'aus dem eingelesenen Plan' : `geschätzt aus ${groesseAus()} und Geschossen`}</span>
                 <button type="button" class="knopf klein" onClick={() => setLandFenster(true)}>Maße vom Land holen …</button></>}>
-                <span>Grundfläche {zahl(landWert(HAUSMASS.grund) ?? 0)} m², Fassade {zahl((landWert(HAUSMASS.fassade) ?? 0) + (landWert(HAUSMASS.giebel) ?? 0))} m², Dach {zahl(landWert(HAUSMASS.dach) ?? 0)} m² – 3D-Gebäudemodell des Landes</span>
+                <span>Grundfläche {zahlFest(landWert(HAUSMASS.grund) ?? 0)} m², Fassade {zahlFest((landWert(HAUSMASS.fassade) ?? 0) + (landWert(HAUSMASS.giebel) ?? 0))} m², Dach {zahlFest(landWert(HAUSMASS.dach) ?? 0)} m² – 3D-Gebäudemodell des Landes</span>
                 <button type="button" class="knopf klein" onClick={() => setLandFenster(true)}>Neu holen …</button><button type="button" class="knopf klein" onClick={landEntfernen}>Entfernen</button>
               </Show></div></div>
           </Show>
@@ -47,7 +47,7 @@ export function Angaben({ w }: { w: WissenRechnung }) {
                 <Wahl titel={NAME[schicht.eig!] ?? schicht.name} werte={[['', 'unbekannt'], ...werte().map((w): [string, string] => [w, w])]} wert={wort(schicht.eig!)} onWert={vorOrt(schicht.eig!, `${NAME[schicht.eig!] ?? schicht.name} setzen`)} />
               </Show>
               <Show when={schicht.eigDicke && wort(schicht.eig!)}>
-                <Wahl titel={NAME[schicht.eigDicke!] ?? 'Dicke'} werte={[['', 'unbekannt'], ...dicken().map((d): [string, string] => [String(d), `${zahl(d, Number.isInteger(d) ? 0 : 1)} cm`])]} wert={dicke() ? String(dicke()) : ''}
+                <Wahl titel={NAME[schicht.eigDicke!] ?? 'Dicke'} werte={[['', 'unbekannt'], ...dicken().map((d): [string, string] => [String(d), `${zahlFest(d, Number.isInteger(d) ? 0 : 1)} cm`])]} wert={dicke() ? String(dicke()) : ''}
                   onWert={(w) => vorOrt(schicht.eigDicke!, `${NAME[schicht.eigDicke!] ?? 'Dicke'} setzen`, 'cm')(w === '' ? '' : Number(w))} />
               </Show>
             </>);
@@ -76,12 +76,12 @@ export function Angaben({ w }: { w: WissenRechnung }) {
           <Show when={!gebaeude()!.werte.dach_oben}>
             <Wahl titel="Über dem obersten Geschoss" werte={[['', 'unbekannt'], ...['ausgebaut', 'kalt', 'nichts', 'staffel'].map((w): [string, string] => [w, WERT[w]!])]} wert={wort('dach_oben')} onWert={vorOrt('dach_oben', 'Dachgeschoss setzen')} />
             <Show when={!wort('dach_oben')}>{(() => { const h = () => beheizung(haeufigkeiten(), 'dachgeschoss', zeit()?.jahr ?? 2000, hausart());
-              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden beide Fälle gerechnet – kaltes Dach und ausgebautes Dachgeschoss, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis. Zum Vergleich'}: Bei {haeuserArt()}{(zeit()?.jahr ?? 2000) <= 1978 ? ' bis 1978' : ''} ist das Dachgeschoss zu {zahl(h().unbeheizt ?? 0)} % unbeheizt, zu {zahl(h().teilbeheizt ?? 0)} % teilweise und zu {zahl(h().vollbeheizt ?? 0)} % ganz beheizt – Flachdächer zählen dort zu „ganz beheizt“ (IWU, Erhebung 2016, Tabelle 26).</p>; })()}</Show>
+              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden beide Fälle gerechnet – kaltes Dach und ausgebautes Dachgeschoss, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlen Dach und oberste Geschossdecke im Ergebnis. Zum Vergleich'}: Bei {haeuserArt()}{(zeit()?.jahr ?? 2000) <= 1978 ? ' bis 1978' : ''} ist das Dachgeschoss zu {zahlFest(h().unbeheizt ?? 0)} % unbeheizt, zu {zahlFest(h().teilbeheizt ?? 0)} % teilweise und zu {zahlFest(h().vollbeheizt ?? 0)} % ganz beheizt – Flachdächer zählen dort zu „ganz beheizt“ (IWU, Erhebung 2016, Tabelle 26).</p>; })()}</Show>
           </Show>
           <Show when={kellerFrage()}>
             <Wahl titel="Unter dem Erdgeschoss" werte={[['', 'unbekannt'], ...['keller_kalt', 'keller_warm', 'kein_keller'].map((w): [string, string] => [w, WERT[w]!])]} wert={wort('unter_eg')} onWert={vorOrt('unter_eg', 'Keller setzen')} />
             <Show when={!wort('unter_eg')}>{(() => { const h = () => beheizung(haeufigkeiten(), 'keller', zeit()?.jahr ?? 2000, hausart());
-              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden die Fälle nebeneinander gerechnet, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlt die untere Grenze der Hülle im Ergebnis. Zum Vergleich'}: {haeuserArt().replace(/n$/, '')}{(zeit()?.jahr ?? 2000) <= 1978 ? ' bis 1978' : ''} haben zu {zahl(h().ohne ?? 0)} % keinen Keller, zu {zahl(h().unbeheizt ?? 0)} % einen unbeheizten, zu {zahl(h().teilbeheizt ?? 0)} % einen teilweise und zu {zahl(h().vollbeheizt ?? 0)} % einen ganz beheizten (IWU, Erhebung 2016, Tabelle 30).</p>; })()}</Show>
+              return <p class="still-text klein-text gw-zeile">{haeuser().length > 1 ? 'Solange das offen ist, werden die Fälle nebeneinander gerechnet, nach ihrer Häufigkeit' : 'Solange das offen ist, fehlt die untere Grenze der Hülle im Ergebnis. Zum Vergleich'}: {haeuserArt().replace(/n$/, '')}{(zeit()?.jahr ?? 2000) <= 1978 ? ' bis 1978' : ''} haben zu {zahlFest(h().ohne ?? 0)} % keinen Keller, zu {zahlFest(h().unbeheizt ?? 0)} % einen unbeheizten, zu {zahlFest(h().teilbeheizt ?? 0)} % einen teilweise und zu {zahlFest(h().vollbeheizt ?? 0)} % einen ganz beheizten (IWU, Erhebung 2016, Tabelle 30).</p>; })()}</Show>
           </Show>
           <Show when={wort('unter_eg') === 'keller_warm'}><p class="still-text klein-text gw-zeile">Ein beheizter Keller hat seine eigene Hülle (Kellerwände und Boden) – sie ist noch nicht gerechnet.</p></Show>
           <Show when={elemente().some((e) => e.art === 'boden')}><p class="still-text klein-text gw-zeile">Ohne Keller grenzt der Boden an das Erdreich – gerechnet als Stahlbetonboden. Andere Böden (Ziegel, Holz über einem Hohlraum) stehen noch nicht im Katalog; bei Häusern bis etwa 1918 kann der U-Wert deshalb abweichen.</p></Show>
@@ -98,7 +98,7 @@ export function Angaben({ w }: { w: WissenRechnung }) {
             <Wahl titel="Dach schon gedämmt?" werte={[['', 'unbekannt'], ['nein', 'nein'], ['ja', 'ja']]} wert={wort('dach_gedaemmt')} onWert={vorOrt('dach_gedaemmt', 'Dämmung des Dachs setzen')} />
           </Show>
           <Show when={geschaetzt('dachwand')}>
-            <Wahl titel={`Drempelhöhe (Wand unter der Dachschräge)${wohnhaus() ? ' – zählt zusammen mit der Dachneigung' : ''}`} werte={[['', 'unbekannt'], ...DREMPEL.map((m): [string, string] => [String(m), m ? `${zahl(m, 2)} m` : 'kein Drempel'])]} wert={eigene('drempel_m') ? String(Number(eigene('drempel_m')!.werte.zahl)) : ''}
+            <Wahl titel={`Drempelhöhe (Wand unter der Dachschräge)${wohnhaus() ? ' – zählt zusammen mit der Dachneigung' : ''}`} werte={[['', 'unbekannt'], ...DREMPEL.map((m): [string, string] => [String(m), m ? `${zahlFest(m, 2)} m` : 'kein Drempel'])]} wert={eigene('drempel_m') ? String(Number(eigene('drempel_m')!.werte.zahl)) : ''}
               onWert={(w) => vorOrt('drempel_m', 'Drempelhöhe setzen', 'm')(w === '' ? '' : Number(w))} />
           </Show>
           <Show when={geschaetzt('dachwand') || geschaetzt('dach')}>

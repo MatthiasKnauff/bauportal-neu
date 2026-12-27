@@ -1,3 +1,4 @@
+import { datumKurzJahr } from '../../kern/datum';
 // Arbeitskalender des Bauzeitenplans: Arbeitswoche (5, 6 oder 7 Tage), gesetzliche Feiertage bundesweit oder je
 // Bundesland, eigene freie Tage (auch jährlich wiederkehrend). Gerechnet wird in Arbeitstagen; ein Datum ist eine
 // Tagnummer (Tage seit 1.1.1970, UTC), damit Sommerzeit und Uhrzeit nie eine Rolle spielen.
@@ -126,6 +127,5 @@ export function datumLesen(t: string): string | null {
 // ---------- Anzeige (Balkenplan, Gewerke & Firmen – eine Stelle) ----------
 export const MONATE_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 /** „16.11.26“ */
-export const kurz = (iso: string) => (iso ? `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(2, 4)}` : '');
 /** „Mo 16.11.26“ */
-export const tagname = (iso: string) => (iso ? `${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][wochentag(tagAus(iso))]} ${kurz(iso)}` : '');
+export const tagname = (iso: string) => (iso ? `${['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'][wochentag(tagAus(iso))]} ${datumKurzJahr(iso)}` : '');

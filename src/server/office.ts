@@ -24,6 +24,7 @@ import { buerodatei } from './buerodatei';
 
 import { endungVon } from '../kern/ablageordner';
 import { istKennung } from '../kern/modell';
+import { ortText } from '../kern/werttext';
 
 const INTERN = (process.env.OFFICE_INTERN_URL ?? '').replace(/\/$/, '');
 /** Pfad, unter dem Collabora läuft (sein Schlüssel schützt ihn – nicht unser Anmelde-Cookie) */
@@ -167,7 +168,7 @@ export function officeRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       const bogen = bd.briefpapier && papier !== 'kopf' ? await buerodatei(db, 'briefbogen') : null, logo = await buerodatei(db, 'logo');
       const bw = (await db.query(`select * from ${tabelle('buero')} where id = $1`, [BUERO_ID])).rows[0] as Record<string, unknown> | undefined;
       const t = (x: unknown) => String(x ?? '').trim(), liste = (...x: unknown[]) => x.map(t).filter(Boolean).join(' · ');
-      const ort = [bw?.plz, bw?.ort].map(t).filter(Boolean).join(' ');
+      const ort = ortText(bw);
       const absender = liste(bw?.name, bw?.strasse, ort);
       // Bürokopf (19.12.2026): Anschrift oben, Kontakt und Bank unten – aus den Bürodaten, Leeres fällt weg
       const kopf = { name: t(bw?.name), anschrift: liste(bw?.strasse, ort), kontakt: liste(bw?.name, bw?.telefon ? `Tel. ${t(bw.telefon)}` : '', bw?.email, bw?.web),

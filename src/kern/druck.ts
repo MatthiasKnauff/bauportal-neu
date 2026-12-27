@@ -10,9 +10,10 @@ import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { ansichtImDruck, bezuege, elementGattung, istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
-import { geld, mitProjektnummer, jsonAus } from './werttext';
+import { geld, mitProjektnummer, jsonAus, anschriftText } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
+import { datumText } from './datum';
 
 /** Jeder Block kann nurMit haben: die Kennung eines Listenblocks – der Block steht nur da, wenn diese Liste Einträge hat (z. B. das Blatt
  *  „Mängelliste“ hinter der Abnahme nur mit Mängeln, 15.12.2026). */
@@ -428,7 +429,7 @@ export function feldtext(f: Feld, w: Wert | undefined, verweis: (ziel: string, i
     .map((id) => (id.startsWith('t:') ? verweis('projektteam', id.slice(2)) : id.startsWith('-') ? (verweis(f.ziel!, id.slice(1)) ? `ohne ${verweis(f.ziel!, id.slice(1))}` : '') : verweis(f.ziel!, id))).filter(Boolean).join(', ');
   if (f.art === 'mehrfach') return f.optionen!.filter((o) => String(w).split(',').includes(o.wert)).map((o) => o.titel).join(', ');
   if (f.art === 'ja_nein') return w ? 'Ja' : '';
-  if (f.art === 'datum') { const t = String(w); return t ? `${t.slice(8, 10)}.${t.slice(5, 7)}.${t.slice(0, 4)}` : ''; }
+  if (f.art === 'datum') { const t = String(w); return t ? datumText(t) : ''; }
   if (f.art === 'zeitpunkt') { const d = new Date(String(w)); return String(w) && !Number.isNaN(d.getTime()) ? d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' ·') : ''; }
   if (f.art === 'verweis') return verweis(f.ziel!, String(w));
   if (typeof w === 'number') return f.geld ? w.toLocaleString('de', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : w.toLocaleString('de', { maximumFractionDigits: 3, useGrouping: f.name !== 'nummer' });
@@ -698,7 +699,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, 'kasten', `<h2 data-stelle="${b.id}">${sicher(ein(e[`${b.id}.titel`] || b.titel))}</h2><div class="kasteninhalt">${zeilen.map((z) => eintrag(z.werte, z.id)).join('')}<p class="frei">&nbsp;</p></div>`);
     }
     if (b.art === 'briefkopf') {
-      const anschrift = [d.buero.strasse, [d.buero.plz, d.buero.ort].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+      const anschrift = anschriftText(d.buero, ' · ');
       const draht = [d.buero.telefon, d.buero.email].filter(Boolean).join(' · ');
       return huelle(b.id, 'briefkopf', `${d.logo ? `<img class="logo" src="${sicher(d.logo)}" alt="">` : ''}<div class="buero"><b>${sicher(String(d.buero.name || 'Büro'))}</b><small>${sicher(anschrift)}${anschrift && draht ? '<br>' : ''}${sicher(draht)}</small></div>${d.projekt ? `<div class="rechts"><small>Projekt</small><b>${sicher(d.projekt)}</b></div>` : ''}`);
     }
