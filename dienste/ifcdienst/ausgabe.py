@@ -34,7 +34,7 @@ NORMSATZ = {"IfcWall": "Pset_WallCommon", "IfcWallStandardCase": "Pset_WallCommo
 MENGENSATZ = {"IfcWall": ("Qto_WallBaseQuantities", "NetSideArea"), "IfcSlab": ("Qto_SlabBaseQuantities", "NetArea"), "IfcRoof": ("Qto_RoofBaseQuantities", "NetArea"), "IfcWindow": ("Qto_WindowBaseQuantities", "Area"),
               "IfcDoor": ("Qto_DoorBaseQuantities", "Area"), "IfcCovering": ("Qto_CoveringBaseQuantities", "NetArea")}
 ALLPLAN = {"NEW": "Neubau", "EXISTING": "Bestand", "DEMOLISH": "Abbruch"}
-EIGEN, HERKUNFT = "Bauportal", "Bauportal_Herkunft"
+EIGEN, HERKUNFT, LEISTUNGEN = "Bauportal", "Bauportal_Herkunft", "Bauportal_Leistungen"
 SCHICHTIG = ("IfcWall", "IfcCurtainWall", "IfcSlab", "IfcRoof", "IfcCovering", "IfcFooting")   # nur Flächen haben Schichten – ein Fenster oder eine Heizung hat Bestandteile
 
 
@@ -102,7 +102,13 @@ class Schreiber:
         run("aggregate.assign_object", f, products=[self.grundstueck], relating_object=projekt)
 
     def _eigene_teile_weg(self) -> None:
-        """Eine Datei, die das Bauportal schon einmal ausgegeben hat: Schichten und Raumflächen von damals gehen, sie entstehen neu."""
+        """Eine Datei, die das Bauportal schon einmal ausgegeben hat: Schichten, Raumflächen und Leistungen von damals gehen, sie entstehen neu."""
+        for satz in [x for x in self.f.by_type("IfcPropertySet") if x.Name == LEISTUNGEN]:
+            for rel in [x for x in self.f.get_inverse(satz) if x.is_a("IfcRelDefinesByProperties")]:
+                self.f.remove(rel)
+            for p in list(satz.HasProperties):
+                self.f.remove(p)
+            self.f.remove(satz)
         for klasse in ("IfcBuildingElementPart", "IfcCovering"):
             for e in self.f.by_type(klasse):
                 if EIGEN in el.get_psets(e, psets_only=True, should_inherit=False) and (klasse == "IfcBuildingElementPart" or e.CoversSpaces):
@@ -128,7 +134,7 @@ class Schreiber:
 
     def struktur(self) -> None:
         f, m = self.f, self.m
-        haeuser = {}
+        haeuser = self.gebaeude = {}
         vorhanden = f.by_type("IfcBuilding")
         for g in m["gebaeude"]:
             h = self.finden(g)
@@ -154,7 +160,7 @@ class Schreiber:
 
     def raeume(self) -> None:
         f = self.f
-        raum = {}
+        raum = self.raum = {}
         for r in self.m["raeume"]:
             s = self.finden(r)
             if s is None:
@@ -234,6 +240,24 @@ class Schreiber:
             self.eigenes(e, {"Zustand": b["zustand"], "Kostengruppe (DIN 276)": b["kostengruppe"], "Aufbau": b["aufbau"], "Vorlage im Bauteil-Baukasten": b["vorlage"],
                              "Menge": f"{b['menge']:g} {einh}".replace(".", ",") if b["menge"] is not None else "", "Fläche ohne Überstand in m²" if b["art"] == "dach" else "Fläche netto in m²": b["flaeche"], "Körper": koerper,
                              "Bestandteile": "" if any(e.is_a(k) for k in SCHICHTIG) else " · ".join(s["material"] for s in b["schichten"])}, b["herkunft"])
+
+    def leistungen(self) -> None:
+        """Was zu tun ist, an dem Bauteil, Raum oder Gebäude, zu dem es gehört: je Leistung eine Eigenschaft mit Menge, Art und Kostengruppe."""
+        je = {}
+        for x in self.m.get("leistungen", []):
+            je.setdefault((x["an"], x["id"]), []).append(x)
+        ziele = {"bauteil": self.bauteil, "raum": self.raum, "gebaeude": self.gebaeude}
+        for (an, wer), liste in je.items():
+            e = ziele[an].get(wer)
+            if e is None:
+                continue
+            werte = {}
+            for x in liste:
+                name, n = x["name"] or "Leistung", 2
+                while name in werte:   # im Satz gibt es jeden Namen einmal
+                    name, n = f"{x['name'] or 'Leistung'} ({n})", n + 1
+                werte[name] = x["text"] or "ohne Menge"
+            self._satz_anlegen(e, LEISTUNGEN, "IfcPropertySet", HasProperties=[self.f.create_entity("IfcPropertySingleValue", Name=k, NominalValue=self.f.create_entity("IfcText", w)) for k, w in werte.items()])
 
     # ---- Körper ----
     def setzen(self, e, z: float) -> None:
@@ -448,6 +472,7 @@ def ausgeben(modell: dict, pfad: str | None, netz: dict | None, schichten_als_te
     s.struktur()
     s.raeume()
     s.bauteile()
+    s.leistungen()
     s.f.header.file_name.name = modell.get("datei") or "Gebäudemodell.ifc"
     s.f.write(ziel)
 

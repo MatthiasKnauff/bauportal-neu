@@ -59,7 +59,7 @@ export function IfcAusgabeFenster() {
       knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" disabled={laeuft() || da.loading} onClick={() => void holen()}>{laeuft() ? 'Wird geschrieben …' : 'Herunterladen'}</button></>}>
       <p class="feld-titel">Welcher Zustand?</p>
       <div class="beleg-wahl" role="radiogroup" aria-label="Zustand">
-        {karte(zustand() === 'ziel', 'Geplanter Zustand', 'Was bleibt, was neu ist und was abgebrochen wird – jedes Bauteil ist so gekennzeichnet.', () => setZustand('ziel'))}
+        {karte(zustand() === 'ziel', 'Geplanter Zustand', 'Was bleibt, was neu ist und was abgebrochen wird – jedes Bauteil ist so gekennzeichnet. Dazu die Leistungen mit Menge und Kostengruppe, ohne Preise.', () => setZustand('ziel'))}
         {karte(zustand() === 'bestand', 'Bestand heute', 'Nur, was jetzt dasteht.', () => setZustand('bestand'))}
       </div>
       <p class="feld-titel">Worein wird geschrieben?</p>
