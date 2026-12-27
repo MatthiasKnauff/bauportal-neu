@@ -2,6 +2,7 @@
 import { RegelAssistentFenster } from './regeln';
 import { LoeschAssistentFenster } from './baukasten/loeschassistent';
 import './avaloeschen';
+import './gebaeudeloeschen';
 import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { zeitBerlin } from '../kern/datum';

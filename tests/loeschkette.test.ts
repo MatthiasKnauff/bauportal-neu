@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ketteVon, umschalten } from '../src/kern/loeschkette';
 import type { ObjektModell } from '../src/kern/modell';
+import * as gebaeudemodell from '../src/module/gebaeudemodell/beipackzettel';
+import * as wissenmodell from '../src/module/gebaeudemodell/wissenmodell';
 
 const m = (name: string, eltern: [string, string][], titelMehrzahl = `${name}s`): ObjektModell => ({ name, titel: name, titelMehrzahl, anzeigeFeld: 'name', rechte: { lesen: [], schreiben: [], loeschen: [] },
   felder: [{ name: 'name', titel: 'Name', art: 'text' }, ...eltern.map(([f, z]) => ({ name: f, titel: f, art: 'verweis' as const, ziel: z, eltern: true }))] });
@@ -40,4 +42,11 @@ test('Auswahl: an nimmt alles darunter mit, aus nimmt auch alles darüber heraus
   assert.ok(!w.has('R2') && !w.has('R1') && !w.has('A1') && !w.has('L') && w.has('P0'), 'R2 bleibt: R1, A1 und LV gehen nicht ohne ihre Kinder');
   w = umschalten(k, new Set(), k.knoten.find((x) => x.ids[0] === 'A1')!.key);
   assert.deepEqual([...w].sort(), ['A1', 'R1', 'R2', 'X1']);
+});
+
+test('Gebäudemodell: jede Pflicht-Verbindung steht in der Löschkette – sonst bliebe ein Geschoss ohne sein Gebäude stehen (27.12.2026)', () => {
+  const modelle = [...Object.values(gebaeudemodell), ...Object.values(wissenmodell)].filter((x): x is ObjektModell => !!x && typeof x === 'object' && 'felder' in x && 'anzeigeFeld' in x);
+  const pflicht = modelle.flatMap((x) => x.felder.filter((f) => f.pflicht && f.art === 'verweis' && f.errechnet).map((f) => [`${x.name}.${f.name}`, f.eltern] as const));
+  assert.ok(pflicht.length >= 6);
+  assert.deepEqual(pflicht.filter(([, eltern]) => !eltern).map(([name]) => name), []);
 });
