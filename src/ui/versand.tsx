@@ -1,6 +1,7 @@
 // Zentrale Versandstelle in der Oberfläche: Verwaltung → Mail & Versand (Mailserver, Kennwort, Prüfen) und „Mail an alle“ –
 // ein Dialog für jede Liste von Kontakten (Adressen, Gewerke & Firmen). Verschickt wird nie von hier, sondern über den
 // Postausgang (server/versand.ts): Jede Mail ist eine Nachricht, die man dort sieht.
+import { Haken } from './baukasten/haken';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
@@ -317,8 +318,8 @@ function MailDialog(p: { a: MailAuftrag; onZu: () => void }) {
             wert={vonMir() ? 'ich' : 'buero'} onWert={(w) => setVonMir(w === 'ich')} />
         </Show>
         <div class="reihe mail-optionen">
-          <Show when={a.merken}><label><input type="checkbox" checked={merk()} onChange={(e) => setMerk(e.currentTarget.checked)} /> {a.merken!.titel}</label></Show>
-          <label title={meineMail() ? `Eine Kopie geht an ${meineMail()}${anBuero() ? ' (Büro – eigene Adresse unter Verwaltung → Benutzer)' : ''}` : 'Dafür fehlt eine E-Mail-Adresse (Verwaltung → Benutzer oder Büro)'}><input type="checkbox" disabled={!meineMail().includes('@')} checked={kopie()} onChange={(e) => setKopie(e.currentTarget.checked)} /> Kopie an mich</label>
+          <Show when={a.merken}><Haken text titel={a.merken!.titel} wert={merk()} onWert={setMerk} /></Show>
+          <Haken text gesperrt={!meineMail().includes('@')} hinweis={meineMail() ? `Eine Kopie geht an ${meineMail()}${anBuero() ? ' (Büro – eigene Adresse unter Verwaltung → Benutzer)' : ''}` : 'Dafür fehlt eine E-Mail-Adresse (Verwaltung → Benutzer oder Büro)'} titel="Kopie an mich" wert={kopie()} onWert={setKopie} />
           <Auswahlliste titel="Textvorlage" aussehen="kapsel" platzhalter="Vorlage …" wert={null} onWert={vorlageNehmen}
             optionen={lebende('textvorlage').map((v) => ({ wert: v.id, titel: String(v.werte.name ?? '') })).sort((x, y) => x.titel.localeCompare(y.titel, 'de'))}
             aktionen={[{ titel: 'Als Vorlage speichern', tun: vorlageSpeichern, gesperrt: !darf('textvorlage', 'schreiben') }, { titel: 'Vorlagen verwalten …', tun: () => { p.onZu(); appOeffnen('verwaltung', 'textvorlagen'); } }]} />

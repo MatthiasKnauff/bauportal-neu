@@ -4,6 +4,7 @@
 // und, wo es sicher geht, ein Knopf zum Ausführen (nur Administrator:innen, nie am Testserver; Löschen = Papierkorb, „Zurück“ holt es wieder).
 // Läuft im Hintergrund weiter, auch wenn die Seite zu ist. Bericht als Excel. Server: src/server/ablagepruefung.ts, Auswertung:
 // module/dateien/ablagepruefung.ts. Die Einstellungen der Suche merkt sich der Browser.
+import { Haken } from './baukasten/haken';
 import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup } from 'solid-js';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
@@ -144,10 +145,8 @@ export function AblageAufraeumen() {
                 haken={{ titel: 'mit untersuchen', an: (w) => gewaehlt().includes(w), onHaken: (w, an) => {
                   setze('projekte', setAuswahl)(an ? [...gewaehlt().filter((x) => x !== w), w] : gewaehlt().filter((x) => x !== w)); setze('alle', setAlle)(false); } }} />
             </div></div>
-          <label class="ab-schalter"><input type="checkbox" checked={nurGeaendert()} disabled={a().stand.laeuft} onChange={(e) => setze('nurGeaendert', setNurGeaendert)(e.currentTarget.checked)} />
-            <span><b>Nur in Ordnern mit Änderungen</b> – Projektordner, in denen sich im Zeitraum nichts getan hat, werden übersprungen. Ohne Haken: alle Ordner der gewählten Projekte.</span></label>
-          <label class="ab-schalter"><input type="checkbox" checked={tief()} disabled={a().stand.laeuft} onChange={(e) => setze('tief', setTief)(e.currentTarget.checked)} />
-            <span><b>Tiefe Suche</b> – liest auch die Inhalte (Text in PDF, Word, Excel, Mails; keine Texterkennung): Projektnummer im Dokument passt nicht zum Ordner, Rechnung im Ordner der Ausschreibung … dauert länger.</span></label>
+          <Haken mehrzeilig gesperrt={a().stand.laeuft} titel={<span><b>Nur in Ordnern mit Änderungen</b> – Projektordner, in denen sich im Zeitraum nichts getan hat, werden übersprungen. Ohne Haken: alle Ordner der gewählten Projekte.</span>} wert={nurGeaendert()} onWert={setze('nurGeaendert', setNurGeaendert)} />
+          <Haken mehrzeilig gesperrt={a().stand.laeuft} titel={<span><b>Tiefe Suche</b> – liest auch die Inhalte (Text in PDF, Word, Excel, Mails; keine Texterkennung): Projektnummer im Dokument passt nicht zum Ordner, Rechnung im Ordner der Ausschreibung … dauert länger.</span>} wert={tief()} onWert={setze('tief', setTief)} />
           <div class="reihe ab-los">
             <span class="still-text klein-text">{umfang()}</span>
             <button type="button" class="knopf haupt" disabled={a().stand.laeuft || (!alle() && !gewaehlt().length) || (zr() === 'frei' && !ab())} onClick={() => starten()}>Suchen</button>

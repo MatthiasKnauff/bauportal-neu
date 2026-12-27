@@ -74,7 +74,7 @@ export function langTippen(a: Auswahl | undefined, id: string) {
 /** Haken an Zeile oder Karte. */
 /** baum: in einem Baum (Gliederung) – der Haken an einem Titel hakt alles darunter mit an bzw. ab; ein abgehakter Eintrag nimmt die Titel
  *  darüber aus der Wahl (sonst brächten sie ihn wieder mit). Wunsch 09.12.2026. */
-export function Haken(p: { auswahl: Auswahl; id: string; name: string; reihe: () => string[]; baum?: { darunter: () => string[]; darueber: () => string[] } }) {
+export function WahlHaken(p: { auswahl: Auswahl; id: string; name: string; reihe: () => string[]; baum?: { darunter: () => string[]; darueber: () => string[] } }) {
   const klick = (e: MouseEvent) => {
     e.stopPropagation();
     if (e.shiftKey) { p.auswahl.bereich(p.id, p.reihe()); return; }

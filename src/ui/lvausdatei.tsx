@@ -3,6 +3,7 @@
 // anklicken übernimmt sie als Position unter der markierten (mit Umschalt: an deren Langtext). Findet die Erkennung zu wenig, liest
 // auf Wunsch eine KI (über den KI-Ausgang: anonymisiert, protokolliert, mit Kostendeckel). Übernommen wird über denselben Weg wie
 // beim Excel-Einlesen (Vorschau, doppelte OZ, ein Rückgängig); auf Wunsch liegt die Datei danach beim LV.
+import { Haken } from './baukasten/haken';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { alsTabelle, type Vorschlag } from '../module/ava/lvlesen';
@@ -92,9 +93,9 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
           <p class="still-text klein-text">{p.g.vorschlag.length ? `Erkannt: ${p.g.vorschlag.filter((x) => x.art === 'normal').length} Positionen, ${p.g.vorschlag.filter((x) => x.art === 'titel').length} Titel${p.g.ocr ? ` (${ocrText(p.g)})` : ''}.` : 'Ohne KI wurden keine Positionen sicher erkannt.'}
             {' '}Rechts eine Zeile anklicken übernimmt sie als Position unter der markierten, mit Umschalt an deren Langtext.</p>
           <div class="reihe lvd-optionen">
-            <label><input type="checkbox" checked={mengen()} onChange={(e) => setMengen(e.currentTarget.checked)} /> Mengen übernehmen</label>
-            <label><input type="checkbox" checked={preise()} onChange={(e) => setPreise(e.currentTarget.checked)} /> Preise als Schätzpreis</label>
-            <Show when={!p.liegtSchon && darf('dokument', 'schreiben')}><label><input type="checkbox" checked={ablegen()} onChange={(e) => setAblegen(e.currentTarget.checked)} /> Datei beim LV ablegen</label></Show>
+            <Haken text titel="Mengen übernehmen" wert={mengen()} onWert={setMengen} />
+            <Haken text titel="Preise als Schätzpreis" wert={preise()} onWert={setPreise} />
+            <Show when={!p.liegtSchon && darf('dokument', 'schreiben')}><Haken text titel="Datei beim LV ablegen" wert={ablegen()} onWert={setAblegen} /></Show>
           </div>
           <ul class="lvd-vorschlag" role="list">
             <For each={liste()}>{(x, i) => (

@@ -422,7 +422,7 @@ export function AllesOffen(p: Mitte): JSX.Element {
             <Erledigt punkte={erledigt().vorschlaege} mitProjekt kompakt={jeProjekt()} onKlick={waehle} />
           </div>
         </section>
-        <Show when={jeProjekt()}><Griff titel="Breite der Vorschläge" dezent wert={vorschlagB()} min={220} max={900} werk={360} richtung={1} onWert={setVorschlagB} onFertig={(w) => merken('post.offen.vorschlagbreite', w)} /></Show>
+        <Show when={jeProjekt()}><Griff titel="Breite der Vorschläge" dezent nurBreit wert={vorschlagB()} min={220} max={900} werk={360} richtung={1} onWert={setVorschlagB} onFertig={(w) => merken('post.offen.vorschlagbreite', w)} /></Show>
         <section class="ao-spalte ao-todos" classList={{ ziel: ziel(), 'mit-anderen': andere().length > 0 }} style={{ '--ao-meine-h': `${meineH()}px` }} aria-label="Meine To-dos"
           onDragOver={(e) => { if (e.dataTransfer?.types.includes('text/x-bp-offen')) { e.preventDefault(); setZiel(true); } }} onDragLeave={() => setZiel(false)} onDrop={fallen}>
           <h2 class="ao-spalte-kopf">Meine To-dos <Show when={darf('aufgabe', 'schreiben')}><button type="button" class="ao-plus" title="Neue To-do" aria-label="Neue To-do" onClick={() => neueTodoOeffnen(null)}><Zeichen name="neu" /></button></Show> <small class="still-text">{geteilt().todos.filter((x) => x.art !== 'warte').length} · nur was du anlegst oder herüberziehst</small></h2>

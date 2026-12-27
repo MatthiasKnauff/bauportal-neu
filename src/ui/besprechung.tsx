@@ -1,6 +1,7 @@
 // Angebotsbesprechung in der Oberfläche: anlegen bzw. öffnen an der Karte des Angebots; an der Karte des Protokolls der
 // Abgleich mit den Daten (solange Entwurf) und Abschließen. Die Rechnung „Protokoll aus den Daten“ steht in
 // module/ava/besprechung.ts; hier werden nur die Quellen zusammengesucht und die Befehle geschickt.
+import { Haken } from './baukasten/haken';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert, Werte } from '../kern/modell';
@@ -242,8 +243,7 @@ export function Abschliessen(p: { z: Zeile; onZu: () => void }) {
         <p>Diese Angaben aus dem Gespräch gehen beim Abschließen mit:</p>
         <ul class="bsp-rueckweg">
           <For each={zeilen()}>{(x) => (
-            <li><label><input type="checkbox" checked={!aus().has(x.id)} onChange={(e) => { const n = new Set(aus()); if (e.currentTarget.checked) n.delete(x.id); else n.add(x.id); setAus(n); }} />
-              <span><b>{x.titel}</b> <small class="still-text">{x.ziel}</small><br />{x.alt} → <b>{x.neu}</b></span></label></li>
+            <li><Haken mehrzeilig titel={<span><b>{x.titel}</b> <small class="still-text">{x.ziel}</small><br />{x.alt} → <b>{x.neu}</b></span>} wert={!aus().has(x.id)} onWert={(an) => { const n = new Set(aus()); if (an) n.delete(x.id); else n.add(x.id); setAus(n); }} /></li>
           )}</For>
         </ul>
         <Show when={angebot()?.werte.beauftragt !== true}><p class="still-text klein-text">Noch nicht vergeben – die Ausführungszeit geht erst nach der Vergabe ins LV (dann wieder öffnen und erneut abschließen).</p></Show>

@@ -39,7 +39,9 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
   /** Stellschraube „entfernen“: ✕ an den Einträgen, die es erlauben (z. B. eine gelesene ORCA-Datei wieder aus den Quellen nehmen, 09.12.2026) */
   entfernen?: { titel: string; bei: (w: string) => boolean; tun: (w: string) => void };
   /** Stellschraube „gleichAuf“ (17.12.2026, Tätigkeit beim Hineinziehen in den Zeitstrahl): die Liste ist beim Erscheinen schon offen; onZu: sie ging zu */
-  gleichAuf?: boolean; onZu?: () => void }) {
+  gleichAuf?: boolean; onZu?: () => void;
+  /** Stellschraube „neuGriff“: bekommt den Griff „hierher“ (der Knopf der Liste), wenn ihn auch ein Knopf außerhalb auslöst */
+  neuGriff?: (hierher: () => void) => void }) {
   const [offen, setOffen] = createSignal(false);
   const [suche, setSuche] = createSignal('');
   const [zeiger, setZeiger] = createSignal(0);
@@ -77,8 +79,10 @@ export function Auswahlliste(p: { id?: string; optionen: Option[]; wert: string 
     // am Handy nicht ins Suchfeld: sonst kommt sofort die Tastatur und schiebt die Seite (die Liste klappte zu) – suchen erst nach Antippen
     queueMicrotask(() => { ((tippen() ? null : fenster?.querySelector('input')) ?? fenster?.querySelector<HTMLElement>('[role=listbox]'))?.focus(); fenster?.querySelector('.gewaehlt')?.scrollIntoView({ block: 'nearest' }); });
   };
+  const knopfFokus = () => wurzel.querySelector<HTMLElement>('.auswahlliste-knopf')?.focus();
+  p.neuGriff?.(knopfFokus);
   if (p.gleichAuf) onMount(() => queueMicrotask(auf));
-  const nimm = (o: Option | undefined) => { if (!o) return; if (p.offenLassen) { p.onWert(o.wert); return; } zu(); if (o.wert !== p.wert) p.onWert(o.wert); wurzel.querySelector<HTMLElement>('.auswahlliste-knopf')?.focus(); };
+  const nimm = (o: Option | undefined) => { if (!o) return; if (p.offenLassen) { p.onWert(o.wert); return; } zu(); if (o.wert !== p.wert) p.onWert(o.wert); knopfFokus(); };
   const neuNehmen = () => { const t = neuText(); zu(); p.neu!.tun(t); };
   const suchfeld = (platzhalter = 'Suchen') => <input type="search" placeholder={platzhalter} aria-label={`${p.titel} suchen`} value={suche()} onInput={(e) => { setSuche(e.currentTarget.value); setZeiger(0); }} />;
   const taste = (e: KeyboardEvent) => {

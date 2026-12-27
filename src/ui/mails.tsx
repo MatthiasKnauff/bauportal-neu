@@ -1,6 +1,8 @@
 // Mailclient in Post & Vorgänge (Mock „Mailclient im Bauportal“, MC-1 … MC-6 vom 10.12.2026): links die Postfächer (das allgemeine vorn,
 // Posteingang und Gesendet) und was im Postausgang noch zurückholbar ist, in der Mitte die Mails, rechts die gewählte zum Lesen und das
 // Schreiben. Text und Anhänge holt der Server beim Öffnen (server/mailclient.ts); gelesen/ungelesen gilt je Person.
+import { Haken } from './baukasten/haken';
+import { dateienWaehlen } from './baukasten/dateiwahl';
 import { Registerleiste, registerUnter, type Register } from './baukasten/registerleiste';
 import { zeilenZiehen } from './baukasten/zeilenzug';
 import { MailText } from './baukasten/mailtext';
@@ -16,7 +18,7 @@ import type { Feld } from '../kern/modell';
 import { FeldEingabe } from './baukasten/feld';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
-import { Auswahlleiste, Haken, auswahlAnlegen, auswahlKlick, auswahlMenue, type AuswahlBefehl } from './baukasten/auswahl';
+import { Auswahlleiste, WahlHaken, auswahlAnlegen, auswahlKlick, auswahlMenue, type AuswahlBefehl } from './baukasten/auswahl';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { VerwerfenFrage } from './baukasten/dialog';
 import { projektId, projektName, setProjektId } from './projekt';
@@ -263,14 +265,14 @@ function MailListe(m: Mitte): JSX.Element {
             <span class="ml-betreff">{String(x.z.werte.betreff ?? '(ohne Betreff)')}</span>
             <small class="ml-projekt" classList={{ ohne: !x.z.werte.projekt }}>{x.z.werte.projekt ? projektName(String(x.z.werte.projekt)) : 'ohne Projekt – zuordnen'}{x.z.werte.erledigt === true ? ' · erledigt ✓' : ''}</small>
             <Show when={x.z.werte.stichworte}><small class="ml-stichworte">{woerter(String(x.z.werte.stichworte)).map((w) => `#${w}`).join(' ')}</small></Show>
-            <Show when={auswahl.anzahl() > 0}><Haken auswahl={auswahl} id={schluessel(x)} name={String(x.z.werte.betreff ?? 'Mail')} reihe={reihe} /></Show>
+            <Show when={auswahl.anzahl() > 0}><WahlHaken auswahl={auswahl} id={schluessel(x)} name={String(x.z.werte.betreff ?? 'Mail')} reihe={reihe} /></Show>
           </div>) : (
           <div role="button" tabindex="0" class="ml-zeile" onKeyDown={tasteKlick} onContextMenu={(e) => menue(e, x)} onPointerDown={(e) => ziehen(e, x)} onDblClick={() => { const d = direktWahl(); if (d) setMailFenster({ d }); }} classList={{ an: direktWahl()?.mid === (x.l.quelle ?? x.l.id), neu: !liveIstGelesen(x.l), markiert: auswahl.hat(schluessel(x)), 'mit-haken': auswahl.anzahl() > 0 }}
             onClick={(e) => { if (mehrfach(e, x)) return; m.onWahl(null); setEntwurf(null); setDirektWahl({ pf: pfVon(aktuell().slice(4)) ?? '', art: 'Posteingang', mid: x.l.quelle ?? x.l.id, kopf: `Von ${x.l.vonName || x.l.von} <${x.l.von}>`, betreff: x.l.betreff, zeit: x.l.zeit, live: x.l }); }}>
             <span class="ml-kopf"><b>{x.l.vonName || x.l.von}</b><small>{zeitText(x.l.zeit)}{x.l.anhaenge ? ' · 📎' : ''}</small></span>
             <span class="ml-betreff">{x.l.betreff || '(ohne Betreff)'}</span>
             <small class="ml-projekt" classList={{ ohne: !x.l.projekt }} title={x.l.grund ?? undefined}>{x.l.projekt ? projektName(x.l.projekt) : 'ohne Projekt – zuordnen'}</small>
-            <Show when={auswahl.anzahl() > 0}><Haken auswahl={auswahl} id={schluessel(x)} name={x.l.betreff || 'Mail'} reihe={reihe} /></Show>
+            <Show when={auswahl.anzahl() > 0}><WahlHaken auswahl={auswahl} id={schluessel(x)} name={x.l.betreff || 'Mail'} reihe={reihe} /></Show>
           </div>));
   return (<>
     <Show when={aktuell().startsWith('ein:')}>
@@ -453,7 +455,6 @@ function Schreiben(p: { e: Entwurf }): JSX.Element {
   // Anhänge (Wunsch 12.12.2026): über den Knopf oder hineingezogen; ab 25 MB die Frage „Link oder Anhang“
   const [dateien, setDateien] = createSignal<MailDatei[]>(p.e.dateien ?? []);
   const [laden, setLaden] = createSignal(0), [gross, setGross] = createSignal<File[]>([]);
-  let wahl!: HTMLInputElement;
   const hoch = async (f: File, link: boolean) => {
     setLaden((n) => n + 1);
     try { const r = await ruf<{ id: string; name: string; groesse: number }>(`/api/mail/datei?name=${encodeURIComponent(f.name)}`, f); setDateien((d) => [...d, { ...r, link }]); }
@@ -490,12 +491,10 @@ function Schreiben(p: { e: Entwurf }): JSX.Element {
       <MailEditor e={p.e} onWert={(text, html) => setW({ ...w(), text, html })} />
       <div class="ml-dateien" aria-label="Anhänge">
         <For each={dateien()}>{(d) => <span class="ml-datei">📎 {d.name}<Show when={d.groesse}><small> ({mb(d.groesse)})</small></Show>
-          <label class="ml-datei-link" title="Statt im Anhang als Link übers Partnerportal – die Datei liegt dort so lange, wie das Büro es eingestellt hat">
-            <input type="checkbox" checked={d.link} onChange={(e) => { const an = e.currentTarget.checked; setDateien((l) => l.map((x) => (x.id === d.id ? { ...x, link: an } : x))); }} /> als Link</label>
+          <span class="ml-datei-link"><Haken hinweis="Statt im Anhang als Link übers Partnerportal – die Datei liegt dort so lange, wie das Büro es eingestellt hat" titel="als Link" wert={d.link} onWert={(an) => setDateien((l) => l.map((x) => (x.id === d.id ? { ...x, link: an } : x)))} /></span>
           <button type="button" class="knopf klein still" aria-label={`${d.name} entfernen`} onClick={() => setDateien((l) => l.filter((x) => x.id !== d.id))}>✕</button></span>}</For>
         <Show when={laden()}><span class="still-text klein-text">Wird hochgeladen …</span></Show>
-        <button type="button" class="knopf klein" onClick={() => wahl.click()}>📎 Anhang …</button>
-        <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; anhaengen(f); }} />
+        <button type="button" class="knopf klein" onClick={() => dateienWaehlen('', anhaengen)}>📎 Anhang …</button>
       </div>
       <Show when={gross()[0]}>{(f) => <div class="hinweis-kasten ml-gross" role="alertdialog" aria-label="Link oder Anhang?">
         <span><b>„{f().name}“ hat {mb(f().size)}.</b><small> Ab 25 MB nehmen viele Mailserver einen Anhang nicht an. Als Link liegt die Datei im Partnerportal, solange das Büro es eingestellt hat.</small></span>

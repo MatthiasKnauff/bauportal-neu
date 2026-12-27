@@ -2,6 +2,7 @@
 // (module/dateien/planname.ts) – je Plan der neueste Index, ältere Stände auf Wunsch, CAD-Dateien dazu, Gewerk erkannt oder von Hand.
 // Pläne anhaken → Versenden an die Firmen des Projekts (passendes Gewerk vorgewählt) oder Plotauftrag an einen Plotdienst – über den
 // Mail-Baustein und die zentrale Versandstelle; jeder Versand steht in der Planversandliste (Objekt „planversand“).
+import { Haken } from './baukasten/haken';
 import { alleDateienLaden } from './alledateien';
 import { ordnernamenKnopf, projektordnerKnopf } from './projektordner';
 import { projektPlaene } from './planliste';
@@ -337,7 +338,7 @@ export function PlaeneAnsicht(): JSX.Element {
                 <Show when={auswahl.anzahl()}>
                   <div class="hinweis-kasten pl-wahl">
                     <span><b>{auswahl.anzahl()} {auswahl.anzahl() === 1 ? 'Plan' : 'Pläne'} gewählt</b> · {groesse(groesseGesamt())}</span>
-                    <Show when={cadZahl()}><label><input type="checkbox" checked={mitCad()} onChange={(e) => setMitCad(e.currentTarget.checked)} /> CAD-Dateien mitsenden ({cadZahl()})</label></Show>
+                    <Show when={cadZahl()}><Haken text titel={`CAD-Dateien mitsenden (${cadZahl()})`} wert={mitCad()} onWert={setMitCad} /></Show>
                     <span class="reihe">
                       <button type="button" class="knopf" onClick={() => auswahl.leeren()}>Auswahl aufheben</button>
                       <button type="button" class="knopf" disabled={!darf('nachricht', 'schreiben')} onClick={() => senden('plot')}>Plotauftrag …</button>
@@ -387,10 +388,7 @@ export function PlaeneAnsicht(): JSX.Element {
             <button type="button" class="knopf klein" onClick={() => setOrdnerWahl(planOrdner(daten()?.dateien ?? []).filter((o) => o.tiefe === 0).map((o) => o.pfad))}>Keine</button></div>
           <ul class="pl-ordner" aria-label="Ordner">
             <For each={planOrdner(daten()?.dateien ?? [])}>{(o) => { const drunter = () => w().some((x) => o.pfad.startsWith(`${x}/`)); return (
-              <li style={{ 'padding-left': `calc(${o.tiefe * 18} * var(--px))` }}><label classList={{ 'still-text': drunter() }}>
-                <input type="checkbox" checked={!w().includes(o.pfad) && !drunter()} disabled={drunter()}
-                  onChange={(e) => setOrdnerWahl(e.currentTarget.checked ? w().filter((x) => x !== o.pfad) : [...w().filter((x) => !x.startsWith(`${o.pfad}/`)), o.pfad])} />
-                {o.pfad.split('/').pop()} <span class="still-text">{o.anzahl} PDF</span></label></li>); }}</For>
+              <li style={{ 'padding-left': `calc(${o.tiefe * 18} * var(--px))` }}><Haken text gesperrt={drunter()} titel={<span classList={{ 'still-text': drunter() }}>{o.pfad.split('/').pop()} <span class="still-text">{o.anzahl} PDF</span></span>} wert={!w().includes(o.pfad) && !drunter()} onWert={(an) => setOrdnerWahl(an ? w().filter((x) => x !== o.pfad) : [...w().filter((x) => !x.startsWith(`${o.pfad}/`)), o.pfad])} /></li>); }}</For>
           </ul>
         </Dialog>}
       </Show>

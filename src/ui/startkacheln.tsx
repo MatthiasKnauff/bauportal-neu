@@ -1,5 +1,6 @@
 // Widgets der Startseite zum oben gewählten Projekt (wie bisher): „Bauzeitenplan“ – die nächsten drei Wochen als Balken, rot im
 // Verzug, grün fertig – „Bautagebuch“ – der letzte Tagesbericht –, „Kostenstand“ und „Honorarstand“. Ein Klick öffnet die App. Gelesen wird im Gerät.
+import { dateienWaehlen, FOTOS } from './baukasten/dateiwahl';
 import { projektTitel } from '../kern/werttext';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
@@ -174,15 +175,14 @@ export function HandgriffeWidget(p: { projekt?: string; onApp: (modul: string, a
   const maengel = () => offen().filter((x) => x.art === 'mangel'), heute = heuteIso();
   const mails = () => offen().filter((x) => x.art === 'mail').length;
   const tagebuch = () => p.onApp('bautagebuch');
-  const foto = (f: File[]) => { if (!f.length) return; setBtAbsicht({ art: 'foto', dateien: f }); p.onApp('bautagebuch'); };
+  const foto = (f: File[]) => { setBtAbsicht({ art: 'foto', dateien: f }); p.onApp('bautagebuch'); };
   const maengelZeigen = () => { merken('post.offen.filter', 'mangel'); p.onApp('post', 'offen'); };
   const zahl = (n: number) => (n ? <span class="hg-zahl">{n}</span> : null);
   return (
     <div class="hg">
       <Show when={darf('tagesbericht', 'lesen')}><button type="button" class="hg-kachel erst" onClick={tagebuch}><Zeichen name="bericht" groesse={30} />
         <span><b>Bautagebuch</b><small>{p.projekt ? 'Berichte des Projekts' : 'erst oben ein Projekt wählen'}</small></span></button></Show>
-      <Show when={darf('foto', 'schreiben')}><label class="hg-kachel"><Zeichen name="foto" groesse={30} /><span><b>Foto</b><small>ins heutige Bautagebuch</small></span>
-        <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; foto(f); }} /></label></Show>
+      <Show when={darf('foto', 'schreiben')}><button type="button" class="hg-kachel" onClick={() => dateienWaehlen(FOTOS, foto, { eine: true, kamera: true })}><Zeichen name="foto" groesse={30} /><span><b>Foto</b><small>ins heutige Bautagebuch</small></span></button></Show>
       <button type="button" class="hg-kachel" onClick={maengelZeigen}><Zeichen name="mangel" groesse={30} />{zahl(maengel().length)}
         <span><b>Mängel</b><small>{maengel().length ? `${maengel().length} offen${maengel().some((x) => x.faellig && x.faellig <= heute) ? ' · Frist erreicht' : ''}` : 'keine offenen'}</small></span></button>
       <button type="button" class="hg-kachel" onClick={() => p.onApp('post', 'mails')}><Zeichen name="post" groesse={30} />{zahl(mails())}

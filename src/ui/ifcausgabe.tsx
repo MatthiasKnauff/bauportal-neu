@@ -1,6 +1,7 @@
 // „IFC ausgeben“ im Gebäudemodell (Konzept: „IFC-Schnittstelle für Import und Export“; Plan-Dokument, Phase 6): Zustand und Grundlage wählen –
 // in den eingelesenen Plan geschrieben (zurück ins Zeichenprogramm) oder als neue Datei aus dem Gebäudemodell. Was darin steht, rechnet
 // module/gebaeudemodell/ifcausgabe.ts, geschrieben wird es im IFC-Dienst.
+import { Haken } from './baukasten/haken';
 import { For, Show, createResource, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Zustand } from '../module/gebaeudewissen/aussagen';
@@ -68,7 +69,7 @@ export function IfcAusgabeFenster() {
           : 'Diese Datei liegt noch nicht vor. Lies den Plan einmal neu ein, dann geht es.', () => setPlan(p.id), !p.liegtVor)}</For>
         {karte(plan() === '', 'In eine neue Datei', alle.length ? 'Aus dem Gebäudemodell, mit den Körpern aus dem Plan als feste Körper.' : 'Aus dem Gebäudemodell. Ohne Plan ist der Körper angenommen: je Geschoss ein Rechteck 1,5 : 1, so steht es auch in der Datei.', () => setPlan(''))}
       </div>
-      <label class="as-haken"><input type="checkbox" checked={schichten()} onChange={(e) => setSchichten(e.currentTarget.checked)} /> Schichten auch als eigene Teile, mit Fläche, Dicke und Volumen</label>
+      <Haken text titel="Schichten auch als eigene Teile, mit Fläche, Dicke und Volumen" wert={schichten()} onWert={setSchichten} />
       <p class="still-text klein-text">Für die Mengenermittlung. Schalte es aus, wenn dein Zeichenprogramm damit nicht zurechtkommt. Der Aufbau steht in jedem Fall am Bauteil.</p>
     </Dialog>;
   }}</Show>;

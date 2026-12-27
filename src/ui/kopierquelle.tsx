@@ -1,6 +1,7 @@
 // Kopierquelle (wie im bisherigen Bauportal, Reiter „Kataloge“): rechts neben dem LV ein anderes LV (dieses oder ein anderes Projekt), ein
 // Katalog als Baum (katalogbaum.tsx) oder der Katalog-Korb – nur lesen. Zeilen anhaken (ein Titel bringt alles darunter mit) und „← Übernehmen“: sie kommen unter die
 // markierte Zeile des LV (ohne Markierung ans Ende der Ebene, in der zuletzt gearbeitet wurde). Mengen und Preise wahlweise.
+import { Haken } from './baukasten/haken';
 import { dateienVomRechner } from './baukasten/dateienziehen';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, on, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -25,7 +26,7 @@ import { adePositionen } from './ausschreiben';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
 import { geld, projektTitel, nachNummer } from '../kern/werttext';
-import { Haken, auswahlAnlegen, auswahlKlick, type Auswahl } from './baukasten/auswahl';
+import { WahlHaken, auswahlAnlegen, auswahlKlick, type Auswahl } from './baukasten/auswahl';
 import { PositionKarte } from './positionkarte';
 import { EigenePreise } from './eigenepreise';
 import { orcaPreis, type OrcaProjekt } from '../module/ava/orca';
@@ -224,7 +225,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
       wert={String(bieterWahl())} onWert={(w) => orcaAendern(orca()!.id, { bieter: { ...orca()!.bieter, [x!.id]: w } })} /></Show>; };
   const optionen = () => (
         <div class="kq-optionen">
-          <Show when={!katalog()}><label><input type="checkbox" checked={mengen()} onChange={(e) => { setMengen(e.currentTarget.checked); merken({ mengen: e.currentTarget.checked }); }} /> Mengen</label></Show>
+          <Show when={!katalog()}><Haken text titel="Mengen" wert={mengen()} onWert={(an) => { setMengen(an); merken({ mengen: an }); }} /></Show>
           <Show when={katalog() || !istOrca()} fallback={orcaPreise()}><Show when={katalog()} fallback={lvPreise()}>
             <Auswahlliste titel="Welcher Preis als Schätzpreis ins LV geht – auf heute und die Region umgerechnet; ohne Spanne oder eigene Preise gilt der mittlere" vorsatz="Preise:" aussehen={baum() ? 'kapsel' : 'feld'}
               optionen={(Object.keys(PREISART) as Preisart[]).map((k) => ({ wert: k, titel: PREISART[k] }))} wert={preisart()} onWert={(w) => { setPreisart(w as Preisart); merken({ preisart: w as Preisart }); }} />
@@ -265,7 +266,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
             <For each={sichtbar()}>{(z) => {
               const q = () => nachId().get(z.id)?.werte ?? {};
               return <div role="listitem" class="kq-zeile" data-qid={z.id} classList={{ titel: z.titel, an: gewaehlt().has(z.id) }} style={{ 'padding-left': `calc(${z.ebene * 14 + 4} * var(--px))` }} onClick={(e) => klick(e, z.id)} onDblClick={() => { if (!z.titel) quellDoppel(z.id, z.oz); }} onPointerDown={(e) => ziehen(e, z.id)}>
-                <Haken auswahl={auswahl} id={z.id} name={z.titel ? 'Titel mit allem darunter' : 'Position'} reihe={reihe} baum={{ darunter: () => darunter(z.id), darueber: () => darueber(z.id) }} />
+                <WahlHaken auswahl={auswahl} id={z.id} name={z.titel ? 'Titel mit allem darunter' : 'Position'} reihe={reihe} baum={{ darunter: () => darunter(z.id), darueber: () => darueber(z.id) }} />
                 <Show when={z.titel} fallback={<i class="klappe-platz" />}><Klappe zu={zu().has(z.id)} onKlick={(e) => setZu(astKlappen(zu(), klappknoten(), z.id, e.altKey))} /><Ordner offen={!zu().has(z.id)} /></Show>
                 <span class="kq-oz">{q().oz_orca == null ? z.oz : String(q().oz_orca)}</span><span class="kq-text"><span>{String(q().kurztext ?? '')}</span><Show when={!z.titel && q().langtext}><small>{String(q().langtext)}</small></Show></span>
                 <Show when={!z.titel && !istText(q().art)}><span class="kq-menge">{q().menge == null ? '' : `${String(q().menge).replace('.', ',')} ${String(q().einheit ?? '')}`}</span><span class="kq-ep">{geld(q().ep == null || q().ep === '' ? null : Number(q().ep))}</span></Show>
@@ -276,7 +277,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
           <Show when={baumName(quelle())} keyed fallback={
             <Show when={liste().length} fallback={<p class="still-text">{korb().length ? 'Nichts gefunden.' : 'Der Korb ist leer – in den Katalogen Positionen mit „＋ In den Korb“ sammeln.'}</p>}>
               <For each={liste()}>{(t) => <div role="listitem" class="kq-zeile" data-qid={t.id} classList={{ an: gewaehlt().has(t.id) }} onClick={(e) => klick(e, t.id)} onDblClick={() => doppel(t)} onPointerDown={(e) => ziehen(e, t.id)}>
-                <Haken auswahl={auswahl} id={t.id} name="Position" reihe={reihe} />
+                <WahlHaken auswahl={auswahl} id={t.id} name="Position" reihe={reihe} />
                 <span class="kq-oz">{String(t.werte.code ?? '')}</span><span class="kq-text" title={String(t.werte.grundtext ?? '')}>{String(t.werte.kurz ?? '')}</span>
                 <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(katalogEp(t.werte))}</span></div>}</For>
             </Show>}>

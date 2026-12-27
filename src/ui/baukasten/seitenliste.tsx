@@ -24,7 +24,9 @@ const ZU = 'bp.navzu';
 const [zu, setZu] = createSignal<Set<string>>(new Set(holen<string[]>(ZU, [])));
 const zuSchalten = (k: string) => { const s = new Set(zu()); if (s.has(k)) s.delete(k); else s.add(k); setZu(s); merken(ZU, [...s]); };
 
-export function Seitenliste(p: { abschnitte: SeitenAbschnitt[]; aktiv: string | ((id: string) => boolean); nicht?: (id: string) => boolean; onWahl: (id: string) => void; name: string; art?: 'ansichten' | 'filter'; klappbar?: boolean }) {
+export function Seitenliste(p: { abschnitte: SeitenAbschnitt[]; aktiv: string | ((id: string) => boolean); nicht?: (id: string) => boolean; onWahl: (id: string) => void; name: string; art?: 'ansichten' | 'filter'; klappbar?: boolean;
+  /** Stellschraube: bleibt beim Rollen der Seite stehen und rollt selbst (z. B. die Fragen neben einem langen Formular) */
+  bleibt?: boolean }) {
   const an = (id: string) => (typeof p.aktiv === 'function' ? p.aktiv(id) : id === p.aktiv);
   let nr = 0;
   const farbe = new Map<string, string>();
@@ -90,7 +92,7 @@ export function Seitenliste(p: { abschnitte: SeitenAbschnitt[]; aktiv: string | 
     );
   }
   return (
-    <nav class="ansichten-nav" aria-label={p.name} role="tablist" aria-orientation="vertical">
+    <nav class="ansichten-nav" classList={{ bleibt: !!p.bleibt }} aria-label={p.name} role="tablist" aria-orientation="vertical">
       <For each={p.abschnitte}>{(a) => {
         const [such, setSuch] = createSignal('');
         const k = `${p.name}|${a.schluessel ?? a.titel}`;

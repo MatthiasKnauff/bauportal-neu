@@ -1,6 +1,7 @@
 // Baustein „Unterliste“: Einträge, die an einem Objekt hängen, direkt in dessen Karte – z. B. die Mängel eines
 // Tagesberichts. Jede Zeile ist ein eigenes Objekt; Anlegen, Ändern und Entfernen sind Befehle wie überall.
 // Neue Einträge entstehen durch Tippen und Enter oder – bei „neuUeber“ – durch Auswahl aus einem Verweis (z. B. Firma).
+import { dateienWaehlen, FOTOS, istFoto } from './dateiwahl';
 import { dateienVomRechner } from './dateienziehen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { JSX } from 'solid-js';
@@ -49,6 +50,8 @@ export function Unterliste(p: {
   neuAufTippen?: boolean;
   /** Stellschraube „verschieben“ (Regel: Dinge direkt verschiebbar, 17.12.2026): Einträge am ⋮⋮ ziehen oder mit Strg+↑/↓ – das Modell braucht „reihe“ */
   verschieben?: boolean;
+  /** Stellschraube „neuGriff“: bekommt den Griff „neuen Eintrag öffnen“, wenn ihn auch ein Knopf außerhalb auslöst (z. B. das ＋ im Kopf) */
+  neuGriff?: (oeffnen: () => void) => void;
   /** Stellschraube „folge“: wie die Einträge stehen – ohne: nach „reihe“, sonst wie angelegt */
   folge?: (a: Zeile, b: Zeile) => number;
 }) {
@@ -69,10 +72,11 @@ export function Unterliste(p: {
   // langer Text (wie bisher): mehrzeilig, wächst mit; Enter = neue Zeile, Strg+Enter (oder ＋) legt an
   const lang = () => feld(p.haupt).art === 'langtext';
   const wachse = (el: HTMLTextAreaElement) => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
-  let neuFeld: HTMLInputElement | HTMLTextAreaElement | undefined, fotoWahl!: HTMLInputElement;
+  let neuFeld: HTMLInputElement | HTMLTextAreaElement | undefined;
   const [offen, setOffen] = createSignal(!p.neuAufTippen);
   /** das Eingabefeld zeigen (bei „neuAufTippen“ erst aufmachen) und hineinsetzen – dann: z. B. den Text wieder eintragen */
   const oeffnen = (dann?: (f: HTMLInputElement | HTMLTextAreaElement) => void) => { setOffen(true); queueMicrotask(() => { if (neuFeld) { dann?.(neuFeld); neuFeld.focus(); } }); };
+  p.neuGriff?.(() => { if (schreiben()) oeffnen(); });
   const anlegen = () => { const t = neuFeld?.value.trim(); if (!t) return; neu({ [p.haupt]: t }); neuFeld!.value = ''; setGetippt(false); if (neuFeld instanceof HTMLTextAreaElement) wachse(neuFeld); if (p.neuAufTippen) setOffen(false); };
   // Eingabe verwerfen (wie bisher): Text und schon gewählte Fotos weg – mit Rückgängig kommen beide zurück
   const [getippt, setGetippt] = createSignal(false);
@@ -97,7 +101,7 @@ export function Unterliste(p: {
       // Fotos auf die Liste gezogen (nicht auf einen Eintrag): neuer Eintrag hier, die Fotos sind schon dabei – Text eingeben (wie bisher)
       onDragOver={(e) => { if (p.neuFotos && schreiben() && dateienVomRechner(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); } }}
       onDrop={(e) => { if (!p.neuFotos || !schreiben() || !e.dataTransfer?.files.length) return; e.preventDefault(); e.stopPropagation();
-        const f = [...e.dataTransfer.files].filter((x) => /^image\//.test(x.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(x.name)); if (!f.length) return;
+        const f = [...e.dataTransfer.files].filter(istFoto); if (!f.length) return;
         setFotos([...fotos(), ...f]); neuFeld?.focus(); }}>
       <Show when={!p.ohneTitel}><legend>{p.titel}<Show when={eintraege().length}><span class="anzahl">{eintraege().length}</span></Show></legend></Show>
       <ul>
@@ -152,8 +156,7 @@ export function Unterliste(p: {
               <textarea class="unterliste-neu" ref={(el) => (neuFeld = el)} rows={2} aria-label={`${p.titel}: neuer Eintrag`} placeholder={p.platzhalter}
                 onInput={(e) => { wachse(e.currentTarget); setGetippt(!!e.currentTarget.value.trim()); }} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); anlegen(); } else if (e.key === 'Escape' && (getippt() || fotos().length)) { e.preventDefault(); verwerfen(); } }} />
               <Show when={p.neuFotos}>
-                <button type="button" class="knopf klein still" title="Foto dazu – geht mit dem neuen Eintrag hoch" aria-label={`${p.titel}: Foto zum neuen Eintrag`} onClick={() => fotoWahl.click()}><Zeichen name="foto" groesse={16} />{fotos().length ? ` ${fotos().length}` : ''}</button>
-                <input ref={fotoWahl} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => { setFotos([...fotos(), ...(e.currentTarget.files ?? [])]); e.currentTarget.value = ''; }} />
+                <button type="button" class="knopf klein still" title="Foto dazu – geht mit dem neuen Eintrag hoch" aria-label={`${p.titel}: Foto zum neuen Eintrag`} onClick={() => dateienWaehlen(FOTOS, (f) => { setFotos([...fotos(), ...f]); })}><Zeichen name="foto" groesse={16} />{fotos().length ? ` ${fotos().length}` : ''}</button>
               </Show>
               <Show when={getippt() || fotos().length}><button type="button" class="knopf klein still" aria-label={`${p.titel}: Eingabe verwerfen`} title="Eingabe verwerfen (Esc) – mit Rückgängig" onClick={verwerfen}>×</button></Show>
               <button type="button" class="knopf klein" aria-label={`${p.titel}: hinzufügen`} title="Hinzufügen (Strg+Enter)" onClick={anlegen}>＋</button>

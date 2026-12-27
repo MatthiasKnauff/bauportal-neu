@@ -45,7 +45,7 @@ export function Zeichen(p: { name: Zeichenname; groesse?: number; class?: string
 // Symbol einer App: farbiges Feld mit Zeichen – Startseite und Apps-Menü zeigen dasselbe (wie im bisherigen Bauportal)
 const APPFARBEN = ['#2563eb', '#16a34a', '#7c3aed', '#ea580c', '#dc2626', '#0d9488', '#ca8a04', '#db2777', '#4f46e5', '#65a30d'];
 export function appFarbe(id: string): string { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return APPFARBEN[h % APPFARBEN.length]!; }
-/** Stellschraube „mass“: Kantenlänge des Felds in px (sonst 40 – z. B. 18 für die kleinen Symbole auf einem Ordner der Startseite) */
+/** Stellschraube „mass“: Kantenlänge des Felds in px (sonst 40 – z. B. 18 für die kleinen Symbole auf einem Ordner der Startseite, 56 für die großen am Handy) */
 export function AppSymbol(p: { id: string; zeichen?: string; groesse?: number; mass?: number }) {
   const f = () => appFarbe(p.id);
   return (

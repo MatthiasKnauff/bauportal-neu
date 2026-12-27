@@ -209,7 +209,7 @@ export function PositionBemerkungen(p: { pos: Zeile }): JSX.Element {
               <p class="still-text klein-text">Bietertext: „{angaben()}“ <button type="button" class="knopf klein still" onClick={() => setzen(a, { bemerkung: angaben() }, 'Bemerkung')}>Als Bemerkung übernehmen</button></p></Show>
             <div class="reihe">
               <Haken zeile titel="Kritisch" wert={x()?.kritisch === true} gesperrt={gesperrt()} onWert={(an) => setzen(a, { kritisch: an }, 'Kritisch')} />
-              <label class="haken-zeile ps-unbrauchbar"><input type="checkbox" disabled={gesperrt()} checked={x()?.unbrauchbar === true} onChange={(e) => setzen(a, { unbrauchbar: e.currentTarget.checked }, 'Unbrauchbar')} /> Macht Angebot unbrauchbar</label>
+              <Haken zeile gesperrt={gesperrt()} titel={<span class="ps-unbrauchbar">Macht Angebot unbrauchbar</span>} wert={x()?.unbrauchbar === true} onWert={(an) => setzen(a, { unbrauchbar: an }, 'Unbrauchbar')} />
             </div>
           </div>; }}</For>
         <p class="still-text klein-text">Die Nummer steht im Preisspiegel an der Zelle und im Ausdruck als Fußnote („Bemerkungen als Fußnoten“ in der Druckvorschau). „Unbrauchbar“ nimmt das Angebot aus der Wertung.</p>

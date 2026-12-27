@@ -7,6 +7,7 @@
 // · Bausteine (wie Blockly): je Regel „Wenn … und … dann … melden …“, Werte über ▾ änderbar; eigene Regeln frei zusammenstecken (zutun_zusatz).
 // · Pflicht: das Büro legt einzelne Regeln fest, die niemand für sich abschaltet.
 // · Übersicht in der Verwaltung: wer eingerichtet hat.
+import { Haken } from './baukasten/haken';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Wert, Werte } from '../kern/modell';
 import type { Vorlage } from '../kern/befehl';
@@ -64,11 +65,7 @@ function Baustein(p: { m: Modus; r: Regel; s: RegelStand; zahl?: { liste: number
   const z = () => bueroZeile(p.r.key);
   return (
     <div class="rb-block" classList={{ aus: !an() }} role="group" aria-label={p.r.titel}>
-      <label class="rb-schalter" title={pflichtFuerMich() ? 'Pflicht des Büros – lässt sich nicht abschalten' : an() ? 'Regel abschalten' : 'Regel einschalten'}>
-        <input type="checkbox" checked={an()} disabled={gesperrt() || pflichtFuerMich()} onChange={(e) => setzen(p.m, p.r.key, { wie: e.currentTarget.checked ? 'liste' : 'aus', ...(p.m === 'ich' ? { an: null } : {}) })} />
-        <b>{p.r.titel}</b>
-        <Show when={p.s.pflicht}><span class="rb-pflicht">Pflicht</span></Show>
-      </label>
+      <div class="rb-schalter"><Haken text gesperrt={gesperrt() || pflichtFuerMich()} hinweis={pflichtFuerMich() ? 'Pflicht des Büros – lässt sich nicht abschalten' : an() ? 'Regel abschalten' : 'Regel einschalten'} titel={<><b>{p.r.titel}</b><Show when={p.s.pflicht}><span class="rb-pflicht">Pflicht</span></Show></>} wert={an()} onWert={(w) => setzen(p.m, p.r.key, { wie: w ? 'liste' : 'aus', ...(p.m === 'ich' ? { an: null } : {}) })} /></div>
       {/* wo die Einstellung herkommt (wie bisher): Büro oder persönlich, persönlich mit dem Weg zurück */}
       <Show when={p.m === 'ich'}><span class="meld-herkunft">{p.s.eigen ? <>persönlich · <button type="button" class="verweis-knopf" title="Wieder wie im Büro"
         onClick={() => setzen('ich', p.r.key, { wie: '', an: null, umfang: '', wert: null, projekte: '' })}>wie Büro</button></> : 'wie Büro'}</span></Show>
@@ -86,8 +83,7 @@ function Baustein(p: { m: Modus; r: Regel; s: RegelStand; zahl?: { liste: number
         <span class="rb-teil rb-melden">und melden <Auswahlliste titel={`${p.r.titel}: melden`} optionen={MELDEN} wert={an() ? p.s.wie : 'liste'} gesperrt={gesperrt() || !an()} onWert={(w) => setzen(p.m, p.r.key, { wie: w, ...(p.m === 'ich' ? { an: null } : {}) })} />
           {/* Meldung/Mail zu allen Ereignissen der Art oder nur zu den übernommenen To-dos (wie bisher, 05.12.2026) */}
           <Show when={p.s.wie === 'meldung' || p.s.wie === 'mail'}> zu <Auswahlliste titel={`${p.r.titel}: Meldung/Mail zu`} optionen={UMFANG_WAHL} wert={p.s.umfang} gesperrt={gesperrt()} onWert={(w) => setzen(p.m, p.r.key, { umfang: w })} /></Show></span>
-        <Show when={p.m === 'buero'}><label class="rb-teil rb-pflicht-wahl" title="Niemand kann diese Regel für sich abschalten">
-          <input type="checkbox" checked={z()?.werte.pflicht === true} disabled={gesperrt()} onChange={(e) => setzen('buero', p.r.key, { pflicht: e.currentTarget.checked })} /> Pflicht</label></Show>
+        <Show when={p.m === 'buero'}><span class="rb-teil rb-pflicht-wahl"><Haken text gesperrt={gesperrt()} hinweis="Niemand kann diese Regel für sich abschalten" titel="Pflicht" wert={z()?.werte.pflicht === true} onWert={(an) => setzen('buero', p.r.key, { pflicht: an })} /></span></Show>
         <Zaehler n={p.zahl} wie={p.s.wie} />
       </div>
     </div>

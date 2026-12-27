@@ -1,5 +1,6 @@
 // Baustein „Spaltenfeld“: das kleine Feld „Spalten“ am Kopf einer Tabelle – Häkchen, Verschieben, „Standard“.
 // Gilt für jede Tabelle: die aus dem Datenmodell (Baustein Tabelle) und die des Balkenplans.
+import { Haken } from './haken';
 import { For, Show, onCleanup, onMount } from 'solid-js';
 import type { Spaltenwahl } from './spalten';
 import { fixLage } from '../unterbau/design';
@@ -34,11 +35,10 @@ export function SpaltenListe(p: { spalten: Spaltenwahl; stehend?: () => string[]
   return (
     <ul class="spaltenliste" classList={{ luftig: !!p.luftig }}>
       <For each={p.spalten.alle()}>{(f) => (
-        <li draggable={true} onDragStart={(e) => { gezogen = f.name; e.dataTransfer!.effectAllowed = 'move'; }} onDragOver={(e) => e.preventDefault()}
+        <li draggable={true} onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); p.spalten.schritt(f.name, e.key === 'ArrowUp' ? -1 : 1); } }} onDragStart={(e) => { gezogen = f.name; e.dataTransfer!.effectAllowed = 'move'; }} onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); if (gezogen) p.spalten.schieben(gezogen, f.name); gezogen = ''; }}>
           <span class="griff" aria-hidden="true">⋮⋮</span>
-          <label><input type="checkbox" checked={p.spalten.istAn(f.name)} disabled={p.spalten.istFest(f.name)} onChange={() => p.spalten.schalten(f.name)}
-            onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); p.spalten.schritt(f.name, e.key === 'ArrowUp' ? -1 : 1); } }} /> {f.titel}</label>
+          <Haken text wachsen gesperrt={p.spalten.istFest(f.name)} titel={f.titel} wert={p.spalten.istAn(f.name)} onWert={() => p.spalten.schalten(f.name)} />
           <Show when={p.stehend && p.spalten.istAn(f.name)}><button type="button" class="spalte-pin" classList={{ an: p.stehend!().includes(f.name) }} aria-pressed={p.stehend!().includes(f.name)}
             title={p.stehend!().includes(f.name) ? 'Steht beim waagerechten Rollen – Klick an der letzten stehenden Spalte löst sie' : 'Bis hier beim waagerechten Rollen stehen lassen'} aria-label={`${f.titel} stehen lassen`} onClick={() => pin(f.name)}>📌</button></Show>
         </li>

@@ -3,6 +3,7 @@
 // Versandstelle). Oder den Link kopieren bzw. per WhatsApp schicken. Wer den Link öffnet,
 // ist dabei: dieselben Striche, die Zeiger der anderen. Externe ohne Anmeldung (18.12.2026 wieder, über das Partnerportal): im selben
 // Fenster ein eigener, befristeter Link nur für diese Datei – sie skizzieren mit, laden den Plan herunter und löschen nur eigene Striche.
+import { Haken } from './baukasten/haken';
 import { rueckfrage } from './rueckfrage';
 import { vomServer } from './unterbau/vomserver';
 import { springeZu } from './sprung';
@@ -145,7 +146,7 @@ function Fenster(p: { e: Einladung; onZu: () => void }) {
           <div class="einladen-leute">
             <For each={kolleg()}>{(b) => <button type="button" class="chip" classList={{ aktiv: wahl().has(b.id), da: !!da()?.has(b.id) }} aria-pressed={wahl().has(b.id)} title={da()?.has(b.id) ? 'gerade angemeldet' : undefined} onClick={() => umschalten(b.id)}>{String(b.werte.name ?? '')}</button>}</For>
           </div>
-          <label class="einladen-mail"><input type="checkbox" checked={mail()} onChange={(e) => setMail(e.currentTarget.checked)} /> zusätzlich per E-Mail (mit Link)</label>
+          <Haken titel="zusätzlich per E-Mail (mit Link)" wert={mail()} onWert={setMail} />
           <Show when={offen()?.length}><p class="still-text klein-text einladen-links">Eingeladen, noch nicht dabei: <For each={offen()}>{(x) => <span class="chip">{x.name}
             <button type="button" class="knopf mini still" title="Einladung zurückziehen" aria-label={`Einladung an ${x.name} zurückziehen`} onClick={() => void zurueckziehen(x.id, x.name)}>✕</button></span>}</For></p></Show>
         </Show>

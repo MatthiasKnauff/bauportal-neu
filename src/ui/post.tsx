@@ -1,5 +1,6 @@
 // Post & Vorgänge in der Oberfläche: was ein Vorgang ab Werk mitbringt (Datum, wer, Satz der Art), der Satz im Schreiben an die Firma,
 // „Neu …“ wie bisher (Vorgang festhalten, Nachricht, Schreiben nach VOB/B) und die Mängel bzw. Ausfälle der Firma aus dem Bautagebuch.
+import { Haken } from './baukasten/haken';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import { vomServer } from './unterbau/vomserver';
 import type { OnlineEingang } from '../module/post/online';
@@ -420,7 +421,7 @@ export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt; mailZeigen?: (z: 
         <Knopfreihe segment klein titel="Welche Projekte" optionen={[{ wert: 'projekt', titel: String(sicht.projekt?.[projekt()]?.werte.nummer || verweisname('projekt', projekt())) }, { wert: 'alle', titel: 'Alle Projekte' }]}
           wert={alleProjekte() ? 'alle' : 'projekt'} onWert={(w) => { setAlleProjekte(w === 'alle'); merken('post.verlauf.alle', w === 'alle'); }} />
         <Show when={!p.festArt}><Knopfreihe klein titel="Was zeigen" optionen={VERLAUF_ARTEN.map((a) => ({ wert: a.k, titel: `${a.titel} ${zeilen().filter((z) => passt(z, a.k)).length}` }))} wert={art()} onWert={(w) => setArt(w as typeof VERLAUF_ARTEN[number]['k'])} /></Show>
-        <label class="vr-nur"><input type="checkbox" checked={nurMeine()} onChange={(e) => setNurMeine(e.currentTarget.checked)} /> nur meine</label>
+        <span class="vr-nur"><Haken text titel="nur meine" wert={nurMeine()} onWert={setNurMeine} /></span>
         <input type="search" class="nv-such" placeholder="Firma, Betreff, Art …" aria-label="Im Verlauf suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
       </div>
       <Tabelle modell={alleProjekte() ? VERLAUF : VERLAUF_EIN_PROJEKT} zeilen={gezeigt()} gewaehlt={p.gewaehlt()} onWahl={p.onWahl} onDoppelklick={gross} sort={sortierung} onSort={setSortierung} steuer={(s) => (steuer = s)}

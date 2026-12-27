@@ -1,6 +1,7 @@
 // Assistent – der Anbau an ein Haus im Bestand (Prüfstein von Matthias, 24.12.2026: „Kernsanierung eines Einfamilienhauses mit Anbau“): Räume, Geschosse und
 // Dach genügen. Er ist ein Gebäudeteil des Hauses; was an ihm noch nicht entschieden ist, kommt wie beim Neubau als Entscheidung mit ihren Folgen. Rechnung:
 // module/gebaeudewissen/anbau.ts und neubau.ts; Bauteile und Leistungen schreibt der Generator am Server.
+import { Haken } from '../baukasten/haken';
 import { For, Index, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../../kern/befehl';
 import type { Wert } from '../../kern/modell';
@@ -106,9 +107,9 @@ function AufstockungFenster({ w, da, plan, onZu }: { w: WissenRechnung; da: Zeil
     <Wahl titel="Dach danach" werte={DAECHER_AUF} wert={dach()} onWert={setDach} />
     <p class="gw-warn klein-text">Das alte Dach wird abgebrochen, mit Deckung und Dachstuhl.<Show when={bewohnt()}>{' '}<b>{w.dachOben() ? 'Das Dachgeschoss ist heute ausgebaut und geht mit' : 'Das Dachgeschoss ist heute vermutlich ausgebaut (angenommen) und geht dann mit'}</b>{raeumeOben().length ? `: ${raeumeOben().join(', ')}` : ', mit allen Räumen darin'}.</Show></p>
     <h4 class="as-zwischen">Zählt von selbst mit <span class="still-text klein-text">angenommen – Haken weg, wenn es das hier nicht braucht</span></h4>
-    <For each={ABSCHALTBAR}>{(x) => <label class="as-haken"><input type="checkbox" checked={!ohne().includes(x)} onChange={(e) => setOhne((l) => (e.currentTarget.checked ? l.filter((y) => y !== x) : [...l, x]))} /> {SCHALTER[x][0]} <span class="still-text klein-text">{bewohnt() && x !== 'notdach' ? TREPPE_DA[x] : SCHALTER[x][1]}</span></label>}</For>
+    <For each={ABSCHALTBAR}>{(x) => <Haken text titel={<span>{SCHALTER[x][0]} <span class="still-text klein-text">{bewohnt() && x !== 'notdach' ? TREPPE_DA[x] : SCHALTER[x][1]}</span></span>} wert={!ohne().includes(x)} onWert={(an) => setOhne((l) => (an ? l.filter((y) => y !== x) : [...l, x]))} />}</For>
     <div class="as-felder"><label class="feld as-feld"><span>Verstärkung laut Statik, eigener Betrag in € netto</span><input type="text" inputmode="decimal" style={{ width: '140px' }} value={betrag()} onInput={(e) => setBetrag(e.currentTarget.value)} /><small>{lies(betrag()) ? 'zählt mit, als geschätzt gekennzeichnet' : 'leer: nicht enthalten – das steht am Ergebnis'}</small></label></div>
-    <Show when={lies(betrag())}><label class="as-haken"><input type="checkbox" checked={imLv()} onChange={(e) => setImLv(e.currentTarget.checked)} /> auch als Position ins LV <span class="still-text klein-text">mit deinem Betrag als Schätzpreis</span></label></Show>
+    <Show when={lies(betrag())}><Haken text titel={<span>auch als Position ins LV <span class="still-text klein-text">mit deinem Betrag als Schätzpreis</span></span>} wert={imLv()} onWert={setImLv} /></Show>
     <h4 class="as-zwischen">Räume (freiwillig) <span class="still-text klein-text">„Bad“ und „Küche“ bekommen ihre Anschlüsse; was du nicht nennst, zählt als Wohnraum</span></h4>
     <Raumliste zeilen={zeilen()} setze={setZeilen} leer />
     <p class="still-text klein-text">Bauweise, Fenster und Fußboden entscheidest du in Schritt 4 – bis dahin rechnet das Bauportal mit allen üblichen Wegen. Wärmeerzeuger, Hausanschluss und Zählerschrank hat das Haus schon.</p>

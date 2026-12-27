@@ -1,6 +1,7 @@
 // App Bauantrag in der Oberfläche (wie bisher): Schritte als Abfolge oben, je Schritt die Angaben mit Herkunft. Jede Angabe steht dort, wo
 // sie hingehört (Antrag, Projekt, Adressen, Konto, Büro) – geändert wird sie dort, mit denselben Bausteinen wie überall (Feldeingabe,
 // Detailkarte-Raster, Auswahlliste). Leere Felder zeigen, was die Quellen vorschlagen (wie das Erben). Gerechnet: module/bauantrag/antrag.ts.
+import { Haken } from './baukasten/haken';
 import { dateienVomRechner } from './baukasten/dateienziehen';
 import { nachreichenAus } from '../module/post/quellen';
 import { For, Index, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
@@ -17,7 +18,7 @@ import { Dialog } from './baukasten/dialog';
 import { datenVon, kostenVersionen } from './baukosten';
 import { beschrieben, gebaeudeAngabe } from './kostenrahmen';
 import { PdfAnsicht } from './baukasten/pdfansicht';
-import { dateiWaehlen } from './baukasten/dateiwahl';
+import { dateiWaehlen, dateienWaehlen, FOTOS } from './baukasten/dateiwahl';
 import { mailSchreiben } from './versand';
 import { base64 } from './baukasten/dateiwahl';
 import { BUERO_ID, KONTO_FELDER } from '../module/verwaltung/beipackzettel';
@@ -304,14 +305,13 @@ function Bauvorlagen(p: Mitte): JSX.Element {
             </div>
             <Show when={b().schluessel === 'antrag'}><small class="still-text">kommt aus „Vordrucke“ (amtlicher Vordruck, aus dem Antrag ausgefüllt)</small></Show>
             <Show when={b().ausPortal && !b().dateien.length}><small class="still-text">rechnet das Bauportal unter „Berechnungen“ aus Gebäudemodell und Projektdaten – kommt als Ausdruck ins Paket; eine eigene Datei hier ersetzt ihn</small></Show>
-            <Show when={b().schluessel !== 'antrag' && schreiben() && darf('dokument', 'schreiben')}>{(_) => { let wahl!: HTMLInputElement; return (
+            <Show when={b().schluessel !== 'antrag' && schreiben() && darf('dokument', 'schreiben')}>
               <div class="ba-dazu">
-                <button type="button" class="knopf klein still" title="Dateien vom Rechner (oder auf die Zeile ziehen) – sie werden im Projektordner abgelegt" onClick={() => wahl.click()}>📎 Vom Rechner …</button>
-                <input ref={wahl} type="file" multiple hidden accept="application/pdf,.pdf,image/*,.tif,.tiff" onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) vomRechner(b(), f); }} />
+                <button type="button" class="knopf klein still" title="Dateien vom Rechner (oder auf die Zeile ziehen) – sie werden im Projektordner abgelegt" onClick={() => dateienWaehlen('application/pdf,.pdf,image/*,.tif,.tiff', (f) => vomRechner(b(), f))}>📎 Vom Rechner …</button>
                 <button type="button" class="knopf klein still" disabled={!mitProjektordner(projektId() ?? '')} onClick={() => setAusOrdner(b())}
                   title={mitProjektordner(projektId() ?? '') ? 'Eine Datei aus dem Projektordner – sie bleibt, wo sie ist' : OHNE_ORDNER}>📁 Aus dem Projektordner …</button>
                 <Show when={b().schluessel === 'statistik'}><a class="knopf klein still" href={STATISTIK_ONLINE} target="_blank" rel="noopener" title="Bogen bei den Statistischen Ämtern online ausfüllen, das erzeugte PDF speichern und hier mit „Vom Rechner …“ (oder Hineinziehen) dazunehmen. Ohne das füllt das Bauportal den leeren Bogen unter „Vordrucke“ aus dem Antrag.">🌐 Online ausfüllen ↗</a></Show>
-              </div>); }}</Show>
+              </div></Show>
             <Show when={b().dateien.length}>
               <div class="ba-dateien"><For each={b().dateien}>{(x) => <span class="ba-datei">
                 <a href={dateiLink(x)} title={x.pfad} onClick={(e) => { e.preventDefault(); const name = x.name || x.pfad.split('/').pop()!;
@@ -607,7 +607,6 @@ function EigeneUnterlagen(p: Mitte): JSX.Element {
   const liste = () => eigeneUnterlagen(d.a()?.id);
   const darf_ = () => !!d.a() && darf('dokument', 'schreiben') && txt(d.wirksam('antrag', 'stand')) === 'entwurf';
   const ablegen = (f: File[]) => { const a = d.a(); if (a && f.length) dokumenteAblegen(f, { zu: { objekt: 'bauantrag', id: a.id, titel: 'Eigene Unterlage zum Bauantrag', art: 'bauantrag_unterlage' } }); };
-  let wahl!: HTMLInputElement;
   return (
     <div class="ba-ablegen" onDragOver={(e) => { if (darf_() && dateienVomRechner(e.dataTransfer)) { e.preventDefault(); e.stopPropagation(); } }}
       onDrop={(e) => { const f = [...(e.dataTransfer?.files ?? [])]; if (!f.length || !darf_()) return; e.preventDefault(); e.stopPropagation(); ablegen(f); }}>
@@ -618,8 +617,7 @@ function EigeneUnterlagen(p: Mitte): JSX.Element {
           <Show when={darf_()}><button type="button" class="ba-loesen" title="Aus dem Antrag nehmen (die Datei bleibt im Projektordner)" aria-label={`${name} herausnehmen`} onClick={() => ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: x.dok }, `„${name}“ nicht mehr im Antrag`)}>✕</button></Show></span>; }}</For></div>
       </Show>
       <Show when={darf_()} fallback={<Show when={!d.a()}><p class="still-text klein-text">Erst Angaben eintragen – dann entsteht der Antrag.</p></Show>}>
-        <div class="ba-dazu"><button type="button" class="knopf klein still" title="Dateien vom Rechner (oder hierher ziehen) – sie werden im Projektordner abgelegt" onClick={() => wahl.click()}>📎 Dateien hierher ziehen oder auswählen …</button>
-          <input ref={wahl} type="file" multiple hidden accept="application/pdf,.pdf,image/*,.heic,.heif,.tif,.tiff" onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; ablegen(f); }} /></div>
+        <div class="ba-dazu"><button type="button" class="knopf klein still" title="Dateien vom Rechner (oder hierher ziehen) – sie werden im Projektordner abgelegt" onClick={() => dateienWaehlen(`application/pdf,.pdf,${FOTOS},.tif,.tiff`, ablegen)}>📎 Dateien hierher ziehen oder auswählen …</button></div>
       </Show>
     </Kartenrahmen></div>
   );
@@ -851,7 +849,7 @@ function Paket(p: Mitte): JSX.Element {
   const schalten = (k: string) => { const a = new Set(t.aus()); const weg = !a.has(k); if (weg) a.add(k); else a.delete(k); setze({ paket_aus: JSON.stringify([...a]) }, `${t.titelVon(k)} ${weg ? 'nicht ins Paket' : 'ins Paket'}`); };
   const trennSetzen = (nr: number, titel: string) => { const l = [...t.trenn()]; while (l.length < 5) l.push(''); l[nr - 1] = titel.trim() === TRENNBLAETTER[nr - 1] ? '' : titel.trim(); setze({ trennblaetter: JSON.stringify(l) }, titel.trim() ? `Trennblatt ${nr} umbenannt` : `Trennblatt ${nr}: Standardtitel`); };
   const haken = (titel: string, an: boolean, tun: () => void, unter?: string, gesperrt?: boolean) => (
-    <label class="ba-paket-zeile"><input type="checkbox" checked={an} disabled={gesperrt} onChange={tun} /> <span>{titel}{unter ? <small class="still-text"> · {unter}</small> : null}</span></label>);
+    <Haken mehrzeilig wachsen gesperrt={gesperrt} titel={<span>{titel}{unter ? <small class="still-text"> · {unter}</small> : null}</span>} wert={an} onWert={tun} />);
   const zeile = (k: string) => {
     if (!istTrenner(k)) { const x = t.stuecke().find((y) => y.key === k)!; return haken(x.titel, !t.aus().has(k), () => schalten(k), x.unter, fest()); }
     const nr = Number(k.slice(1)), eigen = () => !!(t.trenn()[nr - 1] ?? '').trim();
@@ -872,8 +870,7 @@ function Paket(p: Mitte): JSX.Element {
             onChange={(e) => { if (e.currentTarget.value !== '') zahl(Number(e.currentTarget.value) || 1); }} /> (bis 20)</label>
           <small class="still-text">{A().bauherrschaft ? (A().insgesamt > 1 ? `davon ${A().behoerde} für die Bauaufsicht und 1 für die Bauherrschaft` : 'die eine Ausfertigung geht an die Bauaufsicht') : 'alle für die Bauaufsicht'}</small>
         </div>
-        <label class="ba-paket-zeile"><input type="checkbox" checked={A().bauherrschaft} disabled={fest()} onChange={(e) => setze({ ohne_bh_anschreiben: !e.currentTarget.checked }, 'Anschreiben an die Bauherrschaft')} />
-          <span>Anschreiben an die Bauherrschaft<small class="still-text"> · begleitet ihre Ausfertigung – eine der {A().insgesamt}</small></span></label>
+        <Haken mehrzeilig gesperrt={fest()} titel={<span>Anschreiben an die Bauherrschaft<small class="still-text"> · begleitet ihre Ausfertigung – eine der {A().insgesamt}</small></span>} wert={A().bauherrschaft} onWert={(an) => setze({ ohne_bh_anschreiben: !an }, 'Anschreiben an die Bauherrschaft')} />
         <Show when={A().bauherrschaft}>{haken('Anschreiben an die Bauherrschaft in dieses PDF', bh(), () => setBh(!bh()), 'einmal vorne')}</Show>
         {haken(`Anschreiben an die Bauaufsicht mit Anlagenliste (${A().behoerde}-fach)`, true, () => undefined, 'aus dem Druckwerk (Layout anpassbar)', true)}
         {haken('Deckblatt mit Inhaltsverzeichnis', !d.a()!.werte.ohne_deckblatt, () => setze({ ohne_deckblatt: !d.a()!.werte.ohne_deckblatt }, 'Deckblatt mit Inhaltsverzeichnis'), 'Abschnitte und Seitenzahlen aus der Reihenfolge unten', fest())}
@@ -951,8 +948,7 @@ function VonDerBehoerde(p: Mitte): JSX.Element {
           <p class="still-text klein-text">Vorschlag der KI aus „{b().datei.name}“{b().ocr ? ` · ${b().ocr}` : ''} – bitte prüfen; angehakte Punkte werden festgehalten, das Schreiben kommt zum Bauantrag.</p>
           <Show when={!b().punkte.length}><p class="still-text">Die KI hat keine Forderungen oder Auflagen gefunden.</p></Show>
           <ul class="ba-verlauf"><For each={b().punkte}>{(x, i) => <li>
-            <label><input type="checkbox" checked={x.an} onChange={(e) => setBrief({ ...b(), punkte: b().punkte.map((y, k) => (k === i() ? { ...y, an: e.currentTarget.checked } : y)) })} />{' '}
-              <b>{PUNKT_ARTEN.find((a) => a.wert === x.art)?.titel}</b> {x.text}{x.frist ? ` · Frist ${kurz(x.frist)}` : ''}</label></li>}</For></ul>
+            <Haken mehrzeilig titel={<span><b>{PUNKT_ARTEN.find((a) => a.wert === x.art)?.titel}</b> {x.text}{x.frist ? ` · Frist ${kurz(x.frist)}` : ''}</span>} wert={x.an} onWert={(an) => setBrief({ ...b(), punkte: b().punkte.map((y, k) => (k === i() ? { ...y, an } : y)) })} /></li>}</For></ul>
         </Dialog>)}</Show>
       <Show when={darf('antragspunkt', 'schreiben')}>
         <div class="ba-nach">
@@ -1120,7 +1116,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
         </div>
         <Show when={entfaellt()}><p class="still-text">Der Erhebungsbogen ist bei den Bauvorlagen auf „entfällt“ gestellt – die Fragen bleiben trotzdem ausfüllbar.</p></Show>
         <div class="stb-raster">
-          <Seitenliste name="Fragen des Statistikbogens" abschnitte={abschnitte()} aktiv={nr() === 'uebersicht' ? 'uebersicht' : String(frage()?.nr ?? '')} onWahl={(id) => { setNr(id === 'uebersicht' ? 'uebersicht' : Number(id)); setKi(null); }} />
+          <Seitenliste bleibt name="Fragen des Statistikbogens" abschnitte={abschnitte()} aktiv={nr() === 'uebersicht' ? 'uebersicht' : String(frage()?.nr ?? '')} onWahl={(id) => { setNr(id === 'uebersicht' ? 'uebersicht' : Number(id)); setKi(null); }} />
           <Show when={frage()} keyed fallback={
             <div class="stb-frage">
               <h4>Übersicht zum Abschreiben</h4>
@@ -1182,7 +1178,7 @@ function Berechnungen(p: Mitte): JSX.Element {
         </div>
         <Show when={!gm()}><p class="still-text">Kein Gebäudemodell im Projekt – die Berechnungen brauchen Geschosse (BGF, Höhe) und Räume (Fläche). Im Gebäudemodell anlegen oder den Grundriss einlesen.</p></Show>
         <div class="stb-raster">
-          <Seitenliste name="Berechnungen" abschnitte={abschnitte()} aktiv={aktiv().id} onWahl={setWahl} />
+          <Seitenliste bleibt name="Berechnungen" abschnitte={abschnitte()} aktiv={aktiv().id} onWahl={setWahl} />
           <div class="stb-frage">
             <h4>{aktiv().e.titel}</h4>
             <table class="ang-tabelle ba-rechnung"><thead><tr><For each={aktiv().e.spalten}>{(sp) => <th classList={{ rechts: !!sp.rechts }}>{sp.titel}</th>}</For></tr></thead>

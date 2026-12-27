@@ -10,7 +10,7 @@ import { Zeichen } from './baukasten/zeichen';
 import { geld } from '../kern/werttext';
 import { holen as gemerkt, merken } from './unterbau/speicher';
 import { hinweis } from './unterbau/meldungen';
-import { Haken, type Auswahl } from './baukasten/auswahl';
+import { WahlHaken, type Auswahl } from './baukasten/auswahl';
 import { Filterkaesten, Filtersuche, type FilterArt } from './baukasten/filterkaesten';
 import { spaltenwahl } from './baukasten/spalten';
 import { Spaltenfeld } from './baukasten/spaltenfeld';
@@ -141,7 +141,7 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
       : <button type="button" class="kb-bauwahl" title="Neubau / Altbau – Klick wechselt: alle → nur Neubau → nur Altbau" aria-label="Neubau oder Altbau" onClick={() => { setBau(bau() === '' ? 'neubau' : bau() === 'neubau' ? 'altbau' : ''); merke(); }}>{bau() === 'neubau' ? 'N' : bau() === 'altbau' ? 'A' : '·'}</button>;
   const position = (z: Katalogzeile, tiefe: number) => (
     <div role="listitem" class="kb-pos" data-qid={z.id} classList={{ an: p.auswahl.hat(z.id) }} style={{ '--tiefe': tiefe }} onClick={(e) => p.klick(e, z.id)} onDblClick={() => p.onDoppel(z)} onPointerDown={(e) => p.ziehen?.(e, z.id)}>
-      <Haken auswahl={p.auswahl} id={z.id} name="Position" reihe={p.reihe} />
+      <WahlHaken auswahl={p.auswahl} id={z.id} name="Position" reihe={p.reihe} />
       <For each={spw.sichtbare()}>{(x) => zelle(x.name, z)}</For>
     </div>);
   return (
@@ -154,7 +154,7 @@ export function KatalogBaum(p: { katalog: string; auswahl: Auswahl; reihe: () =>
         <Filtersuche breit text={eingabe()} onText={tippen} arten={[gewerkArt()]} ids={() => gewerke().map((a) => schluessel(a.pfad))} onWeiter={festhalten}
           onNehmen={(_, k, nicht) => gewerkFilter(k, nicht)} platzhalter="Suchen und filtern – z. B. Kalksandstein 17,5" name={`${p.katalog} durchsuchen`} flach />
       </div>
-      <Filterkaesten bedingung={bed()} arten={FILTERARTEN} onAendern={filtern} />
+      <Filterkaesten randlos bedingung={bed()} arten={FILTERARTEN} onAendern={filtern} />
       <div class="kb-liste" role="list" aria-label={`Katalog ${p.katalog}`} ref={liste} style={{ '--kb-raster': raster() }}>
         {/* Tabellenkopf wie bisher */}
         <div class="kb-pos kb-spalten" style={{ '--tiefe': treffer() ? 0 : 1 }} title="Rechtsklick: Spalten wählen und ordnen" onContextMenu={(e) => { e.preventDefault(); setSpFeld({ x: e.clientX, y: e.clientY }); }}><span /><For each={spw.sichtbare()}>{(x) => kopfzelle(x.name, x.titel)}</For></div>

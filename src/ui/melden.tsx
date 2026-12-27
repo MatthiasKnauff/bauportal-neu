@@ -2,6 +2,7 @@
 // Bild wählen oder mit Strg+V einfügen). Automatisch mit gehen nur Adresse, App, Projekt, Version, Fenster, Browser und die
 // letzten Fehlermeldungen dieser Seite – keine Eingaben aus Feldern. Das Bild wird vorher verkleinert (Vorschau, kein Original).
 // Bei „Frage stellen“ stehen darunter die eigenen Fragen mit den Antworten aus dem Büro.
+import { dateiWaehlen } from './baukasten/dateiwahl';
 import { For, Show, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
@@ -80,7 +81,7 @@ export function MeldenFenster(p: { art: 'fehler' | 'frage' | 'live'; app: string
         <Show when={p.art === 'live'}><p class="still-text">Nach „Bildschirm teilen“ fragt der Browser, was geteilt wird – am besten <b>diesen Tab</b>. Wer im Büro hilft, sieht deine Ansicht, zeigt mit einem roten Zeiger und schreibt dir. Beenden kannst du jederzeit oben in der roten Leiste.</p></Show>
         <Show when={p.art !== 'live'}>        <div class="melden-bild">
           <button class="knopf" onClick={async () => { setVersteckt(true); const b = await aufnehmen(); setVersteckt(false); if (b) setBild(b); }}>📷 Diese Ansicht aufnehmen</button>
-          <label class="knopf">🖼 Bild wählen<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => ausDatei(e.currentTarget.files?.[0])} /></label>
+          <button type="button" class="knopf" onClick={() => dateiWaehlen('image/png,image/jpeg,image/webp', ausDatei)}>🖼 Bild wählen</button>
           <span class="still-text klein-text">oder ein Bild mit Strg+V einfügen</span>
         </div></Show>
         <Show when={bild()}><div class="melden-vorschau"><img src={bild()} alt="Bildschirmfoto" /><button class="knopf klein" aria-label="Bild entfernen" onClick={() => setBild('')}>✕</button></div></Show>

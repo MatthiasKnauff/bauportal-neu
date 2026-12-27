@@ -4,6 +4,7 @@
 // Am Bildschirm · Auf Papier · Zurück in die Plattform). Darunter die Vergabe – vergeben, Bauvertrag erst danach, Vergabe aufheben.
 // Menüleiste wie bisher: Protokoll · Papier · Unterschreiben · Vergabe für die gewählte Bieter:in. Die Bausteine sind dieselben wie im
 // Preisspiegel (Wertung, Vergabefenster) und an der Karte des Angebots.
+import { dateienWaehlen } from './baukasten/dateiwahl';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Mitte } from './baukasten/anpassung';
@@ -56,8 +57,7 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
   const anlegen = (a: Zeile) => { const id = besprechungAnlegen(a); if (id) setBieter(a.id); return id; };
   // Blanko, Einlesen, Suchen brauchen das Protokoll – fehlt es, wird es vorausgefüllt angelegt (wie bisher)
   const mitProtokoll = (a: Zeile, tun: (p: Zeile) => void) => { const id = besprechungAnlegen(a); const p = id ? lebende('besprechung').find((x) => x.id === id) : undefined; if (p) tun(p); };
-  let datei!: HTMLInputElement;
-  const einlesen = () => datei.click();
+  const einlesen = () => dateienWaehlen('.pdf,image/*', (f) => mitProtokoll(gewaehlt()!.a, (x) => besprechungEinlesen(x, f)), { eine: true });
   createEffect(() => {
     const z = gewaehlt(), l = lv(); if (!z || !l) { m.setKnoepfe([]); return; }
     const p = z.p, fest = p?.werte.stand === 'abgeschlossen', schreiben = darf('besprechung', 'schreiben'), an = beauftragt();
@@ -136,7 +136,6 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
             </div>
           </Show>
           <Show when={!wege() && z().p}>{(p) => <ProtokollFunde z={p()} />}</Show>
-          <input ref={datei} type="file" accept=".pdf,image/*" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; mitProtokoll(z().a, (x) => besprechungEinlesen(x, f)); }} />
           <Show when={abschluss() && z().p}>{(p) => <Abschliessen z={p()} onZu={() => setAbschluss(false)} />}</Show>
         </>}</Show>
         </div>

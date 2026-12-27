@@ -1,6 +1,7 @@
 // Baustein „Bilder“: Fotos, die an einem Objekt hängen, in dessen Karte – ansehen, beschriften, hinzufügen, entfernen.
 // Hochladen braucht die Verbindung zum Server: Der Browser verkleinert jedes Foto zu einem Vorschaubild und schickt
 // es zusammen mit dem Original; das Original wandert in den Projektordner, im Bauportal bleibt das Vorschaubild.
+import { dateienWaehlen, FOTOS } from './dateiwahl';
 import { Kartenrahmen } from './kartenrahmen';
 import { ansehen, type Ansehbar } from './ansehen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
@@ -58,13 +59,15 @@ export function Bilder(p: {
   hochladen: string;           // Adresse, die Original und Vorschaubild annimmt
   /** Stellschraube: vor dem Hochladen gefragt (z. B. passen die Fotos zum Bericht?) – false bricht ab */
   vorher?: (dateien: File[]) => Promise<boolean>;
+  /** Stellschraube: bekommt den Griff „Fotos hinzufügen“, wenn ihn auch ein Knopf außerhalb auslöst (z. B. das ＋ im Kopf) */
+  neuGriff?: (oeffnen: () => void) => void;
   gewaehlt?: string | null; onWahl?: (id: string) => void;   // mit Auswahl: Klick zeigt das Foto groß (z. B. rechts), statt das Original zu öffnen
 }) {
   const m = () => modell(p.objekt);
   const schreiben = () => darf(p.objekt, 'schreiben');
   const bilder = createMemo(() => Object.values(sicht[p.objekt] ?? {}).filter((z) => !z.geloescht && Object.entries(p.fest).every(([k, w]) => z.werte[k] === w)).sort(listenfolge));
-  let wahl!: HTMLInputElement;
-  const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; if (p.vorher && !(await p.vorher(d))) return; await fotosHochladen(p.hochladen, p.fest, d); };
+  const dazu = () => dateienWaehlen(FOTOS, async (d) => { if (p.vorher && !(await p.vorher(d))) return; await fotosHochladen(p.hochladen, p.fest, d); });
+  p.neuGriff?.(() => { if (schreiben() && !fotoLage()) dazu(); });
   const weg = (z: Zeile) => {
     ausfuehren({ objekt: p.objekt, art: 'loeschen', objektId: z.id }, `Foto „${z.werte.name}“ entfernen`);
     hinweis('Foto aus dem Bericht entfernt. Das Original bleibt im Projektordner liegen.', { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
@@ -86,8 +89,7 @@ export function Bilder(p: {
         )}</For>
       </div>
       <Show when={schreiben()}>
-        <input ref={wahl} type="file" accept="image/*" multiple hidden onChange={dazu} />
-        <button class="knopf" disabled={!!fotoLage()} onClick={() => wahl.click()}>+ Fotos hinzufügen</button>
+        <button class="knopf" disabled={!!fotoLage()} onClick={dazu}>+ Fotos hinzufügen</button>
       </Show>
     </fieldset>
   );

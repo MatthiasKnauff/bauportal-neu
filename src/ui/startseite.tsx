@@ -5,6 +5,7 @@
 // Ein Klick auf den Ordner öffnet ihn darunter (Baustein Schwebefenster) – beim Einrichten mit Namen, ✕ heraus, „Ordner auflösen“.
 // Gespeichert wird in der eigenen Darstellung (design_wahl, start_pc / start_handy) – als Befehl, also mit Rückgängig.
 // Die Rechnung steckt in module/verwaltung/startraster.ts.
+import { Haken } from './baukasten/haken';
 import { projektTitel } from '../kern/werttext';
 import type { Zeile } from '../kern/befehl';
 import { For, Show, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
@@ -29,9 +30,9 @@ interface Stueck { id: string; titel: string; projekt?: string; zeichen?: string
 
 const ZEILE = 64, LUECKE = 10, LANG = 450;   // wie bisher: Zeile 64 px, Abstand 10 px, lange drücken 450 ms
 
-/** Eine App als Kachel: Symbol, Name und kurze Beschreibung (auf der Fläche und im Ordner gleich) */
-function AppKachel(p: { s: Stueck; onClick: () => void }) {
-  return <button type="button" class="kachel app-kachel" onClick={() => p.onClick()}><AppSymbol id={p.s.app} zeichen={p.s.zeichen} />
+/** Eine App als Kachel: Symbol, Name und kurze Beschreibung (auf der Fläche und im Ordner gleich); symbol: am Handy nur großes Symbol und Name */
+function AppKachel(p: { s: Stueck; onClick: () => void; symbol?: boolean }) {
+  return <button type="button" class="kachel app-kachel" onClick={() => p.onClick()}><AppSymbol id={p.s.app} zeichen={p.s.zeichen} mass={p.symbol ? 56 : undefined} />
     <span class="app-kachel-text"><strong>{p.s.titel}</strong><span title={p.s.text}>{p.s.text}</span></span></button>;
 }
 
@@ -240,7 +241,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
       </Show>
       <div class="st-ordner-inhalt" role="list" aria-label={`Ordner ${q.o.titel}`}>
         <For each={q.o.apps.filter((a) => stueck(a))}>{(a) => <div class="st-ordner-app" classList={{ 'st-symbol': geraet() === 'handy' }} role="listitem">
-          <AppKachel s={stueck(a)!} onClick={() => { if (!einrichten()) { zu(); oeffnen(stueck(a)!); } }} />
+          <AppKachel s={stueck(a)!} symbol={geraet() === 'handy'} onClick={() => { if (!einrichten()) { zu(); oeffnen(stueck(a)!); } }} />
           <Show when={einrichten()}><button type="button" class="st-mini" title="Aus dem Ordner" aria-label={`${stueck(a)!.titel} aus dem Ordner`} onClick={() => raus(a)}>✕</button></Show>
         </div>}</For>
       </div>
@@ -281,7 +282,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
                       <Show when={s().projekt}><span class="sw-projekt" onPointerDown={(e) => e.stopPropagation()}><ProjektDesWidgets id={t.i} titel={s().titel} /></span></Show></span></Show>
                     <div class="sw-rumpf">{s().widget!({ onApp: (m, a) => { if (!einrichten()) p.onApp(m, a); } })}</div>
                   </section>}>
-                  <AppKachel s={s()} onClick={() => oeffnen(s())} />
+                  <AppKachel s={s()} symbol={geraet() === 'handy' && stufeVon(t, 'handy') === 's'} onClick={() => oeffnen(s())} />
                 </Show>
                 <Show when={einrichten()}>
                   <span class="st-werkzeug">
@@ -293,8 +294,8 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
                   </span>
                   <Show when={geraet() === 'pc'}>
                     <span class="st-geraete" onPointerDown={(e) => e.stopPropagation()}>
-                      <label><input type="checkbox" checked={t.nur !== 'handy'} onChange={(e) => speichern(nurAuf(teile(), t.i, e.currentTarget.checked, t.nur !== 'pc'))} /> PC</label>
-                      <label><input type="checkbox" checked={t.nur !== 'pc'} onChange={(e) => speichern(nurAuf(teile(), t.i, t.nur !== 'handy', e.currentTarget.checked))} /> Handy</label>
+                      <Haken text titel="PC" wert={t.nur !== 'handy'} onWert={(an) => speichern(nurAuf(teile(), t.i, an, t.nur !== 'pc'))} />
+                      <Haken text titel="Handy" wert={t.nur !== 'pc'} onWert={(an) => speichern(nurAuf(teile(), t.i, t.nur !== 'handy', an))} />
                     </span>
                     <span class="st-ecke" title="Größe ändern" aria-hidden="true" onPointerDown={(e) => runter(e, t.i, 'groesse')}>↘</span>
                   </Show>

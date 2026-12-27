@@ -3,6 +3,7 @@
 // Stufe 2 (06.12.2026): jede neue Sicherung von selbst außer Haus ablegen – Ziel, Kennwort und Stand in der Karte „Außer Haus“;
 // Dazu auf OneDrive (06.12.2026): verschlüsselt in den OneDrive eines Kontos des Büros (Karte „Auf OneDrive“).
 // Zurückspielen wie bisher aus der Verwaltung, auch eine Sicherung von außer Haus (Rückfrage, vorher entsteht eine Sicherung „vor“).
+import { dateiWaehlen } from './baukasten/dateiwahl';
 import { projektTitel, nachNummer } from '../kern/werttext';
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import { Detailkarte } from './baukasten/detailkarte';
@@ -202,7 +203,6 @@ function Projektpaket() {
   const [frage, setFrage] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
   const projekt = () => (wahl() ? sicht.projekt?.[wahl()!] : undefined);
   const titel = () => projektTitel(projekt()?.werte);
-  let datei!: HTMLInputElement;
   // der Stand („Paket von …“) erst, wenn das Paket da ist – vorher auf Verdacht nach 1,5 s (Fehler 17.12.2026: bei großen Projekten zu früh)
   const herunterladen = () => void ladeDatei(`/api/projektpaket/${wahl()}`).then(() => refetch(), fehlerMelden);
   const loeschen = async () => {
@@ -226,8 +226,7 @@ function Projektpaket() {
         <Auswahlliste titel="Projekt" platzhalter="Projekt wählen" optionen={projekte().map((x) => ({ wert: x.id, titel: projektTitel(x.werte) }))} wert={wahl()} onWert={setWahl} />
         <button type="button" class="knopf" disabled={!wahl()} onClick={herunterladen}>Paket herunterladen</button>
         <button type="button" class="knopf gefahr" disabled={!wahl() || !stand()?.aktuell} title={stand()?.aktuell ? 'Endgültig aus der Datenbank löschen' : 'Erst das Paket herunterladen'} onClick={() => setFrage(true)}>Endgültig löschen …</button>
-        <button type="button" class="knopf" onClick={() => datei.click()}>Paket einspielen …</button>
-        <input ref={datei} type="file" accept=".bauportal" hidden onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (f) void einspielen(f); }} />
+        <button type="button" class="knopf" onClick={() => dateiWaehlen('.bauportal', einspielen)}>Paket einspielen …</button>
       </div>
       <Show when={wahl() ? stand() : undefined}>{(s) => <p class="still-text klein-text">{s().paket ? `Paket vom ${zeitText(s().paket!.zeit)} (${s().paket!.von})${s().aktuell ? ' – aktuell' : ' – danach geändert, für das Löschen neu herunterladen'}` : 'Noch kein Paket heruntergeladen.'}</p>}</Show>
       <Show when={frage()}>

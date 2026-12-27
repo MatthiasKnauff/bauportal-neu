@@ -3,7 +3,7 @@
 // Strg/Umschalt+Klick, am Handy lange tippen (Baustein Auswahl).
 import { For, Show, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
-import { Haken, auswahlKlick, langTippen, type Auswahl } from './auswahl';
+import { WahlHaken, auswahlKlick, langTippen, type Auswahl } from './auswahl';
 import { zeigeMenue, type Menuepunkt } from './kontextmenue';
 
 export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: string; inhalt: (z: Zeile) => JSX.Element; onWahl: (id: string) => void; onOeffnen: () => void; breite?: number;
@@ -28,7 +28,7 @@ export function Kacheln(p: { zeilen: Zeile[]; gewaehlt: string | null; leer: str
             onPointerDown={lang.onPointerDown} onPointerMove={lang.onPointerMove} onPointerUp={lang.onPointerUp} onPointerCancel={lang.onPointerCancel}
             onContextMenu={(e) => { lang.onContextMenu(e); if (e.defaultPrevented) return; if (p.auswahl?.hat(z.id) && p.auswahlMenue) { e.preventDefault(); p.auswahlMenue(e); return; } if (p.zeilenMenue) { p.onWahl(z.id); zeigeMenue(e, p.zeilenMenue(z)); } }}
             onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); p.onWahl(z.id); p.onOeffnen(); } }}>
-            <Show when={p.auswahl}>{(a) => <Haken auswahl={a()} id={z.id} name={p.name?.(z) ?? ''} reihe={reihe} />}</Show>
+            <Show when={p.auswahl}>{(a) => <WahlHaken auswahl={a()} id={z.id} name={p.name?.(z) ?? ''} reihe={reihe} />}</Show>
             {p.inhalt(z)}
           </div></>); }}</For>
       </Show>

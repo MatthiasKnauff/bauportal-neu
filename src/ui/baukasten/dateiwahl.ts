@@ -3,17 +3,29 @@
 import { tabelleLesen } from '../../kern/tabellendatei';
 import { fehlerMelden } from '../unterbau/meldungen';
 
+/** Fotos vom Gerät, auch die des iPhones */
+export const FOTOS = 'image/*,.heic,.heif';
+/** Ist die Datei ein Foto? (manche Browser melden bei HEIC keinen Typ) */
+export const istFoto = (d: File) => /^image\//.test(d.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(d.name);
+
+/** Dateien wählen lassen und alle zusammen weitergeben. Stellschrauben: eine – nur eine Datei; kamera – am Handy gleich aufnehmen.
+ *  Das Feld hängt nur so lange in der Seite, wie gewählt wird (Safari vergisst ein Feld, das nirgends hängt). */
+export function dateienWaehlen(endungen: string, tun: (dateien: File[]) => void | Promise<void>, o: { eine?: boolean; kamera?: boolean } = {}): void {
+  document.getElementById('dateiwahl')?.remove();   // die vorige Wahl wurde ohne Datei geschlossen
+  const wahl = document.createElement('input');
+  wahl.id = 'dateiwahl'; wahl.hidden = true; wahl.type = 'file'; wahl.accept = endungen; wahl.multiple = !o.eine;
+  if (o.kamera) wahl.setAttribute('capture', 'environment');
+  wahl.onchange = async () => {
+    const dateien = [...(wahl.files ?? [])]; wahl.remove();
+    if (dateien.length) try { await tun(dateien); } catch (e) { fehlerMelden(e); }
+  };
+  document.body.append(wahl); wahl.click();
+}
+
 /** Datei wählen lassen (Endungen wie „.ifc“ oder „.xlsx,.csv“) und damit weitermachen.
  *  Stellschraube mehrere: mehrere Dateien auf einmal – tun läuft dann je Datei nacheinander. */
 export function dateiWaehlen(endungen: string, tun: (datei: File) => void | Promise<void>, o: { mehrere?: boolean } = {}): void {
-  const wahl = document.createElement('input');
-  wahl.type = 'file'; wahl.accept = endungen; wahl.multiple = !!o.mehrere;
-  wahl.onchange = async () => {
-    for (const d of [...(wahl.files ?? [])]) {
-      try { await tun(d); } catch (e) { fehlerMelden(e); }
-    }
-  };
-  wahl.click();
+  dateienWaehlen(endungen, async (dateien) => { for (const d of dateien) try { await tun(d); } catch (e) { fehlerMelden(e); } }, { eine: !o.mehrere });
 }
 
 /** Tabelle wählen lassen (Excel oder CSV) – gelesen als Kopf und Zeilen. */

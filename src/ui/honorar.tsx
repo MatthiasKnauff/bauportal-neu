@@ -1,6 +1,7 @@
 // Honorar (wie bisher): der Auftrag rechts – oben die Stufen (Anfrage → … → Abgeschlossen) mit „Weiter ›“, unten die Berechnung:
 // Grundhonorar aus der Honorartafel, je Leistungsphase beauftragt, Anteil, Honorar, erbracht und was die Zeiterfassung dafür zeigt,
 // dazu Umbauzuschlag, Nebenkosten, netto, MwSt., brutto und die Hinweise. Gerechnet wird mit module/honorar/rechnen.ts.
+import { Haken } from './baukasten/haken';
 import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
@@ -406,7 +407,7 @@ function Berechnung(p: { z: Zeile; teil?: 'phasen' | 'summe' }) {
           <thead><tr><th>Leistungsphase</th><th class="zahl" title="Anteil laut Vertrag (Vorgabe § 34 Abs. 3)">%</th><th class="zahl">Honorar</th><th class="zahl" title="erbracht in % der Phase (für Abschläge)">erbr. %</th><th class="zahl" title="Aufwand laut Zeiterfassung">Aufwand</th></tr></thead>
           <tbody><For each={k().phasen}>{(ph) => (
             <tr classList={{ aus: !ph.an, ueber: !!ph.honorar && ph.istKosten > ph.honorar }}>
-              <td><label class="ho-an" title={`${ph.key.replace('lph', 'LPh ')} ${ph.name} – Vorgabe ${ph.vorgabe} %`}><input type="checkbox" checked={ph.an} disabled={!schreiben()} onChange={(e) => phase(ph.key, { an: e.currentTarget.checked }, `${ph.name} ${e.currentTarget.checked ? 'beauftragt' : 'nicht beauftragt'}`)} /><span>{ph.key.replace('lph', 'LPh ')} {ph.name}</span></label></td>
+              <td><Haken text einzeilig gesperrt={!schreiben()} hinweis={`${ph.key.replace('lph', 'LPh ')} ${ph.name} – Vorgabe ${ph.vorgabe} %`} titel={<span>{ph.key.replace('lph', 'LPh ')} {ph.name}</span>} wert={ph.an} onWert={(an) => phase(ph.key, { an }, `${ph.name} ${an ? 'beauftragt' : 'nicht beauftragt'}`)} /></td>
               <td class="zahl"><input class="ho-zahl" value={String(ph.p).replace('.', ',')} disabled={!schreiben() || !ph.an} title={`Vorgabe ${ph.vorgabe} %`} aria-label={`Anteil ${ph.name}`}
                 onChange={(e) => phase(ph.key, { p: prozent(e.currentTarget.value) }, `Anteil ${ph.name}`)} /></td>
               <td class="zahl">{ph.an ? euro0(ph.honorar) : '–'}</td>

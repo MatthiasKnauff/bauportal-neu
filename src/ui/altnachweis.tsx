@@ -1,5 +1,6 @@
 // Frühere Nachweise ins Gebäudemodell (Entscheidung von Matthias, 26.12.2026): Im Wärmeschutz steht ein Hinweis, solange ein Nachweis Bauteile hat, die das Gebäudemodell
 // nicht kennt. Übernommen wird erst, wenn gesagt ist, für welchen Zustand sie gelten und woher man es weiß – Bauteil, Aufbau und Schichten werden Aussagen mit diesem Beleg.
+import { Haken } from './baukasten/haken';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
@@ -50,7 +51,7 @@ function Fenster(p: { projekt: string; modell: string; zeilen: Zeile[]; nachweis
       <table ref={spaltenZiehbar('waermeschutz.altnachweis')} class="matrix vorschau-tabelle">
         <thead><tr><th>Bauteil</th><th>Art</th><th>Fläche</th><th>Im Gebäudemodell</th></tr></thead>
         <tbody><For each={zeilen}>{(x) => <tr>
-          <th scope="row"><label><input type="checkbox" checked={an()[x.id]} onChange={(e) => setAn({ ...an(), [x.id]: e.currentTarget.checked })} /> {[x.werte.kurz, x.werte.name].filter(Boolean).join(' ')}</label></th>
+          <th scope="row"><Haken text titel={[x.werte.kurz, x.werte.name].filter(Boolean).join(' ')} wert={!!an()[x.id]} onWert={(w) => setAn({ ...an(), [x.id]: w })} /></th>
           <td>{typTitel(String(x.werte.typ ?? ''))}</td><td>{zahlOderNull(x.werte.flaeche) == null ? 'fehlt' : `${de(zahlOderNull(x.werte.flaeche))} m²`}</td>
           <td>{steht.get(x.id) ? `dort ${steht.get(x.id) === 1 ? 'steht schon eins' : `stehen schon ${steht.get(x.id)}`} dieser Art – nur anhaken, wenn dieses fehlt` : 'noch keins dieser Art'}</td></tr>}</For></tbody>
       </table>

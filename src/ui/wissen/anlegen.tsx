@@ -2,6 +2,7 @@
 // mehr nicht. Daraus schreibt der Generator am Server Geschosse und typische Bauteile. Wer einen Plan hat, liest ihn ein; die Maße vom Land lassen sich
 // ansehen und übernehmen. Ein Gebäude, das schon dasteht, wird hier mit denselben Feldern geändert. Ein Neubau (Entwurf „Neubau: derselbe Assistent, andere
 // Fragen“) hat statt Baujahr und Fläche sein Flächenprogramm (neubau.tsx).
+import { Haken } from '../baukasten/haken';
 import { For, Show, createEffect, createSignal, untrack } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import type { Wert } from '../../kern/modell';
@@ -78,7 +79,7 @@ export function Anlegen({ w, projekt, version, onFertig, onNeubau }: { w: Wissen
     <div class="fb-zeile"><span class="fb-titel">Gebäudeart</span><div class="wahl-chips" role="radiogroup" aria-label="Gebäudeart"><For each={arten()}>{(o) => <button type="button" role="radio" aria-checked={art() === o.wert} classList={{ aktiv: art() === o.wert }} onClick={() => setArt(o.wert)}>{o.titel}</button>}</For></div></div>
       <Show when={!neubau()} fallback={<><Flaechenprogramm e={programm} art={art} /><div class="as-felder">{eingabe('Volle Geschosse', geschosse, setGeschosse, `ohne Dach und Keller${volle ? ` – ${volle.woher}` : ''}`)}</div><Show when={imPlan()}>{(p) => <p class="still-text klein-text">Aus dem Plan: {p().raeume} Räume über dem Keller mit zusammen {p().flaeche.toLocaleString('de-DE')} m² – als Fläche vorgeschlagen. Der Plan gilt für „Geplant“, zum Bestand ist nichts gesagt; deshalb steht hier „Neubau“.</p>}</Show></>}><div class="as-felder">
         <div class="feld as-feld"><span>Baujahr</span><div class="as-zusammen"><input type="text" inputmode="numeric" aria-label="Baujahr" style={{ width: '88px' }} placeholder={etwa() ? klasse : ''} value={jahr()} onInput={(e) => setJahr(e.currentTarget.value)} />
-          <label class="as-haken"><input type="checkbox" checked={etwa()} onChange={(e) => setEtwa(e.currentTarget.checked)} /> etwa</label></div><small>{bleibt() ? `gerechnet als ${klasse}` : etwa() && positiveZahl(jahr()) && positiveZahl(jahr())! <= 2100 ? `gerechnet als ${klasseVon(Math.round(positiveZahl(jahr())!))}` : etwa() ? 'die Baualtersklasse, in der es liegt' : 'das genaue Jahr'}</small></div>
+          <Haken text titel="etwa" wert={etwa()} onWert={setEtwa} /></div><small>{bleibt() ? `gerechnet als ${klasse}` : etwa() && positiveZahl(jahr()) && positiveZahl(jahr())! <= 2100 ? `gerechnet als ${klasseVon(Math.round(positiveZahl(jahr())!))}` : etwa() ? 'die Baualtersklasse, in der es liegt' : 'das genaue Jahr'}</small></div>
         {eingabe('Volle Geschosse', geschosse, setGeschosse, `ohne Dach und Keller${volle ? ` – ${volle.woher}` : ''}`)}
         <Show when={!mitWohn()} fallback={eingabe('Wohnfläche in m²', wohn, setWohn, 'des ganzen Hauses')}>{eingabe('Grundfläche in m²', grund, setGrund, `je Geschoss, außen gemessen${flaeche ? ` – ${flaeche.woher}` : ''}`)}</Show>
         <button type="button" class="knopf klein as-wechsel" onClick={() => setMitWohn(!mitWohn())}>{mitWohn() ? 'lieber die Grundfläche angeben' : 'ich kenne nur die Wohnfläche'}</button>

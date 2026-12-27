@@ -1,5 +1,6 @@
 // Baustein „Schritt für Schritt“: führt durch einen Eintrag, ein Abschnitt nach dem anderen – gedacht fürs Handy
 // auf der Baustelle. Die Abschnitte sind dieselben Bausteine wie in der Karte; jede Eingabe gilt sofort.
+import { Haken } from './haken';
 import { For, createSignal, type JSX } from 'solid-js';
 import { Dialog } from './dialog';
 
@@ -35,7 +36,7 @@ export function Schrittweise(p: { knopf: string; titel: string; schritte: Schrit
           {waehlen() ? (
             <div class="schritt-wahl">
               <p class="leise">Welche Schritte du durchgehen willst – gilt für dich auf allen Geräten.</p>
-              <For each={p.schritte}>{(x) => <label><input type="checkbox" checked={!(p.wahl!.aus()).includes(x.titel)} onChange={() => umschalten(x.titel)} /> {x.titel}</label>}</For>
+              <For each={p.schritte}>{(x) => <Haken text titel={x.titel} wert={!p.wahl!.aus().includes(x.titel)} onWert={() => umschalten(x.titel)} />}</For>
             </div>
           ) : (
           <div class="schritt-rahmen">

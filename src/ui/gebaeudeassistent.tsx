@@ -57,7 +57,7 @@ export function GebaeudeAssistent(p: Mitte) {
   const weiter = (zurueck: string | null, vor: string | null, text = 'Weiter') => <div class="reihe as-weiter"><Show when={zurueck} keyed>{(z) => <button type="button" class="knopf" onClick={() => gehe(z)}>Zurück</button>}</Show><Show when={vor} keyed>{(v) => <button type="button" class="knopf haupt" onClick={() => gehe(v)}>{text}</button>}</Show></div>;
   const mitErgebnis = (inhalt: (e: () => Durchstich) => unknown) => <Show when={d()} fallback={<p class="still-text gw-zeile">{warum()}</p>}>{(e) => <>{inhalt(e)}</>}</Show>;
   return <div class="gw" classList={{ breit: hier() === 'fragen' }}>
-    <div class="as-kopf"><Abfolgeleiste eingebettet schritte={schritte()} aktiv={hier()} bisher={!steht()} onWahl={gehe} />
+    <div class="as-kopf"><div class="as-abfolge"><Abfolgeleiste eingebettet schritte={schritte()} aktiv={hier()} bisher={!steht()} onWahl={gehe} /></div>
       <Show when={steht()}><button type="button" class="verweis-knopf klein-text" aria-pressed={alles()} onClick={() => gehe(alles() ? 'haus' : 'alles')}>{alles() ? 'Schritt für Schritt' : 'alles auf einer Seite'}</button></Show></div>
     <Show when={gebaeudeDa().length > 1 || (gebaeudeDa().length && !gebaeude())}><div class="wahl-chips" role="radiogroup" aria-label="Gebäude"><For each={gebaeudeDa()}>{(g) =>
       <button type="button" role="radio" aria-checked={gebaeude()?.id === g.id} classList={{ aktiv: gebaeude()?.id === g.id }} onClick={() => gebaeudeWaehlen(g.id)}>{String(g.werte.name ?? '') || 'Gebäude'}</button>}</For></div></Show>

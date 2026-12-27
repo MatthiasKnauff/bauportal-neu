@@ -1,6 +1,7 @@
 // Duplizieren mit Master (Bauzeitenplan, wie im bisherigen Bauportal): Anzahl Kopien, Verknüpfung der Kopie (Ende → Anfang,
 // eigene Verknüpfung, im Takt, parallel), Schema nach außen – mit Vorschau aus den echten Vorgängen: das Original (bzw. die letzte
 // Kopie der Kette) und die erste neue Kopie als Balken, die Verknüpfung als Pfeil. Die Rechnung steckt in bauzeitenplan/bearbeiten.
+import { Haken } from './baukasten/haken';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
@@ -108,7 +109,7 @@ export function DuplizierenFenster(p: {
             <button type="button" class="verweis-knopf" onClick={() => setPaare([...paare(), { von: blaetter[blaetter.length - 1]!, vonEnde: true, nach: blaetter[0]!, nachEnde: false }])}>＋ weitere Verknüpfung</button>
           </div>
         </Show>
-        <label class="dup-schema"><input type="checkbox" checked={schema()} onChange={(e) => setSchema(e.currentTarget.checked)} /> Verknüpfungsschema nach außen wiederholen <small class="still-text">(Vorgänger und Nachfolger außerhalb)</small></label>
+        <Haken text titel={<span>Verknüpfungsschema nach außen wiederholen <small class="still-text">(Vorgänger und Nachfolger außerhalb)</small></span>} wert={schema()} onWert={setSchema} />
         <Show when={vorschau()}>{(v) => (
           <svg class="dup-vorschau" viewBox={`0 0 ${v().L0 + v().W + 10} ${8 + v().alle.length * 18 + 6}`} width="100%" role="img" aria-label="Vorschau der Kopie">
             <defs><marker id="dupPf" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" /></marker></defs>

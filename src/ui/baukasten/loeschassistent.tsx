@@ -3,6 +3,7 @@
 // über die Bildschirmbreite). Vorgewählt ist der Eintrag mit allem, was daran hängt; jede andere Stufe lässt sich dazunehmen. Ein Schritt in den
 // Papierkorb, ein Rückgängig. Er ersetzt die eigenen Fenster „LV löschen“, „Auftrag löschen“, „Bieter:in entfernen“, „Rechnung in den Papierkorb“.
 // Stellschrauben je Objekt (loeschKette): weitere Kinder, eine Bestätigung durch Eintippen, Befehle, die beim Löschen mitgehen.
+import { Haken } from './haken';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../../kern/befehl';
 import { ketteVon, umschalten, type Knoten, type Ref } from '../../kern/loeschkette';
@@ -97,8 +98,7 @@ function Fenster(p: { start: Ref; onZu: () => void }) {
         <button type="button" onClick={() => schnell('mit')}>mit allem, was daran hängt</button>
         <button type="button" onClick={() => schnell('kette')}>die ganze Kette</button>
       </div>
-      <Show when={geschw()}>{(g) => <label class="la-geschwister"><input type="checkbox" checked={mitGeschw()} onChange={(e) => setMitGeschw(e.currentTarget.checked)} />
-        {g().titel} ({g().ketten.length} weitere, je mit allem, was daran hängt)</label>}</Show>
+      <Show when={geschw()}>{(g) => <Haken text titel={`${g().titel} (${g().ketten.length} weitere, je mit allem, was daran hängt)`} wert={mitGeschw()} onWert={setMitGeschw} />}</Show>
       <Show when={!handy()} fallback={<div class="la-liste"><For each={k()?.knoten ?? []}>{(x) => <div style={{ 'margin-left': `${x.tiefe * 18}px` }}>{kaestchen(x)}</div>}</For>
         <For each={leer().titel}>{(t) => <div style={{ 'margin-left': `${leer().tiefe * 18}px` }}>{leerKaestchen(t)}</div>}</For></div>}>
         <div class="la-bild"><For each={spalten()}>{(sp, i) => <><Show when={i()}><span class="la-pfeil" aria-hidden="true">→</span></Show><div class="la-spalte"><For each={sp}>{kaestchen}</For><Show when={i() === leer().tiefe}><For each={leer().titel}>{leerKaestchen}</For></Show></div></>}</For>

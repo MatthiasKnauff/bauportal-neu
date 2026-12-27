@@ -35,7 +35,9 @@ export function FilterLinks(p: { bedingung: Bedingung; arten: FilterArt[]; onAen
 
 /** einzeilig (Wunsch 09.12.2026, Reiterzeile über der Tabelle): die Kästen in einer Zeile, von rechts – was nicht passt, steht hinter „+n“;
  *  ein Klick darauf zeigt alle (umgebrochen). Ohne den Satz darunter. */
-export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onAendern: (b: Bedingung) => void; einzeilig?: boolean }) {
+export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onAendern: (b: Bedingung) => void; einzeilig?: boolean;
+  /** Stellschraube: ohne eigenen Rand (wo der Platz ringsum schon Rand hat, z. B. im Katalogbaum) */
+  randlos?: boolean }) {
   const art = (key: string) => p.arten.find((a) => a.key === key);
   const titel = (key: string, w: string) => art(key)?.wertTitel?.(w) ?? w;
   let feld: HTMLDivElement | undefined;
@@ -52,7 +54,7 @@ export function Filterkaesten(p: { bedingung: Bedingung; arten: FilterArt[]; onA
     <Show when={p.bedingung.gruppen.length}>
       <Show when={p.einzeilig && (versteckt() || alle())}><button type="button" class="knopf klein still filter-mehr" aria-expanded={alle()} title={alle() ? 'Wieder in einer Zeile' : 'Alle Filter zeigen'}
         onClick={() => setAlle(!alle())}>{alle() ? '‹' : `+${versteckt()}`}</button></Show>
-      <div class="filterkaesten" classList={{ einzeilig: !!p.einzeilig, alle: alle() }} ref={feld} aria-label="Filter">
+      <div class="filterkaesten" classList={{ einzeilig: !!p.einzeilig, randlos: !!p.randlos, alle: alle() }} ref={feld} aria-label="Filter">
         <For each={p.bedingung.gruppen}>{(g, i) => (<>
           <Show when={i() > 0}>
             <button type="button" class="filter-op filter-zwischen" title="Verknüpfung der Filter – Klick: UND ↔ ODER" onClick={() => p.onAendern(zwischenWechseln(p.bedingung, i() - 1))}>{wort(p.bedingung.zwischen[i() - 1] ?? 'und')}</button>

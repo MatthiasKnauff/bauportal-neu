@@ -2,6 +2,7 @@
 // Mängel mit Fotos, Erklärung, Unterschreiben. Jede Eingabe gilt sofort (Befehle mit Rückgängig). Sobald Auftraggeber:in oder
 // Auftragnehmer:in unterschrieben hat, ist der Inhalt fest (Sperre im Modell, entschieden in der Datenbank); danach gehen nur noch
 // die übrigen Unterschriften und „Abschließen“. Ergänzungen danach: Nachtrag (eine neue Abnahme mit Bezug).
+import { Haken } from './baukasten/haken';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
@@ -155,7 +156,7 @@ function Ablauf(p: { id: string }) {
               <img src={`/api/bild/${bild()}`} alt={`Unterschrift ${x.titel}`} />
             </Show>
             <Show when={schreiben() && !bild() && !w().abgeschlossen}>
-              <label class="klein-text"><input type="checkbox" checked={weg()} onChange={(e) => setzen({ [`fehlt_${x.k}`]: e.currentTarget.checked }, `${x.titel} nicht anwesend`)} /> nicht anwesend</label>
+              <Haken titel="nicht anwesend" wert={weg()} onWert={(an) => setzen({ [`fehlt_${x.k}`]: an }, `${x.titel} nicht anwesend`)} />
             </Show>
           </div>);
       }}</For>

@@ -1,6 +1,7 @@
 // Nachtragsangebot der Firma übernehmen (wie bisher „Übernehmen ▸ Nachtragsangebot“ in Aufträge): GAEB X84/X86, Excel/CSV oder
 // PDF, Scan, Foto, Word lesen, die Positionen zeigen und als EIN Nachtrag übernehmen – die EP der Firma sind die Nachtragspreise.
 // Gelesen wird mit denselben Lesern wie beim LV (GAEB, Tabelle, Dokument); der Nachtrag steht danach „angeboten“.
+import { Haken } from './baukasten/haken';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { tabelleLesen } from '../kern/tabellendatei';
@@ -62,7 +63,7 @@ function Fenster(p: { lv: Zeile; datei: string; posten: Posten[]; onZu: () => vo
         <button type="button" class="knopf haupt" disabled={!gewaehlt().length} onClick={uebernehmen}>Als Nachtrag übernehmen ({gewaehlt().length})</button></>}>
       <FeldEingabe sofort feld={{ name: 'name', titel: 'Bezeichnung des Nachtrags', art: 'text' }} wert={name()} onWert={(w) => setName(String(w ?? ''))} />
       <ul class="nta-liste" role="list">
-        <For each={liste()}>{(x, i) => <li classList={{ aus: !x.an }}><label><input type="checkbox" checked={x.an} onChange={() => umschalten(i())} /> {x.kurztext}</label>
+        <For each={liste()}>{(x, i) => <li classList={{ aus: !x.an }}><Haken text titel={x.kurztext} wert={x.an} onWert={() => umschalten(i())} />
           <span>{x.menge != null ? `${x.menge.toLocaleString('de-DE')} ${x.einheit}` : ''}{x.ep != null ? ` × ${eur(x.ep)} €` : ' · ohne Preis'}</span></li>}</For>
       </ul>
       <p>Summe netto laut Firma: <b>{eur(summe())} €</b>{gewaehlt().some((x) => x.ep == null) ? ' – Positionen ohne Preis zählen nicht' : ''}</p>

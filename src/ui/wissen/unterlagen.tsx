@@ -1,6 +1,7 @@
 // Assistent, KI-Schicht: eine Unterlage zum Haus lesen (Plan-Dokument, Phase 6; Entscheidung 27 vom 22.12.2026: Ein Vorschlag der KI gilt erst, wenn ein Mensch
 // ihn bestätigt hat). Die KI nennt, was darin über das Haus steht, je Angabe mit der Stelle; was es so nicht gibt, fällt vorher heraus (unterlagen.ts). Nichts ist
 // vorgewählt. Bestätigtes wird eine Aussage für den Bestand heute mit einem Beleg je Unterlage (Stufe B) – neben dem, was sonst gesagt ist.
+import { Haken } from '../baukasten/haken';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import { pruefsumme } from '../../kern/pruefsumme';
@@ -59,7 +60,7 @@ export function Unterlagen({ w }: { w: WissenRechnung }) {
       knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setFund(null)}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!an().size} onClick={uebernehmen}>{an().size === 1 ? '1 Angabe' : `${an().size} Angaben`} übernehmen</button></>}>
       <Show when={x().gefunden.length} fallback={<p class="still-text">Die KI hat darin nichts gefunden, was der Assistent über das Haus wissen will.</p>}>
         <p class="still-text klein-text">Hake an, was stimmt. Es gilt dann für das Haus, wie es heute ist – lass weg, was seit der Unterlage geändert wurde.</p>
-        <ul class="unterlage-funde"><For each={x().gefunden}>{(f) => <li><label><input type="checkbox" checked={an().has(schluessel(f))} onChange={(e) => haken(f, e.currentTarget.checked)} /><span><b>{name(f.eigenschaft)}: {wertText(f.eigenschaft, f.wert)}</b><small>„{f.stelle}“</small><Show when={bisher(f)}>{(b) => <small class="still-text">{b()}</small>}</Show></span></label></li>}</For></ul></Show>
+        <ul class="unterlage-funde"><For each={x().gefunden}>{(f) => <li><Haken mehrzeilig titel={<span><b>{name(f.eigenschaft)}: {wertText(f.eigenschaft, f.wert)}</b><small>„{f.stelle}“</small><Show when={bisher(f)}>{(b) => <small class="still-text">{b()}</small>}</Show></span>} wert={an().has(schluessel(f))} onWert={(w) => haken(f, w)} /></li>}</For></ul></Show>
       <Show when={x().verworfen}><p class="still-text klein-text">{x().verworfen === 1 ? 'Ein Vorschlag der KI fehlt hier: Er ließ' : `${x().verworfen} Vorschläge der KI fehlen hier: Sie ließen`} sich in der Unterlage nicht wiederfinden oder {x().verworfen === 1 ? 'hatte' : 'hatten'} keinen möglichen Wert.</p></Show>
       <Show when={x().ocr}><p class="still-text klein-text">{x().ocr}</p></Show>
       <Show when={x().gekuerzt}><p class="gw-warn">Die Unterlage ist sehr lang – gelesen ist nur ihr Anfang. Teile sie auf und lies den Rest als eigene Datei.</p></Show>

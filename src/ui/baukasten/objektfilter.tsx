@@ -1,6 +1,7 @@
 // Baustein „Objektfilter“: die Filter einer Liste wie im bisherigen Bauportal – Abschnitte links (Art, Gewerk, Beteiligte …),
 // Vorschläge im Suchfeld, Filter aus den Spaltenköpfen, verknüpft mit UND, ODER, NICHT; dazu die Volltextsuche („-wort“ schließt aus).
 // Die übliche Ansicht nutzt ihn ebenso wie Listen, aus denen man nur wählt (z. B. Bieter:innen aus den Adressen).
+import { Haken } from './haken';
 import { createEffect, createMemo, createSignal, on, untrack } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import type { Feld, ObjektModell, Werte } from '../../kern/modell';
@@ -115,7 +116,7 @@ export function objektFilter(o: { schluessel: string; modell: ObjektModell; lfs:
       const andere = [...zahl.keys()].filter((x) => x !== pid).sort((x, y) => vergleich.compare(projektName(x), projektName(y)));
       return [{ titel: lf.titel, suche: lf.suche && andere.length > 6, zu: !!lf.auto, eintraege: [
         ...(pid ? [{ id: `${nr}:${pid}`, titel: `${lf.beteiligt.titel} ${projektName(pid)}`, anzahl: zahl.get(pid) ?? 0, zeichen: 'projekte',
-          nach: <label class="seitenliste-schalter"><input type="checkbox" checked={ohneProjekt()} onChange={(e) => ohneMerken(e.currentTarget.checked)} /> immer ohne Projekt beginnen</label> }] : []),
+          nach: <Haken titel="immer ohne Projekt beginnen" wert={ohneProjekt()} onWert={ohneMerken} /> }] : []),
         ...andere.map((x) => ({ id: `${nr}:${x}`, titel: projektName(x), anzahl: zahl.get(x) ?? 0, zeichen: 'projekte' })),
       ] }];
     }

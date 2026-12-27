@@ -7,7 +7,7 @@ import { For, Show, createResource, createSignal, onCleanup } from 'solid-js';
 import { FormularDialog } from './baukasten/formular';
 import { ruf } from './unterbau/api';
 import { vorschaubild } from './baukasten/bilder';
-import { base64 } from './baukasten/dateiwahl';
+import { base64, dateienWaehlen, dateiWaehlen, FOTOS } from './baukasten/dateiwahl';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Rahmen } from './baukasten/rahmen';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
@@ -59,19 +59,14 @@ export function Altdaten() {
     () => ruf<Vorschau>(`/api/altdb/bereich/${b.id}`, {}));
   const fotosHolen = async () => { try { await ruf('/api/altdaten/fotos-holen', {}); void refetch(); } catch (e) { fehlerMelden(e); } };
   const [lage, setLage] = createSignal('');
-  let exportWahl!: HTMLInputElement, fotoWahl!: HTMLInputElement;
-  const exportGewaehlt = () => {
-    const datei = exportWahl.files?.[0];
-    exportWahl.value = '';
-    if (datei) void vorschauZeigen({ titel: `Bautagebuch übernehmen – ${datei.name}`, wartetext: 'Der Export wird gelesen und mit dem Bauportal verglichen …', fertig: 'Die Daten des Bautagebuchs sind übernommen.', danach: () => void refetch() },
+  const exportGewaehlt = (datei: File) => {
+    void vorschauZeigen({ titel: `Bautagebuch übernehmen – ${datei.name}`, wartetext: 'Der Export wird gelesen und mit dem Bauportal verglichen …', fertig: 'Die Daten des Bautagebuchs sind übernommen.', danach: () => void refetch() },
       () => ruf<Vorschau>('/api/altdaten/vorschau', datei));
   };
-  const fotosGewaehlt = async () => {
+  const fotosGewaehlt = async (gewaehlt: File[]) => {
     const offen = new Set(fotos()?.offen ?? []);
-    const dateien = [...(fotoWahl.files ?? [])].filter((d) => offen.has(d.name));
-    const gewaehlt = fotoWahl.files?.length ?? 0;
-    fotoWahl.value = '';
-    if (!dateien.length) { hinweis(gewaehlt ? 'Keine der gewählten Dateien gehört zu einem übernommenen Bericht.' : 'Keine Datei gewählt.', { art: 'fehler' }); return; }
+    const dateien = gewaehlt.filter((d) => offen.has(d.name));
+    if (!dateien.length) { hinweis('Keine der gewählten Dateien gehört zu einem übernommenen Bericht.', { art: 'fehler' }); return; }
     let n = 0, fehler = 0;
     for (const d of dateien) {
       setLage(`Foto ${++n} von ${dateien.length} wird abgelegt …`);
@@ -92,8 +87,7 @@ export function Altdaten() {
         <div class="reihe">
           <Show when={verbunden()}><button class="knopf haupt" onClick={holen}>Jetzt holen</button></Show>
           <button class="knopf" classList={{ haupt: !verbunden() }} onClick={() => setVerbindung(true)}>{verbunden() ? 'Verbindung ändern …' : 'Verbindung eintragen …'}</button>
-          <input ref={exportWahl} type="file" accept=".json,application/json" hidden onChange={exportGewaehlt} />
-          <button class="knopf still" onClick={() => exportWahl.click()}>oder Export als Datei …</button>
+          <button class="knopf still" onClick={() => dateiWaehlen('.json,application/json', exportGewaehlt)}>oder Export als Datei …</button>
         </div>
         <Show when={verbindung()}>
           <FormularDialog titel="Verbindung zum alten Bautagebuch" onZu={() => setVerbindung(false)} knopf="Speichern" pfad="/api/altdaten/quelle" vorgaben={{ adresse: quelle()?.adresse ?? '', name: quelle()?.name ?? '' }}
@@ -111,10 +105,9 @@ export function Altdaten() {
               <p class="still-text" role="status">{l().fertig ? `Fotos geholt: ${l().von - l().fehler.length} von ${l().von}.` : `Fotos werden geholt: ${l().n} von ${l().von || '…'}`}{l().fehler.length ? ` ${l().fehler.length} ohne Erfolg, z. B. ${l().fehler[0]}` : ''}</p>
             )}</Show>
             <Show when={f().offen.length && !(f().laeuft && !f().laeuft!.fertig)}>
-              <input ref={fotoWahl} type="file" accept="image/*" multiple hidden onChange={() => void fotosGewaehlt()} />
               <div class="reihe">
                 <Show when={verbunden()}><button class="knopf haupt" onClick={() => void fotosHolen()}>Fotos vom alten Bautagebuch holen</button></Show>
-                <button class="knopf" classList={{ still: verbunden(), haupt: !verbunden() }} disabled={!!lage()} onClick={() => fotoWahl.click()}>{lage() || (verbunden() ? 'oder Fotos als Dateien …' : 'Fotos wählen …')}</button>
+                <button class="knopf" classList={{ still: verbunden(), haupt: !verbunden() }} disabled={!!lage()} onClick={() => dateienWaehlen(FOTOS, fotosGewaehlt)}>{lage() || (verbunden() ? 'oder Fotos als Dateien …' : 'Fotos wählen …')}</button>
               </div>
               <Show when={!verbunden()}><p class="still-text klein-text">Die Fotos liegen im alten Bautagebuch im Ordner <code>data/uploads</code>. Das Bauportal nimmt nur, was zu einem übernommenen Bericht gehört, und ordnet es über den Dateinamen zu.</p></Show>
             </Show>

@@ -3,6 +3,7 @@
 // geprüften Rechnung) · lt. Firma · aufgemessen (Stand) · Zuwachs · ✓/✗/○ · GP. „aufgemessen“ und „Zuwachs“ sind direkt eintippbar,
 // solange die Position höchstens eine Zeile in dieser Rechnung hat; mehr Zeilen (Datum, Ort, Rechenweg) rechts in der Karte.
 // Prüfung abschließen hält das Aufmaß fest (die laufenden Zeilen bekommen die Rechnung) und trägt den geprüften Leistungsstand ein.
+import { dateienWaehlen } from './baukasten/dateiwahl';
 import { Datumsfeld } from './baukasten/datum';
 import { datumAusText } from '../kern/datum';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -393,7 +394,6 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
 /** Wie bisher unter dem Aufmaß: Aufmaß oder Rechnung der Firma zur Rechnung – Dateien vom Rechner (oder ins Fenster gezogen) gehören
  *  dann zur Rechnung (Reiter „Dokumente“ an ihrer Karte, abgelegt in der Rechnungsprüfung). Nach der Prüfung nicht mehr. */
 function UnterlagenDerFirma(p: { rechnung: Zeile; titel: string }): JSX.Element {
-  let wahl!: HTMLInputElement;
   const docs = () => lebende('dokument').filter((d) => d.werte.bezug_objekt === 'rechnung' && d.werte.bezug === p.rechnung.id);
   const ablegen = (f: File[]) => dokumenteAblegen(f, { zu: { objekt: 'rechnung', id: p.rechnung.id, titel: p.titel, art: 'aufmass' } });
   createEffect(() => setAblageZiel(darf('dokument', 'schreiben') ? { titel: `Aufmaß / Rechnung der Firma · ${p.titel}`, dateien: ablegen } : undefined)); onCleanup(() => setAblageZiel(undefined));
@@ -402,9 +402,8 @@ function UnterlagenDerFirma(p: { rechnung: Zeile; titel: string }): JSX.Element 
       <h4>Aufmaß / Rechnung der Firma · {p.titel}</h4>
       <Show when={docs().length}><DokumentListe dokumente={docs()} /></Show>
       <Show when={darf('dokument', 'schreiben')}>
-        <button type="button" class="knopf klein" title="PDF, Scan oder Foto – oder per Drag & Drop ins Fenster ziehen" onClick={() => wahl.click()}>{docs().length ? 'Weiteres Dokument …' : 'Aufmaß / Rechnung der Firma …'}</button>
+        <button type="button" class="knopf klein" title="PDF, Scan oder Foto – oder per Drag & Drop ins Fenster ziehen" onClick={() => dateienWaehlen('.pdf,image/*', ablegen)}>{docs().length ? 'Weiteres Dokument …' : 'Aufmaß / Rechnung der Firma …'}</button>
         <span class="still-text klein-text"> oder per Drag & Drop hierher ziehen · PDF, Scan oder Foto</span>
-        <input ref={wahl} type="file" accept=".pdf,image/*" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) ablegen(f); }} />
       </Show>
     </section>
   );

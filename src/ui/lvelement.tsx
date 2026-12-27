@@ -2,6 +2,7 @@
 // „Fotos & Dokumente“ ihre Ansicht und führt mit einem Klick zum Element – voll bearbeitbar im Fensterbau bzw. Türbauer. Stehen
 // mehrere Elemente in der Position (gleiche Ausführung), gibt es je Element einen Knopf. Die Ansicht lässt sich aus dem LV nehmen
 // (sie kommt dann auch beim Abgleichen nicht wieder) und wieder zeigen.
+import { Haken } from './baukasten/haken';
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { abgleichen, quelleVon, skizzeWerte, standVon, type LvZeilePlan } from '../module/ava/lvplan';
@@ -166,7 +167,7 @@ export function PositionElement(p: { pos: Zeile; /** mit den Schaltern „Fenste
   const darfSchalten = () => (!!e() || !p.pos.werte.quelle) && !istText(p.pos.werte.art) && !p.pos.werte.nachtrag && schreiben() && darf('tuer', 'schreiben');
   const schalte = (g: Gattung, an: boolean) => { if (e()) elementLoesen(p.pos); if (an) queueMicrotask(() => elementAnlegen(sicht.lv_position![p.pos.id]!, g, false)); };
   const Schalter = (q: { g: Gattung; titel: string }) => (
-    <label class="pos-element-schalter"><input type="checkbox" role="switch" checked={e()?.g === q.g} disabled={!darfSchalten()} onChange={(ev) => schalte(q.g, ev.currentTarget.checked)} /> {q.titel}</label>);
+    <Haken schalter gesperrt={!darfSchalten()} titel={q.titel} wert={e()?.g === q.g} onWert={(an) => schalte(q.g, an)} />);
   return (<>
     <Show when={p.schalter}>
       <div class="pos-element-art">
@@ -194,8 +195,8 @@ export function PositionElement(p: { pos: Zeile; /** mit den Schaltern „Fenste
             </Show></>}
           </Show>
           <Show when={p.pos.werte.skizze}>
-            <label class="pos-element-schalter"><input type="checkbox" checked={!ohne()} disabled={!schreiben()} onChange={(ev) => ansicht(!ev.currentTarget.checked)} /> Ansicht im LV zeigen</label>
-            <label class="pos-element-schalter"><input type="checkbox" checked={mitMass()} disabled={!schreiben() || !e()?.plan?.skizzeMass} onChange={(ev) => mass(ev.currentTarget.checked)} /> mit Maßen</label>
+            <Haken gesperrt={!schreiben()} titel="Ansicht im LV zeigen" wert={!ohne()} onWert={(an) => ansicht(!an)} />
+            <Haken gesperrt={!schreiben() || !e()?.plan?.skizzeMass} titel="mit Maßen" wert={mitMass()} onWert={mass} />
           </Show>
         </div>
       </div>

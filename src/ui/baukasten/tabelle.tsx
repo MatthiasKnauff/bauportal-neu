@@ -18,7 +18,7 @@ import { zeigeMenue, type Menuepunkt } from './kontextmenue';
 import { spaltenFuer, zusatzMessen, type Spaltensatz } from './spalten';
 import { Spaltenfeld } from './spaltenfeld';
 import { vorschlagsliste } from './vorschlagsliste';
-import { Haken, KopfHaken, auswahlKlick, langTippen, type Auswahl } from './auswahl';
+import { WahlHaken, KopfHaken, auswahlKlick, langTippen, type Auswahl } from './auswahl';
 import { objektname } from '../unterbau/abgleich';
 import { handy } from '../unterbau/geraet';
 import { masz } from '../unterbau/design';
@@ -461,7 +461,7 @@ export function Tabelle(p: {
                 onClick={(e) => { if (lang.schlucken(e)) return; if ((!p.excel || (e.target as Element).closest('.haken-zelle')) && auswahlKlick(p.auswahl, e, z.id, reihe)) return; p.onWahl(z.id); }}
                 onPointerDown={lang.onPointerDown} onPointerMove={lang.onPointerMove} onPointerUp={lang.onPointerUp} onPointerCancel={lang.onPointerCancel}
                 onContextMenu={(e) => { lang.onContextMenu(e); if (e.defaultPrevented) return; if (p.excel && bereich()) { e.preventDefault(); zeigeMenue(e, excelMenue(z)); return; } if (p.auswahl?.hat(z.id) && p.auswahlMenue) { e.preventDefault(); p.auswahlMenue(e); return; } if (!p.zeilenMenue) return; p.onWahl(z.id); zeigeMenue(e, p.zeilenMenue(z)); }}>
-                <Show when={p.auswahl}>{(a) => <td class="haken-zelle"><Haken auswahl={a()} id={z.id} name={objektname(m, z.werte)} reihe={reihe} /></td>}</Show>
+                <Show when={p.auswahl}>{(a) => <td class="haken-zelle"><WahlHaken auswahl={a()} id={z.id} name={objektname(m, z.werte)} reihe={reihe} /></td>}</Show>
                 <Show when={p.zeilenNummern}><td class="nummer-zelle" style={nummerLinks()} onPointerDown={(e) => { if (!p.excel || e.button !== 0) return; const r = fenster().von + i(); if (e.shiftKey && anker()) setEnde({ r, c: nutz().length - 1 }); else { setAnker({ r, c: 0 }); setEnde({ r, c: nutz().length - 1 }); } ziehen = 'markieren'; }}
                   onPointerEnter={(e) => { if (ziehen === 'markieren' && e.buttons & 1) setEnde({ r: fenster().von + i(), c: nutz().length - 1 }); }}>{fenster().von + i() + 1}</td></Show>
                 <For each={gezeigt()}>{(f) => istStreifen(f) ? <td class="streifen" /> : (

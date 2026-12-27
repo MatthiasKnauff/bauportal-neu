@@ -1,5 +1,7 @@
 // Ausschreibung in der Oberfläche: Summen in den Karten (LV, Position) und der Preisspiegel – Positionen mit den Preisen
 // aller Bieter:innen nebeneinander, das günstigste je Position markiert, unten Summe, Nachlass, Rang und „Vergeben an …“.
+import { Haken } from './baukasten/haken';
+import { dateienWaehlen } from './baukasten/dateiwahl';
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { dateiZeigen } from './baukasten/ansehen';
 import { gewerkPasst } from '../module/ava/gewerkpasst';
@@ -251,7 +253,7 @@ export function ZuschlagAuf(p: { pos: Zeile }): JSX.Element {
       <div class="reihe"><strong>Zuschlag auf</strong><span class="still-text klein-text">{auf().size} von {kandidaten().length} Positionen</span>
         <Show when={schreiben()}><button type="button" class="knopf klein still" onClick={() => setzen(new Set(kandidaten().map((q) => q.id)))}>alle</button>
           <button type="button" class="knopf klein still" onClick={() => setzen(new Set())}>keine</button></Show></div>
-      <ul><For each={kandidaten()}>{(q) => <li><label><input type="checkbox" disabled={!schreiben()} checked={auf().has(q.id)} onChange={() => umschalten(q.id)} /> {String(q.werte.oz ?? '')} {String(q.werte.kurztext ?? '')}</label></li>}</For></ul>
+      <ul><For each={kandidaten()}>{(q) => <li><Haken text gesperrt={!schreiben()} titel={`${String(q.werte.oz ?? '')} ${String(q.werte.kurztext ?? '')}`} wert={auf().has(q.id)} onWert={() => umschalten(q.id)} /></li>}</For></ul>
     </div></Show>
   );
 }
@@ -293,7 +295,6 @@ export function PositionBilder(p: { pos: Zeile; offen?: boolean; /** ohne Ansich
       auch: () => imVerzeichnisLoeschen([d]) });
     else ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: d.id }, `„${name(d)}“ von der Position gelöscht`);
   };
-  let wahl!: HTMLInputElement;
   const titel = () => `Position ${String(p.pos.werte.oz ?? '')} ${String(p.pos.werte.kurztext ?? '')}`.trim();
   // zugeklappt wie die übrigen eingeklappten Abschnitte der Karte (feldgruppe) – ein Aussehen für alle
   return <Show when={!istText(p.pos.werte.art) || bilder().length || p.pos.werte.skizze}><details class="feldgruppe pos-bilder" classList={{ immer: !!p.offen }} open={p.offen || undefined}>
@@ -302,8 +303,7 @@ export function PositionBilder(p: { pos: Zeile; offen?: boolean; /** ohne Ansich
     <Show when={p.offen && !bilder().length && (p.ohneElement || !p.pos.werte.skizze)}><p class="still-text">Noch keine Fotos oder Dokumente – per Drag & Drop ins Fenster ziehen oder wählen. Fotos und Skizzen stehen im Ausdruck unter dem Langtext.</p></Show>
     <Show when={bilder().length}><DokumentListe dokumente={bilder()} loeschen={darf('dokument', 'schreiben') ? weg : undefined} /></Show>
     <Show when={darf('dokument', 'schreiben')}>
-      <button type="button" class="knopf klein" title="Fotos, Skizzen oder Dokumente zur Position – Fotos und Skizzen stehen im Ausdruck unter dem Langtext" onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /> Foto oder Dokument …</button>
-      <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: p.pos.id, titel: titel(), art: 'lvbild' }, direkt: !!p.offen }); }} />
+      <button type="button" class="knopf klein" title="Fotos, Skizzen oder Dokumente zur Position – Fotos und Skizzen stehen im Ausdruck unter dem Langtext" onClick={() => dateienWaehlen('', (f) => dokumenteAblegen(f, { zu: { objekt: 'lv_position', id: p.pos.id, titel: titel(), art: 'lvbild' }, direkt: !!p.offen }))}><Zeichen name="foto" groesse={16} /> Foto oder Dokument …</button>
     </Show>
   </div></details></Show>;
 }
@@ -717,14 +717,13 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
         <button type="button" class="knopf klein" onClick={() => dateiZeigen([{ name: String(d.werte.name ?? 'Dokument'), url: `/api/dokument/original/${d.id}`, laden: `/api/dokument/original/${d.id}` }], String(d.werte.name ?? 'Dokument'))}>Ansehen</button>
         <Show when={darf('dokument', 'schreiben')}><button type="button" class="knopf klein" title={d.werte.ort === 'ablage' ? 'Nicht mehr mitschicken – die Datei bleibt im Projektordner' : 'Nicht mehr mitschicken – die Datei bleibt im Bauportal (Papierkorb)'}
           onClick={() => ausfuehren({ objekt: 'dokument', art: 'loeschen', objektId: d.id }, `„${String(d.werte.name ?? '')}“ nicht mehr bei den Unterlagen`)}>Entfernen</button></Show></div>)}</For>
-    <Show when={darf('dokument', 'schreiben')}>{(_) => { let wahl!: HTMLInputElement; return (
+    <Show when={darf('dokument', 'schreiben')}>
       <div class="reihe vr-dazu">
         {/* „Aus dem Projektordner“ links (Wunsch 12.12.2026) */}
         <button type="button" class="knopf klein" disabled={!mitProjektordner(projekt())} onClick={() => setOrdner(l)}
           title={mitProjektordner(projekt()) ? `Eine Datei aus dem Projektordner für LV ${name(l)} – sie bleibt, wo sie ist` : OHNE_ORDNER}>Aus dem Projektordner …</button>
-        <button type="button" class="knopf klein" title={`Dateien vom Rechner für LV ${name(l)}${p.mehrere ? '' : ' (oder hierher ziehen)'} – sie werden im Ordner der Ausschreibung abgelegt`} onClick={() => wahl.click()}>Vom Rechner …</button>
-        <input ref={wahl} type="file" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; if (f.length) dokumenteAblegen(f, { zu: zu(l) }); }} />
-      </div>); }}</Show>
+        <button type="button" class="knopf klein" title={`Dateien vom Rechner für LV ${name(l)}${p.mehrere ? '' : ' (oder hierher ziehen)'} – sie werden im Ordner der Ausschreibung abgelegt`} onClick={() => dateienWaehlen('', (f) => dokumenteAblegen(f, { zu: zu(l) }))}>Vom Rechner …</button>
+      </div></Show>
   </>;
   return (
     <section class="vr-unterlagen" aria-label="Unterlagen für die Bieter:innen">
@@ -732,10 +731,9 @@ function Unterlagen(p: { lvs: Zeile[]; stand: (l: Zeile) => string; mehrere?: bo
       <For each={L()}>{dateienDes}</For>
       {/* einmal für alle (14.12.2026) */}
       <div class="vr-optionen">
-        <label class="vr-mit"><input type="checkbox" disabled={!schreiben()} checked={alle((l) => l.werte.versand_ohne_x83 !== true)} onChange={(e) => { const an = e.currentTarget.checked; setzen(() => ({ versand_ohne_x83: !an }), 'GAEB-Datei mitschicken'); }} /> GAEB-Datei (X83) mitschicken</label>
+        <Haken gesperrt={!schreiben()} titel="GAEB-Datei (X83) mitschicken" wert={alle((l) => l.werte.versand_ohne_x83 !== true)} onWert={(an) => setzen(() => ({ versand_ohne_x83: !an }), 'GAEB-Datei mitschicken')} />
         {/* Online-Angebot (Feld am LV, erbt die Vorgabe des Büros): die Mail bekommt dann je Firma ihren Link */}
-        <label class="vr-mit" title={alle(online) ? 'Jede Firma bekommt in der Mail ihren eigenen Link – Preise online eintragen oder GAEB hochladen, bis zur Angebotsabgabe' : 'Aus – die Firmen geben ihr Angebot wie bisher ab'}>
-          <input type="checkbox" disabled={!schreiben()} checked={alle(online)} onChange={(e) => { const an = e.currentTarget.checked; setzen(() => ({ online_angebot: an }), 'Angebot online abgeben lassen'); }} /> Online-Angebot (Link je Bieter:in)</label>
+        <Haken gesperrt={!schreiben()} hinweis={alle(online) ? 'Jede Firma bekommt in der Mail ihren eigenen Link – Preise online eintragen oder GAEB hochladen, bis zur Angebotsabgabe' : 'Aus – die Firmen geben ihr Angebot wie bisher ab'} titel="Online-Angebot (Link je Bieter:in)" wert={alle(online)} onWert={(an) => setzen(() => ({ online_angebot: an }), 'Angebot online abgeben lassen')} />
       </div>
       <Show when={!p.mehrere}><p class="still-text klein-text">„An Bieter:innen senden“ legt je Firma eine Mail in den Postausgang; PDF und X83 entstehen beim Verschicken aus dem dann aktuellen Stand, die übrigen Unterlagen gehen im Original mit.</p></Show>
       <Show when={ordner()} keyed>{(l) => <ProjektDateiWahl projekt={projekt()} titel={`Unterlagen für die Bieter:innen · LV ${name(l)}`} onWahl={(x) => void ausOrdner(l, x)} onZu={() => setOrdner(null)} />}</Show>
@@ -1028,8 +1026,8 @@ export function Nachverfolgen(p: Mitte): JSX.Element {
           onWert={(w) => { if (w !== '*') projekteSetzen(w ? [w] : []); }} />
         <Knopfreihe klein titel="Stand" optionen={(Object.keys(NV_STAND) as NvStand[]).map((s) => ({ wert: s, titel: `${NV_STAND[s]} ${lvs().filter((x) => s === 'alle' || x.stand === s).length}` }))} wert={nvStand()}
           onWert={(w) => { setNvStand(w as NvStand); merken('nv:stand', w); }} />
-        <label class="vr-nur"><input type="checkbox" checked={nurFaellig()} onChange={(e) => setNurFaellig(e.currentTarget.checked)} /> nur fällige Anrufe</label>
-        <label class="vr-nur"><input type="checkbox" checked={nvOhneAbsage()} onChange={(e) => { setNvOhneAbsage(e.currentTarget.checked); merken('nv:ohneabsage', e.currentTarget.checked); }} /> ohne Absagen</label>
+        <span class="vr-nur"><Haken text titel="nur fällige Anrufe" wert={nurFaellig()} onWert={setNurFaellig} /></span>
+        <span class="vr-nur"><Haken text titel="ohne Absagen" wert={nvOhneAbsage()} onWert={(an) => { setNvOhneAbsage(an); merken('nv:ohneabsage', an); }} /></span>
         <input type="search" class="nv-such" placeholder="Firma, LV, Gewerk …" aria-label="Suchen" value={such()} onInput={(e) => setSuch(e.currentTarget.value)} />
         {/* Drucken (Wunsch 09.12.2026): was gerade zu sehen ist – der letzte Stand je Bieter:in oder alle Anrufe dazu */}
         <button type="button" class="knopf klein" disabled={!lvs().filter(passt).length} onClick={(e) => { const z = lvs().filter(passt), b = z.flatMap((x) => x.b), filter = nvProj().length ? nvProj().map((id) => projektTitel(sicht.projekt?.[id]?.werte)).join(', ') : 'alle Projekte';

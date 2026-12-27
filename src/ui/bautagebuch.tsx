@@ -1,6 +1,7 @@
 // Bautagebuch wie gewohnt: links Kalender (oder Liste) und die Abschnitte des Berichts, in der Mitte der Bericht als
 // Seite – Kopf mit Datum, Wetter und Kontrollen, darunter je Abschnitt eine Karte –, rechts das Detail des angeklickten
 // Eintrags. Die Abschnitte sind dieselben Bausteine wie in „Schritt für Schritt“ (Unterliste, Bilder, Feld).
+import { dateienWaehlen, FOTOS, istFoto } from './baukasten/dateiwahl';
 import { WikiHinweis } from './wiki';
 import { Prozent } from './baukasten/prozent';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -254,7 +255,7 @@ function neuWerte(b: Zeile, w: Record<string, Wert>): Record<string, Wert> {
   return { projekt: b.werte.projekt ?? null, bericht: b.id, art: 'anwesend', reihe, ...w };
 }
 
-function Anwesende(p: { bericht: Zeile }) {
+function Anwesende(p: { bericht: Zeile; neuGriff?: (hierher: () => void) => void }) {
   const m = () => modell('bericht_eintrag');
   const feld = (n: string) => m().felder.find((f) => f.name === n)!;
   const schreiben = () => darf('bericht_eintrag', 'schreiben');
@@ -290,7 +291,7 @@ function Anwesende(p: { bericht: Zeile }) {
       )}</For>
       <Vorschlaege bericht={p.bericht} neu={neu} />
       <Show when={schreiben()}>
-        <Auswahlliste titel="Firma hinzufügen" platzhalter="＋ Firma hinzufügen …" wert={null} optionen={firmenFuer(p.bericht.werte.projekt)().optionen} weitere={firmenFuer(p.bericht.werte.projekt)().weitere} neu={verweisNeu(firmaFeld(), (k) => vonHand(k))}
+        <Auswahlliste neuGriff={p.neuGriff} titel="Firma hinzufügen" platzhalter="＋ Firma hinzufügen …" wert={null} optionen={firmenFuer(p.bericht.werte.projekt)().optionen} weitere={firmenFuer(p.bericht.werte.projekt)().weitere} neu={verweisNeu(firmaFeld(), (k) => vonHand(k))}
           onWert={(k) => { if (k) vonHand(k); }} />
       </Show>
     </div>
@@ -332,14 +333,11 @@ function FotoZuordnen(p: { bericht: Zeile; dateien: File[]; onZu: () => void }) 
 /** Fotos zu einem Eintrag (wie bisher): klein in der Zeile, groß unter „Bilder“; die Kamera nimmt eins dazu. */
 function EintragFotos(p: { eintrag: Zeile }): JSX.Element {
   const fotos = createMemo(() => lebendeMit('foto', 'eintrag', p.eintrag.id));
-  let wahl!: HTMLInputElement;
-  const dazu = async () => { const d = [...(wahl.files ?? [])]; wahl.value = ''; await fotosAnEintrag(p.eintrag, d); };
   return (
     <span class="bt-eintragfotos" onClick={(e) => e.stopPropagation()}>
       <For each={fotos()}>{(f) => <button type="button" class="bt-mini" title={String(f.werte.beschriftung || f.werte.name || 'Foto')} onClick={() => { setEintrag(null); setFoto(f.id); }}><img src={`/api/foto/vorschau/${f.id}`} alt={String(f.werte.beschriftung || 'Foto')} loading="lazy" /></button>}</For>
       <Show when={darf('foto', 'schreiben')}>
-        <button type="button" class="knopf klein still" title="Foto zu diesem Eintrag" aria-label="Foto zu diesem Eintrag" disabled={!!fotoLage()} onClick={() => wahl.click()}><Zeichen name="foto" groesse={16} /></button>
-        <input ref={wahl} type="file" accept="image/*,.heic,.heif" multiple hidden onChange={() => void dazu()} />
+        <button type="button" class="knopf klein still" title="Foto zu diesem Eintrag" aria-label="Foto zu diesem Eintrag" disabled={!!fotoLage()} onClick={() => dateienWaehlen(FOTOS, (d) => fotosAnEintrag(p.eintrag, d))}><Zeichen name="foto" groesse={16} /></button>
       </Show>
     </span>
   );
@@ -347,21 +345,23 @@ function EintragFotos(p: { eintrag: Zeile }): JSX.Element {
 /** Summe der Personen der Anwesenden – steht im Kopf des Abschnitts. */
 const personen = (bericht: string) => lebende('bericht_eintrag').filter((e) => e.werte.bericht === bericht && e.werte.art === 'anwesend').reduce((s, e) => s + (Number(e.werte.personen) || 0), 0);
 
+/** Inhalt eines Abschnitts; neuGriff: der Baustein darin gibt heraus, was das ＋ im Kopf auslöst */
+type Inhalt = (neuGriff?: (oeffnen: () => void) => void) => JSX.Element;
 /** Die Listen eines Berichts – dieselben in der Seite und im Ablauf „Schritt für Schritt“. */
-function listen(bericht: Zeile, seite: boolean): Record<string, () => JSX.Element> {
+function listen(bericht: Zeile, seite: boolean): Record<string, Inhalt> {
   const fest = (art: string) => ({ projekt: bericht.werte.projekt ?? null, bericht: bericht.id, art });
   // am Handy wie bisher: unter der Liste nur „＋ … hinzufügen“, das Feld öffnet sich erst darauf (Entscheidung 10.12.2026)
   const wahl = { ...(seite ? { ohneTitel: true, neuAufTippen: handy(), onWahl: (id: string) => { setBearbeiten(false); setFoto(null); setEintrag(id); } } : {}), zusatz: (z: Zeile) => <EintragFotos eintrag={z} />,
-    onDateien: (z: Zeile, d: File[]) => void fotosAnEintrag(z, d.filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name))),
+    onDateien: (z: Zeile, d: File[]) => void fotosAnEintrag(z, d.filter(istFoto)),
     ...(darf('foto', 'schreiben') ? { neuFotos: (id: string, d: File[]) => void fotosZumNeuen(bericht, id, d) } : {}) };
   return {
-    anwesend: () => <Anwesende bericht={bericht} />,
-    notiz: () => <Unterliste titel="Notizen" objekt="bericht_eintrag" fest={fest('notiz')} haupt="text" neben={['frist', 'frist_uhrzeit']} platzhalter="Notiz eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
-    fotos: () => <Show when={darf('foto', 'lesen')}><Bilder titel="Bilder" ohneTitel={seite} objekt="foto" fest={{ projekt: bericht.werte.projekt ?? null, bericht: bericht.id }} beschriftung="beschriftung" hochladen="/api/foto" vorher={(d) => passenZumBericht(bericht.id, d)}
+    anwesend: (neuGriff) => <Anwesende bericht={bericht} neuGriff={neuGriff} />,
+    notiz: (neuGriff) => <Unterliste neuGriff={neuGriff} titel="Notizen" objekt="bericht_eintrag" fest={fest('notiz')} haupt="text" neben={['frist', 'frist_uhrzeit']} platzhalter="Notiz eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
+    fotos: (neuGriff) => <Show when={darf('foto', 'lesen')}><Bilder neuGriff={neuGriff} titel="Bilder" ohneTitel={seite} objekt="foto" fest={{ projekt: bericht.werte.projekt ?? null, bericht: bericht.id }} beschriftung="beschriftung" hochladen="/api/foto" vorher={(d) => passenZumBericht(bericht.id, d)}
       {...(seite ? { gewaehlt: foto(), onWahl: (id: string) => { setEintrag(null); setBearbeiten(false); setFoto(id); } } : {})} /></Show>,
-    mangel: () => <Unterliste titel="Mängel" objekt="bericht_eintrag" fest={fest('mangel')} haupt="text" haken="erledigt" neben={['firma', 'frist', 'frist_uhrzeit']} platzhalter="Mangel eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
-    aufgabe: () => <Unterliste titel="Zu erledigen" objekt="bericht_eintrag" fest={fest('aufgabe')} haupt="text" haken="erledigt" neben={['frist', 'frist_uhrzeit']} platzhalter="Aufgabe eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
-    weisung: () => <Unterliste titel="Weisungen" objekt="bericht_eintrag" fest={fest('weisung')} haupt="text" haken="erledigt" neben={['firma', 'frist', 'frist_uhrzeit']} platzhalter="Weisung eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
+    mangel: (neuGriff) => <Unterliste neuGriff={neuGriff} titel="Mängel" objekt="bericht_eintrag" fest={fest('mangel')} haupt="text" haken="erledigt" neben={['firma', 'frist', 'frist_uhrzeit']} platzhalter="Mangel eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
+    aufgabe: (neuGriff) => <Unterliste neuGriff={neuGriff} titel="Zu erledigen" objekt="bericht_eintrag" fest={fest('aufgabe')} haupt="text" haken="erledigt" neben={['frist', 'frist_uhrzeit']} platzhalter="Aufgabe eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
+    weisung: (neuGriff) => <Unterliste neuGriff={neuGriff} titel="Weisungen" objekt="bericht_eintrag" fest={fest('weisung')} haupt="text" haken="erledigt" neben={['firma', 'frist', 'frist_uhrzeit']} platzhalter="Weisung eingeben" {...wahl} gewaehlt={seite ? eintrag() : undefined} />,
   };
 }
 
@@ -503,14 +503,12 @@ const KURZ: Record<string, string> = { aufgeraeumt: 'aufgeräumt', masskontrolle
 const kurz = (f: Feld) => KURZ[f.name] ?? f.titel;
 
 /** einzeln: der Abschnitt allein auf eigener Seite (Handy, „← Bericht“) – wie bisher ohne Zuklappen und ohne ＋ im Kopf, Neues über „＋ … hinzufügen“ darunter */
-function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: () => JSX.Element; einzeln?: boolean }) {
+function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: Inhalt; einzeln?: boolean }) {
   const schluessel = `bp.bautagebuch.zu.${p.a.id}`;
   const [gemerktZu, setZu] = createSignal(hole(schluessel, '') === 'zu');
   const zu = () => !p.einzeln && gemerktZu();
-  let karte!: HTMLElement;
-  const neu = () => { setZu(false); merke(schluessel, ''); queueMicrotask(() => { karte.scrollIntoView({ behavior: 'smooth', block: 'start' }); // das Eingabefeld für Neues – der Reihe nach gesucht (ein Sammel-Selektor fände sonst zuerst ein Feld in einem vorhandenen Eintrag)
-    const hinzu = karte.querySelector<HTMLElement>('.unterliste-hinzu'); if (hinzu) { hinzu.click(); return; }   // am Handy: das Feld erst aufmachen
-    (['.unterliste-neu', '[aria-label^="Firma hinzufügen"]', '.bilder input[type=file]', '.bilder button'].map((x) => karte.querySelector<HTMLElement>(x)).find(Boolean))?.focus(); }); };
+  let karte!: HTMLElement, oeffnen: (() => void) | undefined;
+  const neu = () => { setZu(false); merke(schluessel, ''); queueMicrotask(() => { karte.scrollIntoView({ behavior: 'smooth', block: 'start' }); oeffnen?.(); }); };
   neuIn.set(p.a.id, neu); onCleanup(() => { if (neuIn.get(p.a.id) === neu) neuIn.delete(p.a.id); });
   return (
     <section class={`bt-karte bt-${p.a.id}`} id={`abschnitt-${p.a.id}`} ref={karte} aria-label={p.a.titel}>
@@ -521,7 +519,7 @@ function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: 
         <Show when={!p.einzeln}><button class="knopf still" aria-label={zu() ? `${p.a.titel} aufklappen` : `${p.a.titel} zuklappen`} aria-expanded={!zu()} onClick={() => { setZu(!zu()); merke(schluessel, zu() ? 'zu' : ''); }}><span class="bt-klapp" classList={{ zu: zu() }}><Zeichen name="runter" groesse={20} /></span></button></Show>
         <Show when={!p.einzeln && darf(p.a.id === 'fotos' ? 'foto' : 'bericht_eintrag', 'schreiben')}><button class="knopf bt-plus" aria-label={`${p.a.titel}: neuer Eintrag`} onClick={neu}><Zeichen name="neu" groesse={18} /></button></Show>
       </div>
-      <Show when={!zu()}>{p.inhalt()}</Show>
+      <Show when={!zu()}>{p.inhalt((f) => { oeffnen = f; })}</Show>
     </section>
   );
 }
@@ -587,7 +585,7 @@ export function Berichtsseite(p: Mitte) {
   createEffect(() => {
     const b = bericht();
     setAblageZiel(b && darf('foto', 'schreiben') ? { titel: `Bilder · Tagesbericht Nr. ${String(b.werte.nummer ?? '')} vom ${datumText(b.werte.datum)}`, dateien: (f) => {
-      const bilder = f.filter((x) => /^image\//.test(x.type) || /\.(jpe?g|png|heic|heif|webp)$/i.test(x.name));
+      const bilder = f.filter(istFoto);
       if (bilder.length < f.length) hinweis('Hier gehen nur Fotos – der Rest wurde übergangen.');
       if (bilder.length) void fotosInBericht(b, bilder);
     } } : undefined);
@@ -668,10 +666,8 @@ export function Berichtsseite(p: Mitte) {
               <div class="bt-kacheln mitte">
                 {/* wie bisher zuerst: Foto aufnehmen · aus der Mediathek – danach zuordnen (nur unter Bilder oder an einen Eintrag) */}
                 <Show when={darf('foto', 'schreiben')}>
-                  <label class="bt-kachel"><span class="bt-symbol"><Zeichen name="foto" groesse={26} /></span><b>Foto aufnehmen</b>
-                    <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; setHinzu(false); if (f.length) setZuordnen(f); }} /></label>
-                  <label class="bt-kachel"><span class="bt-symbol"><Zeichen name="bericht" groesse={26} /></span><b>Foto aus Mediathek</b>
-                    <input type="file" accept="image/*,.heic,.heif" multiple hidden onChange={(e) => { const f = [...(e.currentTarget.files ?? [])]; e.currentTarget.value = ''; setHinzu(false); if (f.length) setZuordnen(f); }} /></label>
+                  <button type="button" class="bt-kachel" onClick={() => dateienWaehlen(FOTOS, (f) => { setHinzu(false); setZuordnen(f); }, { eine: true, kamera: true })}><span class="bt-symbol"><Zeichen name="foto" groesse={26} /></span><b>Foto aufnehmen</b></button>
+                  <button type="button" class="bt-kachel" onClick={() => dateienWaehlen(FOTOS, (f) => { setHinzu(false); setZuordnen(f); })}><span class="bt-symbol"><Zeichen name="bericht" groesse={26} /></span><b>Foto aus Mediathek</b></button>
                 </Show>
                 <Show when={darf('bericht_eintrag', 'schreiben')}>
                   <button type="button" class="bt-kachel" onClick={() => { setHinzu(false); werkzeuge.diktat?.(); }}><span class="bt-symbol"><Zeichen name="diktieren" groesse={26} /></span><b>Diktieren</b></button>

@@ -6,7 +6,7 @@ import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Werte } from '../kern/modell';
 import type { AdeKnoten, AdeTreffer } from '../module/ava/ausschreiben';
 import { Klappe, Ordner } from './baukasten/baum';
-import { Haken, type Auswahl } from './baukasten/auswahl';
+import { WahlHaken, type Auswahl } from './baukasten/auswahl';
 import { Filtersuche } from './baukasten/filterkaesten';
 import { adeBaum, adeKataloge, adeSuche } from './ausschreiben';
 import { fehlerMelden } from './unterbau/meldungen';
@@ -43,7 +43,7 @@ export function AusschreibenBaum(p: { auswahl: Auswahl; reihe: () => string[]; k
   const tippen = (t: string) => { setEingabe(t); clearTimeout(warte); warte = setTimeout(() => void suchen(t), 400); };
   const position = (z: AdeZeile, tiefe: number, unter?: string) => (
     <div role="listitem" class="kb-pos" data-qid={z.id} classList={{ an: p.auswahl.hat(z.id) }} style={{ '--tiefe': tiefe }} onClick={(e) => p.klick(e, z.id)} onPointerDown={(e) => p.ziehen(e, z.id)}>
-      <Haken auswahl={p.auswahl} id={z.id} name="Position" reihe={p.reihe} />
+      <WahlHaken auswahl={p.auswahl} id={z.id} name="Position" reihe={p.reihe} />
       <span class="kb-text"><span>{String(z.werte.kurz ?? '')}</span><Show when={unter}><small class="still-text">{unter}</small></Show></span>
     </div>);
   const knoten = (l: AdeKnoten[], tiefe: number, k: { key: string; titel: string }): JSX.Element => <For each={l}>{(x) => x.ordner ? (() => { const s = `${k.key}/${x.id}`;

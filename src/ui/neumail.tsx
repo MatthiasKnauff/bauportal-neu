@@ -3,6 +3,7 @@
 // (verschickte grau); Mitte An, Betreff, Einleitung und die gewählte Meldung; rechts die Vorschau – dieselbe Mail wie beim Versand
 // (kern/rundmail.ts). Jede Änderung ist ein Befehl (Rückgängig); Texte werden beim Verlassen des Felds übernommen.
 // Je Person ein Entwurf (Objekt „rundmail“); gesendet wird über den Postausgang (server/rundmail.ts).
+import { dateiWaehlen } from './baukasten/dateiwahl';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { NEUIGKEITEN } from '../kern/neuigkeiten';
@@ -112,7 +113,7 @@ export function NeuigkeitenMail() {
           {feld(`nm-x-${x.k}`, 'Erklärung', x.text, (v) => aendern(x.k, { text: v }, 'Erklärung ändern'), true)}
           <div class="feld"><span class="still-text klein-text">Bild (optional) – Datei wählen oder ein Bildschirmfoto mit Strg+V hier einfügen</span>
             <div class="melden-bild">
-              <Show when={x.bild} fallback={<label class="knopf">＋ Bild …<input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={(e) => void bild(e.currentTarget.files?.[0])} /></label>}>
+              <Show when={x.bild} fallback={<button type="button" class="knopf" onClick={() => dateiWaehlen('image/png,image/jpeg,image/webp', bild)}>＋ Bild …</button>}>
                 <div class="melden-vorschau"><img src={`/api/bild/${x.bild}`} alt="Bild der Meldung" /><button type="button" class="knopf klein" aria-label="Bild entfernen" onClick={() => aendern(x.k, { bild: '' }, 'Bild entfernen')}>✕</button></div>
               </Show></div></div>
           {feld(`nm-s-${x.k}`, 'Schritte (optional, je Zeile einer)', x.schritte.join('\n'), (v) => aendern(x.k, { schritte: v.split('\n').map((s) => s.trim()).filter(Boolean) }, 'Schritte ändern'), true)}

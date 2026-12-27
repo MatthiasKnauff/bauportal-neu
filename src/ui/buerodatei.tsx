@@ -1,6 +1,7 @@
 // Bürodateien in Verwaltung → Büro & Standort (ein Baustein für Logo und Briefbogen): zeigen, hochladen, austauschen, entfernen.
 // Das Logo steht danach im Briefkopf jedes Ausdrucks (im Browser verkleinert, als PNG); aus dem Briefbogen (PDF) macht das
 // Bauportal die Word-Vorlagen „Kopfbogen“ und „Geschäftsbrief“ für Office.
+import { dateiWaehlen } from './baukasten/dateiwahl';
 import { Show, createSignal, type JSX } from 'solid-js';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { sicht } from './unterbau/abgleich';
@@ -38,11 +39,9 @@ const ARTEN: Record<'logo' | 'briefbogen', Art> = {
 export function BueroDatei(p: { name: 'logo' | 'briefbogen' }) {
   const a = ARTEN[p.name];
   const [laeuft, setLaeuft] = createSignal(false);
-  let eingabe!: HTMLInputElement;
   const schreiben = () => darf('buero', 'schreiben');
   const da = () => bueroDateiAdresse(a.vorschau, p.name);
-  const hoch = async (datei: File | undefined) => {
-    if (!datei) return;
+  const hoch = async (datei: File) => {
     setLaeuft(true);
     try {
       const inhalt = a.vorbereiten ? await a.vorbereiten(datei) : datei;
@@ -50,7 +49,7 @@ export function BueroDatei(p: { name: 'logo' | 'briefbogen' }) {
       await antwortPruefen(r);
       hinweis(a.fertig);
     } catch (e) { hinweis(`${a.titel} nicht übernommen: ${(e as Error).message}`, { art: 'fehler' }); }
-    finally { setLaeuft(false); eingabe.value = ''; }
+    finally { setLaeuft(false); }
   };
   const weg = async () => { try { await ruf(`/api/buero/datei/${p.name}/weg`, {}); } catch (e) { fehlerMelden(e); } };
   return (
@@ -60,8 +59,7 @@ export function BueroDatei(p: { name: 'logo' | 'briefbogen' }) {
       </div>
       <Show when={schreiben()}>
         <div class="reihe">
-          <input ref={eingabe} type="file" accept={a.annehmen} hidden onChange={(e) => void hoch(e.currentTarget.files?.[0])} />
-          <button type="button" class="knopf" disabled={laeuft()} onClick={() => eingabe.click()}>{laeuft() ? 'Wird übernommen …' : da() ? `Anderen ${a.titel} …`.replace('Anderen Logo', 'Anderes Logo') : `${a.titel} hochladen …`}</button>
+          <button type="button" class="knopf" disabled={laeuft()} onClick={() => dateiWaehlen(a.annehmen, hoch)}>{laeuft() ? 'Wird übernommen …' : da() ? `Anderen ${a.titel} …`.replace('Anderen Logo', 'Anderes Logo') : `${a.titel} hochladen …`}</button>
           <Show when={da()}>{a.zusatz?.()}<button type="button" class="knopf gefahr" onClick={() => void weg()}>Entfernen</button></Show>
         </div>
       </Show>
