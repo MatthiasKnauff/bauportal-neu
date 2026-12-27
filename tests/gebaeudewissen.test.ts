@@ -11,7 +11,7 @@ import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEige
 import { preisstreuungAus, spanneAmMarkt } from '../src/module/gebaeudewissen/preisstreuung';
 import streuung from './daten/preisstreuung.json' with { type: 'json' };
 import { dach } from '../src/module/gebaeudewissen/dach';
-import { durchstich, KERNDAEMMUNG, merker, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
+import { durchstich, KERNDAEMMUNG, merker, ortElement, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
 import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
 import { BAUSTOFF, waermeleitstufe } from '../src/module/gebaeudewissen/stoffe';
 import { ausVorlage, vorlageLesen, type VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
@@ -625,6 +625,23 @@ test('Kerndämmung: Die Luftschicht wird ausgeblasen – ohne Rückbau und ohne 
   // beides zusammen: außen ein WDVS, dazwischen ausgeblasen
   assert.ok(lauf([ja], 'zweischalig', 16).uZiel!.mitte < lauf([], 'zweischalig', 16).uZiel!.mitte);
   for (const nicht of [lauf([ja, belegt('lu', 'h', 'luftschicht_cm', 3)]), lauf([ja, belegt('tr', 'h', 'schalen_trocken', 'nein')]), lauf([ja], 'einschalig')]) { assert.deepEqual(codes(nicht), []); assert.equal(nicht.kosten!.mitte, 0); }
+});
+
+test('Kerndämmung nur an einem Geschoss: Dort wird ausgeblasen, am übrigen Haus nicht – und umgekehrt; was am Geschoss nicht gesagt ist, gilt wie am Haus', () => {
+  const k0 = katalogFuer('1958–1968'), k = { ...k0, preis: (code: string) => (code === KERNDAEMMUNG ? { code, kurz: 'Kerndämmung einblasen, WLS 035', einheit: 'm2', von: 25, mittel: 40, bis: 65, lambda: 0.035 } : k0.preis(code)) };
+  const ort = { id: 'og', name: '1. Obergeschoss', beleg: null }, zwei: Element[] = [...haus, { ...haus.find((e) => e.art === 'aussenwand')!, id: 'w2', name: 'Außenwand 1. Obergeschoss', ort }], am = ortElement('og');
+  const lauf = (mehr: Aussage[], cm = 0) => rechne(zwei, [...wandmasse, ...wandmasse.map((a) => ({ ...a, id: `${a.id}2`, element: 'w2' })), belegt('b', 'h', 'bauart', 'zweischalig'), belegt('g', 'h', 'gedaemmt', 'nein'), belegt('dc', 'h', 'daemmung_cm', 0), belegt('z', 'h', 'daemmung_cm', cm, 'ziel'), ...mehr], k, {}, 'waerme');
+  const menge = (d: Durchstich) => d.lv.amBauteil.filter((p) => p.code === KERNDAEMMUNG).reduce((s, p) => s + p.menge, 0), ganz = lauf([belegt('kd', 'h', 'kerndaemmung', 'ja', 'ziel')]), hier = lauf([belegt('ko', am, 'kerndaemmung', 'ja', 'ziel')]);
+  assert.ok(menge(ganz) > 0 && Math.abs(menge(hier) - menge(ganz) / 2) < 0.01, `${menge(hier)} von ${menge(ganz)}`);
+  const bild = (d: Durchstich, id: string) => d.bauteile.find((b) => b.element === id)?.teile.some((t) => t.preis.code === KERNDAEMMUNG) ?? false;
+  assert.deepEqual([bild(hier, 'w2'), hier.bauteile.filter((b) => b.element !== 'w2' && bild(hier, b.element)).length], [true, 0]);
+  // am Haus ja, hier nicht: die andere Hälfte
+  const nicht = lauf([belegt('kd', 'h', 'kerndaemmung', 'ja', 'ziel'), belegt('ko', am, 'kerndaemmung', 'nein', 'ziel')]); assert.ok(Math.abs(menge(nicht) - menge(ganz) / 2) < 0.01 && !bild(nicht, 'w2'));
+  // die Fassade des Hauses gilt an diesem Geschoss weiter: überall WDVS, ausgeblasen nur hier
+  const wdvs = (d: Durchstich) => d.bauteile.filter((b) => b.teile.some((t) => t.art === 'daemmung' && t.preis.code !== KERNDAEMMUNG)).length;
+  const beides = lauf([belegt('ko', am, 'kerndaemmung', 'ja', 'ziel')], 16); assert.equal(wdvs(beides), wdvs(lauf([], 16))); assert.ok(Math.abs(menge(beides) - menge(hier)) < 0.01);
+  // feuchtes Mauerwerk: auch am Geschoss nicht
+  assert.equal(menge(lauf([belegt('ko', am, 'kerndaemmung', 'ja', 'ziel'), belegt('tr', 'h', 'schalen_trocken', 'nein')])), 0);
 });
 
 test('Dach und oberste Decke, wie gebaut (Katalog ab Fassung 4): amtlicher Pauschalwert, eine Dämmung verbessert ihn; ohne Maßnahme bleibt er', async () => {

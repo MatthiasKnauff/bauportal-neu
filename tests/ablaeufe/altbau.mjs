@@ -30,6 +30,14 @@ ok(schichten('gw:wand:ziel').some((x) => /Kerndämmung 8 cm, eingeblasen/.test(x
 ok(!meine('leistung').some((x) => /^gw:wand.*:rueckbau/.test(x.werte.kennung)) && !meine('leistung').some((x) => x.werte.kennung === 'gw:fensterbank') && meine('leistung').some((x) => x.werte.kennung === 'gw:geruest'), 'kein Rückbau und keine Fensterbänke, aber ein Gerüst');
 ok(/Dach im Bestand: Ausmauerung mit Bims/.test(auf('gw:dach:bestand')?.werte.name ?? '') && auf('gw:dach:bestand').werte.u_wert === 1.4, `das Dach hat im Bestand einen Aufbau (${auf('gw:dach:bestand')?.werte.name})`);
 await a.screenshot({ path: '/tmp/pruef/altbau.png', fullPage: true });
+// nur ein Geschoss (27.12.2026): am Haus nicht, im Erdgeschoss ausblasen
+{ const innen = a.getByRole('region', { name: 'Innen', exact: true }), reihe = innen.locator('tr').filter({ has: a.locator('td', { hasText: /^Luftschicht der Außenwand$/ }) }), waehle = async (n) => { await reihe.getByRole('button').first().click(); await a.getByRole('option', { name: n }).click(); };
+  await wahl('Luftschicht ausblasen (Kerndämmung)', 'nein'); await innen.getByRole('radio', { name: 'Erdgeschoss' }).click(); await waehle(/^ausblasen/); await a.waitForTimeout(6000); s = await S();
+  const kern = () => meine('leistung').filter((x) => /^gw:wand\..*:herstellen/.test(x.werte.kennung)), l = kern();
+  ok(l.length === 1 && /geschoss:0/.test(l[0].werte.kennung) && meine('leistung').some((x) => x.werte.kennung === 'gw:geruest'), `Kerndämmung nur im Erdgeschoss: eine Wand, mit Gerüst (${l.map((x) => x.werte.kennung).join()})`);
+  ok(/[\d.]+ €/.test(await reihe.innerText()), `… und ihre Kosten in der Zeile (${(await reihe.innerText()).replace(/\s+/g, ' ')})`); await a.screenshot({ path: '/tmp/pruef/altbau-kern-eg.png', fullPage: true });
+  await wahl('Luftschicht ausblasen (Kerndämmung)', 'ja'); await waehle('bleibt hier, wie es ist'); await a.waitForTimeout(6000); s = await S(); ok(kern().length > 0 && !kern().some((x) => /geschoss:0/.test(x.werte.kennung)), `am Haus ja, im Erdgeschoss nicht (${kern().map((x) => x.werte.kennung).join()})`);
+  await waehle(/^wie am ganzen Haus/); }
 await wahl('Mauerwerk zwischen den Schalen trocken?', 'nein, feucht'); t = await text(); ok(/erst trocknen, dann ausblasen/.test(t) && !/Kerndämmung einblasen, zweischaliges/.test(t), 'feucht: Die Wand bleibt, wie sie ist, mit Hinweis');
 await wahl('Dach dämmen', 'von innen, 16 cm zwischen den Sparren'); t = await text(); ok(/Rückbau „Ausmauerung mit Bims“ im Dach: Der Katalog hat dafür keine eigene Position/.test(t), 'Dach von innen: Dass der Rückbau der Ausmauerung fehlt, steht als Lücke da');
 await senden([{ objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { dach_oben: 'kalt' } }]); await a.waitForTimeout(3500); t = await text(); s = await S();
