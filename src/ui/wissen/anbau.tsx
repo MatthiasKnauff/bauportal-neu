@@ -6,8 +6,9 @@ import { For, Index, Show, createEffect, createMemo, createSignal } from 'solid-
 import type { Vorlage, Zeile } from '../../kern/befehl';
 import type { Wert } from '../../kern/modell';
 import { euro0, zahlBis } from '../../kern/werttext';
-import { ABGESCHALTET, ABSCHALTBAR, STATIK, STATIK_LV, anbauLesen, istAnbauElement, istAufstockung, type Anbau } from '../../module/gebaeudewissen/anbau';
+import { ABGESCHALTET, ABSCHALTBAR, STATIK, STATIK_LV, anbauLesen, istAnbauElement, istAufstockung, istErzeugt, type Anbau } from '../../module/gebaeudewissen/anbau';
 import { HAUSMASS } from '../../module/gebaeudewissen/hausmass';
+import { folge } from '../../module/gebaeudewissen/gebaeudeteile';
 import { unterDach } from '../../module/gebaeudewissen/haus';
 import { FEHLT_AM_ANBAU, FEHLT_AN_AUFSTOCKUNG, neuEigenschaft, programmFlaeche, programmLesen, schichtenEigenschaft, type Programmzeile } from '../../module/gebaeudewissen/neubau';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
@@ -40,13 +41,17 @@ export function Anbauten({ w }: { w: WissenRechnung }) {
   let erwartet = false;   // nur was aus dem Fenster hier kommt – nicht, was beim Laden oder von einem anderen Gerät dazukommt
   createEffect(() => { const z = offen(); if (z === 'neu' || z === 'auf' || z === 'ausplan') erwartet = true; });
   createEffect(() => { const jetzt = w.anbauten().map((t) => t.id), dazu = jetzt.find((id) => !bekannt.has(id)); bekannt = new Set(jetzt); if (dazu && erwartet) { erwartet = false; teilAngelegt(dazu); } });
+  const vonHand = () => lebendeMit('gebaeudeteil', 'gebaeude', w.gebaeude()?.id).filter((t) => !istErzeugt(t.werte)).sort(folge), ergaenzbar = (t: Zeile) => ['', 'anbau'].includes(String(t.werte.lage ?? '')) || (t.werte.lage === 'aufstockung' && !w.aufstockung());
   const mehr = () => { const z = w.gemessen('geschosszahl', 'ziel'), heute = w.gemessen('geschosszahl')?.wert ?? Number(w.gebaeude()?.werte.geschosszahl); return !w.aufstockung() && z?.woher === 'aus dem Plan' && heute > 0 && z.wert > heute ? z.wert - heute : 0; };
   return <section class="gw-kasten" aria-label="Anbau"><h4>Kommt etwas dazu? <span class="still-text klein-text">ein Anbau an dieses Haus oder Geschosse darauf</span></h4>
     <Show when={mehr()}>{(n) => <p class="gw-warn klein-text">Der Plan des geplanten Hauses zeigt {n()} {n() === 1 ? 'Geschoss' : 'Geschosse'} mehr als heute. <Show when={schreiben()}><button type="button" class="knopf klein still" onClick={() => setOffen('ausplan')}>Als Aufstockung übernehmen …</button></Show></p>}</Show>
     <For each={w.anbauten()}>{(t) => <div class="teil-kasten" classList={{ neu: istNeu(t.id) }} data-teil={t.id}><p class="gw-zeile"><Teilzeichen w={w} id={t.id} /><b>{t.name}</b>: {text(t)} – rund {euro0(gerundet(kosten(w.d(), t.id)))}<Show when={istNeu(t.id)}> <span class="teil-neu">neu angelegt</span></Show>
       {' '}<button type="button" class="verweis-knopf klein-text" onClick={() => zuTeil(t.id)}>Maße und Bauteile ansehen</button>
       <Show when={schreiben()}> · <button type="button" class="verweis-knopf klein-text" onClick={() => setOffen(sicht.gebaeudeteil![t.id]!)}>ändern</button> · <button type="button" class="verweis-knopf klein-text" onClick={() => entfernen(t.id, t.name)}>entfernen</button></Show></p></div>}</For>
-    <Show when={schreiben()} fallback={<Show when={!w.anbauten().length}><p class="still-text">Nichts geplant.</p></Show>}><div class="reihe"><button type="button" class="knopf klein" onClick={() => setOffen('neu')}>＋ Anbau …</button>
+    {/* von Hand eingetragen (Karte des Gebäudes, „Weitere Gebäudeteile“): Der Assistent rechnet einen Teil erst, wenn seine Größe dasteht – das steht dabei, statt dass er hier fehlt */}
+    <For each={vonHand()}>{(t) => <div class="teil-kasten" data-teil={t.id}><p class="gw-zeile"><Teilzeichen w={w} id={t.id} /><b>{String(t.werte.name || 'Gebäudeteil')}</b>: von Hand eingetragen – {ergaenzbar(t) ? `${t.werte.lage === 'aufstockung' ? 'Geschosse und Dach' : 'Räume'} fehlen noch, deshalb rechnet er hier nicht mit.` : 'in dieser Rechnung nicht enthalten.'}
+      <Show when={schreiben() && ergaenzbar(t)}>{' '}<button type="button" class="verweis-knopf klein-text" onClick={() => setOffen(t)}>ergänzen …</button></Show></p></div>}</For>
+    <Show when={schreiben()} fallback={<Show when={!w.anbauten().length && !vonHand().length}><p class="still-text">Nichts geplant.</p></Show>}><div class="reihe"><button type="button" class="knopf klein" onClick={() => setOffen('neu')}>＋ Anbau …</button>
       <Show when={!w.aufstockung()}><button type="button" class="knopf klein" onClick={() => setOffen('auf')}>＋ Aufstockung …</button></Show></div></Show>
     <Show when={offen()} keyed>{(z) => z === 'auf' || z === 'ausplan' || (typeof z === 'object' && z.werte.lage === 'aufstockung') ? <AufstockungFenster w={w} da={typeof z === 'string' ? null : z} {...(z === 'ausplan' ? { plan: mehr() } : {})} onZu={() => setOffen(null)} /> : <AnbauFenster w={w} da={z === 'neu' ? null : z as Zeile} onZu={() => setOffen(null)} />}</Show></section>;
 }
@@ -122,10 +127,10 @@ function AnbauFenster({ w, da, onZu }: { w: WissenRechnung; da: Zeile | null; on
   const [zeilen, setZeilen] = createSignal<Raumzeile[]>(vor.length ? alsZeilen(vor) : [{ was: 'Wohnzimmer', flaeche: '' }]), programm = () => alsProgramm(zeilen());
   const ok = () => {
     if (!programm().length || !lies(geschosse())) { hinweis('Bitte mindestens einen Raum mit seiner Fläche und die Zahl der Geschosse nennen.', { art: 'fehler' }); return; }
-    const werte: Record<string, Wert> = { name: name().trim() || 'Anbau', geschosszahl: Math.round(lies(geschosse())), dach_oben: dach(), dachform: dach() === 'nichts' ? 'flach' : 'sattel', keller: 'ohne', programm: JSON.stringify(programm()), wohnflaeche: programmFlaeche(programm()) };
+    const werte: Record<string, Wert> = { name: name().trim() || 'Anbau', geschosszahl: Math.round(lies(geschosse())), dach_oben: dach(), dachform: dach() === 'nichts' ? 'flach' : 'sattel', keller: 'ohne', lage: 'anbau', programm: JSON.stringify(programm()), wohnflaeche: programmFlaeche(programm()) };
     if (da) { const neu = Object.fromEntries(Object.entries(werte).filter(([k, x]) => (da.werte[k] ?? null) !== x)); if (Object.keys(neu).length) ausfuehren({ objekt: 'gebaeudeteil', art: 'aendern', objektId: da.id, werte: neu }, 'Anbau ändern'); }
     else { const b = w.belegFuer({ stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung' });
-      eingabeFuerZustand('ziel', () => ausfuehrenMehrere([...b.befehle, { objekt: 'gebaeudeteil', art: 'anlegen', objektId: neueKennung(), werte: { projekt: g.werte.projekt ?? null, version: w.version(), gebaeude: g.id, lage: 'anbau', ...werte } }], 'Anbau anlegen'), b.id); }
+      eingabeFuerZustand('ziel', () => ausfuehrenMehrere([...b.befehle, { objekt: 'gebaeudeteil', art: 'anlegen', objektId: neueKennung(), werte: { projekt: g.werte.projekt ?? null, version: w.version(), gebaeude: g.id, ...werte } }], 'Anbau anlegen'), b.id); }
     onZu();
   };
   return <Dialog titel={da ? 'Anbau ändern' : 'Anbau an dieses Haus'} breit onAbbrechen={onZu} geaendert={() => programm().length > 0 && JSON.stringify(programm()) !== JSON.stringify(vor)}

@@ -48,7 +48,8 @@ import { Belegstufe } from './baukasten/belegstufe';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
 import { mengeZeigen, mengenstufe } from './gebaeudeeingabe';
-import { BauteilTeilzeichen, Teillegende } from './wissen/teile';
+import { BausteinTeilzeichen, Teillegende, einheitZu, einheitenVon } from './gebaeudeteile';
+import { jeGebaeude } from '../module/gebaeudewissen/gebaeudeteile';
 
 /** Kostenstand für die Bauherr:in (Partnerportal): Kostengruppen 1. Ebene wie bisher, dazu Unvorhergesehenes, Baunebenkosten und die Summen. */
 function kostenFreigeben(d: ReturnType<typeof datenVon>) {
@@ -258,17 +259,20 @@ function Uebersicht(p: Mitte) {
 function Bauteile(p: Mitte) {
   const d = daten(p);
   // je Kostengruppe der 2. Ebene (330 Außenwände …), ohne Kostengruppe zuletzt
-  // gruppiert nach Kostengruppe (2. Ebene) oder wie bisher nach Bereich – umschaltbar, gemerkt
-  const [nach, setNach] = createSignal<'kg' | 'bereich'>(holen<'kg' | 'bereich'>('baukosten.gruppen', 'kg'));
+  // gruppiert nach Kostengruppe (2. Ebene), wie bisher nach Bereich – oder, wo es mehrere gibt, nach Gebäude und Gebäudeteil; umschaltbar, gemerkt
+  type Nach = 'kg' | 'bereich' | 'teil';
+  const [gemerktes, setNach] = createSignal<Nach>(holen<Nach>('baukosten.gruppen', 'kg'));
+  const teile = () => jeGebaeude(einheitenVon(modellVersion(d.projekt())?.id)), nach = (): Nach => (gemerktes() === 'teil' && !teile().length ? 'kg' : gemerktes());
+  const OHNE_TEIL = 'über mehrere Teile oder nicht zugeordnet', teilVon = (z: Kostenzeile): string => { const b = d.baustein(z); return (b && einheitZu(b.zeile.werte)?.titel) || OHNE_TEIL; };
   const gruppen = createMemo(() => {
     const g = new Map<string, Kostenzeile[]>();
-    const schl = (z: Kostenzeile) => (nach() === 'bereich' ? bereichVon(z) : /^\d{3}/.test(z.kg) ? `${z.kg.slice(0, 2)}0` : '');
+    const schl = (z: Kostenzeile) => (nach() === 'bereich' ? bereichVon(z) : nach() === 'teil' ? teilVon(z) : /^\d{3}/.test(z.kg) ? `${z.kg.slice(0, 2)}0` : '');
     for (const z of d.ergebnis().zeilen) { const k = schl(z); (g.get(k) ?? g.set(k, []).get(k)!).push(z); }
-    const reihe = ['Rohbau', 'Öffnungen – Fenster und Türen', 'Weitere'];
-    return [...g].sort((x, y) => (nach() === 'bereich' ? reihe.indexOf(x[0]) - reihe.indexOf(y[0]) : !x[0] ? 1 : !y[0] ? -1 : x[0].localeCompare(y[0])))
-      .map(([k, z]) => [nach() === 'bereich' ? k : k ? `${k} ${kgName(k)}` : 'ohne Kostengruppe', z] as const);
+    const reihe = nach() === 'teil' ? [...teile().map((e) => e.titel), OHNE_TEIL] : ['Rohbau', 'Öffnungen – Fenster und Türen', 'Weitere'];
+    return [...g].sort((x, y) => (nach() !== 'kg' ? reihe.indexOf(x[0]) - reihe.indexOf(y[0]) : !x[0] ? 1 : !y[0] ? -1 : x[0].localeCompare(y[0])))
+      .map(([k, z]) => [nach() !== 'kg' ? k : k ? `${k} ${kgName(k)}` : 'ohne Kostengruppe', z] as const);
   });
-  const umschalten = (w: 'kg' | 'bereich') => { setNach(w); merken('baukosten.gruppen', w); };
+  const umschalten = (w: Nach) => { setNach(w); merken('baukosten.gruppen', w); };
   const fa = (n: string) => modell('kostenansatz').felder.find((f) => f.name === n)!;
   // Excel-Liste: Kostengruppe dreistellig (DIN 276:2018), neuer Betrag mit der nächsten Nummer
   const kgAendern = (z: Kostenzeile, k: string) => {
@@ -283,9 +287,9 @@ function Bauteile(p: Mitte) {
     <div class="kos-seite">
       <OhneBauteile d={d} />
       <Show when={d.ergebnis().zeilen.length}>
-        <Knopfreihe klein titel="Gruppieren nach" optionen={[{ wert: 'kg', titel: 'nach Kostengruppe' }, { wert: 'bereich', titel: 'nach Bereich' }]} wert={nach()} onWert={(w) => umschalten(w as 'kg' | 'bereich')} />
+        <Knopfreihe klein titel="Gruppieren nach" optionen={[{ wert: 'kg', titel: 'nach Kostengruppe' }, { wert: 'bereich', titel: 'nach Bereich' }, ...(teile().length ? [{ wert: 'teil', titel: 'nach Gebäudeteil' }] : [])]} wert={nach()} onWert={(w) => umschalten(w as Nach)} />
         <div class="legendenzeile"><Objektlegende /></div>
-        <Teillegende version={modellVersion(d.projekt())?.id ?? ''} />
+        <Teillegende version={modellVersion(d.projekt())?.id} />
         <table class="kos-zeilen" ref={spaltenZiehbar('baukosten.bauteile')}>
           <thead><tr><th data-spalte="name">Bauteil</th><th data-spalte="kg">KG</th><th data-spalte="element">Element</th><th data-spalte="menge" class="z">Menge</th><th data-spalte="einheit">Einheit</th>
             <th data-spalte="ep" class="z">EP</th><th data-spalte="spanne" class="z">Spanne</th><th data-spalte="betrag" class="z">Betrag</th></tr></thead>
@@ -294,7 +298,7 @@ function Bauteile(p: Mitte) {
               <tr class="kos-gruppe"><td colspan="7">{titel}</td><td class="z">{euro0(zeilen.reduce((s, z) => s + z.betrag, 0))}</td></tr>
               <For each={zeilen}>{(z) => <tr classList={{ offen: z.ep == null }} data-schluessel={z.schluessel}>
                 <Show when={z.art === 'excel'} fallback={<>
-                  <td><Objektzeichen objekt={d.baustein(z)?.objekt} /><Show when={d.baustein(z)}>{(b) => <BauteilTeilzeichen zeile={b().zeile} />}</Show>{z.name}<Show when={z.aufbau}><div class="still-text klein-text"><Objektzeichen objekt="aufbau" />{z.aufbau}</div></Show></td>
+                  <td><Objektzeichen objekt={d.baustein(z)?.objekt} /><Show when={d.baustein(z)}>{(b) => <BausteinTeilzeichen objekt={b().objekt} zeile={b().zeile} />}</Show>{z.name}<Show when={z.aufbau}><div class="still-text klein-text"><Objektzeichen objekt="aufbau" />{z.aufbau}</div></Show></td>
                   <td>{z.kg}</td>
                   <td>{z.element ? <code>{z.element}</code> : <span class="still-text">{z.aufbau ? 'eigener Aufbau' : 'kein Aufbau'}</span>}</td></>}>
                   <td><FeldEingabe feld={EXCEL_NAME} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.name} onWert={(w) => d.excelAendern('Bezeichnung geändert', (zs) => zs.map((x) => (x.schluessel === z.schluessel ? { ...x, name: String(w ?? '').trim().slice(0, 200) || 'Betrag' } : x)))} /></td>

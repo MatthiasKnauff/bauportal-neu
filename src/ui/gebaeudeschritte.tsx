@@ -5,6 +5,7 @@ import { modell } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { Unterliste } from './baukasten/unterliste';
+import { BausteinTeilzeichen } from './gebaeudeteile';
 import { sicht } from './unterbau/abgleich';
 
 /** Gebäudeteile in der Gebäudekarte: Bestand und Anbau, Aufstockung … – das Gebäude selbst ist der erste Teil.
@@ -16,7 +17,7 @@ export function GebaeudeTeile(p: { gebaeude: Zeile }) {
   return (
     <>
       <Unterliste titel="Weitere Gebäudeteile" objekt="gebaeudeteil" fest={{ gebaeude: p.gebaeude.id, projekt: w().projekt ?? null, version: w().version ?? null }}
-        haupt="name" neben={['lage']} platzhalter="Gebäudeteil, z. B. Anbau – eingeben und Enter" gewaehlt={offen()} onWahl={(id) => setOffen(id)} />
+        haupt="name" neben={['lage']} platzhalter="Gebäudeteil, z. B. Anbau – eingeben und Enter" gewaehlt={offen()} onWahl={(id) => setOffen(id)} vor={(z) => <BausteinTeilzeichen objekt="gebaeudeteil" zeile={z} />} />
       <p class="still-text klein-text">Nur, wenn das Gebäude aus mehreren Teilen besteht (z. B. Bestand und Anbau). Ein Teil nennt nur, was bei ihm anders ist – sonst gilt das Hauptgebäude.</p>
       <Show when={teil()}>{(z) => (
         <Schwebefenster titel={`Gebäudeteil ${String(z().werte.name ?? '')}`} schluessel="gebaeudeteil" onZu={() => setOffen(null)}>

@@ -1,17 +1,17 @@
 // Gebäudemodell: Was ein Ablauf über das Gebäude vorbereitet, geht wie von einem Gerät als Aussage oder Beziehung mit Beleg – der Server nimmt Werte
 // errechneter Felder nicht mehr direkt an (Sperre, 27.12.2026). `alsGesagt` übersetzt dafür die Befehle eines Ablaufs: Der Baustein behält Bezeichnung,
 // Kennung, Reihenfolge und Positionen, alles andere wird gesagt; eine Änderung mit demselben Beleg ändert dieselbe Aussage.
-const HAUS = { gebaeude: ['gehoert_zu', 'gebaeude'] }, hat = (rolle) => ['hat_aufbau', 'aufbau', rolle];
+const TEIL = ['gehoert_zu', 'gebaeudeteil'], HAUS = { gebaeude: ['gehoert_zu', 'gebaeude'] }, hat = (rolle) => ['hat_aufbau', 'aufbau', rolle];
 const SAGT = {
   gebaeudeteil: { felder: [], enden: HAUS },
   zone: { felder: ['umriss', 'unten', 'oben'], enden: { ...HAUS, geschoss: ['gehoert_zu', 'geschoss'] } },
   leistung: { felder: ['menge', 'einheit'], enden: { massnahme: ['gehoert_zu', 'massnahme'], raum: ['gehoert_zu', 'raum'], aufbau: ['hat_aufbau', 'aufbau'] } },
-  geschoss: { felder: ['ebene', 'hoehe', 'flaeche', 'umriss', 'unten', 'oben'], enden: HAUS },
-  raum: { felder: ['nutzung', 'flaeche', 'hoehe', 'umfang', 'volumen', 'temperaturzone', 'fliesen'], enden: { geschoss: ['gehoert_zu', 'geschoss'], zone: ['gehoert_zu', 'zone'], boden: hat('boden'), wand: hat('wand'), wand_rest: hat('wand_rest'), decke: hat('decke') } },
+  geschoss: { felder: ['ebene', 'hoehe', 'flaeche', 'umriss', 'unten', 'oben'], enden: { ...HAUS, gebaeudeteil: TEIL } },
+  raum: { felder: ['nutzung', 'flaeche', 'hoehe', 'umfang', 'volumen', 'temperaturzone', 'fliesen'], enden: { geschoss: ['gehoert_zu', 'geschoss'], gebaeudeteil: TEIL, zone: ['gehoert_zu', 'zone'], boden: hat('boden'), wand: hat('wand'), wand_rest: hat('wand_rest'), decke: hat('decke') } },
   aufbau: { felder: ['art', 'u_wert'], enden: {} },
   aufbau_schicht: { felder: ['material', 'dicke', 'lambda', 'mu', 'sd', 'gefach_breite', 'gefach_abstand', 'gefach_flucht'], enden: { aufbau: ['gehoert_zu', 'aufbau'], baustoff: ['besteht_aus', 'baustoff'], gefach_baustoff: ['besteht_aus', 'baustoff', 'gefach'] } },
   bauteil: { felder: ['art', 'lage', 'tragend', 'gewerk', 'menge', 'einheit', 'abmessung', 'laenge', 'hoehe', 'dicke', 'flaeche_brutto', 'flaeche', 'volumen', 'bruestung', 'zuschlag', 'material'],
-    enden: { geschoss: ['gehoert_zu', 'geschoss'], raum: ['gehoert_zu', 'raum'], wand: ['sitzt_in', 'bauteil'], aufbau: ['hat_aufbau', 'aufbau'] } },
+    enden: { geschoss: ['gehoert_zu', 'geschoss'], gebaeudeteil: TEIL, raum: ['gehoert_zu', 'raum'], wand: ['sitzt_in', 'bauteil'], aufbau: ['hat_aufbau', 'aufbau'] } },
 };
 const GIBT_ES = { bestand: [['bestand', 'ja']], abbruch: [['bestand', 'ja'], ['ziel', 'nein']], neu: [['ziel', 'ja']] };
 const gesagt = new Map(), wo = new Map();   // was dieser Ablauf schon gesagt hat: Aussage je Träger, Eigenschaft und Beleg · Projekt und Version je Baustein

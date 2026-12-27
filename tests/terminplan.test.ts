@@ -26,7 +26,7 @@ function modell(o: { dach?: number; fassade?: number; daemmung?: string | null; 
   if (o.anbau) { b('awand', 'Innenputz Anbau', '345', 'sonstiges', 50, ['PUTZ'], ANBAU); b('aestrich', 'Estrich Anbau', '353', 'sonstiges', 40, ['EST'], ANBAU); }
   if (o.dach) b('dach', 'Dach decken', '363', 'dach', o.dach, ['DACH']);
   b('nichts', 'Schließanlage', '344', 'sonstiges', 1, ['OHNE']);
-  return { bauteile, leistungen: [], geschosse: [{ id: 'eg', werte: { name: 'EG' } }], raeume: [], aufbauten, schichten: [], teile: o.anbau ? [{ id: ANBAU, werte: { name: 'Anbau' } }] : [], kgs: [] };
+  return { bauteile, leistungen: [], geschosse: [{ id: 'eg', werte: { name: 'EG' } }], raeume: [], aufbauten, schichten: [], gebaeude: [{ id: 'haus', werte: { name: 'Gebäude' } }], teile: o.anbau ? [{ id: ANBAU, werte: { name: 'Anbau', gebaeude: 'haus' } }] : [], kgs: [] };
 }
 const quelle = (o: Parameters<typeof modell>[0] = {}) => planquelleAus(modell(o), POS, KATALOG);
 const plan = (o: Parameters<typeof modell>[0] = {}, dazu = { an: [] as string[], aus: [] as string[] }) => planAusModell(quelle(o), dazu);

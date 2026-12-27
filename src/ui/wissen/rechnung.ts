@@ -45,6 +45,7 @@ import { MIT_SCHICHTEN, PLANARTEN, artenAb, eigeneArten, istPlanteil, planSchich
 import { mitWarteHinweis, rufOhneUhr } from '../unterbau/api';
 import { vomServer } from '../unterbau/vomserver';
 import type { LandesHaus } from '../../kern/landeshaus';
+import { folge } from '../../module/gebaeudewissen/gebaeudeteile';
 import { zahlFest } from '../../kern/werttext';
 
 const STAERKEN = [0, 12, 14, 16, 18, 20, 24];
@@ -55,7 +56,7 @@ export const spanne = (b: { von: number; mitte: number; bis: number } | null, f:
 /** An welchem Gebäude der Assistent gerade arbeitet, je Version – ohne Wahl am ersten; „neu“: eines kommt dazu. */
 const [gewaehlt, setGewaehlt] = createSignal<{ version: string; id: string } | null>(null);
 export function wissenRechnung(p: Mitte) {
-  const gebaeudeDa = () => lebendeMit('gebaeude', 'version', String(p.fest().version ?? ''));
+  const gebaeudeDa = () => [...lebendeMit('gebaeude', 'version', String(p.fest().version ?? ''))].sort(folge);
   const wahl = () => (gewaehlt()?.version === String(p.fest().version ?? '') ? gewaehlt()!.id : ''), gebaeudeWaehlen = (id: string) => setGewaehlt({ version: String(p.fest().version ?? ''), id });
   const gebaeude = () => (wahl() === 'neu' ? undefined : gebaeudeDa().find((g) => g.id === wahl()) ?? gebaeudeDa()[0]);
   // wofür das Ergebnis gebraucht wird – gewählt am Gebäude; danach richtet sich, was gefragt wird

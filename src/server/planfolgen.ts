@@ -10,7 +10,7 @@ import { eintraege, folgtModellVon, gueltigeVersion, herkunftVon, katalogPositio
 import type { Nachlauf } from './nachlauf';
 
 /** Woran sich ein Plan aus dem Modell ändern kann. */
-const MODELLOBJEKTE = ['bauteil', 'leistung', 'aufbau', 'aufbau_schicht', 'raum', 'geschoss', 'gebaeudeteil', 'version'];
+const MODELLOBJEKTE = ['bauteil', 'leistung', 'aufbau', 'aufbau_schicht', 'raum', 'geschoss', 'gebaeude', 'gebaeudeteil', 'version'];
 
 /** Die Befehle, die den Terminplan eines Projekts auf den Stand der gültigen Version seines Gebäudemodells bringen. */
 export async function planNachfuehren(c: Pick<Verbindung, 'query'>, projekt: string): Promise<Befehl[]> {
@@ -23,7 +23,7 @@ export async function planNachfuehren(c: Pick<Verbindung, 'query'>, projekt: str
   const modell = await gueltigeVersion(c, projekt, 'gebaeudemodell'); if (!modell) return [];
   const links = await lies(`select * from o_verknuepfung where version = $1 and (not geloescht or kennung like '${AUS_MODELL}%') order by id`, [version]);
   const L = (objekt: string) => lies(`select * from o_${objekt} where version = $1 and not geloescht order by id`, [modell]);
-  const zeilen = { bauteile: await L('bauteil'), leistungen: await L('leistung'), geschosse: await L('geschoss'), raeume: await L('raum'), aufbauten: await L('aufbau'), schichten: await L('aufbau_schicht'), teile: await L('gebaeudeteil'), kgs: await lies('select * from o_kostengruppe where not geloescht') };
+  const zeilen = { bauteile: await L('bauteil'), leistungen: await L('leistung'), geschosse: await L('geschoss'), raeume: await L('raum'), aufbauten: await L('aufbau'), schichten: await L('aufbau_schicht'), gebaeude: await L('gebaeude'), teile: await L('gebaeudeteil'), kgs: await lies('select * from o_kostengruppe where not geloescht') };
   const codes = planPositionen(zeilen), positionen = await katalogPositionen(c, codes);
   const vorlagen = await lies('select * from o_leistungsvorlage where not geloescht order by reihe, id'); if (!vorlagen.length) return [];   // ohne den Leistungskatalog gibt es keine Reihenfolge
   const mit = (z: E) => alsGefuehrt(z, (feld) => herkunftVon(z, feld));

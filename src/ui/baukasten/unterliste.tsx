@@ -34,6 +34,7 @@ export function Unterliste(p: {
   ohneTitel?: boolean;            // Überschrift steht schon außen (z. B. auf der Karte eines Abschnitts)
   gewaehlt?: string | null;       // hervorgehobener Eintrag
   onWahl?: (id: string) => void;  // Eintrag angeklickt (z. B. um ihn rechts im Detail zu zeigen)
+  vor?: (z: Zeile) => JSX.Element;      // ein Zeichen vor dem Eintrag (z. B. das eines Gebäudeteils)
   zusatz?: (z: Zeile) => JSX.Element;   // am Ende der Zeile (z. B. Fotos zum Eintrag)
   /** Stellschraube „offen“: Der Wert dieser Zeile steht noch nicht fest – er steht grau da wie in der Tabelle (belegstufe.tsx) */
   offen?: (z: Zeile) => boolean;
@@ -117,6 +118,7 @@ export function Unterliste(p: {
                   onDragStart={(e) => { gezogen = z.id; e.dataTransfer?.setData('text/plain', zeilentitel(z)); if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'; }}
                   onDragEnd={() => { gezogen = null; }}>⋮⋮</span>
               </Show>
+              {p.vor?.(z)}
               <Show when={p.haken}>
                 <button type="button" role="checkbox" class="haken" classList={{ an: z.werte[p.haken!] === true }} aria-checked={z.werte[p.haken!] === true} aria-label={`${feld(p.haken!).titel}: ${zeilentitel(z)}`} disabled={feldFest(z, p.haken!)}
                   onClick={() => feldAendern(m(), z, feld(p.haken!), z.werte[p.haken!] !== true)}>{z.werte[p.haken!] === true ? '✓' : ''}</button>

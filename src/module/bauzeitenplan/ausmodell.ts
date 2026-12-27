@@ -9,9 +9,12 @@ import { postenAus } from '../baukosten/rechnen';
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
 import { arbeitszeit } from '../kataloge/umrechnung';
 import { ABBRUCH } from '../gebaeudewissen/gefuehrt';
+import { einheitVon, einheiten } from '../gebaeudewissen/gebaeudeteile';
 import { ARBEITEN, DAZU_AB_WERK, EIGENE_FOLGE, LEUTE, STUNDEN_JE_TAG, arbeitVon, arbeitZuKatalog, type Ort } from './arbeiten';
 
 type E = { id: string; werte: Werte };
+/** Der Ort „das Haus selbst“: Er steht in keiner Kennung. */
+const HAUS = '';
 const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
 const rund1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -27,17 +30,19 @@ export function katalogLesen(vorlagen: { werte: Werte }[]): Map<string, KatalogL
 export interface Planquelle {
   posten: E[]; leistungen: Record<string, E | undefined>; bauteile: Record<string, E | undefined>; geschosse: Record<string, E | undefined>; raeume: Record<string, E | undefined>;
   aufbauten: Record<string, E | undefined>; schichten: E[]; kgs: Record<string, E | undefined>; positionen: Record<string, Werte | undefined>;
-  /** die Gebäudeteile (Anbau, Aufstockung) mit ihrem Namen; das Haus selbst hat keinen Eintrag */ teile: Record<string, string>; haus: string;
+  /** wo gebaut wird: die weiteren Gebäude und die Gebäudeteile (Anbau, Aufstockung) mit ihrem Namen. Das erste Gebäude hat keinen Eintrag – es heißt wie `haus` */ teile: Record<string, string>; haus: string;
+  /** zu welchem davon ein Posten gehört */ ortVon: (w: Werte) => string;
   katalog: Map<string, KatalogLeistung>;
 }
 /** Die Zeilen einer Version des Gebäudemodells, wie sie in der Datenbank und im Browser dastehen. */
-export interface Modellzeilen { bauteile: E[]; leistungen: E[]; geschosse: E[]; raeume: E[]; aufbauten: E[]; schichten: E[]; teile: E[]; kgs: E[] }
+export interface Modellzeilen { bauteile: E[]; leistungen: E[]; geschosse: E[]; raeume: E[]; aufbauten: E[]; schichten: E[]; gebaeude: E[]; teile: E[]; kgs: E[] }
 /** Die Positionen, deren Zeitansatz der Plan braucht. */
 export const planPositionen = (z: Pick<Modellzeilen, 'aufbauten' | 'schichten'>): string[] => [...new Set([...z.aufbauten, ...z.schichten].flatMap((x) => teileLesen(x.werte.teile)).map((x) => x[0]))];
 export function planquelleAus(z: Modellzeilen, positionen: Record<string, Werte | undefined>, vorlagen: { werte: Werte }[]): Planquelle {
-  const je = (L: E[]) => Object.fromEntries(L.map((x) => [x.id, x]));
-  return { posten: postenAus(z.bauteile, z.leistungen), leistungen: je(z.leistungen), bauteile: je(z.bauteile), geschosse: je(z.geschosse), raeume: je(z.raeume), aufbauten: je(z.aufbauten), schichten: z.schichten, kgs: je(z.kgs), positionen,
-    teile: Object.fromEntries(z.teile.map((x) => [x.id, t(x.werte, 'name') || 'Gebäudeteil'])), haus: 'Haus', katalog: katalogLesen(vorlagen) };
+  const je = (L: E[]): Record<string, E | undefined> => Object.fromEntries(L.map((x) => [x.id, x])), [haus, ...weitere] = einheiten(z.gebaeude, z.teile);
+  const da: Record<string, Record<string, E | undefined>> = { bauteil: je(z.bauteile), geschoss: je(z.geschosse), raum: je(z.raeume), gebaeude: je(z.gebaeude), gebaeudeteil: je(z.teile) };
+  return { posten: postenAus(z.bauteile, z.leistungen), leistungen: je(z.leistungen), bauteile: da.bauteil!, geschosse: da.geschoss!, raeume: da.raum!, aufbauten: je(z.aufbauten), schichten: z.schichten, kgs: je(z.kgs), positionen,
+    teile: Object.fromEntries(weitere.map((x) => [x.id, x.titel])), haus: haus?.name ?? 'Haus', ortVon: (w) => { const e = einheitVon(w, (objekt, id) => da[objekt]?.[id]); return e && e !== haus?.id ? e : HAUS; }, katalog: katalogLesen(vorlagen) };
 }
 /** Was an einem Plan gewählt ist: Leistungen des Katalogs, die dazu- oder weggeschaltet sind. */
 export interface Dazu { an: string[]; aus: string[] }
@@ -57,7 +62,6 @@ export const tageAus = (stunden: number, leute: number): number => Math.max(1, M
 
 const ORT: Record<string, Ort> = { aussenwand: 'fassade', fenster: 'fenster', dach: 'dach', technik: 'anlage' };
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
-const HAUS = '';
 
 /** Die Kostengruppe eines Postens – wo keine eingetragen ist, die der Vorlage, aus der er kommt, sonst die zu seiner Bauteilart. */
 const KG_ZUR_ART: Record<string, string> = { bodenplatte: '32', fundament: '32', aussenwand: '33', fenster: '334', innenwand: '34', stuetze: '34', tuer: '344', decke: '35', treppe: '35', dach: '36', sanitaer: '41', heizung: '42', lueftung: '43', elektro: '44' };
@@ -70,13 +74,6 @@ function rueckbauAn(p: E, kg: string, q: Planquelle): Ort | undefined {
   if (k.startsWith(ABBRUCH)) return b?.werte.art === 'fenster' ? 'fenster' : b?.werte.art === 'dach' ? 'dach' : 'innen';
   return k.startsWith(RAUMBUCH) ? 'innen' : ORT[t(l?.werte, 'teil')] ?? 'innen';
 }
-/** Zu welchem Gebäudeteil ein Posten gehört: Der Generator nennt ihn in der Kennung, sonst sagt es das Geschoss. */
-function teilVon(p: E, q: Planquelle): string {
-  const m = /@([0-9a-f-]{36})/.exec(t(p.werte, 'kennung')); if (m && q.teile[m[1]!]) return m[1]!;
-  const b = q.bauteile[t(p.werte, 'bauteil')] ?? p, raum = q.raeume[t(p.werte, 'raeume').split(',')[0] || t(b.werte, 'raum')], g = q.geschosse[t(b.werte, 'geschoss') || t(raum?.werte, 'geschoss')], teil = t(g?.werte, 'gebaeudeteil');
-  return q.teile[teil] ? teil : HAUS;
-}
-
 interface Menge { stunden: number; quellen: Map<string, Stundenquelle>; ab: boolean; auf: boolean; dicken: Set<string> }
 /** Die Dicke im Wortlaut einer Position („WDVS EPS 032, 16 cm“) – nicht ihre anderen Maße („Brandriegel …, Höhe 20 cm“, „bis 16 × 24 cm“). */
 const DICKE = /(?<!(?:Höhe|Breite|Tiefe|Länge|bis|×) )\b(\d+(?:,\d)?) cm(?! ×)/;
@@ -86,7 +83,7 @@ function stundenJeArbeit(q: Planquelle): { je: Map<string, Map<string, Menge>>; 
   for (const s of q.schichten) { const a = t(s.werte, 'aufbau'); (schichten.get(a) ?? schichten.set(a, []).get(a)!).push(s); }
   for (const p of q.posten) {
     if (p.werte.zustand === 'bestand') continue;
-    const a = q.aufbauten[t(p.werte, 'aufbau')], menge = Number(p.werte.menge) || 0, kg = kgVon(p, q), ort = rueckbauAn(p, kg, q), teil = teilVon(p, q);
+    const a = q.aufbauten[t(p.werte, 'aufbau')], menge = Number(p.werte.menge) || 0, kg = kgVon(p, q), ort = rueckbauAn(p, kg, q), teil = q.ortVon(p.werte);
     let bekannt = false;   // hat der Posten einen Zeitansatz? Was nur vorgehalten wird, hat einen, braucht aber keinen Balken
     for (const [code, faktor] of a ? [...teileLesen(a.werte.teile), ...(schichten.get(a.id) ?? []).flatMap((s) => teileLesen(s.werte.teile))] : []) {
       const w = q.positionen[code], h = menge * faktor * arbeitszeit(w); if (Number(w?.stunden) > 0) bekannt = true; if (!(h > 0)) continue;

@@ -3,6 +3,7 @@
 // entfällt und was neu ist. Bauteile nach ihrem Feld „Zustand“ (wie in der Spalte „Im Zustand“), Boden, Wand und Decke der Räume aus dem
 // Vergleich der Aussagen beider Zustände (module/gebaeudewissen/raumansicht.ts). Nichts hiervon wird eingegeben.
 import { Objektzeichen } from './baukasten/objektzeichen';
+import { BausteinTeilzeichen, teilZuSehen } from './gebaeudeteile';
 import { For, Show, createEffect, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
@@ -59,12 +60,12 @@ export const Postenmenge = (p: { x: Posten }) => <>{p.x.menge}<Show when={p.x.ra
 
 export function Vergleich(p: Mitte) {
   const z = gewaehlterZustand, vor = () => ERBT_VON[z()];
-  const posten = createMemo(() => { const alle = aenderungen(p.zeilen(), p.fest().version, z()); return { neu: alle.filter((x) => x.im === 'neu'), weg: alle.filter((x) => x.im === 'entfällt') }; });
+  const posten = createMemo(() => { const alle = aenderungen(p.zeilen(), p.fest().version, z()).filter((x) => teilZuSehen(x.zeile.werte)); return { neu: alle.filter((x) => x.im === 'neu'), weg: alle.filter((x) => x.im === 'entfällt') }; });
   createEffect(() => p.setReihe([...posten().weg, ...posten().neu].filter((x) => !x.raum).map((x) => x.id)));
   const gruppe = (titel: string, klasse: string, liste: () => Posten[]) => <Show when={liste().length}><tbody>
     <tr class="nr-gruppe"><th colspan="4" scope="rowgroup"><span class={`im-zustand ${klasse}`}>{titel}</span> <span class="still-text">· {liste().length}</span></th></tr>
     <For each={liste()}>{(x) => <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === x.id }} onClick={() => { p.onWahl(x.id); p.detailsZeigen?.(); }}>
-      <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); p.onWahl(x.id); p.detailsZeigen?.(); }}><Objektzeichen objekt={x.raum ? undefined : 'bauteil'} />{x.was}</button></td>
+      <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); p.onWahl(x.id); p.detailsZeigen?.(); }}><Objektzeichen objekt={x.raum ? undefined : 'bauteil'} /><BausteinTeilzeichen objekt={x.raum ? 'raum' : 'bauteil'} zeile={x.zeile} />{x.was}</button></td>
       <td>{x.wo}</td>
       <td class="zahl"><Postenmenge x={x} /></td>
       <td><Show when={x.aufbau}><Objektzeichen objekt="aufbau" /></Show>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" {...(x.beleg ? { beleg: x.beleg } : {})} />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td>

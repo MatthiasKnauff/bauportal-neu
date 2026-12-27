@@ -5,6 +5,7 @@
 // (Konzept: „Ermittlung des Umfangs einer Sanierungsmaßnahme durch den Vergleich zweier Gebäudezustände“).
 // Die Ansicht zeigt nur, was im Gebäudemodell steht; eingetragen wird über die Karte rechts (Aussage mit Beleg, gebaeudeeingabe.tsx).
 import { Objektzeichen } from './baukasten/objektzeichen';
+import { BausteinTeilzeichen } from './gebaeudeteile';
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
@@ -73,7 +74,7 @@ export function NachRaum(p: Mitte) {
         return <section class="nr-raum" classList={{ gewaehlt: gewaehlt() && !raumBauteil() }} aria-label={`Raum ${String(r.werte.name ?? '')}`}>
           <header class="nr-kopf" onClick={() => waehlen(r, null)}>
             <Klappe zu={istZu()} onKlick={() => setZu((s) => { const n = new Set(s); if (n.has(r.id)) n.delete(r.id); else n.add(r.id); return n; })} titel={istZu() ? `${String(r.werte.name ?? '')} aufklappen` : `${String(r.werte.name ?? '')} zuklappen`} />
-            <button type="button" class="nr-raumname" aria-pressed={gewaehlt() && !raumBauteil()} onClick={(e) => { e.stopPropagation(); waehlen(r, null); }}>{[r.werte.nummer, r.werte.name].filter(Boolean).join(' ')}</button>
+            <button type="button" class="nr-raumname" aria-pressed={gewaehlt() && !raumBauteil()} onClick={(e) => { e.stopPropagation(); waehlen(r, null); }}><BausteinTeilzeichen objekt="raum" zeile={r} />{[r.werte.nummer, r.werte.name].filter(Boolean).join(' ')}</button>
             <span class="still-text">{kopf()}</span>
           </header>
           <Show when={!istZu()}>

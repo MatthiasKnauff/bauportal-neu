@@ -39,7 +39,7 @@ import { KatalogNetz } from './katalognetz';
 import { GebaeudeTeile } from './gebaeudeschritte';
 import { Kostenrahmen } from './kostenrahmen';
 import { GebaeudeAssistent } from './gebaeudeassistent';
-import { BauteilTeilzeichen, Teillegende } from './wissen/teile';
+import { BausteinTeilzeichen, GehoertZu, Teillegende, Teilwahl, teilZuSehen, teilwahlFolgt } from './gebaeudeteile';
 import { NachRaum, raumBauteil, setRaumBauteil } from './nachraum';
 import { Vergleich } from './vergleich';
 import { Massnahmen } from './massnahmen';
@@ -678,11 +678,16 @@ for (const o of ['bauteil', 'geschoss', 'raum', 'aufbau']) { const vor = ANPASSU
     nur: (w) => (vor.nur?.(w) ?? true) && imZustand(w.zustand) !== null,
     rechenSpalten: [...(vor.rechenSpalten ?? []), { feld: { name: 'im_zustand', titel: 'Im Zustand', art: 'text', inListe: true, breite: 120 }, wert: (z) => imZustand(z.werte.zustand) ?? '' }],
     zelle: (f, z) => (f.name === 'im_zustand' ? <span class={`im-zustand ${imZustand(z.werte.zustand) === 'neu' ? 'neu' : imZustand(z.werte.zustand) === 'entfällt' ? 'weg' : ''}`}>{imZustand(z.werte.zustand)}</span> : vor.zelle?.(f, z)) }; }
-{ const oben = ANPASSUNG.bauteil!.oben;   // zu welchem Gebäudeteil ein Bauteil gehört – dasselbe Zeichen wie im Assistenten (T2, 26.12.2026)
-  ANPASSUNG.bauteil = { ...ANPASSUNG.bauteil, vorName: (z) => <BauteilTeilzeichen zeile={z} />, oben: (zus) => <>{oben?.(zus)}<Teillegende version={String(zus.version ?? '')} /></> }; }
+// zu welchem Gebäude oder Gebäudeteil etwas gehört – überall dasselbe Zeichen, und über der Liste die Wahl, welche Teile zu sehen sind (T1, T2; 27.12.2026)
+const OHNE_TEILWAHL = { raum: ANPASSUNG.raum! };
+for (const o of ['bauteil', 'geschoss', 'raum']) { const vor = ANPASSUNG[o]!;
+  ANPASSUNG[o] = { ...vor, vorName: (z) => <BausteinTeilzeichen objekt={o} zeile={z} />, oben: (zus) => <>{vor.oben?.(zus)}<Teilwahl version={zus.version} /></>,
+    nurFolgt: () => (teilwahlFolgt(), vor.nurFolgt?.()), nur: (w) => (vor.nur?.(w) ?? true) && teilZuSehen(w) }; }
+ANPASSUNG.gebaeude = { ...ANPASSUNG.gebaeude, vorName: (z) => <BausteinTeilzeichen objekt="gebaeude" zeile={z} /> };
 ANPASSUNG.bauteil = { ...ANPASSUNG.bauteil, karteFelder: ['geschoss', 'menge', 'aufbau', 'zustand'] };   // am Handy: wo, wie viel, woraus
 // Gebäudemodell: oben in der Karte eines Bausteins die Eigenschaftskarte des gewählten Werts (Klick auf die Belegstufe)
-for (const o of ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht', 'leistung']) { const vor = ANPASSUNG[o]?.kartenOben; ANPASSUNG[o] = { ...ANPASSUNG[o], kartenOben: (z) => <><Eigenschaftskarte objekt={o} zeile={z} />{vor?.(z)}</> }; }
+for (const o of ['gebaeudeteil', 'geschoss', 'zone', 'raum', 'bauteil', 'aufbau', 'aufbau_schicht', 'leistung']) { const vor = ANPASSUNG[o]?.kartenOben; ANPASSUNG[o] = { ...ANPASSUNG[o], kartenOben: (z) => <><Eigenschaftskarte objekt={o} zeile={z} /><Show when={!o.startsWith('aufbau')}><GehoertZu objekt={o} zeile={z} /></Show>{vor?.(z)}</> }; }
+{ const vor = ANPASSUNG.gebaeude!.kartenOben; ANPASSUNG.gebaeude!.kartenOben = (z) => <><GehoertZu objekt="gebaeude" zeile={z} />{vor?.(z)}</>; }
 
 // Anpassung je Objekt; eine einzelne Ansicht kann darüber eigene Stellschrauben haben (Schlüssel „modul.ansicht“, z. B. die 3D-Ansicht der Bauteile)
 // und eine ganze App eigene für alle ihre Ansichten (Schlüssel „modul“, z. B. AVA: Kopf des LV und Ablauf)
@@ -850,16 +855,17 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
   // Spaltensätze als Reiter über der Tabelle, Gruppen über den Spaltenköpfen, Zeilennummern, Nr./Geschoss/Raum bleiben stehen, Ausstattung als Marken
   'ava.tueren': tuerAnsicht('tuer'),
   'ava.fenster': tuerAnsicht('fenster'),
-  'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
+  'gebaeudemodell.grundriss': { mitte: (m) => <Grundriss {...m} />, ohneNeu: true, oben: OHNE_TEILWAHL.raum.oben, nur: OHNE_TEILWAHL.raum.nur,   // er zeigt ein Geschoss als Ganzes: Ein weggelassener Raum sähe aus, als fehlte er
+    detailsHinweis: 'Einen Raum im Grundriss anklicken – hier steht dann seine Karte, direkt änderbar.' },
   'gebaeudemodell.wissen': { mitte: (m) => <GebaeudeAssistent {...m} />, ohneNeu: true, ohneDetails: true },
   // Maßnahmen (Entwurf „Maßnahme und Leistung“, 23.12.2026): rechts die Karte der Maßnahme – oder der angeklickten Leistung, des Bauteils, des Raums
-  'gebaeudemodell.massnahmen': { mitte: (m) => <Massnahmen {...m} />, oben: () => <div class="legendenzeile"><Objektlegende /></div>, ohneDrucken: true, detailsHinweis: 'Eine Maßnahme oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
+  'gebaeudemodell.massnahmen': { mitte: (m) => <Massnahmen {...m} />, oben: (zus) => <><div class="legendenzeile"><Objektlegende /></div><Teillegende version={zus.version} /></>, ohneDrucken: true, detailsHinweis: 'Eine Maßnahme oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
     detailsFremd: (id, heftzwecke, zu) => { for (const o of ['leistung', 'bauteil', 'raum']) { const z = sicht[o]?.[id]; if (z && !z.geloescht) return <Detailkarte modell={modell(o)} {...karteVon(o)} zeile={z} heftzwecke={heftzwecke()} onZu={zu} />; } return undefined; } },
   // Vergleich zweier Zustände (Entscheidung zum Entwurf, 23.12.2026): rechts die Karte des Bauteils – oder des Raums, dessen Boden, Wand oder Decke sich ändert
   'gebaeudemodell.vergleich': { mitte: (m) => <Vergleich {...m} />, ohneNeu: true, ohneDrucken: true, detailsHinweis: 'Eine Zeile anklicken – hier steht dann die Karte des Bauteils oder des Raums.',
     detailsFremd: (id, heftzwecke, zu) => { const r = sicht.raum?.[id]; return r && !r.geloescht ? <Detailkarte modell={modell('raum')} {...karteVon('raum')} zeile={r} heftzwecke={heftzwecke()} onZu={zu} /> : undefined; } },
   // Nach Raum (Entwurf „Bad“, 23.12.2026): ein Raum mit allem, was zu ihm gehört; rechts die Karte des Raums – oder des angeklickten Bauteils, der angeklickten Leistung
-  'gebaeudemodell.nachraum': { mitte: (m) => <NachRaum {...m} />, oben: () => <Zustandswahl legende />, ohneDrucken: true,
+  'gebaeudemodell.nachraum': { mitte: (m) => <NachRaum {...m} />, oben: (zus) => <><Zustandswahl legende /><Teilwahl version={zus.version} /></>, ohneDrucken: true,
     detailsHinweis: 'Einen Raum oder eine Zeile anklicken – hier steht dann die Karte, direkt änderbar.',
     details: (_z, heftzwecke, standard) => { const id = raumBauteil(), o = id && sicht.leistung?.[id] ? 'leistung' : 'bauteil', b = id ? sicht[o]?.[id] : undefined;
       return b && !b.geloescht ? <Detailkarte modell={modell(o)} {...karteVon(o)} zeile={b} heftzwecke={heftzwecke()} onZu={() => setRaumBauteil(null)} /> : standard(); } },

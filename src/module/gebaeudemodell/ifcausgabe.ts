@@ -111,8 +111,8 @@ export function ifcModell(q: IfcQuelle, z: Zustand): IfcModell {
   // ein Anbau steht nur neben einem Haus, das selbst angenommen ist – wo er an einem gezeichneten steht, weiß niemand
   const gezeichnet = bauteile.some((b) => b.kennung && !istGefuehrt(b.kennung) && ['aussenwand', 'dach'].includes(b.art));
   const bild = ohneAltesDach(geschosse, ohnePlan.map((b) => ({ b, werte: { kennung: b.kennung, zustand: b.status === 'DEMOLISH' ? 'abbruch' : '' } })), heute);
-  const { haus, anbauten } = koerperTeile(bild.bauteile.map(({ b }) => ({ kennung: b.id, art: b.art, geschoss: b.geschoss || null, menge: b.menge ?? 0, ohneUeberstand: istGefuehrt(b.kennung) })), (b) => nachId.get(b.kennung)!.kennung);
-  const massen = massenmodell(bild.geschosse.map((g) => ({ kennung: g.id, name: text(g.werte.name), ebene: Number(g.werte.ebene ?? 0), hoehe: zahl(g.werte.hoehe) ?? 0, flaeche: zahl(g.werte.flaeche) ?? 0 })), haus, gezeichnet ? [] : anbauten);
+  const { haus, anbauten } = koerperTeile(bild.bauteile.map(({ b }) => ({ kennung: b.id, art: b.art, geschoss: b.geschoss || null, menge: b.menge ?? 0, ohneUeberstand: istGefuehrt(b.kennung), ...(je.get(b.id)?.werte.gebaeude ? { haus: text(je.get(b.id)!.werte.gebaeude) } : {}) })), (b) => nachId.get(b.kennung)!.kennung);
+  const massen = massenmodell(bild.geschosse.map((g) => ({ kennung: g.id, name: text(g.werte.name), ebene: Number(g.werte.ebene ?? 0), hoehe: zahl(g.werte.hoehe) ?? 0, flaeche: zahl(g.werte.flaeche) ?? 0, haus: text(g.werte.gebaeude) })), haus, gezeichnet ? [] : anbauten);
   const dicke = (b: IfcBauteil | undefined, sonst: number) => { const d = b ? b.dicke ?? b.schichten.reduce((s, x) => s + (x.dicke ?? 0), 0) : 0; return (d > 0 ? d : sonst) / 100; };
   for (const e of massen?.elemente ?? []) {
     const b = nachId.get(e.k); if (!b) continue;

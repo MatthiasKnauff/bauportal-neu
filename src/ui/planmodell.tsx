@@ -37,11 +37,11 @@ const vonSelbst = (projekt: string, version: string): boolean => gueltigeVersion
 const beteiligte = (projekt: string): Beteiligt[] => lebendeMit('projekt_kontakt', 'projekt', projekt).map((z) => ({ kontakt: String(z.werte.kontakt ?? ''), name: String(sicht.kontakt?.[String(z.werte.kontakt)]?.werte.name ?? ''), aufgabe: String(z.werte.aufgabe ?? '') })).filter((x) => x.name);
 const katalog = (): Map<string, KatalogLeistung> => gemerkt('leistungsvorlage', 'plankatalog', () => katalogLesen([...lebende('leistungsvorlage')].sort((a, b) => Number(a.werte.reihe ?? 0) - Number(b.werte.reihe ?? 0))));
 
-const MODELLOBJEKTE = ['bauteil', 'leistung', 'geschoss', 'raum', 'aufbau', 'aufbau_schicht', 'gebaeudeteil', 'kostengruppe', 'leistungsvorlage', 'version'];
+const MODELLOBJEKTE = ['bauteil', 'leistung', 'geschoss', 'raum', 'aufbau', 'aufbau_schicht', 'gebaeude', 'gebaeudeteil', 'kostengruppe', 'leistungsvorlage', 'version'];
 /** Was die gültige Version des Gebäudemodells für den Plan hergibt – null, solange Positionen geholt werden oder es keine gibt. */
 function quelle(projekt: string) {
   const v = lvVersion(projekt)?.id; if (!v || !katalog().size) return null;
-  const z = gemerkt(MODELLOBJEKTE, `planquelle:${v}`, () => { const L = (o: string) => lebendeMit(o, 'version', v); return { bauteile: L('bauteil'), leistungen: L('leistung'), geschosse: L('geschoss'), raeume: L('raum'), aufbauten: L('aufbau'), schichten: L('aufbau_schicht'), teile: L('gebaeudeteil'), kgs: lebende('kostengruppe') }; });
+  const z = gemerkt(MODELLOBJEKTE, `planquelle:${v}`, () => { const L = (o: string) => lebendeMit(o, 'version', v); return { bauteile: L('bauteil'), leistungen: L('leistung'), geschosse: L('geschoss'), raeume: L('raum'), aufbauten: L('aufbau'), schichten: L('aufbau_schicht'), gebaeude: L('gebaeude'), teile: L('gebaeudeteil'), kgs: lebende('kostengruppe') }; });
   const codes = gemerkt(['aufbau', 'aufbau_schicht'], `plancodes:${v}`, () => planPositionen(z)), positionen = positionenZu(codes); if (!positionenGeholt(codes)) return null;
   return gemerkt(MODELLOBJEKTE, `planquelle-fertig:${v}`, () => planquelleAus(z, positionen, lebende('leistungsvorlage')));   // dieselbe Quelle, solange sich am Modell nichts ändert
 }

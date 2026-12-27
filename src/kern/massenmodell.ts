@@ -4,10 +4,11 @@
 // Bodenplatte und Dach – geneigt, wenn die Dachfläche größer ist als die Grundfläche (Neigung aus dem Verhältnis), sonst flach. Ein ausgebautes
 // Dachgeschoss steckt im geneigten Dach (25.12.2026): so breit wie das Geschoss darunter, mit Giebeln und dem Drempel, der von seiner Wandfläche bleibt.
 // Ein Anbau steht mit einer Längsseite am Haus (25.12.2026): der erste hinter ihm, der zweite davor – wo er wirklich steht, sagt erst ein Plan.
+// Mehrere Gebäude stehen nebeneinander, jedes für sich gestapelt (27.12.2026) – wie sie zueinander liegen, ist angenommen.
 // Jedes Teil trägt die Kennung seines Bauteils, so lässt es sich anklicken. Reine Rechnung; Maße in cm, z nach oben (wie das Netz aus dem IFC).
 
-export interface MassenGeschoss { kennung: string; name: string; ebene: number; hoehe: number; flaeche: number }
-export interface MassenBauteil { kennung: string; art: string; geschoss: string | null /* Kennung des Geschosses */; menge: number; /** Dach: Ist der Überstand in der Menge enthalten? Ohne Angabe ja (10 %), wie im Plan */ ohneUeberstand?: boolean }
+export interface MassenGeschoss { kennung: string; name: string; ebene: number; hoehe: number; flaeche: number; /** zu welchem Gebäude es gehört – ohne Angabe: alle zum selben */ haus?: string }
+export interface MassenBauteil { kennung: string; art: string; geschoss: string | null /* Kennung des Geschosses */; menge: number; /** Dach: Ist der Überstand in der Menge enthalten? Ohne Angabe ja (10 %), wie im Plan */ ohneUeberstand?: boolean; /** sein Gebäude, wo kein Geschoss es sagt */ haus?: string }
 /** Der Körper zum Teil, in Metern: Wände als Ring (außen x × y, Höhe h ab z), Platten (Oberkante z), Decke (Oberkante z), Dach mit First über der
  *  Länge (first = 0: flach; am Ring: so hoch gehen seine Giebel über h hinaus). Die Dicke d setzt, wer sie kennt (IFC-Ausgabe) – das Bild in 3D braucht sie nicht. */
 export interface Koerperform { art: 'ring' | 'platte' | 'decke' | 'dach'; x: number; y: number; z: number; h: number; d?: number; first?: number; /** Mitte des Körpers, wo er nicht im Nullpunkt steht (Anbau) */ dx?: number; dy?: number; /** Ring ohne Wand an dieser Längsseite – dort steht das Haus */ offen?: 'vorn' | 'hinten' }
@@ -80,7 +81,20 @@ function stapel(gs: MassenGeschoss[], bauteile: MassenBauteil[], o: Stand): Mass
   return elemente;
 }
 
+/** Abstand zwischen zwei Gebäuden im Bild, in cm – angenommen. */
+const ABSTAND = 600;
 export function massenmodell(geschosse: MassenGeschoss[], bauteile: MassenBauteil[], anbauten: MassenAnbau[] = []): MassenNetz | null {
+  const haeuser = [...new Set(geschosse.map((g) => g.haus ?? ''))]; if (haeuser.length < 2) return einHaus(geschosse, bauteile, anbauten);
+  const von = new Map(geschosse.map((g) => [g.kennung, g.haus ?? ''])), wo = (b: MassenBauteil) => von.get(b.geschoss ?? '') ?? (b.haus !== undefined && haeuser.includes(b.haus) ? b.haus : haeuser[0]);
+  const aus: MassenNetz = { elemente: [], geschosse: [] }; let rechts: number | null = null;
+  for (const h of haeuser) {
+    const n = einHaus(geschosse.filter((g) => (g.haus ?? '') === h), bauteile.filter((b) => wo(b) === h), anbauten.filter((a) => a.bauteile.some((b) => wo(b) === h))); if (!n) continue;
+    const xs = n.elemente.flatMap((e) => e.v.filter((_, i) => i % 3 === 0)), links = xs.reduce((m, x) => Math.min(m, x), Infinity), dx: number = rechts === null ? 0 : rechts + ABSTAND - links; rechts = xs.reduce((m, x) => Math.max(m, x), -Infinity) + dx;
+    aus.elemente.push(...(dx ? n.elemente.map((e) => ({ ...e, v: e.v.map((x, i) => (i % 3 ? x : x + dx)), form: { ...e.form, dx: (e.form.dx ?? 0) + dx / 100 } })) : n.elemente)); aus.geschosse.push(...n.geschosse);
+  }
+  return aus.elemente.length ? aus : null;
+}
+function einHaus(geschosse: MassenGeschoss[], bauteile: MassenBauteil[], anbauten: MassenAnbau[]): MassenNetz | null {
   const gs = geschosse.filter((g) => g.flaeche > 0 && g.hoehe > 0).sort((a, b) => a.ebene - b.ebene);
   if (!gs.length) return null;
   // das Erdgeschoss steht auf 0, Kellergeschosse darunter

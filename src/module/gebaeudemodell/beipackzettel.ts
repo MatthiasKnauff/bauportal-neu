@@ -74,6 +74,7 @@ export const gebaeude: ObjektModell = {
     { name: 'fensteranteil', titel: 'Fensterflächen', art: 'auswahl', gruppe: 'Bauweise', optionen: wahl(['normal', 'üblich'], ['gross', 'groß, bodentiefe Fenster']) },
     { name: 'notiz', titel: 'Notiz', art: 'langtext', gruppe: 'Notiz' },
     { name: 'kennung', titel: 'Kennung im Plan (IFC)', art: 'text', gruppe: 'Aus dem Plan' },
+    { name: 'reihe', titel: 'Reihenfolge', art: 'zahl', verborgen: true },   // vergibt der Server beim Anlegen: Danach richten sich Farbe und Reihenfolge der Gebäude, auch wenn eines umbenannt wird
   ],
 };
 
@@ -97,6 +98,10 @@ export const gebaeudeteil: ObjektModell = {
   ],
 };
 
+/** Zu welchem Gebäudeteil ein Geschoss, Raum oder Bauteil gehört (27.12.2026): eine Beziehung mit Beleg wie jede andere. Leer heißt: wie das, worin es liegt – am Ende das Gebäude
+ *  selbst (module/gebaeudewissen/gebaeudeteile.ts). */
+const teilFeld = (gruppe: string, leer: string, mehr: Partial<Feld> = {}): Feld => ({ name: 'gebaeudeteil', errechnet: GEHOERT_ZU, titel: `Gebäudeteil (leer: ${leer})`, art: 'verweis', ziel: 'gebaeudeteil', breite: 170, gruppe, spalte: true, ...mehr });
+
 /** Das Feld „Zustand“ (neu · Bestand · Abbruch) an Geschoss, Raum, Aufbau und Bauteil – errechnet aus den Aussagen „gibt es“ je Zustand
  *  (Entscheidungen von Matthias, 23.12.2026: Entscheidung 7 und „wie beim Bauteil“). Ohne Aussage zählt ein Baustein als neu. */
 const zustandFeld = (gruppe: string): Feld => ({ name: 'zustand', errechnet: 'gibt_es', titel: 'Zustand', art: 'auswahl', inListe: true, breite: 90, gruppe,
@@ -107,6 +112,7 @@ export const geschoss: ObjektModell = {
   felder: [
     ...zusammenhang,
     { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', eltern: true, pflicht: true, inListe: true, breite: 200, gruppe: 'Geschoss', errechnet: GEHOERT_ZU },
+    teilFeld('Geschoss', 'das Gebäude selbst', { gleich: ['gebaeude'] }),
     { name: 'name', titel: 'Bezeichnung, z. B. EG', art: 'text', pflicht: true, inListe: true, breite: 180, gruppe: 'Geschoss' },
     { name: 'ebene', errechnet: true, titel: 'Ebene (0 = Erdgeschoss, -1 = Keller)', art: 'zahl', inListe: true, breite: 90, gruppe: 'Geschoss' },
     { name: 'hoehe', errechnet: true, titel: 'Geschosshöhe in m', art: 'zahl', inListe: true, breite: 130, gruppe: 'Geschoss' },
@@ -134,6 +140,7 @@ export const raum: ObjektModell = {
     zustandFeld('Raum'),
     // die Wohnung oder Nutzungseinheit, zu der der Raum gehört (22.12.2026, wie IFC: eine Zone fasst Räume zusammen, ohne neue Ebene der Hierarchie)
     { name: 'zone', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Wohnung / Nutzungseinheit', art: 'verweis', ziel: 'zone', gruppe: 'Raum', spalte: true, breite: 190 },
+    teilFeld('Raum', 'wie sein Geschoss'),
     { name: 'flaeche', errechnet: true, titel: 'Fläche in m²', art: 'zahl', inListe: true, breite: 110, gruppe: 'Maße' },
     { name: 'hoehe', errechnet: true, titel: 'Lichte Höhe in m', art: 'zahl', inListe: true, breite: 120, gruppe: 'Maße' },
     { name: 'umfang', errechnet: true, titel: 'Umfang in m', art: 'zahl', breite: 100, gruppe: 'Maße', spalte: true },
@@ -254,6 +261,7 @@ export const bauteil: ObjektModell = {
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Bauteil' },
     { name: 'art', errechnet: true, titel: 'Bauteilart', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Bauteil', optionen: BAUTEILARTEN },
     { name: 'geschoss', errechnet: { beziehung: 'gehoert_zu' }, titel: 'Geschoss', art: 'verweis', ziel: 'geschoss', inListe: true, breite: 130, gruppe: 'Bauteil' },
+    teilFeld('Bauteil', 'wie Raum oder Geschoss'),
     { name: 'lage', errechnet: true, titel: 'Lage', art: 'auswahl', inListe: true, breite: 100, gruppe: 'Bauteil', optionen: [{ wert: '', titel: 'offen' }, { wert: 'aussen', titel: 'außen' }, { wert: 'innen', titel: 'innen' }] },
     GRENZT_AN,   // was auf der anderen Seite liegt (Beziehung „grenzt an“, 24.12.2026) – danach rechnet der Wärmeschutz; „Lage“ ordnet nach DIN 276
     // Zustand (21.12.2026, wie IFC „Status“ und die Planungsprogramme): Bestand steht im Modell (Flächen, Wärmeschutz), kostet aber nichts und kommt nicht ins LV

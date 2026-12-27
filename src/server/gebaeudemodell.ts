@@ -16,6 +16,8 @@ import type { Befehl } from '../kern/befehl';
 import { RAUMBUCH, RAUMFLAECHEN, raumbuchBauteile, wechselVon } from '../module/gebaeudemodell/raumbuch';
 import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { anbauFlaeche } from '../module/gebaeudewissen/anbau';
+import { reiheFehlend } from '../module/gebaeudewissen/gebaeudeteile';
+import { eintraege } from './modelllesen';
 import { ABBRUCH, WECHSEL, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { VORLAGE_FASSADE, bauteilwechsel, neueAussendaemmung, wechselHerstellen, wechselKg, wechselRueckbau } from '../module/gebaeudewissen/bauteilwechsel';
 import { HOEHE, LEIBUNG, LEIBUNG_JE_M2, leibungVon, SOCKEL, sockelLagen, VORLAGE_SOCKEL } from '../module/gebaeudewissen/sockel';
@@ -281,6 +283,9 @@ export function gebaeudemodellRegelnAnmelden(): void {
   for (const m of gebaeudemodell.objekte) regelAnmelden(m.name, 'beleg', {
     async vor(c, b, vorher, werte) { if (b.beleg) await belegPruefen(c, b.beleg, werte?.projekt ?? vorher?.projekt); },
   });
+  // Gebäude und Gebäudeteile bekommen beim Anlegen ihre Stelle in der Reihenfolge: Danach richten sich Farbe und Name im ganzen Programm, auch wenn eines umbenannt wird
+  for (const objekt of ['gebaeude', 'gebaeudeteil']) regelAnmelden(objekt, 'reihe', { amEnde: (b, _vorher, werte) => (b.art !== 'anlegen' || Number(werte?.reihe) || !werte?.version ? null : { schluessel: `reihe:${objekt}:${werte.version}`, tun: async (c) =>
+    reiheFehlend(await eintraege(c, `select id, name, reihe from ${tabelle(objekt)} t where version = $1 and not geloescht order by (select min(seq) from kern_befehl b where b.objekt = $2 and b.objekt_id = t.id), name, id`, [werte.version, objekt])).map((x) => ({ id: randomUUID(), objekt, art: 'aendern', objektId: x.id, werte: { reihe: x.reihe } }) as Befehl) }) });
   // Aussagen und Beziehungen (der Speicher, aus dem das Gebäude errechnet wird): Ihr Beleg ist ein Beleg desselben Projekts, und woran sie
   // hängen, gibt es in derselben Version. Eine Aussage sagt genau einen Wert: eine Zahl oder ein Wort.
   const BAUSTEIN_NAMEN = new Set([...BAUSTEINE.map((o) => o.wert), 'gebaeude', 'massnahme', 'baustoff']);

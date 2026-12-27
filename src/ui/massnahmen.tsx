@@ -3,6 +3,7 @@
 // Zuständen ändert, gehört von selbst zu ihr (dieselbe Rechnung wie die Ansicht „Vergleich“); der Rest steht unter „Noch keiner Maßnahme
 // zugeordnet“. Dazu ihre Leistungen: Arbeit ohne Bauteil, von Hand, mit Menge und Beleg.
 import { Objektzeichen } from './baukasten/objektzeichen';
+import { BausteinTeilzeichen } from './gebaeudeteile';
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText } from '../kern/werttext';
@@ -58,12 +59,12 @@ export function Massnahmen(p: Mitte) {
   const wahl = (id: string) => { p.onWahl(id); p.detailsZeigen?.(); };
   const im = (x: Posten) => <span class={`im-zustand ${x.im === 'neu' ? 'neu' : 'weg'}`}>{x.im}</span>;
   const aenderung = (x: Posten) => <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === x.id }} onClick={() => wahl(x.id)}>
-    <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(x.id); }}><Objektzeichen objekt={x.raum ? undefined : 'bauteil'} />{x.was}</button></td><td>{x.wo}</td><td>{im(x)}</td>
+    <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(x.id); }}><Objektzeichen objekt={x.raum ? undefined : 'bauteil'} /><BausteinTeilzeichen objekt={x.raum ? 'raum' : 'bauteil'} zeile={x.zeile} />{x.was}</button></td><td>{x.wo}</td><td>{im(x)}</td>
     <td class="zahl"><Postenmenge x={x} /></td>
     <td><Show when={x.aufbau}><Objektzeichen objekt="aufbau" /></Show>{x.aufbau}<Show when={x.raum} fallback={<Belegstufe zeile={x.zeile} feld="aufbau" />}><Belegstufe zeile={x.zeile} feld={x.feld} beleg={x.beleg} /></Show></td></tr>;
   const leistungZeile = (l: Zeile) => { const a = sicht.aufbau?.[String(l.werte.aufbau ?? '')], r = sicht.raum?.[String(l.werte.raum ?? '')], b = sicht.bauteil?.[String(l.werte.bauteil ?? '')];
     return <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === l.id }} onClick={() => wahl(l.id)} title={String(l.werte.rechenweg ?? '')}>
-      <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(l.id); }}>{String(l.werte.name ?? '')}</button></td>
+      <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(l.id); }}><BausteinTeilzeichen objekt="leistung" zeile={l} />{String(l.werte.name ?? '')}</button></td>
       <td>{r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : leistungsRaeume(l).length > 1 ? `${leistungsRaeume(l).length} Räume` : b && !b.geloescht ? String(b.werte.name ?? '') : '–'}<Belegstufe zeile={l} feld="raum" /></td><td></td>
       <td class="zahl">{l.werte.menge != null && l.werte.menge !== '' ? `${mengeText(l.werte.menge)} ${EINHEIT[String(l.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={l} feld="menge" /></td>
       <td>{a && !a.geloescht ? <><Objektzeichen objekt="aufbau" />{String(a.werte.name ?? '')}</> : ''}<Belegstufe zeile={l} feld="aufbau" /></td></tr>; };
