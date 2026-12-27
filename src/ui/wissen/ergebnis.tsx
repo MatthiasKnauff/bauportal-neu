@@ -21,6 +21,7 @@ import { AnbauTafel } from './anbau';
 import { Teilkosten } from './teile';
 import { ALTES_DACH, anbauLesen } from '../../module/gebaeudewissen/anbau';
 import { istInnen } from '../../module/gebaeudewissen/innen';
+import { Erklaerung } from './erklaerung';
 import { InnenErgebnis } from './innen';
 import { spanne, type WissenRechnung } from './rechnung';
 import { WECHSEL } from '../../module/gebaeudewissen/gefuehrt';
@@ -105,6 +106,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                 Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft.{m().guenstigstes ? ` Das günstigste Angebot lag im Mittel ${zahl((1 - m().guenstigstes!) * 100)} % unter dem mittleren.` : ''}</p>
             </>}</Show>
           </section>
+          <Erklaerung w={w} e={e} />
           <InnenErgebnis e={e} />
           <Teilkosten w={w} e={e} />
           <AnbauTafel w={w} e={e} fehlt />
