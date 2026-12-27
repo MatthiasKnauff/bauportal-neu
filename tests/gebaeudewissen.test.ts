@@ -1179,7 +1179,7 @@ test('Folgt aus und wirkt auf (Konzept, Ebene 5): abgelesen an den Zeilen, die d
   const bad = z('bad', { nummer: '1.02', name: 'Bad', flaeche: 6.2, umfang: 10, hoehe: 2.5, fliesen: '', zustand: 'bestand' }, { flaeche: 'ort', umfang: 'plan' }), flur = z('flur', { name: 'Flur', flaeche: 4, zustand: 'bestand' }, { flaeche: 'plan' });
   const daten: Record<string, ReturnType<typeof z>[]> = {
     raum: [bad, flur],
-    aufbau: [z('fl', { name: 'Fliesen' }), z('alt', { name: 'Linoleum' }), z('aw', { name: 'Außenwand im Bestand: Hohlblock 30 cm', folgt: folgtText([{ eigenschaft: 'bauart', wert: 'einschalig', beleg: 'iwu' }, { eigenschaft: 'dicke_cm', wert: 30, beleg: 'kat' }]) })],
+    aufbau: [z('fl', { name: 'Fliesen' }), z('alt', { name: 'Linoleum' }), z('aw', { name: 'Außenwand im Bestand: Hohlblock 30 cm', kennung: 'gw:wand:bestand', folgt: folgtText([{ eigenschaft: 'bauart', wert: 'einschalig', beleg: 'iwu' }, { eigenschaft: 'dicke_cm', wert: 30, beleg: 'kat' }]) })],
     bauteil: [z('rb', { name: 'Böden: Fliesen', kennung: 'raumbuch:boden:fl', menge: 10.2, aufbau: 'fl' }), z('rba', { name: 'Böden: Linoleum', kennung: 'raumbuch:boden:alt:abbruch', menge: 6.2, aufbau: 'alt' }),
       z('pw', { name: 'Wand Süd', flaeche: 26 }, { flaeche: 'plan' }), z('gz', { name: 'Wand Süd: WDVS', kennung: 'gw:wand.eg:ziel:pw', menge: 26, aufbau: 'aw' }), z('gb', { name: 'Wand OG', kennung: 'gw:wand.og:bestand', menge: 40, aufbau: 'aw' })],
     leistung: [z('l1', { name: 'Wand Süd: Rückbau', bauteil: 'pw' })], beziehung: [z('b1', { art: 'ersetzt', von: 'pw', nach: 'gz' })], ws_bauteil: [z('w1', { kurz: 'AW 1', name: 'Außenwand', aufbau: 'aw' })] };
@@ -1195,6 +1195,11 @@ test('Folgt aus und wirkt auf (Konzept, Ebene 5): abgelesen an den Zeilen, die d
   assert.deepEqual(wirktAuf('raum', bad, 'hoehe', m), []);   // ohne Aufbau an der Wand hängt an der Höhe nichts
   assert.deepEqual(wirktAuf('bauteil', teil('pw'), 'flaeche', m).map((x) => x.text), ['Geplant: Wand Süd: WDVS', 'Leistung: Wand Süd: Rückbau']);
   assert.deepEqual(wirktAuf('aufbau', daten.aufbau![2]!, 'name', m).map((x) => x.text), ['Wand Süd: WDVS', 'Wand OG', 'Wärmeschutz: AW 1 Außenwand']);
+  // eine Schicht folgt aus denselben Angaben wie ihr Aufbau und wirkt über ihn
+  const schicht = (aufbau: unknown) => ({ id: 's', werte: { aufbau, material: 'Mauerwerk', dicke: 30 } as never });
+  assert.deepEqual(folgtAus('aufbau_schicht', schicht(teil('gb').werte.aufbau), 'dicke', m).map((x) => x.text), ['Bauart der Außenwand: einschalig', 'Dicke des Mauerwerks: 30 cm']);
+  assert.deepEqual([folgtAus('aufbau_schicht', schicht(teil('gb').werte.aufbau), 'reihenfolge', m), folgtAus('aufbau_schicht', schicht(null), 'dicke', m)], [[], []]);
+  assert.deepEqual(wirktAuf('aufbau_schicht', schicht(daten.aufbau![2]!.id), 'dicke', m).slice(1).map((x) => x.text), ['Wand Süd: WDVS', 'Wand OG', 'Wärmeschutz: AW 1 Außenwand']);
 });
 
 test('Lüftung, Solarthermie, Photovoltaik (24.12.2026): angenommen nach der Erhebung – was es nicht gibt, steht nicht im Gebäudemodell; das Neue kommt aus der Vorlage, die Wohnungslüftung je Wohnung', () => {

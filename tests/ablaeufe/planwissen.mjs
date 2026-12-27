@@ -53,7 +53,7 @@ ok(geschaetzteGeschosse.map((x) => `${x.werte.ebene} ${x.werte.name}`).join() ==
   await a.getByRole('tab', { name: 'Aufbauten', exact: true }).click(); await a.locator('.platz-mitte tbody tr').filter({ hasText: 'Außenwand im Bestand' }).first().click();
   const schichten = a.getByRole('group', { name: /^Schichten/ }), zeilen = schichten.locator('.unterliste-zeile.wert-offen'); await zeilen.first().waitFor({ timeout: 10000 });
   await zeilen.nth(await zeilen.count() - 2).locator('.belegstufe').click(); const s = (await a.locator('.eigenschaftskarte').innerText()).replace(/\s+/g, ' ');
-  ok(/· \d+ % ?D/.test((await zeilen.first().innerText()).replace(/\s+/g, ' ')) && /Trefferchance \d+ %/.test(s) && /Möglichkeiten .+ \d+ %/.test(s) && /· Material/.test(s), 'an der Schicht: Trefferchance und Möglichkeiten · ' + s.slice(0, 220));
+  ok(/· \d+ % ?D/.test((await zeilen.first().innerText()).replace(/\s+/g, ' ')) && /Trefferchance \d+ %/.test(s) && /Möglichkeiten .+ \d+ %/.test(s) && /· Material/.test(s) && /Folgt aus .*Bauart der Außenwand: /.test(s) && /Wirkt auf Aufbau: Außenwand im Bestand/.test(s), 'an der Schicht: Trefferchance, Möglichkeiten, woraus sie folgt und worauf sie wirkt · ' + s.slice(0, 220));
   await a.screenshot({ path: '/tmp/pruef/wissen-offen-schicht.png' }); }
 const lies = async (umfang, datei = 'haus.ifc', neuerStand = true) => {
   await a.getByRole('tab', { name: 'Bauteile', exact: true }).click(); await a.waitForTimeout(500);

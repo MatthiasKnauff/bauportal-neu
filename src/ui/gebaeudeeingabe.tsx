@@ -148,7 +148,7 @@ export function alleAussagen(objekt: string, id: string): Aussage[] {
   return [...aussagenAusZeilen(paare(aussagenAn(id)), belege), ...beziehungenAlsAussagen(m, paare(beziehungenVon(id)), belege)];
 }
 /** Wohin ein Klick auf einen Baustein führt: in seine Liste (nicht in die erste Ansicht seiner Art – das wäre beim Bauteil das 3D). */
-const LISTE: Record<string, string> = { bauteil: 'bauteile', raum: 'raeume' };
+const LISTE: Record<string, string> = { bauteil: 'bauteile', raum: 'raeume', aufbau: 'aufbauten' };
 /** Was „Folgt aus“ und „Wirkt auf“ vom Modell einer Version brauchen (abhaengig.ts) – die Aufbauten der Räume einmal für alle gelesen. */
 export function modellsicht(version: string): Modellsicht {
   const paare = (l: Zeile[]) => l.map((x) => ({ id: x.id, werte: x.werte as Werte, seq: x.seq })), teile = new Map<string, RaumTeile>();
