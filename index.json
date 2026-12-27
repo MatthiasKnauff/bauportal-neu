@@ -74,7 +74,7 @@
     {
       "id": "positionen",
       "titel": "Positionsdatenbank",
-      "beschreibung": "71030 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
+      "beschreibung": "71058 Leistungspositionen mit Kurz- und Langtext, Einheit, Kostengruppe nach DIN 276 und Preisspanne – für Kostenschätzung und Ausschreibung. Liegt nur am Server und wird seitenweise gesucht.",
       "version": 11,
       "stand": "2026-12",
       "quelle": "Positionsdatenbank des bisherigen Bauportals (eigene Texte und Kalkulation, Preisstand 2026-11, Baupreisindex 141,7)",
@@ -197,7 +197,7 @@
         },
         {
           "datei": "positionen/positionen-1-30.json",
-          "sha256": "36c4d609d69eb3865a1a17636db58df42aa0e9e20e670d6bea1bfb3b03169608"
+          "sha256": "cbb1b9f6fa90aab6a7be9d2c0e28c916579fe2c09d9ef54f3b74e8cf7227acdc"
         }
       ]
     },
@@ -209,17 +209,17 @@
       "stand": "2026-12",
       "quelle": "Bauteil-Baukasten des bisherigen Bauportals (eigene Aufbauten aus der Positionsdatenbank, GK3)",
       "datei": "bauteilvorlagen/bauteilvorlagen-5.json",
-      "sha256": "02126453086bd780c7a9eb9e2cacfd9c4530d4ed15633afb94d5642b3faf70aa"
+      "sha256": "f5499d819895ca50158dd0706c9679ce8279164396625aaf22b9af10eb07a4a9"
     },
     {
       "id": "baustoffe",
       "titel": "Baustoffe (Wärmeschutz)",
-      "beschreibung": "514 Baustoffe mit λ, Rohdichte, μ und Wärmekapazität – für U-Wert, Tauwasser und sommerlichen Wärmeschutz. Fassung 3: Dämmstoffe an das Marktangebot angeglichen, mit Brandverhalten und Anwendung.",
+      "beschreibung": "517 Baustoffe mit λ, Rohdichte, μ und Wärmekapazität – für U-Wert, Tauwasser und sommerlichen Wärmeschutz. Fassung 3: Dämmstoffe an das Marktangebot angeglichen, mit Brandverhalten und Anwendung.",
       "version": 3,
       "stand": "2026-12",
       "quelle": "Baustoff-Datenbank des bisherigen Bauportals (App Wärmeschutz, Stand 2026-11-12): DIN 4108-4:2020-11, DIN EN ISO 10456, DIN EN ISO 6946 und Herstellerangaben; Dämmung im Bestand ohne bekannten Stoff: Bekanntmachung zur Datenaufnahme im Wohngebäudebestand (8.10.2020); Dämmstoffe nach dem Marktangebot Dezember 2026: Preislisten und Datenblätter der Hersteller, Zulassungen des DIBt, Deutsche Umwelthilfe",
       "datei": "baustoffe/baustoffe-3.json",
-      "sha256": "4e86314939a267b6b37915ee75e4ef8a6cffc1c164f9425908fe573393671d5e"
+      "sha256": "f8f598697927044ee6fc666f2d8c38b6ae570431719f1403e6b4951a3378304d"
     },
     {
       "id": "bestandsaufbauten",
