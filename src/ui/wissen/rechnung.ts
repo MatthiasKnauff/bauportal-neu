@@ -20,6 +20,7 @@ import { wechselVon } from '../../module/gebaeudemodell/raumbuch';
 import { RAUMHOEHE, anteilHoch } from '../../module/gebaeudewissen/raumhoehe';
 import { MINDESTENS, bauzeit, energieDerUmgebung, haeufigkeitenAus, mitUmgebung, type Haeufigkeiten, type Region } from '../../module/gebaeudewissen/haeufigkeiten';
 import { umgebungFuer, umgebungLesen } from '../../kern/zensus';
+import { UNTERLAGE } from '../../module/gebaeudewissen/unterlagen';
 import { preisstreuungAus } from '../../module/gebaeudewissen/preisstreuung';
 import { IFC_BELEG } from '../../module/gebaeudewissen/planhaus';
 import { geschossEbene } from '../../module/gebaeudemodell/wohnflaeche';
@@ -74,14 +75,15 @@ export function wissenRechnung(p: Mitte) {
   // die Bauzeit: die gewählte Baualtersklasse als Spanne, mit einem Jahr mitten darin für Häufigkeiten und Pauschalwerte
   const zeit = createMemo(() => bauzeit(Number(baujahr()) || baujahr()));
   const ziel = () => String(Number(eigene('daemmung_cm', 'ziel')?.werte.zahl ?? 0));
-  /** Was hier geantwortet wurde – ohne das, was aus dem 3D-Gebäudemodell des Landes oder aus einem Plan kommt: Das bleibt neben einer Antwort stehen (und gilt wieder, wenn sie geht). */
+  /** Was hier geantwortet wurde – ohne das, was aus dem 3D-Gebäudemodell des Landes, aus einem Plan oder einer Unterlage kommt: Das bleibt neben einer Antwort stehen (und gilt wieder, wenn sie geht). */
   const vomLand = (z: { werte: Werte }) => belege().get(String(z.werte.beleg ?? ''))?.kennung === LANDESMODELL;
   const ausPlanDatei = (z: { werte: Werte }) => !!belege().get(String(z.werte.beleg ?? ''))?.kennung?.startsWith(IFC_BELEG);
-  const geantwortet = (eig: string, zustand = 'bestand', beleg?: string) => gespeichert().find((z) => z.werte.eigenschaft === eig && z.werte.zustand === zustand && ((!vomLand(z) && !ausPlanDatei(z)) || z.werte.beleg === beleg));
+  const ausUnterlage = (z: { werte: Werte }) => !!belege().get(String(z.werte.beleg ?? ''))?.kennung?.startsWith(UNTERLAGE);
+  const geantwortet = (eig: string, zustand = 'bestand', beleg?: string) => gespeichert().find((z) => z.werte.eigenschaft === eig && z.werte.zustand === zustand && ((!vomLand(z) && !ausPlanDatei(z) && !ausUnterlage(z)) || z.werte.beleg === beleg));
   /** Ein Plan zeigt das Haus nur für „Geplant“, und zum Bestand ist nichts gesagt: Es wird neu gebaut – solange niemand etwas anderes gewählt hat. */
   const nurGeplant = () => !neubau() && gespeichert().some((z) => z.werte.zustand === 'ziel' && ausPlanDatei(z)) && !gespeichert().some((z) => z.werte.zustand === 'bestand');
   /** Was eine Quelle am Gebäude gemessen hat und gilt (Geschosse, Grundfläche): der Wert und woher – fürs Feld in Schritt 1. */
-  const gemessen = (eig: string, zustand?: string) => { const z = eigene(eig, zustand), n = Number(z?.werte.zahl); return z && n > 0 ? { wert: n, woher: vomLand(z) ? 'aus dem 3D-Gebäudemodell des Landes' : ausPlanDatei(z) ? 'aus dem Plan' : 'hier angegeben' } : null; };
+  const gemessen = (eig: string, zustand?: string) => { const z = eigene(eig, zustand), n = Number(z?.werte.zahl); return z && n > 0 ? { wert: n, woher: vomLand(z) ? 'aus dem 3D-Gebäudemodell des Landes' : ausPlanDatei(z) ? 'aus dem Plan' : ausUnterlage(z) ? 'aus einer Unterlage' : 'hier angegeben' } : null; };
   /** Der Beleg einer Antwort: einer je Quelle im Projekt – gibt es ihn schon, zeigt die Aussage auf ihn, sonst entsteht er im selben Schritt. */
   const belegFuer = (o: { stufe: Stufe; methode: string; quelle: string }): { id: string; befehle: Vorlage[] } => {
     const da = belegZeilen().find((b) => b.werte.quelle === o.quelle && b.werte.methode === o.methode && b.werte.stufe === o.stufe); if (da) return { id: da.id, befehle: [] };

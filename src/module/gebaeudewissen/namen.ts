@@ -11,4 +11,4 @@ for (const [teil, t] of Object.entries(NEUTEILE)) NAME[neuEigenschaft(teil)] = t
 export const nameDer = (eigenschaft: string, zustand: string): string => (zustand === 'ziel' ? `${NAME[`ziel_${eigenschaft}`] ?? NAME[eigenschaft] ?? eigenschaft} (Ziel)` : NAME[eigenschaft] ?? eigenschaft);
 /** Der Wert einer Aussage in Worten, mit Einheit: „30 cm“, „einschalig“, „nein“. */
 export const wertText = (eigenschaft: string, wert: string | number | boolean): string => (typeof wert === 'number' && eigenschaft.endsWith('anteil') ? `${Math.round(wert * 100)} %` : typeof wert === 'number'
-  ? `${wert.toLocaleString('de-DE', { maximumFractionDigits: 2 })}${EINHEIT[eigenschaft] ? ` ${EINHEIT[eigenschaft]}` : ''}` : WERT[String(wert)] ?? String(wert));
+  ? `${wert.toLocaleString('de-DE', { maximumFractionDigits: 2, useGrouping: eigenschaft !== 'baujahr' })}${EINHEIT[eigenschaft] ? ` ${EINHEIT[eigenschaft]}` : ''}` : WERT[String(wert)] ?? String(wert));

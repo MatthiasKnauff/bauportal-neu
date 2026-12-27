@@ -4025,6 +4025,10 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .teil-kasten.neu { border-color: var(--akzent); box-shadow: 0 0 0 2px var(--akzent-hell); background: var(--akzent-hell); }
 .teil-neu { display: inline-block; padding: 0 calc(6 * var(--px)); border-radius: calc(4 * var(--px)); background: var(--akzent); color: var(--auf-akzent); font-size: calc(11 * var(--px)); font-weight: 700; }
 .teilkosten td { padding: calc(5 * var(--px)) calc(8 * var(--px)); } .teilkosten tfoot td { border-top: 2px solid var(--text); }
+.unterlage-funde { list-style: none; margin: calc(8 * var(--px)) 0; padding: 0; }
+.unterlage-funde li { padding: calc(7 * var(--px)) 0; border-top: 1px solid var(--rand); }
+.unterlage-funde label { display: flex; gap: calc(9 * var(--px)); align-items: flex-start; cursor: pointer; }
+.unterlage-funde small { display: block; font-size: calc(12 * var(--px)); margin-top: calc(2 * var(--px)); }
 .gw-kasten .fb-zeile { margin-top: calc(8 * var(--px)); }
 .gw-masse { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)) calc(10 * var(--px)); }
 /* „Maße vom Land holen“: Umriss von oben neben den Werten */

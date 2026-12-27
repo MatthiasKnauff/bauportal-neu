@@ -65,6 +65,12 @@ gewerk: die Nummer aus der Liste, "" wenn kein Gewerk eindeutig passt (gemischte
 Welche Antwort ist mit der Angabe im Plan am ehesten gemeint? Antworte nur mit JSON in genau dieser Form: {"nr": 1, "p": 0.7, "grund": ""}
 nr: die Nummer der Antwort aus der Liste, 0 wenn sich aus dem Plan nichts dazu sagen lässt. p: wie sicher (0 bis 1). grund: ein kurzer Satz, woran du es festmachst (höchstens 140 Zeichen).
 Stütze dich nur auf das, was im Text steht, und auf das, was in diesem Baujahr üblich war.` },
+  // Unterlage zum Haus lesen (27.12.2026, KI-Schicht): was eine Baubeschreibung, ein Energieausweis oder die Bauakte über den Bestand sagt – je Angabe die Stelle; geprüft und bestätigt wird im Büro
+  unterlage_lesen: { titel: 'Unterlage zum Haus lesen', json: true, eigen: true, anweisung: `Der Text nennt Angaben zu einem bestehenden Gebäude, die gesucht sind (Kennung: Bedeutung = mögliche Werte), und danach einen Teil einer Unterlage zu diesem Gebäude (Baubeschreibung, Energieausweis, Bauakte; Texterkennung, Fehler möglich).
+Such heraus, welche der Angaben in der Unterlage stehen. Antworte nur mit JSON in genau dieser Form:
+{"angaben": [{"kennung": "dicke_cm", "wert": 36.5, "stelle": "Außenwände aus Hochlochziegel, 36,5 cm"}]}
+kennung: genau eine aus der Liste. wert: genau einer der möglichen Werte (ohne den Text in Klammern) oder eine Zahl in der genannten Einheit, umgerechnet, wenn die Unterlage eine andere nennt. stelle: die Stelle, wörtlich und zusammenhängend aus der Unterlage abgeschrieben, höchstens 200 Zeichen.
+Übernimm nur, was ausdrücklich dasteht – nichts aus Erfahrung oder Baujahr schließen. Was geplant, empfohlen oder nur als Beispiel genannt ist, gehört nicht dazu. Nennt die Unterlage verschiedene Werte, gib jeden mit seiner Stelle an. Steht nichts davon darin, gib "angaben": [].` },
   // Nachtrag prüfen (20.12.2026): Positionen des Nachtrags gegen den Auftrag – nur Hinweise, entschieden wird im Büro
   // Aufbauten zuordnen (21.12.2026, KI-Schicht): je Aufbau ohne Vorlage die passende Vorlage des Bauteil-Baukastens – nur Vorschläge
   vorlagen_zuordnen: { titel: 'Aufbauten dem Baukasten zuordnen', json: true, eigen: true, anweisung: `Der Text nennt Aufbauten eines Gebäudemodells (Nr., Bezeichnung, Bauteilart, Schichten mit Material und Dicke – meist aus einem Plan) und danach die Vorlagen eines Bauteil-Baukastens (Code | Bezeichnung | Einheit; der Code beginnt mit der Kostengruppe nach DIN 276, z. B. 331 Tragende Außenwände, 334 Außenwandöffnungen, 351 Deckenkonstruktionen, 363 Dachbeläge).
