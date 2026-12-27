@@ -1,7 +1,7 @@
-import { datumKurzJahr } from '../../kern/datum';
 // Arbeitskalender des Bauzeitenplans: Arbeitswoche (5, 6 oder 7 Tage), gesetzliche Feiertage bundesweit oder je
 // Bundesland, eigene freie Tage (auch jährlich wiederkehrend). Gerechnet wird in Arbeitstagen; ein Datum ist eine
 // Tagnummer (Tage seit 1.1.1970, UTC), damit Sommerzeit und Uhrzeit nie eine Rolle spielen.
+import { datumKurzJahr } from '../../kern/datum';
 
 export const BUNDESLAENDER: { wert: string; titel: string }[] = [
   { wert: 'KEINE', titel: 'keine Feiertage' }, { wert: 'DE', titel: 'nur bundesweite Feiertage' },

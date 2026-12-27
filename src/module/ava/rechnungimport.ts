@@ -48,7 +48,7 @@ export function rechnungAusZeilen(posten: { art: string; oz: string; kurztext: s
 export function rechnungAusGaeb(quelle: string): { r: ERechnung; titel: Vorschlag[] } {
   const g = gaebLesen(quelle);
   if (g.dp !== '89') throw new Error(`Das ist keine Rechnung (GAEB X89), sondern Datenart ${g.dp || 'unbekannt'}.`);
-  return rechnungAusZeilen(g.posten.filter((x) => !istText(x.art) && x.art !== 'zuschlag'), g.bieter);
+  return rechnungAusZeilen(g.posten.filter((x) => x.art === 'titel' || (!istText(x.art) && x.art !== 'zuschlag')), g.bieter);
 }
 
 /** Kopf und Positionen einer Rechnung aus Text und Vorschlag (PDF, Scan, Word) – in der Form der E-Rechnung, dazu die Stellen. */

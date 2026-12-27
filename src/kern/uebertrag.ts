@@ -1,10 +1,10 @@
-import { geld } from './werttext';
 // Übertrag auf Folgeseiten (Layouteditor L3, entschieden 29.11.2026): Bricht ein Leistungsverzeichnis auf die nächste Seite um, steht unten
 // „Übertrag“ mit der laufenden Summe des Titels und oben auf der nächsten Seite noch einmal; die Kopfzeile der Tabelle wiederholt sich
 // (thead). Im Layout „Jeder Titel auf neuer Seite“: ein Titel der obersten Ebene beginnt eine neue Seite – ohne Übertrag, denn seine
 // Vorgänger sind abgeschlossen (ihre Summe steht in der Zusammenstellung). Ein Titel bleibt immer mit seiner ersten Zeile zusammen.
 // Läuft im fertigen Blatt (Vorschau und – als eingebettetes Skript – im Druckdienst): misst die Zeilen und setzt die Umbrüche selbst.
 // Die Funktion braucht nichts von außen (sie wird für das PDF als Text eingebettet).
+import { geld } from './werttext';
 
 export interface UebertragMasse {
   hoeheMm: number;     // nutzbare Höhe einer Seite (Papier minus Rand oben/unten)

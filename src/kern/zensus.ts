@@ -1,9 +1,9 @@
-import { ortText } from './werttext';
 // Zensus 2022 im Gitter: „Beheizte Gebäude mit Wohnraum nach Baujahr, Gebäudetyp und Energieträger in Gitterzellen“ (Statistische Ämter des Bundes und der
 // Länder, 1 km, Stichtag 15.05.2022, erschienen 28.10.2025, Datenlizenz Deutschland – Namensnennung 2.0). Gezählt ist je Quadratkilometer, wie viele Häuser
 // welchen Baujahrs und welcher Art womit heizen – alle drei Merkmale gemeinsam. Der Katalog „Zensus 2022“ liegt nur am Server (ein Eintrag je Zelle);
 // ein Projekt bekommt den Auszug seiner Zelle (Feld `umgebung`), damit Gerät und Server dasselbe rechnen, auch ohne Netz.
 // Hier: wo eine Koordinate im Gitter liegt, und wie Eintrag und Auszug gelesen werden. Was daraus für ein Haus folgt: module/gebaeudewissen/haeufigkeiten.ts.
+import { ortText } from './werttext';
 
 /** Die Klassen der Tabelle, in der Reihenfolge des Katalogs (tools/zensuskatalog.py): Ein Eintrag nennt je Kombination drei Ziffern – Baujahr, Typ, Energie. */
 export const ZENSUS_BAUJAHR: [number, number][] = [[0, 1918], [1919, 1949], [1950, 1959], [1960, 1969], [1970, 1979], [1980, 1989], [1990, 1999], [2000, 2009], [2010, 2015], [2016, 9999]];
