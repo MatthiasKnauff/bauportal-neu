@@ -90,7 +90,7 @@ export const gebaeudeteil: ObjektModell = {
     ...zusammenhang,
     { name: 'gebaeude', titel: 'Gebäude', art: 'verweis', ziel: 'gebaeude', eltern: true, pflicht: true, verborgen: true, errechnet: GEHOERT_ZU },
     { name: 'name', titel: 'Bezeichnung, z. B. Anbau', art: 'text', pflicht: true, gruppe: 'Gebäudeteil' },
-    { name: 'lage', titel: 'Art', art: 'auswahl', gruppe: 'Gebäudeteil', optionen: wahl(['anbau', 'Anbau (neu)'], ['aufstockung', 'Aufstockung (neu, auf dem Bestand)'], ['neu', 'eigenes neues Gebäude'], ['bestand', 'Bestand']) },
+    { name: 'lage', titel: 'Art', art: 'auswahl', gruppe: 'Gebäudeteil', optionen: wahl(['anbau', 'Anbau (neu)'], ['aufstockung', 'Aufstockung (neu, auf dem Bestand)'], ['bestand', 'Bestand']) },
     ...gebaeude.felder.filter((f) => JE_TEIL.includes(f.name)).map((f): Feld => ({ ...f, inListe: false, wenn: undefined,
       titel: f.art === 'zahl' ? `${f.titel} (leer: wie das Hauptgebäude)` : f.titel,
       ...(f.optionen ? { optionen: f.optionen.map((o) => (o.wert === '' ? { wert: '', titel: 'wie das Hauptgebäude' } : o)) } : {}) })),

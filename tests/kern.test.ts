@@ -3725,6 +3725,22 @@ test('Umstellung (24.12.2026): Die Antwortfelder des früheren Assistenten gehen
   } finally { await weg(); }
 });
 
+test('Umstellung (27.12.2026): Die Art „eigenes neues Gebäude“ am Gebäudeteil geht, der Teil bleibt und die Notiz des Gebäudes sagt es', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db), [p, v, g, t, anbau] = Array.from({ length: 5 }, () => randomUUID()) as [string, string, string, string, string];
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Hof' } }); await tun(db, admin, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Entwurf' } });
+    await tun(db, admin, { objekt: 'gebaeude', art: 'anlegen', objektId: g, werte: { projekt: p, version: v, name: 'Vorderhaus', notiz: 'mit Garten' } });
+    for (const [id, name, lage] of [[t, 'Remise', ''], [anbau, 'Anbau', 'anbau']] as const) await tun(db, admin, { objekt: 'gebaeudeteil', art: 'anlegen', objektId: id, werte: { projekt: p, version: v, gebaeude: g, name, lage } });
+    await assert.rejects(tun(db, admin, { objekt: 'gebaeudeteil', art: 'aendern', objektId: t, werte: { lage: 'neu' } }));
+    await db.query(`begin; select set_config('bp.system', 'an', true); update o_gebaeudeteil set lage = 'neu' where id = '${t}'; commit`);
+    await schemaAnlegen(db, register); await schemaAnlegen(db, register);   // beim nächsten Start geschieht nichts mehr
+    const teile = (await db.query('select name, lage, geloescht from o_gebaeudeteil order by name')).rows;
+    assert.deepEqual(teile.map((x) => [x.name, x.lage, x.geloescht]), [['Anbau', 'anbau', false], ['Remise', '', false]]);
+    assert.match((await db.query('select notiz from o_gebaeude where id = $1', [g])).rows[0].notiz, /^mit Garten\nRemise: war bis 27\.12\.2026 als „eigenes neues Gebäude“ eingetragen\.[^\n]*$/);
+  } finally { await weg(); }
+});
+
 test('Erledigt am (06.12.2026): beim Abhaken heute, ein mitgebrachtes Datum gilt; Erledigtes von früher ohne Datum bekommt es beim Start aus dem Protokoll', async () => {
   const { db, weg } = await frischeDb();
   try {

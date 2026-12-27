@@ -18,7 +18,7 @@ export function GebaeudeTeile(p: { gebaeude: Zeile }) {
     <>
       <Unterliste titel="Weitere Gebäudeteile" objekt="gebaeudeteil" fest={{ gebaeude: p.gebaeude.id, projekt: w().projekt ?? null, version: w().version ?? null }}
         haupt="name" neben={['lage']} platzhalter="Gebäudeteil, z. B. Anbau – eingeben und Enter" gewaehlt={offen()} onWahl={(id) => setOffen(id)} vor={(z) => <BausteinTeilzeichen objekt="gebaeudeteil" zeile={z} />} />
-      <p class="still-text klein-text">Nur, wenn das Gebäude aus mehreren Teilen besteht (z. B. Bestand und Anbau). Ein Teil nennt nur, was bei ihm anders ist – sonst gilt das Hauptgebäude.</p>
+      <p class="still-text klein-text">Nur, wenn das Gebäude aus mehreren Teilen besteht (z. B. Bestand und Anbau). Ein Teil nennt nur, was bei ihm anders ist – sonst gilt das Hauptgebäude. Ein eigenes Gebäude auf demselben Grundstück ist kein Teil: Lege es in der Liste „Gebäude“ an.</p>
       <Show when={teil()}>{(z) => (
         <Schwebefenster titel={`Gebäudeteil ${String(z().werte.name ?? '')}`} schluessel="gebaeudeteil" onZu={() => setOffen(null)}>
           <Detailkarte modell={modell('gebaeudeteil')} zeile={z()} onZu={() => setOffen(null)} verborgen={['projekt', 'version']} />

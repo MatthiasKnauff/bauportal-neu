@@ -72,3 +72,13 @@ export async function antwortfelderEntfallen(c: Pick<Verbindung, 'query'>): Prom
     await c.query(`update ${tabelle} set _stand = _stand - $1::text[] where _stand ?| $1::text[]`, [felder]);
   }
 }
+
+/** Umstellung 27.12.2026 (Entscheidung von Matthias): Ein Gebäudeteil gehört immer zu seinem Gebäude – die Art „eigenes neues Gebäude“ gibt es nicht mehr. Ein Teil, der sie trug, bleibt
+ *  mit allem, was an ihm hängt, stehen; seine Art ist wieder offen, und die Notiz des Gebäudes sagt es. Ein Gebäude macht daraus niemand still. */
+export async function eigenesGebaeudeEntfallen(c: Pick<Verbindung, 'query'>): Promise<void> {
+  const teile = (await c.query("select id, name, gebaeude, geloescht from o_gebaeudeteil where lage = 'neu' order by id")).rows;
+  if (!teile.length) return;
+  await c.query("select set_config('bp.system', 'an', true)");   // Umstellung durch das Programm selbst
+  for (const t of teile) if (!t.geloescht) await c.query("update o_gebaeude set notiz = concat_ws(E'\\n', nullif(notiz, ''), $2::text) where id = $1", [t.gebaeude, `${String(t.name ?? 'Gebäudeteil')}: war bis 27.12.2026 als „eigenes neues Gebäude“ eingetragen. Diese Art gibt es nicht mehr – ein eigenes Gebäude steht in der Liste „Gebäude“.`]);
+  await c.query("update o_gebaeudeteil set lage = '' where lage = 'neu'");
+}
