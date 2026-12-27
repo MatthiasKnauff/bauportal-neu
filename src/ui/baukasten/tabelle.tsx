@@ -122,7 +122,6 @@ export function Tabelle(p: {
   zelle?: (f: Feld, z: Zeile) => JSX.Element | undefined;
   vorName?: (z: Zeile) => JSX.Element;          // ein weiteres Zeichen vor dem Namen des Eintrags (Anzeigefeld), hinter dem Objektzeichen
   leer: string;
-  fuss?: JSX.Element;                           // z. B. Summenzeile
   steuer?: (s: TabellenSteuer) => void;
   sort?: () => Sortierung; onSort?: (s: Sortierung) => void;   // Sortierung von außen (sonst eigene)
   // Wunsch 07.12.2026: auch dann sortiert ein Klick auf den Spaltenkopf – auf, ab, beim dritten Klick wieder die gegebene Reihenfolge
@@ -131,8 +130,7 @@ export function Tabelle(p: {
   auswahl?: Auswahl;                            // mehrere wählen: Haken vorn, Strg/Umschalt+Klick, Strg+A (Baustein Auswahl)
   auswahlMenue?: (e: MouseEvent) => void;       // rechte Maustaste auf einer gewählten Zeile
   zeilenKlasse?: (z: Zeile) => Record<string, boolean>;   // Zeile hervorheben (z. B. „Nachfassen fällig“, „gibt nicht ab“)
-  summe?: (f: Feld, zeilen: Zeile[]) => string | undefined;   // Summenzeile je Spalte (der gezeigten Zeilen); in der ersten Spalte ohne Summe steht summeTitel
-  summeTitel?: string;
+  summe?: (f: Feld, zeilen: Zeile[]) => string | undefined;   // Summenzeile je Spalte (der gezeigten Zeilen); in der ersten Spalte ohne Summe steht „Summe“
   spaltenSatz?: Spaltensatz;                    // ein benannter Satz Spalten (z. B. Reiter der Türliste) – eigene Auswahl, Reihenfolge, Breiten
   gruppenKopf?: boolean;                        // über den Spaltenköpfen die Gruppen der Felder (Lage, Element, Maße …); Klick klappt eine Gruppe zu
   zeilenHoehe?: number;                         // Stellschraube: höhere Zeilen für mehrzeilige Zellen (z. B. Pläne wie bisher) – ab Werk 37
@@ -388,7 +386,7 @@ export function Tabelle(p: {
   const einheitText = (f: Feld, e: string) => { const ef = m.felder.find((x) => x.name === f.einheit); return ef ? anzeige(ef, e) || e : e; };
   // Summe je Spalte (Stellschraube summe): eine Zeile unter den gezeigten Zeilen, in der Reihenfolge der gewählten Spalten
   const spaltenSumme = () => <tr class="summenzeile spaltensumme"><Show when={p.auswahl}><td /></Show><Show when={p.zeilenNummern}><td /></Show>
-    <For each={gezeigt()}>{(f, i) => { const w = () => p.summe!(f, sortiert()); return <td classList={{ zahl: f.art === 'zahl' }}>{w() ?? (i() === 0 ? p.summeTitel ?? 'Summe' : '')}</td>; }}</For></tr>;
+    <For each={gezeigt()}>{(f, i) => { const w = () => p.summe!(f, sortiert()); return <td classList={{ zahl: f.art === 'zahl' }}>{w() ?? (i() === 0 ? 'Summe' : '')}</td>; }}</For></tr>;
   const summenZeile = () => {
     const werte = sortiert().map((z) => unwrap(z).werte);
     // über die ganze Breite: eine schmale Mengenspalte schneidet die Zahl sonst ab
@@ -486,7 +484,7 @@ export function Tabelle(p: {
               </tr>); }}</For>
             <tr aria-hidden="true" style={{ height: `${(sortiert().length - fenster().bis) * ZEILENHOEHE()}px` }} />
           </tbody>
-          <Show when={p.fuss ?? (p.summe ? spaltenSumme() : summenSpalten().length && sortiert().length > 1 ? summenZeile() : undefined)}>{(fuss) => <tfoot>{fuss()}</tfoot>}</Show>
+          <Show when={p.summe ? spaltenSumme() : summenSpalten().length && sortiert().length > 1 ? summenZeile() : undefined}>{(fuss) => <tfoot>{fuss()}</tfoot>}</Show>
         </table>
         <Show when={!sortiert().length}><div class="leer">{p.leer}</div></Show>
       </div>

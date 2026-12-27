@@ -57,7 +57,6 @@ export function gebaeudemodellRouten(app: FastifyInstance, e: { db: Db; nurAngem
 export async function kostengruppen(c: Pick<PoolClient, 'query'>): Promise<Map<string, string>> {
   return new Map((await c.query('select nummer, id from o_kostengruppe where not geloescht order by id')).rows.map((r) => [r.nummer as string, r.id as string]));
 }
-export const KEIN_KG_KATALOG = 'Der Katalog „Kostengruppen nach DIN 276“ ist noch nicht eingespielt – die Bauteile bleiben vorerst ohne Kostengruppe (Verwaltung → Updates).';
 
 /**
  * Die Kostengruppe folgt Art, Lage und Tragfähigkeit – solange niemand sie von Hand anders gesetzt hat.

@@ -1,5 +1,6 @@
 // Bautagebuch: ein Bericht je Tag (Neues kommt in den Bericht von heute, fehlt er, wird er angelegt), Rückfrage bei einem älteren Bericht,
 // Tätigkeit für eine von Hand eingetragene Firma – läuft nach bautagebuch.mjs
+import { datei } from './_datei.mjs';
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -40,8 +41,14 @@ await a.getByLabel('Firma hinzufügen suchen').fill('Fliesen Test'); await a.get
 S = await snap(); const e = S.bericht_eintrag.find((x) => !x.geloescht && x.werte.firma === firma);
 ok(e && e.werte.bericht === h[0].id && e.werte.text === 'Fliesenarbeiten' && Number(e.werte.personen) === 1, 'Tätigkeit nach Gewerk und 1 Person: ' + JSON.stringify(e && e.werte));
 // Foto gleich beim Anlegen (wie bisher): erst wählen, mit dem neuen Eintrag geht es hoch; Enter = neue Zeile, Strg+Enter legt an
+// das ＋ im Kopf eines Abschnitts öffnet, was der Baustein darin zum Anlegen hat (Stellschraube neuGriff): Feld, Firmenliste, Dateiwahl
+await a.getByRole('button', { name: 'Mängel: neuer Eintrag' }).click(); await a.waitForTimeout(300);
+ok(await a.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).evaluate((e) => e === document.activeElement), '＋ an Mängel: das Eingabefeld ist bereit');
+await a.getByRole('button', { name: 'Anwesende: neuer Eintrag' }).click(); await a.waitForTimeout(300);
+ok(await a.evaluate(() => /Firma hinzufügen/.test(document.activeElement?.getAttribute('aria-label') ?? '')), '＋ an Anwesende: bei „Firma hinzufügen“');
+{ const [w] = await Promise.all([a.waitForEvent('filechooser'), a.getByRole('button', { name: 'Bilder: neuer Eintrag' }).click()]); ok(w.isMultiple(), '＋ an Bilder: die Dateiwahl geht auf'); }
 const m = a.locator('#abschnitt-mangel');
-await m.locator('input[type=file]').last().setInputFiles('/tmp/pruef/skizze.png');
+await datei(a, m.getByRole('button', { name: 'Mängel: Foto zum neuen Eintrag' }), '/tmp/pruef/skizze.png');
 await m.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).fill('Riss Sohle');
 await m.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).press('Enter'); await m.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).pressSequentially('Achse 3');
 await m.getByRole('textbox', { name: 'Mängel: neuer Eintrag' }).press('Control+Enter'); await a.waitForTimeout(3000);

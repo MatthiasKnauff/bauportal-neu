@@ -1,3 +1,4 @@
+import { datei } from './_datei.mjs';
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -65,7 +66,7 @@ ok(await liste('Mängel').getByLabel('Text: In der Sohle wurde ein Riss festgest
 await a.screenshot({ path: '/tmp/pruef/bt-1.png', fullPage: false });
 // Fotos
 await a.screenshot({ path: '/tmp/pruef/foto-quelle.png', clip: { x: 0, y: 0, width: 1200, height: 800 } });
-await k.locator('fieldset.bilder input[type=file]').setInputFiles(['/tmp/pruef/foto-quelle.png']);
+await datei(a, k.locator('fieldset.bilder').getByRole('button', { name: '+ Fotos hinzufügen' }), ['/tmp/pruef/foto-quelle.png']);
 await k.locator('fieldset.bilder figure img').waitFor({ timeout: 30000 });
 await a.waitForFunction(() => { const i = document.querySelector('fieldset.bilder figure img'); return i && i.complete && i.naturalWidth > 0; });
 ok(await k.locator('fieldset.bilder figure img').evaluate((i) => i.naturalWidth) === 800, 'Foto abgelegt, Vorschaubild 800 px breit');
@@ -79,7 +80,7 @@ await k.locator('fieldset.bilder').scrollIntoViewIfNeeded(); await a.screenshot(
 await a.locator('.foto-ansicht').press('Escape');   // kein Kreuz mehr: Esc oder Reiter wechseln
 // Wunsch 10.12.2026: passen Datum/Uhrzeit des Fotos nicht zum Bericht, fragt ein kleines Fenster – „übernehmen“ setzt sie am Bericht
 { const bId = await a.evaluate(() => new URLSearchParams(location.search).get('eintrag') ?? '');
-  await k.locator('fieldset.bilder input[type=file]').setInputFiles([(process.env.BP_REPO ?? readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim()) + '/tests/daten/foto_exif_2025.jpg']);
+  await datei(a, k.locator('fieldset.bilder').getByRole('button', { name: '+ Fotos hinzufügen' }), [(process.env.BP_REPO ?? readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim()) + '/tests/daten/foto_exif_2025.jpg']);
   const f = a.getByRole('dialog', { name: 'Fotos passen nicht zum Bericht' }); await f.waitFor({ timeout: 15000 });
   ok(/02\.06\.2025 um 10:10/.test(await f.innerText()), 'Rückfrage nennt Datum und Uhrzeit des Fotos');
   await f.getByRole('button', { name: 'Datum und Uhrzeit der Fotos übernehmen' }).click();

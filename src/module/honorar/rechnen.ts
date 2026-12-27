@@ -110,7 +110,6 @@ export function anrechenbar(kg300: number, kg400: number): number {
 /** Leistungsphasen eines Auftrags: beauftragt (an), Anteil laut Vertrag (p) und erbracht (in % der Phase), Notiz zum Stand. */
 export interface Phase { an: boolean; p: number; erbracht: number; notiz?: string }
 export type Phasen = Record<string, Phase>;
-export const phasenAbWerk = (): Phasen => Object.fromEntries(LPH.map(([k, , p]) => [k, { an: true, p, erbracht: 0 }]));
 /** Die Phasen aus dem Feld „lph“ (JSON) – leer oder unlesbar: wie ab Werk; Unbekanntes fällt weg, Zahlen in ihren Grenzen. */
 export function phasenLesen(text: unknown): Phasen {
   let roh: Record<string, Partial<Phase>> = {};

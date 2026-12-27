@@ -7,8 +7,7 @@ import { Haken } from './baukasten/haken';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { alsTabelle, type Vorschlag } from '../module/ava/lvlesen';
-import { DOKUMENTE, ocrText, positionenMitKi, vorschlagAus, type DateiZeile, type Gelesen } from './dateilesen';
-import { dateiWaehlen } from './baukasten/dateiwahl';
+import { ocrText, positionenMitKi, vorschlagAus, type DateiZeile, type Gelesen } from './dateilesen';
 import { Dialog } from './baukasten/dialog';
 import { kiAn } from './baukasten/ki';
 import { dokumenteAblegen } from './dokumentablage';
@@ -21,10 +20,6 @@ const [offen, setOffen] = createSignal<{ lv: Zeile; datei: File; g: Gelesen; lie
 /** Ein Dokument, das schon beim LV liegt (Reiter „Dokument“), lesen und übernehmen – ohne es noch einmal abzulegen. */
 export async function lvAusDokument(lv: Zeile, datei: File): Promise<void> {
   const g = await vorschlagAus(datei); if (g) setOffen({ lv, datei, g, liegtSchon: true });
-}
-/** „Import ▸ PDF, Scan, Foto oder Word …“ im LV – oder beim neuen LV: das LV entsteht erst, wenn die Datei gelesen ist (lv als Funktion mit dem Dateinamen). */
-export function lvAusDatei(lv: Zeile | ((datei: string) => Zeile | undefined)): void {
-  dateiWaehlen(DOKUMENTE, (datei) => lvDateiLesen(lv, datei));
 }
 /** Eine schon gewählte (oder ins LV gezogene) Datei lesen und das Fenster dazu zeigen. */
 export async function lvDateiLesen(lv: Zeile | ((datei: string) => Zeile | undefined), datei: File): Promise<void> {

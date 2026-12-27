@@ -14,8 +14,8 @@ export const ZENSUS_TYP: { hausart: 'efh' | 'mfh' | 'andere'; bauweise?: 'frei' 
 export const ZENSUS_ENERGIE = ['gas', 'heizoel', 'holz', 'biomasse', 'umwelt', 'strom', 'kohle', 'fernwaerme'] as const;
 export type Energie = typeof ZENSUS_ENERGIE[number];
 export const ENERGIE_TITEL: Record<Energie, string> = { gas: 'Gas', heizoel: 'Heizöl', holz: 'Holz, Holzpellets', biomasse: 'Biomasse (ohne Holz), Biogas', umwelt: 'Solar-/Geothermie, Wärmepumpen', strom: 'Strom (ohne Wärmepumpen)', kohle: 'Kohle', fernwaerme: 'Fernwärme' };
+/** Statistische Ämter des Bundes und der Länder: Beheizte Gebäude mit Wohnraum nach Baujahr, Gebäudetyp und Energieträger in Gitterzellen von 1 km, Stichtag 15.05.2022 */
 export const ZENSUS_WERK = 'Zensus 2022';
-export const ZENSUS_QUELLE = 'Zensus 2022 (Statistische Ämter des Bundes und der Länder): Beheizte Gebäude mit Wohnraum nach Baujahr, Gebäudetyp und Energieträger in Gitterzellen von 1 km, Stichtag 15.05.2022';
 
 /** Die Gitterzelle (1 km, INSPIRE-Gitter in ETRS89-LAEA, EPSG:3035) zu einer Koordinate – „N3148E4111“: Nord- und Ostwert der Südwestecke in km.
  *  Flächentreue Azimutalprojektion nach Lambert auf dem Ellipsoid GRS80, Mittelpunkt 52° N, 10° O (Snyder 1987, Gleichungen 24-17 ff.). */

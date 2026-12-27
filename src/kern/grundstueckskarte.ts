@@ -210,8 +210,6 @@ export function legendeAus(xml: string, layer: string): string | null {
   const m = /<LegendURL[\s\S]*?xlink:href="([^"]+)"/.exec(teil);
   return m ? m[1]!.replace(/&amp;/g, '&') : null;
 }
-/** GetLegendGraphic (wenn der Dienst keine LegendURL nennt). */
-export const getLegend = (basis: string, e: Ebene, layer: string) => `${basis}${e.dienst}?${new URLSearchParams({ SERVICE: 'WMS', VERSION: '1.3.0', REQUEST: 'GetLegendGraphic', LAYER: layer, FORMAT: 'image/png', SLD_VERSION: '1.1.0' })}`;
 
 // ---------- Kacheln (Wunsch 04.12.2026: schneller, mit Zwischenspeicher) ----------
 // Statt eines Bilds je Ausschnitt ein festes Raster je Maßstab: 256 × 256 Bildpunkte im Kachelraster von NRW (Spalte i nach rechts, Zeile j

@@ -52,16 +52,6 @@ export function wertung(positionen: E[], angebote: E[], preis: (angebot: string,
   return w.map(({ aus: _aus, ...x }) => x);
 }
 
-/** Je Position der günstigste Preis unter den gewerteten Angeboten (für die Markierung im Preisspiegel). */
-export function guenstigster(positionen: E[], angebote: E[], preis: (angebot: string, position: string) => number | null): Map<string, number> {
-  const m = new Map<string, number>();
-  for (const p of positionen) for (const a of angebote.filter((x) => x.werte.ausgeschlossen !== true)) {
-    const ep = preis(a.id, p.id);
-    if (ep != null && ep > 0 && (!m.has(p.id) || ep < m.get(p.id)!)) m.set(p.id, ep);
-  }
-  return m;
-}
-
 // ---------- Rechnungen: die Rechenleiter (wie im bisherigen Bauportal, Variante B – so rechnet die VOB/B) ----------
 export const UST = 0.19;
 export const BAUABZUG = 0.15;

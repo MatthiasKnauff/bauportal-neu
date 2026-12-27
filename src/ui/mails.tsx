@@ -511,4 +511,3 @@ function Schreiben(p: { e: Entwurf }): JSX.Element {
     </div>
   </Kartenrahmen>;
 }
-export const mailEntwurfZeigen = setEntwurf;

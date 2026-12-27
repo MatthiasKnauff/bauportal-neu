@@ -11,8 +11,6 @@ export const reihe = (): Indexwert[] => lebende('baupreisindex').map((x) => inde
 
 /** Umrechnung für einen Preisstand („JJJJ-MM“) – reaktiv. Mit Projekt: dessen Regionalfaktor, wenn eingetragen, sonst der des Büros (20.12.2026). */
 export const umrechnungFuer = (stand: unknown, projekt?: string): Umrechnung => umrechnungFuerProjekt(reihe(), stand, sicht.buero?.[BUERO_ID]?.werte, projekt ? sicht.projekt?.[projekt]?.werte : undefined);
-/** Regionalfaktor, der für ein Projekt gilt (Projekt vor Büro) – für Stellen, die Katalogpreise ohne Preisstand umrechnen. */
-export const regionalfaktorFuer = (projekt?: string): number => { const pr = projekt ? sicht.projekt?.[projekt]?.werte : undefined; return Number(pr?.regionalfaktor) > 0 ? Number(pr!.regionalfaktor) : Number(sicht.buero?.[BUERO_ID]?.werte.regionalfaktor) || 1; };
 /** Verrechnungslöhne des Büros je Gewerk (Kataloge → Verrechnungslöhne …) – reaktiv. */
 export const loehne = (): Record<string, number> => loehneLesen(sicht.buero?.[BUERO_ID]?.werte.verrechnungsloehne);
 /** Preis einer Katalogposition heute (Feld ep_von / ep_mittel / ep_bis): mit dem Lohn des Büros, Index und Regionalfaktor (des Projekts, sonst des Büros). */

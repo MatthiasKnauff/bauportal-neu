@@ -1785,7 +1785,6 @@ test('Ausschreibung: OZ sortieren, Summen, Preisspiegel und Rang', async () => {
   const preise: Record<string, number> = { 'x:a': 100, 'x:b': 6, 'y:a': 90, 'y:b': 5, 'z:a': 1, 'z:b': 1 };
   const w = r.wertung(pos, ang, (a, q) => preise[`${a}:${q}`] ?? null);
   assert.deepEqual(w.map((x) => [x.angebot, x.netto, x.nachLass, x.rang]), [['x', 260, 234, 2], ['y', 230, 230, 1], ['z', 12, 12, null]], 'Rang nach Nachlass, ausgeschlossen ohne Rang');
-  assert.equal(r.guenstigster(pos, ang, (a, q) => preise[`${a}:${q}`] ?? null).get('a'), 90, 'günstigster nur unter gewerteten');
   assert.equal(r.zahl('1.234,5'), 1234.5);
 });
 
@@ -2386,7 +2385,7 @@ test('Bauzeitenplan: neue Zeile im Master kommt in die Kopien', async () => {
 });
 
 test('LV als Baum: Ebenen aus der OZ, Nummerieren, neue OZ', async () => {
-  const { lvZeilen, nummerieren, neueOz, titelSumme } = await import('../src/module/ava/lvbaum');
+  const { lvZeilen, nummerieren, neueOz } = await import('../src/module/ava/lvbaum');
   const P = (id: string, oz: string, art = 'normal') => ({ id, werte: { oz, art } });
   const z = lvZeilen([P('t1', '01', 'titel'), P('p1', '01.0010'), P('t2', '01.02', 'titel'), P('p2', '01.02.0010'), P('p3', '01.02.0030'), P('t3', '02', 'titel'), P('p4', '02.0010')]);
   // Reihenfolge nach OZ (Zahlen je Stelle); Positionen und Untertitel im selben Titel: die Positionen zuerst (wie bisher)
@@ -2396,7 +2395,6 @@ test('LV als Baum: Ebenen aus der OZ, Nummerieren, neue OZ', async () => {
   assert.equal(neueOz(z, { nach: 'p3', titel: false }), '01.02.0040');   // am Ende
   assert.equal(neueOz(z, { nach: 't3', titel: false }), '02.0005');       // erste in Titel 02, vor 0010
   assert.equal(neueOz(z, { nach: 't3', titel: true }), '03');             // Titel hinter Titel 02
-  assert.equal(titelSumme(z, 't1', (id) => ({ p1: 10, p2: 5, p3: 2.5, p4: 99 } as Record<string, number>)[id] ?? null), 17.5);
 });
 
 test('LV: Zahlen eines Gliederungspunkts (wie bisher „Details“ am Titel)', async () => {

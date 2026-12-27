@@ -160,12 +160,6 @@ export function neueOz(zeilenAlle: LvZeile[], o: { nach?: string | null; titel: 
   return (vorn ? `${vorn}.` : '') + stellen(n, k);
 }
 
-/** Summe eines Titels: alle Positionen darunter, die zählen (Menge × EP). */
-export function titelSumme(zeilen: LvZeile[], titel: string, gpVon: (id: string) => number | null): number {
-  const t = zeilen.find((z) => z.id === titel); if (!t) return 0;
-  return Math.round(zeilen.filter((z) => !z.titel && z.oz.startsWith(`${t.oz}.`)).reduce((s, z) => s + (gpVon(z.id) ?? 0), 0) * 100) / 100;
-}
-
 /** Zeilen an eine andere Stelle (wie im bisherigen Bauportal an der OZ gezogen): die gewählten – ein Titel mit allem darunter –
  *  hinter „nach“ (null: an den Anfang). Bewegt werden nur ihre OZ; die übrigen Zeilen behalten ihre. → Kennung → neue OZ. */
 export function verschieben(zeilen: LvZeile[], ids: string[], nach: string | null, m: OzMaske = MASKE_VORGABE): Map<string, string> {

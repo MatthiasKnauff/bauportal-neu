@@ -32,7 +32,6 @@ export const GRUNDLAGE_UEBLICH: Record<string, string[]> = {
   gewaehrleistung: ['5 Jahre', '4 Jahre (VOB/B)', '2 Jahre'],
   einbehalt: ['5 % der Bruttoabrechnungssumme, ablösbar gegen Bürgschaft', '3 % der Bruttoabrechnungssumme, ablösbar gegen Bürgschaft', 'entfällt'],
 };
-export const PREIS_VORGABE = preisText('ep', 0);
 
 const zeilen = (...t: unknown[]) => t.map((x) => String(x ?? '').trim()).filter(Boolean).join('\n');
 const anschrift = (w: Werte | undefined) => (w ? anschriftText(w) : '');

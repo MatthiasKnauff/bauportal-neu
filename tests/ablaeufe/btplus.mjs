@@ -1,4 +1,5 @@
 // Bautagebuch am Handy: ＋ unten – Foto aus der Mediathek, danach zuordnen (an einen Mangel); „Neuer Bericht“ – läuft nach bautagebuch.mjs
+import { datei } from './_datei.mjs';
 import { chromium } from 'playwright';
 const zu = async (s, n) => { await s.locator('.kopf .marke').click(); await s.locator('.kachel').filter({ has: s.locator('strong', { hasText: new RegExp('^' + n + '$') }) }).click(); };
 const B = 'http://localhost:8000';
@@ -24,7 +25,7 @@ await a.getByRole('button', { name: 'Bericht', exact: true }).click();
 await a.locator('.handyleiste-plus').click();
 const d = a.getByRole('dialog', { name: 'Hinzufügen' });
 ok(await d.getByText('Foto aufnehmen').count() === 1 && await d.getByText('Neuer Bericht').count() === 1, '＋: Foto aufnehmen, Mediathek, Abschnitte, Neuer Bericht, Diktieren');
-await d.locator('label', { hasText: 'Foto aus Mediathek' }).locator('input').setInputFiles('/tmp/pruef/skizze.png');
+await datei(a, d.getByRole('button', { name: 'Foto aus Mediathek' }), '/tmp/pruef/skizze.png');
 const z = a.getByRole('dialog', { name: 'Foto zuordnen' }); await z.waitFor();
 await z.getByRole('button', { name: /Fuge offen/ }).click(); await a.waitForTimeout(2500);
 let S = await snap(); const m = S.bericht_eintrag.find((x) => !x.geloescht && x.werte.text === 'Fuge offen');

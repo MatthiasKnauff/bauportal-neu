@@ -191,5 +191,3 @@ export function leistungen(v: Bauteilvergleich): Teil[] {
   return [...summe];
 }
 
-/** Alles, was zurückzubauen ist – Grundlage für die Rückbau-Positionen. */
-export const rueckbauten = (v: Bauteilvergleich) => v.schichten.flatMap((s) => (s.rueckbau ? [s.rueckbau] : []));

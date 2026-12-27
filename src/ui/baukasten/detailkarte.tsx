@@ -5,7 +5,7 @@ import { Belegstufe } from './belegstufe';
 import { hatKette, loeschAssistent } from './loeschassistent';
 import { Kartenrahmen } from './kartenrahmen';
 import { neuAuftrag, setNeuAuftrag } from './neuimfenster';
-import { For, Show, createEffect, createMemo, createSignal, untrack, type JSX } from 'solid-js';
+import { For, Show, createMemo, createSignal, untrack, type JSX } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { Eingabefehler, artTitelVon, gilt, kartenFolge, leerwert, pruefeWerte, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
@@ -103,7 +103,6 @@ export function Detailkarte(p: {
   /** Stellschraube: eigene Knöpfe im Kopf der Karte, vor der Heftzwecke */
   kopfKnoepfe?: JSX.Element;
   reiterGewaehlt?: string | null; onReiterGewaehlt?: (titel: string | null) => void;   // von außen: welcher Reiter gilt (Titel; null = die Angaben)
-  symbole?: Partial<Record<'schliessen' | 'zuklappen', string>>;
   verborgen?: string[];                    // Felder, die der Zusammenhang schon festlegt (Projekt, Version)
   oben?: (z: Zeile) => JSX.Element;        // über den Angaben (z. B. Anrufen, E-Mail, Route beim Kontakt)
   /** Ergebnis neben den Angaben (z. B. Ansicht des Fensters): im breiten Fenster links und beim Rollen stehend, die Gruppen rechts; schmaler darüber (Entscheidung 07.12.2026) */
@@ -115,7 +114,6 @@ export function Detailkarte(p: {
   ohneRahmen?: boolean;                    // ohne eigenen Rahmen – sie steht schon in einer Fläche (Fenster, Bautagebuch rechts)
   breit?: boolean;                         // Stellschraube des Kartenrahmens: füllt ihren Platz (z. B. das Protokoll groß in der Mitte)
   gruppenAlsKarten?: boolean;              // als ganze Seite (Einstellungen der Verwaltung): jede Gruppe in einer eigenen Karte mit ihrem Titel, außen kein Rahmen
-  gruppe?: string;                         // zu dieser Gruppe springen und ihr erstes Feld wählen (z. B. „Wetter“ beim Stift am Wetter)
   nurGruppen?: string[];                   // nur diese Gruppen (z. B. die Kopfdaten des Tagesberichts direkt im Bericht)
   /** Stellschraube: die Angaben in Reitern statt in Gruppen – je Reiter diese Felder in dieser Reihenfolge, Beschriftung links, dazu etwas
    *  darunter, vorneweg auf Wunsch eine kleine Tabelle (wie bisher das Fenster „Eigenschaften“ einer Position: Allgemein · Weiteres · Menge · Grafik,
@@ -152,11 +150,6 @@ export function Detailkarte(p: {
   const gruppenListe = createMemo(() => gruppen(p.modell, wirksame(), p.verborgen).filter((g) => (p.nurGruppen ? p.nurGruppen.includes(g.titel) : !p.modell.eigeneFenster?.includes(g.titel))));
   const gruppenTitel = createMemo(() => gruppenListe().map((g) => g.titel), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
   const erbe = (f: Feld) => erbeAmFeld(p.modell, p.zeile, f);
-  let karte!: HTMLElement;
-  createEffect(() => {
-    const g = p.gruppe; if (!g) return;
-    queueMicrotask(() => { const f = [...karte.querySelectorAll<HTMLElement>('[data-gruppe]')].find((x) => x.dataset.gruppe === g); if (!f) return; f.scrollIntoView({ block: 'start' }); f.querySelector<HTMLElement>('input, select, textarea, button')?.focus(); });
-  });
   // ein Feld der Karte – in den Gruppen wie in den Reitern gleich
   const feldZeile = (f: Feld, ohneBeschriftung?: boolean, ohneEinschub?: boolean) => <><FeldEingabe feld={f} ohneBeschriftung={ohneBeschriftung} ohneKi={p.ohneKi} breit={f.name === p.modell.anzeigeFeld} wert={p.zeile.werte[f.name] ?? null} erbe={erbe(f)} fehler={fehler[f.name]} gesperrt={!schreiben() || !!f.nurLesen || fest(p.modell.name, p.zeile.werte, f.name)} herkunft={p.zeile.herkunft?.[f.name]} marke={p.zeile.beleg?.[f.name] ? <Belegstufe zeile={p.zeile} feld={f.name} /> : undefined} objekt={p.modell.name} zusammenhang={p.zeile.werte} onWert={(w, herkunft) => aendern(f, w, herkunft)}  kontext={p.feldKontext?.[f.name] ? (e, el) => p.feldKontext![f.name]!(p.zeile, e, el) : undefined} />{ohneEinschub ? null : p.einschub?.[f.name]?.(p.zeile)}</>;
   // Reiter statt Gruppen: die Felder, die gerade gelten (wenn, verborgen), in der Reihenfolge des Reiters
@@ -228,7 +221,7 @@ export function Detailkarte(p: {
       const g = { titel, get felder() { return gruppenListe().find((x) => x.titel === titel)?.felder ?? []; } };
       const felder = () => <For each={g.felder}>{(f) => feldZeile(f)}</For>;
       return <>{p.modell.eingeklappt?.includes(g.titel) && !p.gruppenAlsKarten
-        ? <details class="feldgruppe" data-gruppe={g.titel} open={p.gruppe === g.titel || untrack(() => gruppeOffen(g.titel)) || undefined} onToggle={(e) => { try { localStorage.setItem(gruppenSchluessel(g.titel), e.currentTarget.open ? '1' : '0'); } catch { /* ohne Speicher */ } }}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
+        ? <details class="feldgruppe" data-gruppe={g.titel} open={untrack(() => gruppeOffen(g.titel)) || undefined} onToggle={(e) => { try { localStorage.setItem(gruppenSchluessel(g.titel), e.currentTarget.open ? '1' : '0'); } catch { /* ohne Speicher */ } }}><summary>{g.titel}</summary><div class="feldgruppe-inhalt">{felder()}</div></details>
         : p.gruppenAlsKarten
           ? <Kartenrahmen label={g.titel || p.modell.titel} titel={g.titel === p.modell.titel || !g.titel ? p.kopfTitel?.(p.zeile) || p.modell.titel : g.titel}><fieldset data-gruppe={g.titel}>{felder()}</fieldset>{p.einschub?.[g.titel]?.(p.zeile)}</Kartenrahmen>
           : <fieldset data-gruppe={g.titel}><Show when={g.titel}><legend>{g.titel === p.modell.titel ? artTitelVon(p.modell, p.zeile.werte) : g.titel}</legend></Show>{felder()}</fieldset>}{p.gruppenAlsKarten ? null : p.einschub?.[g.titel]?.(p.zeile)}</>;
@@ -252,8 +245,8 @@ export function Detailkarte(p: {
     </Show>
   </>;
   return (
-    <Kartenrahmen label={`${p.modell.titel} ${titel()}`} ref={(el) => (karte = el)} titel={<><Objektzeichen objekt={p.modell.name} />{p.kopfTitel?.(p.zeile) || titel() || p.modell.titel}</>} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
-      ohneKopf={p.ohneKopf || p.gruppenAlsKarten} ohneRahmen={p.ohneRahmen || p.gruppenAlsKarten} breit={p.breit} ohneInhaltRand={p.gruppenAlsKarten} klasse={p.gruppenAlsKarten ? 'karten-seite' : undefined} schliessenZeichen={p.symbole?.schliessen}
+    <Kartenrahmen label={`${p.modell.titel} ${titel()}`} titel={<><Objektzeichen objekt={p.modell.name} />{p.kopfTitel?.(p.zeile) || titel() || p.modell.titel}</>} onZu={p.bestaetigen ? undefined : p.onZu} heftzwecke={p.heftzwecke}
+      ohneKopf={p.ohneKopf || p.gruppenAlsKarten} ohneRahmen={p.ohneRahmen || p.gruppenAlsKarten} breit={p.breit} ohneInhaltRand={p.gruppenAlsKarten} klasse={p.gruppenAlsKarten ? 'karten-seite' : undefined}
       knoepfe={p.kopfKnoepfe}
       unterKopf={<Show when={p.blaettern && p.blaettern.anzahl > 1}>{(_) => { const b = () => p.blaettern!; return (
         <div class="karte-blaettern">

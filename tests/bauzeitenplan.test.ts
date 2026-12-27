@@ -152,7 +152,7 @@ test('Löschen: Dauer auf die Hauptleistung umlegen (gleiches Gewerk in der Grup
 });
 
 test('Änderungssätze ohne KI: länger, auf, später, % fertig, nach – Leistung über den Namen', async () => {
-  const { satzVerstehen, istAenderungssatz } = await import('../src/module/bauzeitenplan/saetze');
+  const { satzVerstehen } = await import('../src/module/bauzeitenplan/saetze');
   const v = [
     { id: 'm', name: 'Malerarbeiten innen', dauer: 5, fortschritt: 0, gruppe: false, anfang: '2026-12-01', vorgaenger: [] },
     { id: 'f', name: 'Fliesenarbeiten', dauer: 4, fortschritt: 0, gruppe: false, anfang: '2026-12-07', vorgaenger: [] },
@@ -169,7 +169,6 @@ test('Änderungssätze ohne KI: länger, auf, später, % fertig, nach – Leistu
   assert.deepEqual([n.befehle[0]!.objekt, n.befehle[0]!.werte!.von, n.befehle[0]!.werte!.nach], ['verknuepfung', 'f', 'm']);
   assert.deepEqual(s('Dach 2 Tage länger'), { fehler: 'Keine Leistung „Dach“ im Plan gefunden.' });
   assert.equal(s('Hallo Welt'), null);
-  assert.ok(istAenderungssatz('Fliesen 1 Woche später') && !istAenderungssatz('Wann ist der Estrich fertig?'));
 });
 
 test('Erinnerungen aus dem Bauzeitenplan: erster Einsatz je Firma mit Vorlauf, Pausen bis zur Lücke, Gewerke ohne Firma gesammelt', async () => {

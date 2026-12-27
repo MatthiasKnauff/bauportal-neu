@@ -27,10 +27,6 @@ const MUSTER: { re: RegExp; art: 'dauer+' | 'dauer=' | 'schieb' | 'pct' | 'nach'
   { re: /^(.+?)\s+(?:erst\s+)?nach\s+(?:dem\s+|der\s+|den\s+)?(.+)$/i, art: 'nach', f: (m) => ({ wer: m[1]!, vor: m[2]! }) },
 ];
 
-/** Klingt der Text wie ein Änderungssatz (und nicht wie eine Frage)? */
-export const istAenderungssatz = (t: string): boolean =>
-  new RegExp(`(länger|kürzer|laenger|kuerzer|später|früher|spaeter|frueher|%|prozent|fertig|\\bnach\\b|\\bauf\\s+${N}\\s*${EINH}|dauert)`, 'i').test(t) && !/^\s*(was|wie|wann|wo|wer|warum|welche)\b|\?\s*$/i.test(t);
-
 function finden(v: SatzV[], wer: string): SatzV[] {
   const w0 = falten(wer).replace(/^(die|der|das|den|alle)\s+/, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean), w2 = w0.filter((w) => w.length > 1), w = w2.length ? w2 : w0;
   if (!w.length) return [];

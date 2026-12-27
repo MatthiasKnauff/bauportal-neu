@@ -2,7 +2,7 @@
 // Honorar nach HOAI (Honorartafel, Leistungsphasen), nach Aufwand oder pauschal; Rechnung in rechnen.ts. Nur für die Büroleitung.
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
-import { ARTEN, FREMD_LEISTUNGEN, LPH, STATUS, ZONEN } from './rechnen';
+import { ARTEN, FREMD_LEISTUNGEN, STATUS, ZONEN } from './rechnen';
 import { NUR_BUEROLEITUNG } from '../../kern/rechte';
 
 const opt = (l: [string, string][]) => l.map(([wert, titel]) => ({ wert, titel }));
@@ -224,8 +224,6 @@ export const honorarZusatz: ObjektModell = {
     { name: 'ohne', titel: 'ohne Berechnung', art: 'ja_nein', inListe: true, breite: 120 },
   ],
 };
-
-export const LPH_TITEL = Object.fromEntries(LPH.map(([k, t]) => [k, t]));
 
 export const honorar: Beipackzettel = {
   id: 'honorar',

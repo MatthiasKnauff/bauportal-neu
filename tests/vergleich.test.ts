@@ -1,9 +1,11 @@
 // Zustandsvergleich auf Bauteilvorlagen – mit erfundenen Vorlagen (keine Katalog- oder Kundendaten).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { leistungen, rueckbauten, vergleiche, vergleicheLagen, type Aufbauzustand, type Lage } from '../src/module/gebaeudewissen/vergleich';
+import { leistungen, vergleiche, vergleicheLagen, type Aufbauzustand, type Bauteilvergleich, type Lage } from '../src/module/gebaeudewissen/vergleich';
 import type { VorlageDaten } from '../src/module/gebaeudemodell/baukasten';
 
+/** Alles, was zurückzubauen ist */
+const rueckbauten = (v: Bauteilvergleich) => v.schichten.flatMap((s) => (s.rueckbau ? [s.rueckbau] : []));
 const wand: VorlageDaten = {
   fest: [['G.1', 1]],
   schichten: [

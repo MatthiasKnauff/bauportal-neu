@@ -10,8 +10,6 @@ import { ENERGIE_TITEL, ZENSUS_BAUJAHR, ZENSUS_ENERGIE, ZENSUS_TYP, ZENSUS_WERK,
 /** Landesteile der Erhebung: Nord = SH, NI, HB, HH, NW · Süd = BW, BY, HE, SL, RP · Ost = neue Länder mit Berlin. */
 export type Region = 'nord' | 'sued' | 'ost';
 export type Hausart = 'efh' | 'mfh';
-const NORD = ['SH', 'NI', 'HB', 'HH', 'NW'], SUED = ['BW', 'BY', 'HE', 'SL', 'RP'];
-export const regionAus = (bundesland: string): Region => (NORD.includes(bundesland) ? 'nord' : SUED.includes(bundesland) ? 'sued' : 'ost');
 
 /** Eine Zahl des Katalogs: wie oft es diesen Wert eines Merkmals gibt, in % – für Häuser, auf die die Bedingungen zutreffen (leer: für alle). */
 export interface Haeufigkeit { merkmal: string; wert: string | number; anteil: number; von: number | null; bis: number | null; landesteil: string; hausart: string; /** das Werk, ohne Fundstelle */ werk: string; fundstelle: string; /** Werk mit Fundstelle: „IWU … (Tabelle 23)“ */ quelle: string; stufe: Stufe }

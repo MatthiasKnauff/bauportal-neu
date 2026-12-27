@@ -1,5 +1,6 @@
 // Eigenschaften einer Position wie bisher (Reiter Weiteres · Menge): Rechenweg „= übernehmen“, Bedarf mit GP, entfällt, Schwerpunkt [S],
 // Bezug nur auf Positionen desselben LV, neue Seite – läuft nach ava.mjs
+import { datei } from './_datei.mjs';
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const fehler = [];
@@ -123,8 +124,8 @@ await okKlick();
 // Foto / Skizze zur Position: über die Karte, gehört zur Position, steht im Ausdruck unter dem Langtext
 await eig('Wand 24');
 await reiter('Fotos & Dokumente');
-ok(!(await karte.locator('.pos-bilder > summary').count()) && await karte.locator('.pos-bilder input[type=file]').count() === 1, 'Reiter Foto: ohne Aufklappen');
-await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png');
+ok(!(await karte.locator('.pos-bilder > summary').count()) && await karte.locator('.pos-bilder').getByRole('button', { name: 'Foto oder Dokument' }).count() === 1, 'Reiter Foto: ohne Aufklappen');
+await datei(a, karte.locator('.pos-bilder').getByRole('button', { name: 'Foto oder Dokument' }), '/tmp/pruef/skizze.png');
 await ablegenBestaetigen('im Fenster');
 for (let n = 0; n < 40 && !(await karte.locator('.pos-bilder .dok-kachel').count()); n++) await a.waitForTimeout(500);
 S = await snap();
@@ -157,7 +158,7 @@ await eig('Wand 24'); await reiter('Fotos & Dokumente');
 // „Nur von der Position lösen“ lässt die Datei, wo sie ist
 { await eig('Wand 24'); await reiter('Fotos & Dokumente');
   const kacheln = karte.locator('.pos-bilder .dok-kachel');
-  await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png'); await ablegenBestaetigen('Rückfrage beim Löschen');
+  await datei(a, karte.locator('.pos-bilder').getByRole('button', { name: 'Foto oder Dokument' }), '/tmp/pruef/skizze.png'); await ablegenBestaetigen('Rückfrage beim Löschen');
   for (let n = 0; n < 40 && !(await kacheln.count()); n++) await a.waitForTimeout(500);
   const d = (await snap()).dokument.filter((x) => !x.geloescht && x.werte.bezug === p('Wand 24').id).at(-1);
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'dokument', art: 'aendern', objektId: d.id, werte: { ort: 'ablage', pfad: 'Fotos/skizze.png' } }] } });
@@ -172,7 +173,7 @@ await eig('Wand 24'); await reiter('Fotos & Dokumente');
 // dieselbe Rückfrage, wenn die ganze Position gelöscht wird (08.12.2026) – die Knöpfe stehen in einer Zeile
 { await eig('Wand 11,5'); await reiter('Fotos & Dokumente');
   const kacheln = karte.locator('.pos-bilder .dok-kachel');
-  await karte.locator('.pos-bilder input[type=file]').setInputFiles('/tmp/pruef/skizze.png'); await ablegenBestaetigen('Rückfrage beim Löschen');
+  await datei(a, karte.locator('.pos-bilder').getByRole('button', { name: 'Foto oder Dokument' }), '/tmp/pruef/skizze.png'); await ablegenBestaetigen('Rückfrage beim Löschen');
   for (let n = 0; n < 40 && !(await kacheln.count()); n++) await a.waitForTimeout(500);
   const pos = p('Wand 11,5'), d = (await snap()).dokument.filter((x) => !x.geloescht && x.werte.bezug === pos.id).at(-1);
   await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'dokument', art: 'aendern', objektId: d.id, werte: { ort: 'ablage', pfad: 'Fotos/wand.png' } }] } });

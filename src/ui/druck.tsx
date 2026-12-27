@@ -53,10 +53,8 @@ const [offen, setOffen] = createSignal<Druckauftrag | null>(null);
 /** Einen Eintrag drucken – oder mehrere (mehrere: alle Kennungen) nacheinander in einem PDF; die Vorschau zeigt den ersten. */
 export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[], modus?: Druckauftrag['modus'], ohne?: string[], auswahl?: string[]) =>
   setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined, modus, ...(ohne?.length ? { ohne } : {}), ...(auswahl?.length ? { auswahl } : {}) });
-/** Digital unterschreiben (wie bisher): die Vorschau öffnet im Skizzieren und fragt der Reihe nach die Unterschriften ab – '' heißt ich,
- *  sonst der Name einer anderen Person am Gerät (z. B. die Bieter:in). */
-export const unterschreibenOeffnen = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe });
-/** Drucken mit der Möglichkeit zu unterschreiben (ein Knopf statt „PDF“ und „Digital“, 12.12.2026): öffnet zum Ansehen, im Skizzieren steht die Reihe bereit. */
+/** Drucken mit der Möglichkeit zu unterschreiben (ein Knopf statt „PDF“ und „Digital“, 12.12.2026): öffnet zum Ansehen, im Skizzieren steht die Reihe der
+ *  Unterschriften bereit – '' heißt ich, sonst der Name einer anderen Person am Gerät (z. B. die Bieter:in). */
 export const druckenMitUnterschrift = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe, modus: 'ansehen' });
 /** Andere Fassung desselben Eintrags (z. B. blanko statt ausgefüllt): dieselbe Vorschau mit dem anderen Ausdruck. */
 const fassungWechseln = (ausdruck: string) => setOffen((o) => (o ? { ...o, ausdruck, ohne: undefined } : o));

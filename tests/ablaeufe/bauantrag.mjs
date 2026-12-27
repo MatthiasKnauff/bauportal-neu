@@ -1,5 +1,6 @@
 // Bauantrag Stufe 1: Antrag als Version anlegen, Abfolge mit fehlenden Pflichtangaben, Angaben mit Herkunft (Änderung landet in den
 // Projektdaten), Bauvorlagen „wird nachgereicht“ mit Frist in „Alles offen“, Prüfen. Läuft nach f2.mjs
+import { datei } from './_datei.mjs';
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 const B = 'http://localhost:8000';
@@ -73,7 +74,7 @@ const { execSync } = await import('node:child_process');
 ok(sbpdf.ok() && /Altenessen/.test(execSync('pdftotext /tmp/ba_stat.pdf -').toString()), 'eingedruckt: Gemarkung steht im PDF');
 // 4c'. Eigene Unterlagen (wie bisher): z. B. Formular der Stadt – im Projektordner abgelegt, am Antrag, kommt ins Paket
 const eu = a.locator('aside.karte[aria-label="Eigene Unterlagen"]');
-await eu.locator('input[type=file]').setInputFiles({ name: 'Formular der Stadt.pdf', mimeType: 'application/pdf', buffer: readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url)) });
+await datei(a, eu.getByRole('button', { name: /auswählen/ }), { name: 'Formular der Stadt.pdf', mimeType: 'application/pdf', buffer: readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url)) });
 await a.getByRole('dialog').filter({ has: a.getByRole('button', { name: 'Ablegen', exact: true }) }).getByRole('button', { name: 'Ablegen', exact: true }).click({ timeout: 30000 });
 await eu.locator('.ba-datei', { hasText: 'Formular der Stadt' }).waitFor({ timeout: 15000 });
 ok(await eu.locator('.ba-datei', { hasText: 'Formular der Stadt' }).count() === 1 && ((await S()).dokument ?? []).some((x) => x.werte.bezug_objekt === 'bauantrag'), 'Eigene Unterlage am Antrag');
@@ -139,7 +140,7 @@ let bv; for (let i = 0; i < 20 && bv?.werte.bis !== '2027-01-15'; i++) { await a
 ok(bv?.werte.stand === 'nachgereicht' && bv.werte.bis === '2027-01-15' && /15\.01\.2027/.test(await st.innerText()), 'Statik: wird nachgereicht bis 15.01.2027');
 // 5b. Datei von Hand zu einer Bauvorlage (wie bisher „📎 ablegen / hochladen“): vom Rechner → Ablegen → steht an der Zeile; ✕ löst
 const lp = a.locator('.ba-vorlage', { hasText: 'Lageplan' }).first();
-await lp.locator('input[type=file]').setInputFiles({ name: 'Lageplan amtlich.pdf', mimeType: 'application/pdf', buffer: readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url)) });
+await datei(a, lp.getByRole('button', { name: /Vom Rechner/ }), { name: 'Lageplan amtlich.pdf', mimeType: 'application/pdf', buffer: readFileSync(new URL('../daten/anlage_i_2.pdf', import.meta.url)) });
 const abl = a.getByRole('dialog').filter({ has: a.getByRole('button', { name: 'Ablegen', exact: true }) });
 await abl.getByRole('button', { name: 'Ablegen', exact: true }).click({ timeout: 30000 }); await a.waitForTimeout(1200);
 const lpv = ((await S()).bauvorlage ?? []).find((x) => x.werte.schluessel === 'lageplan');

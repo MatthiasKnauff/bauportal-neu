@@ -1,4 +1,5 @@
 // Versand: Unterlagen wie bisher – vom Rechner dazu, je Datei „Entfernen“, GAEB an/aus; die Mail nimmt genau diese mit – läuft nach ava.mjs
+import { datei } from './_datei.mjs';
 import { chromium } from 'playwright';
 import { deckblattFuellen } from './deckblatt.mjs';
 import fs from 'node:fs';
@@ -22,7 +23,7 @@ await a.getByRole('tab', { name: 'Versand & Rücklauf' }).click(); await a.waitF
 await a.locator('.vr-lvwahl .auswahlliste-knopf').click(); await a.getByRole('option', { name: /Malerarbeiten/ }).first().click(); await a.waitForTimeout(300);
 const u = a.locator('.vr-unterlagen');
 ok(/2 Dateien/.test(await u.locator('h3').innerText()), 'ab Werk: PDF und X83');
-await u.locator('input[type=file]').setInputFiles('/tmp/pruef/Detail Sockel.png');
+await datei(a, u.getByRole('button', { name: 'Vom Rechner …' }), '/tmp/pruef/Detail Sockel.png');
 const d = a.getByRole('dialog').filter({ hasText: 'Ablegen' }).last(); await d.getByText('gehört zu: LV').waitFor({ timeout: 20000 });
 ok(/Unterlage für die Bieter:innen/.test(await d.innerText()), 'vom Rechner: Art „Unterlage für die Bieter:innen“');
 await d.getByRole('button', { name: 'Ablegen', exact: true }).click(); await a.waitForTimeout(1200);

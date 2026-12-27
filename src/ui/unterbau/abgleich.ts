@@ -144,11 +144,8 @@ let stand = 0;
 // Was erst mit seinem Projekt aufs Gerät kommt (das Gebäudemodell, Entscheidung 41 vom 23.12.2026): die hier geöffneten Projekte, je mit dem
 // Stand des Protokolls, mit dem sie geladen wurden – der Server schickt dafür nur, was danach kam.
 const geoeffnet = new Map<string, number>();
-const [geladenZaehler, setGeladenZaehler] = createSignal(0);
 let gewuenscht = '';
 const unterwegs = new Map<string, Promise<void>>();
-/** Ist das Gebäudemodell dieses Projekts auf dem Gerät? */
-export const projektGeladen = (projekt: string | null | undefined): boolean => { geladenZaehler(); return !!projekt && geoeffnet.has(projekt); };
 const merkeGeoeffnet = (t: IDBTransaction) => t.objectStore('meta').put(Object.fromEntries(geoeffnet), 'projekte');
 let strom: EventSource | null = null;
 let sendet = false;
@@ -274,7 +271,6 @@ async function holeProjekt(projekt: string): Promise<void> {
     geoeffnet.set(projekt, s.stand);
     schreibe((t) => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) t.objectStore('zeilen').put({ objekt, ...z }); merkeGeoeffnet(t); });
     block(() => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) neuRechnen(objekt, z.id); });
-    setGeladenZaehler((n) => n + 1);
   } catch (e) {
     if (e instanceof Serverfehler && e.status === 401) setAbgelaufen(true);
     else if (!(e instanceof Netzfehler)) throw e;
@@ -289,7 +285,6 @@ async function ladeSchnappschuss(): Promise<void> {
     for (const projekt of offen) { try { dazu.push({ projekt, s: await rufOhneUhr(`/api/schnappschuss?projekt=${projekt}`) }); } catch (e) { if (e instanceof Netzfehler) throw e; } }
     geoeffnet.clear();
     for (const d of dazu) { geoeffnet.set(d.projekt, d.s.stand); for (const [objekt, zeilen] of Object.entries(d.s.objekte)) (s.objekte[objekt] ??= []).push(...zeilen); }
-    setGeladenZaehler((n) => n + 1);
     bestaetigt.clear();
     schreibe((t) => {
       merkeGeoeffnet(t);

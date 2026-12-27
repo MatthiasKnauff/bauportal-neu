@@ -27,7 +27,6 @@ export function hinausMoeglich(art: Loesart = 'oben'): boolean {
 
 /** Das Dokument, in das Auswahllisten, Kalender und Dialoge eines herausgezogenen Fensters gehören (sonst die Seite). */
 const [draussen, setDraussen] = createSignal<{ el: HTMLElement; doc: Document } | null>(null);
-export const fensterDraussen = draussen;
 
 /** Das Element in ein Bild-im-Bild-Fenster holen; onZurueck läuft, wenn es wieder in der Seite steht (Fenster geschlossen). */
 let offen: Window | null = null;   // nur eines je Tab – ob Bild-im-Bild oder eigenes Fenster

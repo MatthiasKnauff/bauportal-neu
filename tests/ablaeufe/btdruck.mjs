@@ -1,4 +1,5 @@
 // Bautagebuch-Ausdruck: „mit Fotos“ abwählbar (nur für diesen Ausdruck), „Per Mail senden …“ aus der Druckvorschau – läuft nach btheute.mjs
+import { datei } from './_datei.mjs';
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -47,7 +48,7 @@ await m2.getByRole('button', { name: 'Abbrechen' }).click();
 // Eingabe verwerfen (wie bisher): Text und gewählte Fotos weg, Rückgängig bringt beides zurück
 const mg = a.locator('#abschnitt-mangel'), feld = mg.getByRole('textbox', { name: 'Mängel: neuer Eintrag' });
 await feld.fill('Wird verworfen'); await feld.dispatchEvent('input');
-await mg.locator('input[type=file]').last().setInputFiles('/tmp/pruef/skizze.png');
+await datei(a, mg.getByRole('button', { name: 'Mängel: Foto zum neuen Eintrag' }), '/tmp/pruef/skizze.png');
 await mg.getByRole('button', { name: 'Mängel: Eingabe verwerfen' }).click();
 ok(await feld.inputValue() === '' && !/1 Foto/.test(await mg.innerText()), 'verworfen: Text und Foto weg');
 await a.locator('.meldung, [role=status]').getByRole('button', { name: 'Rückgängig' }).first().click(); await a.waitForTimeout(200);

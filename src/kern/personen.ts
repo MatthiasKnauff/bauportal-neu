@@ -19,8 +19,6 @@ export function einerZustaendig(wert: unknown, ersatz?: string | null): string {
   const rest = l.filter((x) => x !== zust && x !== SIEHT + zust).map((x) => (person(x) ? SIEHT + x : x));
   return [...new Set([...(zust ? [zust] : []), ...rest])].join(',');
 }
-/** Wie viele Personen zuständig sind (nicht nur „sieht es“) */
-export const zustaendigeZahl = (wert: unknown): number => kennungen(wert).filter((x) => !x.startsWith(SIEHT) && !x.startsWith(TEAM) && !x.startsWith(OHNE)).length;
 
 /** Aufgeteilt: Personen, Teams, ausgenommene Personen, ausgenommene Teams */
 export function personenTeile(wert: unknown): { personen: string[]; teams: string[]; ohne: string[]; ohneTeams: string[] } {

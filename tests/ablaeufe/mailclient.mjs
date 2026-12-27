@@ -1,5 +1,6 @@
 // Mailclient in Post & Vorgänge (Mock 10.12.2026, MC-1 … MC-6): Mails lesen (ohne Microsoft 365: die Vorschau), gelesen je Person,
 // antworten über den Postausgang mit Verzögerung (zurückholbar), To-do aus der Mail – auch aus dem Widget; Widget mit ⚙
+import { datei } from './_datei.mjs';
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -152,11 +153,11 @@ ok(await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { n
 { await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Neue Mail' }).click(); await a.waitForTimeout(400);
   const w = a.locator('.ml-schreiben');
   await w.getByRole('textbox', { name: 'An' }).fill('bauherr@example.org'); await w.getByRole('textbox', { name: 'Betreff' }).fill('Unterlagen'); await w.getByRole('textbox', { name: 'Text' }).fill('Anbei die Unterlagen.');
-  await w.locator('input[type=file]').setInputFiles([{ name: 'Notiz.txt', mimeType: 'text/plain', buffer: Buffer.from('Hallo Anhang') }, { name: 'Lageplan.txt', mimeType: 'text/plain', buffer: Buffer.from('Hallo Link') }]);
+  await datei(a, w.getByRole('button', { name: /Anhang …/ }), [{ name: 'Notiz.txt', mimeType: 'text/plain', buffer: Buffer.from('Hallo Anhang') }, { name: 'Lageplan.txt', mimeType: 'text/plain', buffer: Buffer.from('Hallo Link') }]);
   await a.waitForTimeout(1200);
   ok(await w.locator('.ml-datei').count() === 2, 'zwei Anhänge unter dem Text');
   await w.locator('.ml-datei', { hasText: 'Lageplan.txt' }).getByRole('checkbox', { name: 'als Link' }).check();
-  await w.locator('input[type=file]').setInputFiles([{ name: 'Film.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(26 * 1024 * 1024, 1) }]); await a.waitForTimeout(400);
+  await datei(a, w.getByRole('button', { name: /Anhang …/ }), [{ name: 'Film.bin', mimeType: 'application/octet-stream', buffer: Buffer.alloc(26 * 1024 * 1024, 1) }]); await a.waitForTimeout(400);
   const fr = a.getByRole('alertdialog', { name: 'Link oder Anhang?' });
   ok(await fr.count() === 1 && /Film\.bin/.test(await fr.innerText()), 'ab 25 MB: die Frage „Link oder Anhang“');
   await fr.getByRole('button', { name: 'Als Link' }).click(); await a.waitForTimeout(3000);

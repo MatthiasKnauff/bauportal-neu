@@ -23,7 +23,6 @@ export function Kartenrahmen(p: {
   heftzwecke?: JSX.Element;           // die Heftzwecke der rechten Seite (vom Rahmen)
   onZu?: () => void;                  // „‹ Liste“ am Handy; ohne Heftzwecke auch ein Kreuz
   unterKopf?: JSX.Element;            // Zeile unter Kopf und Reitern (z. B. „3 von 42“ beim Blättern)
-  schliessenZeichen?: string;         // anderes Zeichen für das Kreuz
   reiter?: KartenReiter[];            // Reiter oben; der gewählte zeigt seinen Inhalt statt children
   reiterWahl?: number; onReiterWahl?: (i: number) => void;
   ohneKopf?: boolean;                 // das Fenster drumherum trägt den Titel (Karte im Fenster, schwebende Karte)
@@ -51,7 +50,7 @@ export function Kartenrahmen(p: {
           <h2>{p.titel}</h2>
           {p.knoepfe}
           <Show when={p.heftzwecke}><span class="nur-breit-flex">{p.heftzwecke}</span></Show>
-          <Show when={p.onZu && !p.heftzwecke}><button class="knopf still nur-breit" aria-label="Karte schließen" title="Schließen (Esc)" onClick={p.onZu}>{p.schliessenZeichen ?? '×'}</button></Show>
+          <Show when={p.onZu && !p.heftzwecke}><button class="knopf still nur-breit" aria-label="Karte schließen" title="Schließen (Esc)" onClick={p.onZu}>×</button></Show>
         </div>
       </Show>
       <Show when={reiter().length}>

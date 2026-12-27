@@ -4,7 +4,7 @@ import { GENERATOR, ohneQuelle } from '../src/module/gebaeudewissen/gefuehrt';
 import type { Werte } from '../src/kern/modell';
 import { aussagenAusZeilen, belegeAusZeilen, BIBLIOTHEK, ERBT_VON, geltung, offene, sonstText, traegerVon, wennText, ZUSTAENDE, type Aussage, type BelegDaten, type Zustand } from '../src/module/gebaeudewissen/aussagen';
 import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
-import { BAUALTER, bauzeit, beheizung, haeufigkeitenAus, regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenAnlagen, vorwissenHeizung, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { BAUALTER, bauzeit, beheizung, haeufigkeitenAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenAnlagen, vorwissenHeizung, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
 import { auswerten, getroffen, prueffaelle, type Prueffall } from '../src/module/gebaeudewissen/pruefung';
 import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEigenschaft } from '../src/module/gebaeudewissen/varianten';
@@ -135,7 +135,6 @@ test('Häufigkeiten: 1975 in NRW eher zweischalig, mit rund 27 % schon gedämmt;
   // Dachgeschoss und Keller nennt der Bericht je Hausart: Mehrfamilienhäuser bis 1978 haben viel öfter einen unbeheizten Keller
   assert.deepEqual([beheizung(HK, 'keller', 1963, 'efh').unbeheizt, beheizung(HK, 'keller', 1963, 'mfh').unbeheizt, beheizung(HK, 'keller', 1990, 'mfh').unbeheizt, beheizung(HK, 'dachgeschoss', 1963).unbeheizt], [46.8, 73.7, 67.4, 42.1]);
   assert.match(vorwissenAussenwand(HK, 'h', 1975, 'nord')[0]!.quelle, /IWU.*Tabelle 23/); assert.equal(vorwissenDrempel(HK, 'h', 1975)[0]!.stufe, 'D');
-  assert.equal(regionAus('NW'), 'nord'); assert.equal(regionAus('BY'), 'sued'); assert.equal(regionAus('SN'), 'ost');
   const gew = (r: 'nord' | 'sued', eig: string, wert: string) => vorwissenAussenwand(HK, 'h', 1975, r).find((x) => x.eigenschaft === eig && x.wert === wert)!.gewicht!;
   assert.ok(gew('nord', 'bauart', 'zweischalig') > gew('nord', 'bauart', 'einschalig'));
   assert.ok(gew('sued', 'bauart', 'einschalig') > 0.8);

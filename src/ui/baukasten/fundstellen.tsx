@@ -25,10 +25,10 @@ export function fundstellenIn(bereich: Element, worte: string[]): Range[] {
 }
 
 /** Zähler „n / m“ mit ▲▼ neben einem Suchfeld. `springen` meldet sich mit der Funktion zum Weiterspringen (z. B. für Enter im Suchfeld). */
-export function Fundstellen(p: { worte: () => string[]; bereich?: string; springen?: (weiter: (richtung: 1 | -1) => void) => void }) {
+export function Fundstellen(p: { worte: () => string[]; springen?: (weiter: (richtung: 1 | -1) => void) => void }) {
   const [stellen, setStellen] = createSignal<Range[]>([]);
   const [nr, setNr] = createSignal(0);
-  const ziel = () => document.querySelector(p.bereich ?? '.platz-mitte');
+  const ziel = () => document.querySelector('.platz-mitte');
   const zeichnen = () => {
     const h = hl(); if (!h || !Highlight) return;
     const s = stellen(), i = nr();

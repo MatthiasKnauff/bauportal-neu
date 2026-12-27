@@ -1,6 +1,6 @@
 // Baustein „Unterliste“: Einträge, die an einem Objekt hängen, direkt in dessen Karte – z. B. die Mängel eines
 // Tagesberichts. Jede Zeile ist ein eigenes Objekt; Anlegen, Ändern und Entfernen sind Befehle wie überall.
-// Neue Einträge entstehen durch Tippen und Enter oder – bei „neuUeber“ – durch Auswahl aus einem Verweis (z. B. Firma).
+// Neue Einträge entstehen durch Tippen und Enter.
 import { dateienWaehlen, FOTOS, istFoto } from './dateiwahl';
 import { dateienVomRechner } from './dateienziehen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
@@ -8,9 +8,8 @@ import type { JSX } from 'solid-js';
 import { listenfolge } from '../../kern/druck';
 import { gilt, leerwert, type Feld, type ObjektModell, type Werte } from '../../kern/modell';
 import type { Zeile } from '../../kern/befehl';
-import { ausfuehren, ausfuehrenMehrere, fest, sicht, verweisname } from '../unterbau/abgleich';
+import { ausfuehren, ausfuehrenMehrere, fest, sicht } from '../unterbau/abgleich';
 import { darf, modell, neueKennung } from '../unterbau/api';
-import { Auswahlliste } from './auswahlliste';
 import { feldAendern } from './detailkarte';
 import { FeldEingabe } from './feld';
 import { kiAn, kiOeffnen } from './ki';
@@ -31,8 +30,6 @@ export function Unterliste(p: {
   haupt: string;                  // das Feld, das in der Zeile steht (Text)
   haken?: string;                 // Ja/Nein-Feld als Häkchen vorn (z. B. „erledigt“)
   neben?: string[];               // weitere Felder unter der Zeile (z. B. Firma, Frist)
-  neuUeber?: string;              // statt Tippen: neuer Eintrag durch Auswahl in diesem Verweis-Feld
-  angebot?: () => { wert: string; titel: string }[];   // was die Auswahl zuerst anbietet (z. B. die Beteiligten des Projekts)
   platzhalter: string;
   ohneTitel?: boolean;            // Überschrift steht schon außen (z. B. auf der Karte eines Abschnitts)
   gewaehlt?: string | null;       // hervorgehobener Eintrag
@@ -87,7 +84,7 @@ export function Unterliste(p: {
     if (t.trim() || f.length) hinweis('Eingabe verworfen.', { aktion: { titel: 'Rückgängig', tun: () => { oeffnen((x) => { x.value = t; if (x instanceof HTMLTextAreaElement) wachse(x); }); setFotos(f); setGetippt(!!t.trim()); } } });
   };
   const weg = (z: Zeile) => ausfuehren({ objekt: p.objekt, art: 'loeschen', objektId: z.id }, `${p.titel}: Eintrag entfernen`);
-  const zeilentitel = (z: Zeile) => (p.neuUeber && z.werte[p.neuUeber] ? verweisname(feld(p.neuUeber).ziel!, String(z.werte[p.neuUeber])) : String(z.werte[p.haupt] ?? ''));
+  const zeilentitel = (z: Zeile) => String(z.werte[p.haupt] ?? '');
   const neben = (z: Zeile) => (p.neben ?? []).map(feld).filter((f) => gilt(f, z.werte, m()));
   // Umsortieren: an die Stelle von „ziel“ (davor bzw. beim Ziehen nach unten dahinter) – ein Schritt
   const ordnen = (id: string, nach: number) => {
@@ -124,9 +121,8 @@ export function Unterliste(p: {
                 <button type="button" role="checkbox" class="haken" classList={{ an: z.werte[p.haken!] === true }} aria-checked={z.werte[p.haken!] === true} aria-label={`${feld(p.haken!).titel}: ${zeilentitel(z)}`} disabled={feldFest(z, p.haken!)}
                   onClick={() => feldAendern(m(), z, feld(p.haken!), z.werte[p.haken!] !== true)}>{z.werte[p.haken!] === true ? '✓' : ''}</button>
               </Show>
-              <Show when={p.neuUeber}><strong class="unterliste-name">{zeilentitel(z)}</strong></Show>
               <Show when={lang()} fallback={
-                <input aria-label={`${feld(p.haupt).titel}: ${zeilentitel(z)}`} value={String(z.werte[p.haupt] ?? '')} placeholder={p.neuUeber ? feld(p.haupt).titel : ''} readOnly={feldFest(z, p.haupt)}
+                <input aria-label={`${feld(p.haupt).titel}: ${zeilentitel(z)}`} value={String(z.werte[p.haupt] ?? '')} readOnly={feldFest(z, p.haupt)}
                   onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} onChange={(e) => feldAendern(m(), z, feld(p.haupt), e.currentTarget.value)} />}>
                 <textarea class="unterliste-text" rows={1} aria-label={`${feld(p.haupt).titel}: ${zeilentitel(z)}`} value={String(z.werte[p.haupt] ?? '')} readOnly={feldFest(z, p.haupt)}
                   ref={(el) => queueMicrotask(() => wachse(el))} onInput={(e) => wachse(e.currentTarget)}
@@ -147,7 +143,7 @@ export function Unterliste(p: {
         )}</For>
       </ul>
       <Show when={schreiben()}>
-        <Show when={p.neuUeber} fallback={<Show when={offen()} fallback={
+        <Show when={offen()} fallback={
           <button type="button" class="knopf still unterliste-hinzu" onClick={() => oeffnen()}><Zeichen name="neu" groesse={16} /> {p.titel} hinzufügen</button>}>
           <Show when={lang()} fallback={
             <input class="unterliste-neu" ref={(el) => (neuFeld = el)} aria-label={`${p.titel}: neuer Eintrag`} placeholder={p.platzhalter}
@@ -162,10 +158,7 @@ export function Unterliste(p: {
               <button type="button" class="knopf klein" aria-label={`${p.titel}: hinzufügen`} title="Hinzufügen (Strg+Enter)" onClick={anlegen}>＋</button>
             </div>
             <small class="still-text klein-text">Enter = neue Zeile · Strg+Enter = hinzufügen · Esc = verwerfen{fotos().length ? ` · ${fotos().length} ${fotos().length === 1 ? 'Foto' : 'Fotos'} dabei` : ''}</small>
-          </Show></Show>}>
-          <Auswahlliste titel={p.platzhalter} platzhalter={p.platzhalter} wert={null} onWert={(w) => { if (w) neu({ [p.neuUeber!]: w }); }}
-            optionen={(() => { const drin = new Set(eintraege().map((z) => z.werte[p.neuUeber!])); return (p.angebot?.() ?? []).filter((o) => !drin.has(o.wert)); })()} />
-        </Show>
+          </Show></Show>
       </Show>
     </fieldset>
   );

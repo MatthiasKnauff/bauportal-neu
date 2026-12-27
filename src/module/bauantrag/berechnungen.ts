@@ -177,7 +177,6 @@ export function kennzahlen(d: Modelldaten): { bri: number | null; wohnflaeche: n
 
 export const BERECHNUNGEN = [{ id: 'bri', titel: 'Brutto-Rauminhalt', rechnen: bri }, { id: 'wohnflaeche', titel: 'Wohn- und Zubehörflächen', rechnen: wohnflaeche },
   { id: 'nutzung', titel: 'GRZ, GFZ, Vollgeschosse', rechnen: nutzung }, { id: 'stellplaetze', titel: 'Stellplatznachweis', rechnen: stellplaetze }, { id: 'regen', titel: 'Regenrückhaltung', rechnen: regen }] as const;
-export type BerechnungId = (typeof BERECHNUNGEN)[number]['id'];
 
 const alsTabelle = (b: Berechnung): DruckTabelle[] => [{ titel: b.titel, spalten: b.spalten, zeilen: b.zeilen.map((z) => (z.art === 'summe' ? { zellen: z.zellen, art: 'summe' as const } : z.art === 'hinweis' ? { zellen: z.zellen, art: 'hinweis' as const } : z.art === 'titel' ? { zellen: z.zellen, art: 'titel' as const } : { zellen: z.zellen })) },
   ...(b.hinweise.length ? [{ fliesstext: true, spalten: [{ titel: '' }], zeilen: b.hinweise.map((h) => ({ zellen: [h], art: 'hinweis' as const })) }] : [])];

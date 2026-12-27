@@ -11,7 +11,6 @@ import type { JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import type { Feld, Wert, Werte } from '../../kern/modell';
 import type { Menuepunkt } from './kontextmenue';
-import type { Knoten } from './baum';
 import type { Knopf } from './menueleiste';
 import type { Schritt } from './abfolgeleiste';
 
@@ -64,8 +63,6 @@ export interface Anpassung {
   kartenReiter?: (z: Zeile) => { titel: string; inhalt: () => JSX.Element }[];
   /** Titel des ersten Reiters (die Angaben), wenn es weitere Reiter gibt – ab Werk der Name des Objekts (z. B. Angebotsbesprechung: „Am Bildschirm“). */
   kartenAngabenTitel?: string;
-  /** Andere Zeichen für die Knöpfe im Kopf der Detailkarte. */
-  kartenSymbole?: Partial<Record<'schliessen' | 'zuklappen' | 'fenster', string>>;
   // --- Ganz oben (über der Menüleiste) ---
   /** Kopf der Ansicht über Abfolge und Menüleiste (z. B. das gewählte LV mit Stand und Vergabe). */
   kopf?: (p: Mitte) => JSX.Element;
@@ -145,8 +142,6 @@ export interface Anpassung {
     /** ohne den Reiter „Details“ mit dem Hinweis – nur diese Reiter (z. B. Bauantrag wie bisher: PDF · Im PDF ausfüllen) */
     ohneHinweis?: boolean };   // wahl: Titel des Reiters, null = Details
   // --- Baum (links) ---
-  /** Zeichen vor einem Knoten im Baum. */
-  baumSymbol?: (k: Knoten) => string | undefined;
   // --- Anlegen ---
   /** Vorbelegung für einen neuen Eintrag (z. B. nächste Nummer, heutiges Datum). Bekommt die Einträge, die gerade zur Auswahl gehören. */
   neuVorgabe?: (vorhandene: Zeile[], schon: Record<string, unknown>, nach?: Zeile) => Record<string, string | number | boolean | null>;   // schon: was der neue Eintrag ohnehin bekommt (Zusammenhang, Ast des Baums); nach: der aktivierte Eintrag – der neue gehört darunter

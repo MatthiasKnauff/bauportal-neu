@@ -23,10 +23,6 @@ const STUFE_MASS: Record<Art, Record<Stufe, [number, number]>> = { a: { s: [2, 1
 
 export const ueberlappt = (a: Teil | Omit<Teil, 'i'>, b: Teil | Omit<Teil, 'i'>) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 const unten = (L: Teil[], art?: Art) => L.filter((r) => !art || artVon(r.i) === art).reduce((m, r) => Math.max(m, r.y + r.h), 0);
-/** erster freier Platz für w × h Felder, zeilenweise von oben links */
-export function freierPlatz(L: Teil[], w: number, h: number): { x: number; y: number } {
-  for (let y = 0; ; y++) for (let x = 0; x + w <= SPALTEN; x++) if (!L.some((r) => ueberlappt(r, { x, y, w, h }))) return { x, y };
-}
 /** Alles rückt nach oben, ohne Überlappung; „fest“ (gerade gezogen oder vergrößert) bekommt seinen Platz zuerst. Ändert die Teile selbst. */
 export function verdichten(L: Teil[], fest?: Teil): Teil[] {
   const R: Teil[] = fest ? [fest] : [];
