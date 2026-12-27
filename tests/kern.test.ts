@@ -5788,7 +5788,7 @@ test('Umgebung der Baustelle (Zensus 2022, 26.12.2026): Der Server holt den Ausz
 test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Gebäudemodells nach – einmal je Vorgang, mit dem fertigen Stand; von Hand Geändertes bleibt; die Kopie einer Version nimmt alles mit', async () => {
   const { db, weg } = await frischeDb();
   try {
-    const { leitung } = await leute(db);
+    const { leitung, bau } = await leute(db);
     // Kataloge in der Art der echten (wie die Updates sie einspielen), mit erfundenen Preisen
     const vorlagen = { wdvs: vorlageWdvs, rueckbauFassade: vorlageRueckbau, fenstertausch: vorlageFenster, fensterausbau: vorlageFensterausbau };
     const katalog = async (name: string, eintraege: Werte[]) => { for (const [i, w] of eintraege.entries()) await db.query("insert into kern_nachschlag (name, schluessel, reihe, pfad, werte, such) values ($1, $2, $3, '{}', $4, to_tsvector(''))", [name, String(w.code), i, JSON.stringify(w)]); };
@@ -5859,6 +5859,13 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
     assert.ok(Math.abs(an1.filter((x) => x.eigenschaft === 'bauart').reduce((summe, x) => summe + Number(x.gewicht), 0) - 1) < 1e-9);
     assert.ok(an1.some((x) => x.eigenschaft === 'dach_gedaemmt') && an1.some((x) => x.stufe === 'D' && /Bestandsaufbauten/.test(x.quelle)));
     assert.equal(new Set(an1.map((x) => x.beleg)).size, new Set(an1.map((x) => x.kennung)).size);   // je Bibliothek und Inhalt ein Beleg
+
+    // die Prüffälle über alle Häuser (27.12.2026): was hier festgestellt ist, gegen die Annahmen – nur Projekte, die die Person sehen darf
+    const { pruefungUeberAlle } = await import('../src/server/gebaeudewissen');
+    const ueberAlle = await pruefungUeberAlle(db, leitung), fall = (e: string) => ueberAlle.je.find((x) => x.eigenschaft === e);
+    assert.deepEqual([ueberAlle.haeuser, fall('bauart')?.haeuser, fall('bauart')?.treffer?.urteil, fall('dach_gedaemmt')?.faelle], [1, 1, 'wenige', 1]);
+    assert.ok(fall('bauart')!.treffer!.erwartet > 0.3 && fall('bauart')!.treffer!.erwartet < 1 && !fall('baujahr'), 'das Baujahr war nie angenommen');
+    assert.deepEqual(await pruefungUeberAlle(db, bau), { haeuser: 0, je: [] }, 'wer in keinem Projekt mitarbeitet, sieht keine Zahlen');
 
     // 2) das Ziel: 16 cm auf die Wand, das Dach von außen – je Wand eine Zeile für das Neue (KG 335), Gerüst, Fensterbänke, Dach mit Fang
     const zielWand = aussage('daemmung_cm', 16, 'ziel'), zielDach = aussage('dach_verfahren', 'aussen', 'ziel');

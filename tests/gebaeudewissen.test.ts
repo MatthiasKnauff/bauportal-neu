@@ -6,7 +6,7 @@ import { aussagenAusZeilen, belegeAusZeilen, BIBLIOTHEK, ERBT_VON, geltung, offe
 import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
 import { BAUALTER, bauzeit, beheizung, haeufigkeitenAus, regionAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenAnlagen, vorwissenHeizung, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
-import { getroffen, prueffaelle } from '../src/module/gebaeudewissen/pruefung';
+import { auswerten, getroffen, prueffaelle, type Prueffall } from '../src/module/gebaeudewissen/pruefung';
 import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEigenschaft } from '../src/module/gebaeudewissen/varianten';
 import { preisstreuungAus, spanneAmMarkt } from '../src/module/gebaeudewissen/preisstreuung';
 import streuung from './daten/preisstreuung.json' with { type: 'json' };
@@ -159,6 +159,23 @@ test('Prüffälle: Was festgestellt ist, steht neben dem, was angenommen war –
   // die Dämmstärke gibt es nur bei gedämmter Wand: Ist dazu nichts belegt, lässt sich nicht sagen, wie wahrscheinlich sie war
   assert.deepEqual(prueffaelle([a('d', 'h', 'daemmung_cm', 8, 'A')], annahmen), []);
   assert.deepEqual(prueffaelle([a('m', 'h', 'bauart', 'einschalig', 'C')], annahmen), [], 'eine Annahme belegt keine andere');
+});
+
+test('Prüffälle über alle Häuser: Trefferquote gegen die angegebene Chance, je Eigenschaft; ein Urteil erst ab 30 Häusern; Flächen je Art des Teils', () => {
+  const wort = (traf: boolean): Prueffall => ({ element: 'h', eigenschaft: 'bauart', belegt: a('m', 'h', 'bauart', 'x', 'A'), quelle: 'T', wort: { chance: traf ? 0.6 : 0.4, erwartet: 'y', chanceErwartet: 0.6 } });
+  const spanne = (drin: boolean): Prueffall => ({ element: 'h', eigenschaft: 'daemmung_cm', belegt: a('m', 'h', 'daemmung_cm', 8, 'A'), quelle: 'T', zahl: { von: 6, mitte: 8, bis: 12, drin } });
+  const flaeche = (abweichung: number, art: 'dach' | 'aussenwand') => ({ element: art, eigenschaft: 'flaeche_m2', belegt: a('m', art, 'flaeche_m2', 100, 'B'), quelle: 'T', schaetzung: { wert: 100 * (1 + abweichung), abweichung }, art });
+  // zehn Häuser: 6 von 10 Bauarten getroffen, 5 von 10 Spannen – noch kein Urteil
+  const zehn = Array.from({ length: 10 }, (_, i) => ({ faelle: [wort(i < 6), spanne(i < 5), flaeche(i % 2 ? 0.2 : -0.1, 'dach'), flaeche(0.1, 'aussenwand'), flaeche(0.1, 'aussenwand')] }));
+  const e = auswerten(zehn), von = (l: typeof e, k: string, art?: string) => l.find((x) => x.eigenschaft === k && x.art === art)!;
+  assert.deepEqual([e.length, von(e, 'bauart').treffer!.urteil, von(e, 'bauart').haeuser], [4, 'wenige', 10]);
+  assert.deepEqual([von(e, 'flaeche_m2', 'aussenwand').faelle, von(e, 'flaeche_m2', 'aussenwand').haeuser], [20, 10], 'zwei Wände eines Hauses zählen als ein Haus');
+  assert.ok(Math.abs(von(e, 'flaeche_m2', 'dach').abweichung!.mittel - 0.05) < 1e-9 && Math.abs(von(e, 'flaeche_m2', 'dach').abweichung!.betrag - 0.15) < 1e-9);
+  // dreißig Häuser mit denselben Anteilen: die Bauart trifft wie angegeben, die Spanne (soll 80 %) zu selten
+  const d = auswerten([...zehn, ...zehn, ...zehn]);
+  assert.deepEqual([von(d, 'bauart').treffer!.urteil, von(d, 'daemmung_cm').treffer!.urteil], ['stimmt', 'zu_sicher']);
+  assert.equal(auswerten(Array.from({ length: 30 }, () => ({ faelle: [spanne(true)] })))[0]!.treffer!.urteil, 'zu_vorsichtig');
+  assert.deepEqual(auswerten([]), []);
 });
 
 test('Netz: nur was an der geänderten Aussage hängt, rechnet neu; jede Zahl kennt ihre Herkunft', () => {

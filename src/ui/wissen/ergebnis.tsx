@@ -26,6 +26,7 @@ import { spanne, type WissenRechnung } from './rechnung';
 import { WECHSEL } from '../../module/gebaeudewissen/gefuehrt';
 import { appOeffnen } from '../sprung';
 import { lebendeMit, sicht } from '../unterbau/abgleich';
+import { UeberAlleHaeuser } from './pruefung';
 import { WeiterDamit } from './weiter';
 
 const zahl = (n: number, stellen = 0) => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
@@ -182,6 +183,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
               <For each={pruefung()}>{(x) => <p class="gw-zeile"><span class={`gw-stufe gw-${x.belegt.stufe}`} title={STUFE[x.belegt.stufe]}>{x.belegt.stufe}</span> {teilName(x.element)}{NAME[x.eigenschaft] ?? x.eigenschaft}: <b>{wertText(x.eigenschaft, x.belegt.wert)}</b> <span class="still-text klein-text">{x.wort ? (getroffen(x) ? `angenommen mit ${zahl(x.wort.chance * 100)} % – das Wahrscheinlichste` : `angenommen mit ${zahl(x.wort.chance * 100)} %, wahrscheinlicher schien: ${wertText(x.eigenschaft, x.wort.erwartet)} (${zahl(x.wort.chanceErwartet * 100)} %)`)
                 : x.zahl ? `angenommen ${wertText(x.eigenschaft, x.zahl.von)} bis ${wertText(x.eigenschaft, x.zahl.bis)} – ${x.zahl.drin ? 'liegt darin' : 'liegt nicht darin'}` : x.schaetzung ? `geschätzt ${wertText(x.eigenschaft, x.schaetzung.wert)} (${x.schaetzung.abweichung > 0 ? '+' : ''}${zahl(x.schaetzung.abweichung * 100)} %)` : ''} · {x.quelle}</span></p>}</For>
               <p class="still-text klein-text">Jede festgestellte Angabe prüft die Annahme, die vorher galt. Ein einzelnes Haus sagt wenig – erst über viele Häuser zeigt sich, ob die Häufigkeiten stimmen und wie weit die geschätzten Flächen streuen.</p>
+              <UeberAlleHaeuser />
             </section>
           </Show>
           <section class="gw-kasten"><h4>LV-Entwurf <span class={e().lv.verbindlich ? 'gw-gut klein-text' : 'gw-warn klein-text'}>{e().lv.verbindlich ? 'Grundlagen belegt' : 'nur Entwurf – noch nicht ausschreibungsreif'}</span></h4>
@@ -191,7 +193,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
               <For each={e().lv.amBauteil}>{(q) => <p class="gw-zeile">{zahl(q.menge, 1)} {q.einheit === 'm2' ? 'm²' : q.einheit} · {q.kurz} <span class="still-text klein-text">{q.code}{(() => { const k = preise()?.je.get(q.code); return k ? ` · ${zahl(k.von, 2)} / ${zahl(k.mittel, 2)} / ${zahl(k.bis, 2)} € · Genauigkeit ${k.genauigkeit}${GENAU[k.genauigkeit] ? ` (${GENAU[k.genauigkeit]})` : ''}` : ''; })()}</span></p>}</For>
               </details>
               <p class="still-text klein-text">Die Positionen gelten für das wahrscheinlichste Gebäude. Auf verputztem einschaligem Mauerwerk wird der Altputz geprüft und grundiert, ein vorhandenes WDVS wird vorher zurückgebaut.
-                Bei zweischaligem Mauerwerk ist statt des WDVS auch eine Kerndämmung möglich – das ist eine Entscheidung und hier noch nicht gerechnet.</p>
+                Bei zweischaligem Mauerwerk mit Luftschicht ist statt oder neben dem WDVS auch eine Kerndämmung möglich – zu wählen in Schritt 3.</p>
               <p class="still-text klein-text">Arbeitsschritte: {e().wahrscheinlichste?.schritte.map((s) => `${s.name} (${zahl(s.tage, 1)} Tage)`).join(' → ')}</p>
               <p class="still-text klein-text">Hängt an keinem Bauteil und kommt von Hand dazu: {e().lv.ohneBauteil.join(', ')}.</p>
             </Show>

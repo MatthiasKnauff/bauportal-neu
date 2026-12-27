@@ -23,8 +23,8 @@ import { umgebungFuer, umgebungLesen } from '../../kern/zensus';
 import { preisstreuungAus } from '../../module/gebaeudewissen/preisstreuung';
 import { IFC_BELEG } from '../../module/gebaeudewissen/planhaus';
 import { geschossEbene } from '../../module/gebaeudemodell/wohnflaeche';
-import { BANK_SCHMAL, GERUEST, HAUSMASS, LANDESMODELL, VARIANTEN, bestandFuer, bestandsaufbautenAus, angenommenFuer, mitErfasstem, baustoffeVeraltet, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Haus, type Neubaustand, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
-import { prueffaelle, type Prueffall } from '../../module/gebaeudewissen/pruefung';
+import { BANK_SCHMAL, GERUEST, HAUSMASS, LANDESMODELL, VARIANTEN, bestandFuer, bestandsaufbautenAus, mitErfasstem, baustoffeVeraltet, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Haus, type Neubaustand, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
+import { prueffaelleAmHaus, type Prueffall } from '../../module/gebaeudewissen/pruefung';
 import { BRUTTO, FLAECHE, durchstich, merker, ortElement, type Durchstich, type Katalog } from '../../module/gebaeudewissen/wand';
 import { stoffAus } from '../../module/waermeschutz/regeln';
 import type { Mitte } from '../baukasten/anpassung';
@@ -277,7 +277,7 @@ export function wissenRechnung(p: Mitte) {
   });
   // Prüffälle: was festgestellt ist oder ein Plan zeigt, gegen das, was für dieses Haus angenommen war (Aussagen, und je Wand und Dach die geschätzte Fläche)
   const pruefung = createMemo((): Prueffall[] => { const g = gebaeude(), h = aussagen(); if (!g || !h) return [];
-    return prueffaelle(h.aussagen, [...angenommenFuer(g.werte, hid(), gespeichert(), bestand(), haeufigkeiten()), ...h.aussagen.filter((x) => x.eigenschaft === FLAECHE || x.eigenschaft === BRUTTO)]); });
+    return prueffaelleAmHaus(g.werte, hid(), h, gespeichert(), bestand(), haeufigkeiten()); });
   const teilName = (id: string) => (id === hid() ? '' : `${([...zonen(), ...geschosse()].find((x) => ortElement(x.id) === id)?.werte.name as string | undefined) ?? (aussagen()?.elemente ?? []).find((e) => e.id === id)?.name ?? ''}: `);
   const feste = createMemo(() => (aussagen()?.aussagen ?? []).filter((x) => x.gewicht == null && !/^(neu_|innen_)/.test(x.eigenschaft)));   // was innen neu wird und der Anbau stehen in ihrem eigenen Kasten
   /** Warum gerade nichts gerechnet ist. */

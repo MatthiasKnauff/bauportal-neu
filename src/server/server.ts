@@ -37,7 +37,7 @@ import { Ablehnung, befehlAusfuehren, befehleSeit, befehleAnnehmen, jeProjektObj
 import * as anm from './anmeldung';
 import { versionKopieren, versionsregelnAnmelden } from './versionen';
 import { gebaeudemodellRegelnAnmelden, gebaeudemodellRouten } from './gebaeudemodell';
-import { gebaeudewissenRegelnAnmelden } from './gebaeudewissen';
+import { gebaeudewissenRegelnAnmelden, gebaeudewissenRouten } from './gebaeudewissen';
 import { darstellungRegelnAnmelden } from './darstellung';
 import { waermeschutzRegelnAnmelden } from './waermeschutz';
 import { Dienstfehler, ablageRouten } from './ablage';
@@ -462,6 +462,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   postfachRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet, nachBefehlen: () => void verteilen() });
   ifcRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   gebaeudemodellRouten(app, { db, nurAngemeldet });
+  gebaeudewissenRouten(app, { db, nurAngemeldet });
   baudatenImportRouten(app, { db, register, nurAngemeldet, nachBefehlen: () => void verteilen() });
   allplanRouten(app, { db, nurAngemeldet });
   netzRouten(app, { db, nurAngemeldet });
