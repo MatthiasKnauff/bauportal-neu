@@ -5952,10 +5952,10 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const ort = (l: Z[], teile: Z[]) => teile.map((t) => l.find((x) => x.id === t.geschoss)?.kennung ?? null); assert.deepEqual(ort(b, kopie.bauteile), ort(a, m.bauteile)); }
     const hand2 = kopie.bauteile.find((b) => b.kennung === vonHand.kennung)!;
     assert.deepEqual([Number(hand2.menge), woher(hand2, 'menge'), woher(hand2, 'name')], [77, undefined, 'gebaeudewissen']);
-    // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung, dazu eine je Beleg (am Aufbau und an den Wänden,
+    // die Kopie legt die Zeilen an (ohne Herkunft) und setzt ihre Herkunft je Zeile mit einer Änderung, dazu eine je Beleg (am Aufbau, an seinen Schichten und an den Wänden,
     // die ihn haben) – der Generator selbst hatte danach nichts zu tun
     const aenderungen = (zeilen: Z[]) => zeilen.reduce((n, z) => n + 1 + new Set(Object.values(z._stand as Record<string, { beleg?: string }>).flatMap((x) => x.beleg ?? [])).size, 0);
-    assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: aenderungen(kopie.bauteile) }, { aendern: aenderungen(kopie.aufbauten) }, { aendern: kopie.schichten.length }]);
+    assert.deepEqual([await befehle('bauteil', v2), await befehle('aufbau', v2), await befehle('aufbau_schicht', v2)], [{ aendern: aenderungen(kopie.bauteile) }, { aendern: aenderungen(kopie.aufbauten) }, { aendern: aenderungen(kopie.schichten) }]);
     assert.deepEqual([aenderungen(kopie.bauteile), aenderungen(kopie.aufbauten)], [kopie.bauteile.length + 25, kopie.aufbauten.length + 6]);
     // auch die Annahmen sind mitgewandert – mit denselben Belegen (die gehören zum Projekt, nicht zur Version); in der Kopie entsteht keine neu
     const kopiert = await annahmen(v2);
