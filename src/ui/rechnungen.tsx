@@ -25,7 +25,7 @@ import { springeZu } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
-import { geld as eur, mengeText, nummerUndName, rund2 } from '../kern/werttext';
+import { epText, geld as eur, mengeText, nummerUndName, rund2 } from '../kern/werttext';
 import { insLv, lvAusRechnung, offeneZeilen, ohneOzBefehle, zuordnenBefehle, zuordnenFrage, zuordnenLesen, type OhneOzWeg } from '../module/ava/rechnungimport';
 import { kiAn, kiFragen } from './baukasten/ki';
 import { ausleseVon } from '../module/ava/belegpruefung';
@@ -147,7 +147,7 @@ function OhneLvPosition(p: { r: Zeile }): JSX.Element {
             <Show when={!z.pos && vorschlag().get(i())}>{(v) => <div class="re-ohne-ki" title={v().grund}>→ {ozVon(v().position)} {kurzVon(v().position)}? <b>{Math.round(v().p * 100)} %</b>
               <Show when={darfSchreiben(p.r)}><button type="button" class="knopf klein still" title="Zuordnung übernehmen – die Menge kommt zur Menge laut Firma" onClick={() => zuordnen(i(), v().position)}>✓</button></Show>
               <button type="button" class="knopf klein still" title="Vorschlag verwerfen" onClick={() => verwerfen(i())}>✕</button></div>}</Show></td>
-            <td class="zahl">{mengeText(z.menge)}</td><td>{z.einheit}</td><td class="zahl">{eur(z.ep)}</td><td class="zahl">{eur(z.gp)}</td></tr>}</For></tbody></table>
+            <td class="zahl">{mengeText(z.menge)}</td><td>{z.einheit}</td><td class="zahl">{epText(z.ep)}</td><td class="zahl">{eur(z.gp)}</td></tr>}</For></tbody></table>
         <Show when={a()?.uebernommen} fallback={<Show when={darfSchreiben(p.r) && Z().length}><div class="re-ohne-wege">
           <Show when={anbindung() && positionen().length}><button type="button" class="knopf klein" disabled={kiLaeuft()} title="Die Zeilen ohne Ordnungszahl per KI den Positionen des LV zuordnen – die Zeilen und die Kurztexte gehen über den KI-Ausgang; übernommen wird erst mit ✓"
             onClick={() => void mitKi()}>{kiLaeuft() ? '✨ KI ordnet zu …' : '✨ Mit KI zuordnen'}</button></Show>

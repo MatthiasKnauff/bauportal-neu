@@ -16,7 +16,7 @@ import { werteAus } from './druck';
 import { skizzeImg } from '../kern/druck';
 import { ansichtImDruck, istZuschlag, zaehltZurSumme, zuschlagAuf } from '../kern/lvarten';
 import { gp, gpVon, lvMenge, nachKennung } from '../module/ava/rechnung';
-import { geld, mengeText, rund2, rundAuf } from '../kern/werttext';
+import { epText, geld, mengeText, rund2, rundAuf } from '../kern/werttext';
 import { zahlLesen } from '../kern/modell';
 
 /** Vergabearten der VOB/A (öffentliche Auftraggeber): Angebote sieht das Büro erst bei der Eröffnung. */
@@ -202,13 +202,13 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     return `<tr${klasse ? ` class="${klasse}"` : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}
       ${fest ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
       <td class="r" data-t="Menge">${mengeZelle(p.w)}</td>
-      <td class="r" data-t="EP €">${fest ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r" data-t="GP €">${geld(gpDer(p.id))}</td></tr>`;
+      <td class="r" data-t="EP €">${fest ? epText(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${epText(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r" data-t="GP €">${geld(gpDer(p.id))}</td></tr>`;
   };
   const zusatz = l.einstellung.zusatz ? `<h3>Zusätzliche Positionen</h3><p class="h">Was Sie zusätzlich anbieten möchten (z. B. eine nötige Leistung, die im LV fehlt).</p>
     <table class="kosten karten"><thead><tr><th>Kurztext</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${[...l.entwurf.zusatz, ...(zu ? [] : [null, null, null])].map((z, i) => zu
-      ? `<tr><td><div class="kt">${sicher(z!.kurztext)}</div>${z!.langtext ? `<p class="lt">${sicher(z!.langtext).replace(/\n/g, '<br>')}</p>` : ''}</td><td class="r" data-t="Menge">${mengeText(z!.menge)}</td><td data-t="Einheit">${sicher(z!.einheit)}</td><td class="r" data-t="EP €">${geld(z!.ep)}</td></tr>`
+      ? `<tr><td><div class="kt">${sicher(z!.kurztext)}</div>${z!.langtext ? `<p class="lt">${sicher(z!.langtext).replace(/\n/g, '<br>')}</p>` : ''}</td><td class="r" data-t="Menge">${mengeText(z!.menge)}</td><td data-t="Einheit">${sicher(z!.einheit)}</td><td class="r" data-t="EP €">${epText(z!.ep)}</td></tr>`
       : `<tr><td><input type="text" name="zk_${i}" value="${sicher(z?.kurztext ?? '')}" aria-label="Kurztext zusätzliche Position ${i + 1}">
-          <textarea name="zl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext zusätzliche Position ${i + 1}">${sicher(z?.langtext ?? '')}</textarea></td><td class="r" data-t="Menge"><input class="z" type="text" name="zm_${i}" value="${mengeText(z?.menge)}" aria-label="Menge"></td><td data-t="Einheit"><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r" data-t="EP €"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
+          <textarea name="zl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext zusätzliche Position ${i + 1}">${sicher(z?.langtext ?? '')}</textarea></td><td class="r" data-t="Menge"><input class="z" type="text" name="zm_${i}" value="${mengeText(z?.menge)}" aria-label="Menge"></td><td data-t="Einheit"><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r" data-t="EP €"><input class="z" type="text" name="zp_${i}" value="${epText(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
   const feld = (name: string, titel: string, wert: string) => (zu ? `<p>${titel}: ${wert || '–'}</p>` : `<label>${titel} <input class="z" type="text" name="${name}" value="${sicher(wert)}"></label>`);
   // Dateien per Drag & Drop (das Dateifeld liegt unsichtbar über der Fläche – Ziehen und Klicken gehen ohne Skript)
   const ablage = (zweck: string, titel: string, hinweis: string, mehrere: boolean) => `<form method="post" action="${basis}/datei" enctype="multipart/form-data">
@@ -341,8 +341,8 @@ export function quittungHtml(l: Lage, bieter: string, buero: string): string {
     <p>Bieter:in: <b>${sicher(bieter)}</b> · an: ${sicher(buero)}<br>${l.entwurf.fertig ? `Abgegeben am ${sicher(new Date(l.entwurf.fertig).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}` : `Stand (noch nicht abgegeben): ${sicher(new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}`}</p>
     <table><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>
     ${zeilen.map((p) => p.w.art === 'titel' ? `<tr class="t"><td>${sicher(String(p.w.oz ?? ''))}</td><td colspan="4">${sicher(String(p.w.kurztext ?? ''))}</td></tr>`
-      : `<tr><td>${sicher(String(p.w.oz ?? ''))}</td><td>${sicher(String(p.w.kurztext ?? ''))}${String(p.w.langtext ?? '').trim() ? `<div class="lt">${sicher(String(p.w.langtext).trim()).replace(/\n/g, '<br>')}</div>` : ''}${l.entwurf.angaben[p.id] ? `<br><i>${sicher(l.entwurf.angaben[p.id]!)}</i>` : ''}</td><td class="r">${mengeZelle(p.w)}</td><td class="r">${geld(l.entwurf.ep[p.id])}</td><td class="r">${geld(gpDer(p.id))}</td></tr>`).join('')}
-    ${l.entwurf.zusatz.map((z) => `<tr><td>+</td><td>${sicher(z.kurztext)}${z.langtext ? `<div class="lt">${sicher(z.langtext).replace(/\n/g, '<br>')}</div>` : ''}</td><td class="r">${mengeText(z.menge)} ${sicher(z.einheit)}</td><td class="r">${geld(z.ep)}</td><td class="r">${z.ep == null ? '' : geld(gpZusatz(z))}</td></tr>`).join('')}
+      : `<tr><td>${sicher(String(p.w.oz ?? ''))}</td><td>${sicher(String(p.w.kurztext ?? ''))}${String(p.w.langtext ?? '').trim() ? `<div class="lt">${sicher(String(p.w.langtext).trim()).replace(/\n/g, '<br>')}</div>` : ''}${l.entwurf.angaben[p.id] ? `<br><i>${sicher(l.entwurf.angaben[p.id]!)}</i>` : ''}</td><td class="r">${mengeZelle(p.w)}</td><td class="r">${epText(l.entwurf.ep[p.id])}</td><td class="r">${geld(gpDer(p.id))}</td></tr>`).join('')}
+    ${l.entwurf.zusatz.map((z) => `<tr><td>+</td><td>${sicher(z.kurztext)}${z.langtext ? `<div class="lt">${sicher(z.langtext).replace(/\n/g, '<br>')}</div>` : ''}</td><td class="r">${mengeText(z.menge)} ${sicher(z.einheit)}</td><td class="r">${epText(z.ep)}</td><td class="r">${z.ep == null ? '' : geld(gpZusatz(z))}</td></tr>`).join('')}
     </tbody></table>
     <p class="s">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · Nachlass ${geld(l.entwurf.nachlass)} %: <b>${geld(sm.nachNachlass)} €</b>` : ''}${l.entwurf.skonto ? ` · Skonto ${geld(l.entwurf.skonto)} % binnen ${mengeText(l.entwurf.skonto_tage)} Tagen` : ''}</p>
     ${l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : ''}

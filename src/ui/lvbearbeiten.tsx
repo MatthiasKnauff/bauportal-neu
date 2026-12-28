@@ -65,7 +65,7 @@ import { schaetzHerkunft, schaetzText } from '../module/kataloge/schaetzpreis';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { spalteFilterPasst } from '../kern/filterbedingung';
-import { geld, nummerUndName, projektTitel, rundAuf } from '../kern/werttext';
+import { epText, geld, nummerUndName, projektTitel, rundAuf } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
@@ -230,7 +230,7 @@ export const LV_SPALTEN: BaumSpalte[] = [
       if (!kg) return `Kostengruppe ${t} gibt es nicht (DIN 276, z. B. 330).`;
       aendern(q.id, { kostengruppe: kg.id }, 'Kostengruppe');
     } },
-  { id: 'ep', titel: 'EP (Schätzung)', breite: 110, rechts: true, wert: (q) => (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : `${geld(zahl(q.werte.ep))}${istZuschlag(q.werte.art) ? ' %' : ''}`), roh: (q) => zahlText(q.werte.ep),
+  { id: 'ep', titel: 'EP (Schätzung)', breite: 110, rechts: true, wert: (q) => (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : `${epText(zahl(q.werte.ep))}${istZuschlag(q.werte.art) ? ' %' : ''}`), roh: (q) => zahlText(q.werte.ep),
     hinweis: (q) => ((h) => (h ? schaetzText(h) : undefined))(schaetzHerkunft(q.werte)),   // Schätzpreis aus den Baudaten (18.12.2026): unsicher, mit Herkunft
     setzen: (q, t) => { const n = zahlAus(t); if (typeof n === 'string') return n; aendern(q.id, { ep: n }, 'Einheitspreis'); } },
   { id: 'gp', titel: 'GP', breite: 108, rechts: true, wert: (q) => (zaehlt(q) ? (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : geld(gpMit(q))) : istHinweis(q.werte.art) ? '' : q.werte.entfaellt === true ? 'entfällt' : 'ohne GP'),

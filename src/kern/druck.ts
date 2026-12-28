@@ -10,7 +10,7 @@ import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { ansichtImDruck, bezuege, elementGattung, istHinweis, istZuschlag, lvMenge, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
-import { geld, mitProjektnummer, jsonAus, anschriftText, rund2, vergleich } from './werttext';
+import { epText, geld, mitProjektnummer, jsonAus, anschriftText, rund2, vergleich } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
 import { datumText, minuteText } from './datum';
@@ -903,7 +903,7 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, alleEintrae
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     zeilen.push(`<tr${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz" data-feld="kurztext">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang" data-feld="langtext">${sicher(lang)}</div>` : ''}${!nurKurz && (fotos(id).length || ansicht(w)) ? `<div class="lv-bilder">${ansicht(w)}${fotos(id).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
       + `<td class="zahl"${zu ? '' : ' data-feld="menge"'}>${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td${zu ? '' : ' data-feld="einheit"'}>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
-      + `<td class="betrag">${preise ? (ep ? geld(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
+      + `<td class="betrag">${preise ? (ep ? epText(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }
   schliessen(1);
   gesamt += oben.reduce((s2, t) => s2 + t.summe, 0);

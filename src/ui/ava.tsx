@@ -68,7 +68,7 @@ import { datumText, heuteIso as heute } from '../kern/datum';
 import { rechnungAnlegen } from './rechnungpruefen';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
-import { geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2 } from '../kern/werttext';
+import { epText, geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2 } from '../kern/werttext';
 import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
@@ -360,7 +360,7 @@ export function Quellverweis(p: { pos: Zeile }): JSX.Element {
     const x = h(); if (!x) return;
     if (x.art === 'lv') { const q = x.id ? sicht.lv_position?.[x.id] : undefined;
       setOffen({ titel: x.name, quelle: 'lv_position', zeile: q && !q.geloescht ? { id: q.id, geloescht: false, werte: { code: q.werte.oz ?? '', kurz: q.werte.kurztext ?? '', langtext: q.werte.langtext ?? '', einheit: q.werte.einheit ?? '', katalog: 'LV' } } : null,
-        zusatz: q && !q.geloescht ? `Menge ${q.werte.menge == null ? '–' : `${String(q.werte.menge).replace('.', ',')} ${String(q.werte.einheit ?? '')}`} · EP ${q.werte.ep == null || q.werte.ep === '' ? '–' : eur(Number(q.werte.ep))}` : '' }); return; }
+        zusatz: q && !q.geloescht ? `Menge ${q.werte.menge == null ? '–' : `${String(q.werte.menge).replace('.', ',')} ${String(q.werte.einheit ?? '')}`} · EP ${q.werte.ep == null || q.werte.ep === '' ? '–' : epText(Number(q.werte.ep))}` : '' }); return; }
     if (x.art === 'katalog' && x.id) { const r = await fetch(`/api/nachschlagen/katalogposition?anzahl=1&ids=${encodeURIComponent(JSON.stringify([x.id]))}`, { credentials: 'same-origin' }).then((a) => (a.ok ? a.json() as Promise<{ zeilen: { id: string; werte: Werte }[] }> : { zeilen: [] }), () => ({ zeilen: [] }));
       const z = r.zeilen[0]; setOffen({ titel: x.name, quelle: 'katalogposition', zeile: z ? { id: z.id, geloescht: false, werte: z.werte } : null }); return; }
     setOffen({ titel: x.name, quelle: '', zeile: null });
@@ -453,7 +453,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
                       <Auswahlliste titel={`Stand ${String(n.werte.nummer ?? '')}`} voll wert={String(n.werte.stand ?? '')} optionen={NACHTRAGSSTAENDE} onWert={(w) => nachtragStandSetzen(n, w)} /></Show></td>
                     <td class="zahl">{eur(rund2(nachtragNetto(n, alle()) * (1 - nachlass() / 100)))}</td>
                   </tr>
-                  <For each={posVon(n)}>{(q) => <tr class="nt-pos"><td>{String(q.werte.oz ?? '')}</td><td colSpan={2}>{String(q.werte.kurztext ?? '')} · {String(q.werte.menge ?? '').replace('.', ',')} {String(q.werte.einheit ?? '')} × {q.werte.ep != null ? eur(zahl(q.werte.ep)) : '–'} €</td><td class="zahl still-text">{eur(gpMit(q))}</td></tr>}</For>
+                  <For each={posVon(n)}>{(q) => <tr class="nt-pos"><td>{String(q.werte.oz ?? '')}</td><td colSpan={2}>{String(q.werte.kurztext ?? '')} · {String(q.werte.menge ?? '').replace('.', ',')} {String(q.werte.einheit ?? '')} × {q.werte.ep != null ? epText(zahl(q.werte.ep)) : '–'} €</td><td class="zahl still-text">{eur(gpMit(q))}</td></tr>}</For>
                 </>)}</For>
               </tbody>
               <tfoot>

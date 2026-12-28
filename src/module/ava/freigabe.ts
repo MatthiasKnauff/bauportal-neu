@@ -9,7 +9,7 @@ import { bedingungenAus, gp, gpVon, istZuschlag, leiter, mengeVon, nachKennung, 
 import { istHinweis } from '../../kern/lvarten';
 import { wirksam } from '../../kern/erben';
 import { lv as lvModell } from './beipackzettel';
-import { geld as eur, rund2 } from '../../kern/werttext';
+import { epText, geld as eur, rund2 } from '../../kern/werttext';
 import { datumText } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
@@ -85,7 +85,7 @@ export function freigabeTabellen(d: Abrechnung, r: E, mengen: E[]): { zahlbetrag
   } else {
     const Z = d.zeilen.filter((z) => z.werte.rechnung === r.id);
     if (Z.length) pruefblatt = [{ spalten: [{ titel: 'Pos.' }, { titel: r.werte.art === 'stundenlohn' ? 'Stundenlohnarbeiten' : 'Leistung' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, { titel: 'EP €', rechts: true }, { titel: 'Betrag €', rechts: true }],
-      zeilen: [...Z.map((z) => ({ zellen: [String(z.werte.oz ?? ''), String(z.werte.text ?? ''), zt(zahl(z.werte.menge)), String(z.werte.einheit ?? ''), eur(zahl(z.werte.ep)), eur(gp(z.werte.menge, z.werte.ep))] })),
+      zeilen: [...Z.map((z) => ({ zellen: [String(z.werte.oz ?? ''), String(z.werte.text ?? ''), zt(zahl(z.werte.menge)), String(z.werte.einheit ?? ''), epText(zahl(z.werte.ep)), eur(gp(z.werte.menge, z.werte.ep))] })),
         { zellen: ['', 'Summe netto', '', '', '', eur(zeilenSumme(Z))], art: 'summe' as const }] }];
   }
   return { zahlbetrag, pruefblatt, massen };

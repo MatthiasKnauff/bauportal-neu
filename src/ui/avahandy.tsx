@@ -17,7 +17,7 @@ import { leistungJetzt, rechnungenVon } from './rechnungpruefen';
 import { lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { istHinweis, istText } from '../kern/lvarten';
 import { lvName } from './lvquelle';
-import { euro, euro0 } from '../kern/werttext';
+import { epText, euro, euro0 } from '../kern/werttext';
 
 const zt = (n: unknown) => (n == null || n === '' ? '' : zahl(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 const pct = (a: number, b: number) => (b ? Math.max(0, Math.min(100, Math.round(a / b * 100))) : 0);
@@ -135,7 +135,7 @@ function LvPositionen(p: { lv: Zeile; lang: string | null; setLang: (id: string 
             <div class="mv-pos" classList={{ still: !zaehlt(q) && !istHinweis(q.werte.art), hinweis: istHinweis(q.werte.art) }} data-mp={q.id} onClick={() => p.setLang(p.lang === q.id ? null : q.id)}>
               <small>{String(q.werte.oz ?? '')}<Show when={nt(q)}> · <b class="mv-nt">{String(nt(q)!.werte.nummer ?? '')} {NT[String(nt(q)!.werte.stand ?? '')] ?? ''}</b></Show>{!zaehlt(q) && !istHinweis(q.werte.art) ? ' · ohne GB' : ''}</small>
               <span class="mv-text">{String(q.werte.kurztext ?? '')}</span>
-              <Show when={!istHinweis(q.werte.art)}><span class="mv-zeile"><span>{zt(q.werte.menge)} {String(q.werte.einheit ?? '')}{ep()(q) != null ? ` × ${euro(ep()(q)!)}` : ''}</span><b>{ep()(q) != null && zaehlt(q) ? euro(gpMit(q, lvMenge, ep())) : ''}</b></span></Show>
+              <Show when={!istHinweis(q.werte.art)}><span class="mv-zeile"><span>{zt(q.werte.menge)} {String(q.werte.einheit ?? '')}{ep()(q) != null ? ` × ${epText(ep()(q)!)} €` : ''}</span><b>{ep()(q) != null && zaehlt(q) ? euro(gpMit(q, lvMenge, ep())) : ''}</b></span></Show>
               <Show when={p.lang === q.id && q.werte.langtext}><p class="mv-lang">{String(q.werte.langtext)}</p></Show>
             </div>}>
             <h3 class="mv-gliederung" style={{ 'padding-left': `calc(${(String(q.werte.oz ?? '').split('.').length - 1) * 12} * var(--px))` }} onClick={() => klappe(q.id)}>

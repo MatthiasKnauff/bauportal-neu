@@ -12,7 +12,7 @@ import type { Menuepunkt } from './baukasten/kontextmenue';
 import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
-import { geld as eur } from '../kern/werttext';
+import { epText, geld as eur } from '../kern/werttext';
 import { bauvertragOeffnen, bauvertragVon, besprechungOeffnen } from './besprechung';
 import { AuftragWegHinweis, RuhtHinweis, geloeschterAuftrag, ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
 import { avaLoeschenKnopf } from './avaloeschen';
@@ -51,7 +51,7 @@ export function Auftraege(m: Mitte): JSX.Element {
     { id: 'ep_auftrag', titel: 'EP Auftrag', breite: 94, rechts: true, hilfe: 'Einheitspreis des Auftrags – bei Nachtragspositionen der Nachtragspreis (hier änderbar)',
       wert: (q) => { const e = epAuftrag(q); return e == null ? '' : eur(e); }, roh: (q) => zahlText(epAuftrag(q)),
       setzen: (q, t) => { if (q.werte.nachtrag && ntBeauftragt(q)) return GESPERRT; if (!nt(q)) return 'Der EP des Auftrags kommt aus dem beauftragten Angebot – Änderungen als Nachtrag.'; const n = zahlAus(t); if (typeof n === 'string') return n; aendern(q, { ep: n }, 'Nachtragspreis'); } },
-    { id: 'ep_schaetz', titel: 'EP Schätz.', aus: true, breite: 84, rechts: true, wert: (q) => (q.werte.nachtrag || q.werte.ep == null || q.werte.ep === '' ? '' : eur(zahl(q.werte.ep))) },
+    { id: 'ep_schaetz', titel: 'EP Schätz.', aus: true, breite: 84, rechts: true, wert: (q) => (q.werte.nachtrag || q.werte.ep == null || q.werte.ep === '' ? '' : epText(zahl(q.werte.ep))) },
     { id: 'gp_auftrag', titel: 'GP', breite: 98, rechts: true, wert: (q) => { const e = epAuftrag(q); return e == null || !zaehlt(q) ? '' : eur(gpMit(q, lvMenge, epAuftrag)); },
       summe: (pos) => pos.filter(zaehlt).reduce((s, q) => s + gpMit(q, lvMenge, epAuftrag), 0) },
     // Prognose wie bisher: was voraussichtlich kommt – Auftrag und Nachträge außer abgelehnten (vor Nachlass, je Zeile und als Summe)

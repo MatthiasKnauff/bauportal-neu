@@ -11,7 +11,7 @@ import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
 import { maskeLesen } from './lvbaum';
 import { heuteIso } from '../../kern/datum';
-import { nummerUndName, rundAuf } from '../../kern/werttext';
+import { nummerUndName, rund2, rundAuf } from '../../kern/werttext';
 import { einheitGleich } from '../../kern/einheiten';
 
 export interface GaebPosten {
@@ -312,6 +312,8 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
     return m && m[2] && m[1]!.length === maskeLesen(lv.maske).position ? `RNoPart="${xmlText(m[1]!)}" RNoIndex="${xmlText(m[2])}"` : `RNoPart="${xmlText(t)}"`; };
   let n = 0;
   const id = () => `ID_${++n}`;
+  // Preise mit Zehntelcent („0,125 € je kg“, 28.12.2026): drei Stellen, angesagt im Kopf (UPFracDig; belegt über die freie Bibliothek pygaeb, nicht über das Regelwerk selbst) – mit zweien stimmte die Summe nicht mehr
+  const epStellen = !ohnePreise && posten.some((x) => { const e = istText(x.art) || istZuschlag(x.art) ? null : preis?.(x.oz) ?? null; return e != null && rundAuf(e, 3) !== rund2(e); }) ? 3 : 2;
   // Positionen bekommen feste IDs nach ihrer OZ – darauf verweisen Zuschläge (zuschlagAuf: OZ der Positionen)
   const pid = new Map(posten.filter((x) => x.art !== 'titel' && x.oz).map((x, i) => [x.oz, `P_${i + 1}`]));
   const ja = (name: string, gilt: boolean | undefined) => (gilt ? `<${name}>Yes</${name}>` : '');
@@ -320,12 +322,12 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
       const satz = ohnePreise ? null : preis?.(x.oz) ?? null;
       return `<MarkupItem ID="${pid.get(x.oz) ?? id()}" ${nr(x.oz, vorne)}><MarkupType>ListInSubQty</MarkupType>`
         + (x.zuschlagAuf ?? []).filter((oz) => pid.has(oz)).map((oz) => `<MarkupSubQty><RefItem IDRef="${pid.get(oz)}"/></MarkupSubQty>`).join('')
-        + `${satz != null ? `<Markup>${satz.toFixed(3)}</Markup>` : ''}<Description><CompleteText>${x.langtext ? `<DetailTxt><Text>${gaebText(x.langtext)}</Text></DetailTxt>` : ''}<OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></MarkupItem>`;
+        + `${satz != null ? `<Markup>${rundAuf(satz, 3).toFixed(3)}</Markup>` : ''}<Description><CompleteText>${x.langtext ? `<DetailTxt><Text>${gaebText(x.langtext)}</Text></DetailTxt>` : ''}<OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></MarkupItem>`;
     }
     if (istHinweis(x.art)) return `<Remark ID="${id()}"><Description><CompleteText><DetailTxt><Text>${p(x.langtext || x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Remark>`;
     const ep = ohnePreise ? null : preis?.(x.oz) ?? null;
     return `<Item ID="${pid.get(x.oz) ?? id()}" ${nr(x.oz, vorne)}>${x.art === 'bedarf' ? `<Provis>${x.mitGp ? 'WithTotal' : 'WithoutTotal'}</Provis>` : ''}${ja('LumpSumItem', x.art === 'pauschal')}${ja('NotAppl', x.entfaellt)}${ja('HourIt', x.art === 'stundenlohn')}${ja('KeyIt', x.schwerpunkt)}${x.art === 'alternativ' ? '<ALNGroupNo>1</ALNGroupNo><ALNSerNo>1</ALNSerNo>' : ''}${x.bezugsZiel ? '<RefDescr>Ref</RefDescr>' : ''}${x.bezug && pid.has(x.bezug) ? `<RefDescr>Rep</RefDescr><RefRNo IDRef="${pid.get(x.bezug)}"/>` : ''}`
-      + `<Qty>${rundAuf(x.menge ?? 0, 3)}</Qty><QU>${xmlText(gaebEinheit(x.einheit))}</QU>${ep != null ? `<UP>${ep.toFixed(2)}</UP>` : ''}`
+      + `<Qty>${rundAuf(x.menge ?? 0, 3)}</Qty><QU>${xmlText(gaebEinheit(x.einheit))}</QU>${ep != null ? `<UP>${rundAuf(ep, epStellen).toFixed(epStellen)}</UP>` : ''}`
       + `<Description><CompleteText><DetailTxt><Text>${x.langtext ? gaebText(x.langtext, ohnePreise ? [] : x.antworten) : p(x.kurztext)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${p(x.kurztext)}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>`;
   };
   const body = (vorne: string): string => {
@@ -343,9 +345,9 @@ export function gaebSchreiben(lv: { projekt: string; name: string; nummer: strin
     ...(posten.some((x) => x.art !== 'titel' && !istHinweis(x.art) && new RegExp(`(^|\\.)\\d{${m.position}}[A-Za-z0-9]$`).test(x.oz)) ? ['<BoQBkdn><Type>Index</Type><Length>1</Length><Num>No</Num></BoQBkdn>'] : [])].join('');
   const eroeffnung = /^\d{4}-\d{2}-\d{2}/.exec(String(lv.eroeffnung ?? ''))?.[0], abgabeort = String(lv.abgabeort ?? '').trim();
   return `<?xml version="1.0" encoding="UTF-8"?>\n<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA${dp}/3.2"><GAEBInfo><Version>3.2</Version><ProgSystem>Bauportal</ProgSystem><Date>${heuteIso()}</Date></GAEBInfo>`
-    + `<PrjInfo><NamePrj>${xmlText(lv.projekt)}</NamePrj><Cur>EUR</Cur><CurLbl>Euro</CurLbl></PrjInfo><Award><DP>${dp}</DP>`
+    + `<PrjInfo><NamePrj>${xmlText(lv.projekt)}</NamePrj><Cur>EUR</Cur><CurLbl>Euro</CurLbl>${epStellen === 3 ? '<UPFracDig>3</UPFracDig>' : ''}</PrjInfo><Award><DP>${dp}</DP>`
     + `<AwardInfo><Cur>EUR</Cur><CurLbl>Euro</CurLbl>${eroeffnung ? `<OpenDate>${eroeffnung}</OpenDate>` : ''}${abgabeort ? `<SubmLoc>${xmlText(abgabeort)}</SubmLoc>` : ''}</AwardInfo>`
-    + `<BoQ ID="${id()}"><BoQInfo><Name>${xmlText(lv.nummer)}</Name><LblBoQ>${xmlText(lv.name)}</LblBoQ>${bkdn}</BoQInfo><BoQBody>${body('')}</BoQBody></BoQ></Award></GAEB>\n`;
+    + `<BoQ ID="${id()}"><BoQInfo><Name>${xmlText(lv.nummer)}</Name><LblBoQ>${xmlText(lv.name)}</LblBoQ><OutlCompl>AllTxt</OutlCompl>${bkdn}</BoQInfo><BoQBody>${body('')}</BoQBody></BoQ></Award></GAEB>\n`;
 }
 
 /** Das LV als GAEB X83 für die Bieter:innen (ohne Preise, ohne Nachträge) – derselbe Weg für „Herunterladen“ und den Anhang beim Versand. */

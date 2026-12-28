@@ -13,7 +13,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { LvBaum, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
-import { geld as eur } from '../kern/werttext';
+import { epText, geld as eur } from '../kern/werttext';
 import { besprechungOeffnen } from './besprechung';
 import { gaebEinlesen } from './uebernahme';
 import { angebotEinlesenOeffnen } from './angeboteinlesen';
@@ -89,7 +89,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={`${a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}${telefon(a)}`}
       onClick={(e) => { e.stopPropagation(); setLvZeiger(null); setPsAngebot(a.id); m.detailsZeigen?.(); }}>{name(a.werte.bieter)}{a.werte.beauftragt === true ? ' ✓' : ''}
       <Show when={onlineUngeprueft(a.werte)}><small class="ps-ungeprueft" title="Online abgegeben, noch nicht angesehen – erst freischalten, dann zählt es für die Vergabe">ungeprüft</small></Show></span>,
-    wert: (q) => { const e = preis(a.id, q.id), b = bem().get(`${a.id}:${q.id}`); return `${e == null ? '' : `${eur(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`}${b ? ` ${hoch(b.nr)}` : ''}`; }, roh: (q) => zahlText(preis(a.id, q.id)),
+    wert: (q) => { const e = preis(a.id, q.id), b = bem().get(`${a.id}:${q.id}`); return `${e == null ? '' : `${epText(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`}${b ? ` ${hoch(b.nr)}` : ''}`; }, roh: (q) => zahlText(preis(a.id, q.id)),
     // Bieterangaben (wie bisher): die Angabe der Bieter:in – fehlt sie, gilt der Vorschlag des Büros als angeboten (VHB 213 Nr. 8)
     hinweis: (q) => {
       const b = bem().get(`${a.id}:${q.id}`); if (b) return `Bemerkung ${b.nr}${b.unbrauchbar ? ' – macht das Angebot unbrauchbar' : b.kritisch ? ' – kritisch' : ''}${b.text ? `: ${b.text}` : ''}`;
@@ -202,7 +202,7 @@ export function PositionBemerkungen(p: { pos: Zeile }): JSX.Element {
       <Show when={ang().length} fallback={<p class="still-text">Noch keine Angebote.</p>}>
         <For each={ang()}>{(a) => { const x = () => preisVon(a)?.werte; const angaben = () => String(x()?.angaben ?? '').trim();
           return <div class="ps-bemerkung" classList={{ unbrauchbar: x()?.unbrauchbar === true, kritisch: x()?.kritisch === true && x()?.unbrauchbar !== true }}>
-            <div class="reihe"><b>{name(a.werte.bieter)}</b><span class="abstand" /><span class="still-text">{x()?.ep == null || x()?.ep === '' ? 'ohne EP' : `EP ${eur(zahl(x()!.ep))} €`}</span></div>
+            <div class="reihe"><b>{name(a.werte.bieter)}</b><span class="abstand" /><span class="still-text">{x()?.ep == null || x()?.ep === '' ? 'ohne EP' : `EP ${epText(zahl(x()!.ep))} €`}</span></div>
             <FeldEingabe feld={{ name: 'bemerkung', titel: 'Bemerkung', art: 'langtext', zeilen: 2 }} wert={(x()?.bemerkung as string) ?? null} gesperrt={gesperrt()}
               onWert={(w) => setzen(a, { bemerkung: String(w ?? '').trim() || null }, 'Bemerkung')} />
             <Show when={angaben() && !String(x()?.bemerkung ?? '').trim() && !gesperrt()}>

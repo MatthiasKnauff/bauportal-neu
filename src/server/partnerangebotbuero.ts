@@ -5,7 +5,7 @@ import type { Modulregister } from '../kern/modul';
 import { heuteBerlin, tagBerlin, zeitBerlin } from '../kern/datum';
 import type { Db } from './db';
 import { lvEinstellung, type Entwurf } from './partnerangebot';
-import { euro } from '../kern/werttext';
+import { epText } from '../kern/werttext';
 
 type Befehl = (objekt: string, art: 'anlegen' | 'aendern' | 'loeschen', objektId: string, werte?: Record<string, unknown>) => Promise<unknown>;
 
@@ -27,7 +27,7 @@ export async function angebotUebernehmen(db: Db, register: Modulregister, befehl
     if (x) { if (Number(x.ep ?? NaN) !== (ep ?? NaN) || (x.angaben ?? null) !== angaben) await befehl('angebot_preis', 'aendern', String(x.id), { ep, angaben }); }
     else if (ep != null) await befehl('angebot_preis', 'anlegen', crypto.randomUUID(), { projekt: String(a.projekt), angebot: String(a.id), position: pos, ep, angaben });
   }
-  const zusatz = [...(e.zusatz ?? []).map((z) => `${z.kurztext} – ${z.menge ?? 1} ${z.einheit || 'psch'} à ${euro(z.ep)}${z.langtext ? `\n   ${z.langtext.replace(/\n/g, '\n   ')}` : ''}`), ...(e.bemerkung ? [`Bemerkung: ${e.bemerkung}`] : [])].join('\n');
+  const zusatz = [...(e.zusatz ?? []).map((z) => `${z.kurztext} – ${z.menge ?? 1} ${z.einheit || 'psch'} à ${epText(z.ep, '–')} €${z.langtext ? `\n   ${z.langtext.replace(/\n/g, '\n   ')}` : ''}`), ...(e.bemerkung ? [`Bemerkung: ${e.bemerkung}`] : [])].join('\n');
   await befehl('angebot', 'aendern', String(a.id), {
     online: e.fertig ? `abgegeben am ${zeitBerlin(e.fertig)}` : `in Arbeit – zuletzt gespeichert ${zeitBerlin(e.geaendert ?? new Date().toISOString())}`,
     online_frei: null,   // neuer Stand: erst wieder ansehen und freischalten (16.12.2026)

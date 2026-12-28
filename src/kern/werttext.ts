@@ -112,6 +112,9 @@ export const zahlBis = (n: number, stellen: number): string => rundAuf(n, stelle
 /** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */
 /** Betrag, wie man ihn hier schreibt: 1.234,50 – immer zwei Stellen, ohne Währung. */
 export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : zahlFest(n, 2));
+/** Einheitspreis als Text: zwei Stellen wie jeder Betrag, drei, wenn der Preis welche hat („0,125“ je kg, 28.12.2026) – mit „0,13“ ging Menge × EP
+ *  nicht auf, und aus dem Eingabefeld der Firma wurde der gerundete Preis wieder gespeichert. */
+export const epText = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : zahlFest(n, rundAuf(n, 3) === rund2(n) ? 2 : 3));
 /** Menge als Text, bis drei Nachkommastellen; leer bleibt leer */
 export const mengeText = (n: unknown): string => (n == null || n === '' ? '' : zahlBis(Number(n), 3));
 /** Zahl aus einem Wert – null, wenn leer oder keine Zahl */

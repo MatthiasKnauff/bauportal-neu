@@ -18,7 +18,7 @@ import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvBlaettern, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { rechenweg } from '../kern/rechenweg';
-import { geld as eur, rundAuf, rund2 } from '../kern/werttext';
+import { epText, geld as eur, rundAuf, rund2 } from '../kern/werttext';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { nachtragAnlegen } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
@@ -137,7 +137,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     // wie bisher in der Spaltenwahl einschaltbar: GP Auftrag, EP/GP Schätzung, Mehr-/Mindermenge, %, Prognose, KG, Art
     { id: 'gp_auftrag', titel: 'GP Auftrag', aus: true, breite: 96, rechts: true, wert: (q) => (a.ep(q) == null || !zaehlt(q) ? '' : eur(gpMit(q, lvMenge, a.ep))),
       summe: (pos) => pos.filter(zaehlt).reduce((x, q) => x + gpMit(q, lvMenge, a.ep), 0) },
-    { id: 'ep_schaetz', titel: 'EP Schätzung', aus: true, breite: 90, rechts: true, wert: (q) => (q.werte.ep == null || q.werte.ep === '' ? '' : eur(zahl(q.werte.ep))) },
+    { id: 'ep_schaetz', titel: 'EP Schätzung', aus: true, breite: 90, rechts: true, wert: (q) => (q.werte.ep == null || q.werte.ep === '' ? '' : epText(zahl(q.werte.ep))) },
     { id: 'gp_schaetz', titel: 'GP Schätzung', aus: true, breite: 96, rechts: true, wert: (q) => (q.werte.ep == null || q.werte.ep === '' || !zaehlt(q) ? '' : eur(gpMit(q))),
       summe: (pos) => pos.filter(zaehlt).reduce((x, q) => x + gpMit(q), 0) },
     { id: 'mehr', titel: 'Mehr/Minder', aus: true, breite: 86, rechts: true, hilfe: 'aufgemessen minus LV-Menge', klasse: (q) => (geprueft(q) - zahl(q.werte.menge) > 1e-9 ? 'warn' : undefined),
@@ -315,7 +315,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
         <span class="still-text">{b().nr} von {b().anzahl}</span>
         <button type="button" class="knopf klein haupt" disabled={b().nr >= b().anzahl} title="nächste Position (Alt+↓)" onClick={() => schritt(1)}>nächste ▶</button></div>}</Show>
       <p class="still-text">LV-Menge {zahlText(menge())} {String(q().werte.einheit ?? '')} · aufgemessen <b>{zahlText(stand())} {String(q().werte.einheit ?? '')}</b>{pct() != null ? ` (${pct()} %)` : ''}
-        {a.ep(q()) != null ? ` · ${eur(gp(stand(), a.ep(q())))} € zum EP ${eur(a.ep(q())!)}` : ''}</p>
+        {a.ep(q()) != null ? ` · ${eur(gp(stand(), a.ep(q())))} € zum EP ${epText(a.ep(q())!)}` : ''}</p>
       <Show when={mehr()}><div class="am-balken" classList={{ rot: mehr() === 'rot' }} title={mehr() === 'rot' ? 'deutlich mehr als im LV: neuer Preis kann verlangt werden (VOB/B § 2 Abs. 3)' : 'mehr als im LV'}><i style={{ width: `${Math.min(100, pct()! - 100) }%` }} /></div></Show>
       <Show when={!q().werte.nachtrag && stand() > menge() && menge() > 0 && darf('nachtrag', 'schreiben') && sicht.lv?.[String(q().werte.lv)]}>
         <p class="still-text klein-text">Mehrmenge {zahlText(stand() - menge())} {String(q().werte.einheit ?? '')} über der LV-Menge.{' '}

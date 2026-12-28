@@ -1830,7 +1830,7 @@ test('Ausschreibung: OZ sortieren, Summen, Preisspiegel und Rang', async () => {
 test('GAEB: Hinweistext bleibt in seinem Titel, Kopfangaben (Nummer, Gliederung, Eröffnung, Abgabeort) gehen nicht verloren (13.12.2026)', async () => {
   const g = await import('../src/module/ava/gaeb'), { nachOz } = await import('../src/kern/oz');
   const datei = `<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/200407"><PrjInfo><NamePrj>A1</NamePrj></PrjInfo><Award><DP>83</DP><AwardInfo><OpenDate>2025-08-14</OpenDate><SubmLoc>Büro Essen</SubmLoc></AwardInfo>`
-    + `<BoQ ID="b"><BoQInfo><Name>11</Name><LblBoQ>WDVS</LblBoQ><BoQBkdn><Type>BoQLevel</Type><Length>2</Length></BoQBkdn><BoQBkdn><Type>Item</Type><Length>4</Length></BoQBkdn><BoQBkdn><Type>Index</Type><Length>1</Length></BoQBkdn></BoQInfo><BoQBody>`
+    + `<BoQ ID="b"><BoQInfo><Name>11</Name><LblBoQ>WDVS</LblBoQ><OutlCompl>AllTxt</OutlCompl><BoQBkdn><Type>BoQLevel</Type><Length>2</Length></BoQBkdn><BoQBkdn><Type>Item</Type><Length>4</Length></BoQBkdn><BoQBkdn><Type>Index</Type><Length>1</Length></BoQBkdn></BoQInfo><BoQBody>`
     + `<BoQCtgy ID="t1" RNoPart="01"><LblTx>Vorarbeiten</LblTx><BoQBody><Itemlist><Item ID="p1" RNoPart="9"><Qty>1</Qty><QU>m</QU></Item><Remark ID="h2"><Description><CompleteText><DetailTxt><Text><p>Dazwischen</p></Text></DetailTxt></CompleteText></Description></Remark><Item ID="p2" RNoPart="10"><Qty>1</Qty><QU>m</QU></Item></Itemlist></BoQBody></BoQCtgy>`
     + `<BoQCtgy ID="t2" RNoPart="10"><LblTx>Stundenlohn</LblTx><BoQBody><Itemlist><Remark ID="h1"><Description><CompleteText><DetailTxt><Text><p>Lohnstunden</p></Text></DetailTxt></CompleteText></Description></Remark><Item ID="p3" RNoPart="1"><Qty>20</Qty><QU>h</QU></Item></Itemlist></BoQBody></BoQCtgy></BoQBody></BoQ></Award></GAEB>`;
   const d = g.gaebLesen(datei);
@@ -1843,7 +1843,7 @@ test('GAEB: Hinweistext bleibt in seinem Titel, Kopfangaben (Nummer, Gliederung,
   assert.deepEqual(nachOz([{ werte: { oz: '01.01', art: 'titel' } }, { werte: { oz: '01.0010', art: 'normal' } }]).map((x) => x.werte.oz), ['01.0010', '01.01']);
   const x = g.lvAlsX83({ nummer: d.nummer ?? null, name: d.name, oz_maske: d.maske ?? null, eroeffnung: d.eroeffnung ?? null, abgabeort: d.abgabeort ?? null }, pos, 'A1').xml;
   assert.match(x, /RNoPart="10"><LblTx><p><span>Stundenlohn<\/span><\/p><\/LblTx><BoQBody><Itemlist><Remark/, 'Hinweis im Titel, vor der Position');
-  assert.match(x, /<Name>11<\/Name><LblBoQ>WDVS<\/LblBoQ><BoQBkdn><Type>BoQLevel<\/Type><Length>2<\/Length><Num>Yes<\/Num><\/BoQBkdn><BoQBkdn><Type>Item<\/Type><Length>4</);
+  assert.match(x, /<Name>11<\/Name><LblBoQ>WDVS<\/LblBoQ><OutlCompl>AllTxt<\/OutlCompl><BoQBkdn><Type>BoQLevel<\/Type><Length>2<\/Length><Num>Yes<\/Num><\/BoQBkdn><BoQBkdn><Type>Item<\/Type><Length>4</);
   assert.match(x, /<OpenDate>2025-08-14<\/OpenDate><SubmLoc>Büro Essen<\/SubmLoc>/);
   assert.deepEqual(g.gaebLesen(x).posten.map((p) => [p.oz, p.art]), d.posten.map((p) => [p.oz, p.art]), 'wieder eingelesen: dasselbe LV');
 });
@@ -6340,4 +6340,9 @@ test('GAEB hin und zurück: Bedarf mit Gesamtpreis, Stundenlohn, entfällt, Schw
   assert.deepEqual(zurueck.slice(1).map((y) => [y.werte.art, y.werte.mit_gp, y.werte.entfaellt, y.werte.schwerpunkt]), [['normal', false, false, true], ['bedarf', true, false, false], ['bedarf', false, false, false],
     ['alternativ', false, false, false], ['pauschal', false, false, false], ['stundenlohn', false, false, false], ['normal', false, true, false]]);
   assert.equal(summeGeschaetzt(zurueck), summeGeschaetzt(P)); assert.equal(summeGeschaetzt(P), 123.33 + 150 + 800 + 650);
+  // Preis mit drei Stellen (28.12.2026): stand in der Datei auf zwei gerundet – 0,125 € je kg wurden 0,13
+  const K = [{ id: 'k', werte: { oz: '01.0010', art: 'normal', kurztext: 'Stahl', einheit: 'kg', menge: 1000, ep: 0.125 } as Werte }], y = g.lvAlsPlanung({ name: 'Stahl', nummer: '2' }, K, 'P', '82', (q) => Number(q.werte.ep));
+  assert.equal(g.gaebLesen(y.xml).posten[0]!.ep, 0.125); assert.match(y.xml, /<UPFracDig>3<\/UPFracDig>/); assert.doesNotMatch(x.xml, /UPFracDig/);
+  const { epText } = await import('../src/kern/werttext');
+  assert.deepEqual([0.125, 1.005, 9.9, 0.3, null].map((n) => epText(n)), ['0,125', '1,005', '9,90', '0,30', '']);
 });
