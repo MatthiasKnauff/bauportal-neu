@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'personal-handy', zeit: '2026-12-28T22:10', app: 'personal', ansicht: 'abwesenheiten', titel: 'Personal am Handy lesbar', text: 'Im Monatskalender der Abwesenheiten sind die Tage breit genug, du schiebst ihn mit dem Finger zur Seite. Bei den Urlaubsanträgen stehen „Genehmigen“ und „Ablehnen“ unter dem Antrag statt halb neben dem Bildrand.' },
   { id: 'nachverfolgen-firma', zeit: '2026-12-28T22:10', app: 'ava', ansicht: 'nachverfolgen', titel: 'Nachverfolgen: Firma und Telefon immer zu sehen', text: 'Auf einem Laptop fehlte die Spalte „Bieter:in · Telefon“, weil die übrigen Spalten den ganzen Platz nahmen. Jetzt teilen sich alle Spalten den Platz.' },
   { id: 'felder-grundform', zeit: '2026-12-28T22:10', titel: 'Eingabefelder überall in derselben Form', text: 'Einige Suchfelder und die Ordnernamen unter Verwaltung → Ablage sahen anders aus als alle übrigen Felder. Im Bauzeitenplan unter „Abhängigkeiten“ ist das Suchfeld wieder ganz lesbar, und in Listen steht kein „-0,00“ mehr.' },
   { id: 'tastatur-fenster', zeit: '2026-12-28T21:50', titel: 'Fenster mit der Tastatur bedienen', text: 'Mit Tab bleibst du jetzt im geöffneten Fenster: Nach dem letzten Knopf kommt wieder das erste Feld. Vorher landete man unbemerkt in der verdeckten Seite dahinter. Nach dem Schließen geht es dort weiter, wo du warst.' },

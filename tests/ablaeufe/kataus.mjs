@@ -9,7 +9,7 @@ await a.locator('.kachel', { has: a.locator('strong', { hasText: /^Bauzeitenplan
 await a.locator('.platz-links').getByRole('tab', { name: 'Leistungskatalog' }).click(); await a.waitForTimeout(800);
 const leiste = a.getByRole('toolbar', { name: 'Menüleiste' });
 ok(await leiste.getByRole('button', { name: 'Import' }).count() === 1, 'Import (Excel/CSV) in der Menüleiste');
-const zahl = async () => parseInt((await a.locator('.menueleiste, [role=toolbar]').first().innerText()).match(/(\d+) Leistungskatalog/)?.[1] ?? '0');
+const zahl = async () => parseInt((await a.locator('.menueleiste, [role=toolbar]').first().innerText()).match(/(\d+) Leistungen im Katalog/)?.[1] ?? '0');
 const n0 = await zahl();
 await leiste.getByRole('button', { name: 'Aus Projekten …' }).click();
 const d = a.getByRole('dialog', { name: 'Leistungen aus Projekten übernehmen' }); await d.waitFor();
