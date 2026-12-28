@@ -5,7 +5,7 @@
 import { Objektlegende } from './baukasten/objektzeichen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import { Eingabefehler, pruefeWerte, type Wert, type Werte } from '../kern/modell';
+import { Eingabefehler, leerwert, pruefeWerte, type Wert, type Werte } from '../kern/modell';
 import { GIBT_ES, ZUSTAENDE, aussagenAusZeilen, belegeAusZeilen, geltung, schwaechster, type Aussage, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { ABBRUCH, ANGENOMMEN, GW, WECHSEL, belegstufe, ohneQuelle } from '../module/gebaeudewissen/gefuehrt';
 import { moeglichLesen } from '../module/gebaeudewissen/generator';
@@ -376,7 +376,7 @@ export function gebaeudeeingabeStarten(): void {
         if (!f.errechnet) continue;
         const s = soll.get(f.name);
         if (s) { werte[f.name] = s.wert; herkunft[f.name] = 'aussage'; if (s.beleg) beleg[f.name] = s.beleg; else delete beleg[f.name]; }
-        else if (herkunft[f.name] === 'aussage') { werte[f.name] = f.art === 'zahl' || f.art === 'verweis' ? null : f.art === 'ja_nein' ? false : ''; delete beleg[f.name]; }
+        else if (herkunft[f.name] === 'aussage') { werte[f.name] = leerwert(f); delete beleg[f.name]; }
       }
       return { ...z, werte, herkunft, beleg };
     },

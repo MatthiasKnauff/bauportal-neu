@@ -66,6 +66,11 @@ test('Aufstockung: ein bewohntes Dachgeschoss geht mit – seine Wände, seine F
   assert.ok([...a.geht].includes('wand.geschoss:1')); assert.equal(r.soll.bauteile.find((b) => b.kennung === 'gw:wand.geschoss:1:bestand')!.werte.zustand, 'abbruch');
 });
 
+test('Aufstockung: „ausgebaut“ unter einem Flachdach ist kein Dachgeschoss – kein volles Geschoss geht mit, jede Decke steht einmal da', () => {
+  const r = rechne({ ...kalt, geschosszahl: 4, dach_oben: 'ausgebaut', dachform: 'flach' }, teil), kennungen = r.form.map((x) => x.kennung);
+  assert.equal(r.h.aufgestockt!.ab, 4, 'die neuen Geschosse beginnen über dem obersten, nicht an seiner Stelle'); assert.equal(r.h.aufgestockt!.dachgeschoss, false);
+  assert.deepEqual(kennungen, [...new Set(kennungen)], 'keine Kennung doppelt – sonst käme mit jeder Änderung eine Decke dazu'); assert.ok(kennungen.includes('gw:decke.3:bestand'));
+});
 test('Aufstockung: vom Flachdach geht der Aufbau, die Rohdecke bleibt; mit geneigtem Dach kommt eine Dämmung der neuen obersten Decke dazu', () => {
   const r = rechne({ ...kalt, dach_oben: 'nichts', dachform: 'flach' }, { ...teil, dach_oben: 'kalt', dachform: 'sattel' }); assert.deepEqual(bild(r, 'dachabbruch')!.stuecke.map((s) => s.schichten[0]!.text), ['Flachdachaufbau bis 15 cm bis Rohdecke']); assert.equal(stuecke(r, 'dachabbruch')[0]![1], 80);
   assert.deepEqual(r.form.filter((b) => b.werte.art === 'decke').map((b) => [b.kennung, b.werte.zustand, b.werte.menge]), [['gw:decke.0:bestand', 'bestand', 80]]); assert.ok(bild(r, 'dachtragwerk') && bild(r, 'oberste_decke') && !bild(r, 'flachdach'));

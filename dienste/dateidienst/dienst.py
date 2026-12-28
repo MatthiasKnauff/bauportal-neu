@@ -990,7 +990,7 @@ def _verschiebe(v: dict, wurzel: str, quelle: str, nach: str) -> str:
 
 class Aktion(BaseModel):
     """Dateien und Ordner ändern (wie bisher in „Alle Dateien“): Pfade innerhalb der Freigabe.
-    art: kopieren | verschieben (pfade → Ordner ziel), umbenennen (ein pfad → name), ordner (in ziel einen Ordner name anlegen),
+    art: kopieren | verschieben (pfade → Ordner ziel), umbenennen (ein pfad → name), ordner (in ziel einen Ordner name anlegen, ein fehlendes ziel entsteht mit),
     pfad (den Ordner ziel samt fehlender Ordner darüber anlegen; vorhandene bleiben)."""
     zugang: Zugang
     art: str
@@ -1068,6 +1068,7 @@ def aktion(a: Aktion, x_schluessel: str | None = Header(default=None)):
             _ordner_anlegen(v, wurzel, a.ziel)
             return {"neu": [a.ziel]}
         if a.art == "ordner":
+            _ordner_anlegen(v, wurzel, a.ziel)   # der vorgeschlagene Ordner im Ablegen-Fenster ist oft erst noch anzulegen („wird angelegt“)
             ziel = _pfad(wurzel, a.ziel)
             neu = f"{ziel}\\{_frei(v, ziel, a.name.strip())}"
             smbclient.mkdir(neu, **v)

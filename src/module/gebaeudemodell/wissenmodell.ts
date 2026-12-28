@@ -124,7 +124,7 @@ export const beziehung: ObjektModell = {
     { name: 'von', titel: 'Von', art: 'baustein', artFeld: 'von_art', pflicht: true, eltern: true, verborgen: true },
     { name: 'von_art', titel: 'Von', art: 'auswahl', pflicht: true, inListe: true, breite: 150, gruppe: 'Beziehung', optionen: BAUSTEINE },
     { name: 'art', titel: 'Art', art: 'auswahl', pflicht: true, inListe: true, breite: 170, gruppe: 'Beziehung', optionen: BEZIEHUNGSARTEN },
-    { name: 'rolle', titel: 'Als', art: 'auswahl', gruppe: 'Beziehung', spalte: true, breite: 100, optionen: wahl(['', '–'], ['boden', 'Boden'], ['wand', 'Wand'], ['decke', 'Decke'], ['gefach', 'Gefach']) },
+    { name: 'rolle', titel: 'Als', art: 'auswahl', gruppe: 'Beziehung', spalte: true, breite: 100, optionen: wahl(['', '–'], ['boden', 'Boden'], ['wand', 'Wand'], ['wand_rest', 'Wand, übrige'], ['decke', 'Decke'], ['gefach', 'Gefach']) },
     // das andere Ende: ein Baustein (auch das Gebäude oder ein Baustoff) – oder, bei „grenzt an“, was außerhalb des Modells liegt
     { name: 'nach', titel: 'Nach', art: 'baustein', artFeld: 'nach_art', eltern: true, verborgen: true },
     { name: 'nach_art', titel: 'Nach', art: 'auswahl', inListe: true, breite: 150, gruppe: 'Beziehung', optionen: [{ wert: '', titel: '–' }, { wert: 'gebaeude', titel: 'Gebäude' }, { wert: 'massnahme', titel: 'Maßnahme' }, ...BAUSTEINE, { wert: 'baustoff', titel: 'Baustoff' }] },

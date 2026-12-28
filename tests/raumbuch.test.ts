@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { RAUMBUCH, raumart, raumbuchBauteile, raumFlaeche, vorschlag } from '../src/module/gebaeudemodell/raumbuch';
 import { abgleich } from '../src/kern/abgleich';
 import type { Werte } from '../src/kern/modell';
+import { gebaeudemodell } from '../src/module/gebaeudemodell/beipackzettel';
 import { raumleistungLesen, raumleistungen, wechsel, type Vergleichsaufbau } from '../src/module/gebaeudewissen/raumvergleich';
 import { postenAus } from '../src/module/baukosten/rechnen';
 import { abbruchVon } from '../src/module/gebaeudewissen/abbruch';
@@ -188,4 +189,16 @@ test('Abbruch eines Bauteils (24.12.2026): Mauerwerk nach Dicke mit seinem Putz,
   assert.deepEqual([je({ art: 'tuer', name: 'T1', lage: 'innen', einheit: 'stk' }), je({ art: 'tuer', name: 'T2', lage: 'aussen', einheit: 'stk' }), je({ art: 'fenster', name: 'F1', einheit: 'm2', menge: 12 }), je({ art: 'treppe', name: 'Treppe' })], [['ATUER×1'], ['AHAUS×1'], ['Rückbau: F1'], ['Rückbau: Treppe']]);
   // eine Innentür ohne Angabe: Holztür mit Zarge, als Annahme gekennzeichnet; ist sie beschrieben, nicht
   assert.deepEqual(([{ name: 'T1' }, { name: 'T1', material: 'Holztür, furniert' }, { name: 'T1', abmessung: 'Stahlzarge' }] as Werte[]).map((w: Werte) => /\(angenommen\)/.test(abbruchVon({ art: 'tuer', lage: 'innen', einheit: 'stk', ...w }, [], V)[0]!.text)), [true, false, false]);
+});
+
+test('Jede Verbindung, aus der ein Feld errechnet wird, lässt sich auch speichern: Art, Rolle und Ziel stehen an der Beziehung zur Wahl', () => {
+  const beziehung = gebaeudemodell.objekte.find((m) => m.name === 'beziehung')!, wahl = (name: string) => new Set(beziehung.felder.find((f) => f.name === name)!.optionen!.map((o) => o.wert));
+  const arten = wahl('art'), rollen = wahl('rolle'), ziele = wahl('nach_art'), gegen = wahl('gegen'), von = wahl('von_art');
+  for (const m of gebaeudemodell.objekte) for (const f of m.felder) {
+    if (typeof f.errechnet !== 'object') continue;
+    const wo = `${m.name}.${f.name}`;
+    assert.ok(von.has(m.name), wo); assert.ok(arten.has(f.errechnet.beziehung), wo);
+    assert.ok(rollen.has(f.errechnet.rolle ?? ''), `${wo}: Rolle ${f.errechnet.rolle}`);   // „Wand, übrige“ fehlte: Das Feld ließ sich nicht speichern
+    if (f.art === 'verweis') assert.ok(ziele.has(f.ziel!), wo); else for (const o of f.optionen ?? []) assert.ok(gegen.has(o.wert), `${wo}: ${o.wert}`);
+  }
 });

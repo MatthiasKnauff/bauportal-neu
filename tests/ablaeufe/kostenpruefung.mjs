@@ -1,5 +1,5 @@
 // Baukosten → „KI prüft die Kostenberechnung“ (21.12.2026): Befunde der KI als Hinweise, ein Preisvorschlag lässt sich als Ansatz übernehmen.
-// Läuft nach f2.mjs und einem Gebäudemodell mit Bauteilen (z. B. /tmp/video/gm-setup.mjs oder gmhand) – der Ollama-Nachbau antwortet mit festen Befunden.
+// Läuft nach f2.mjs und einem Gebäudemodell mit Bauteilen (z. B. /tmp/video/gm-setup.mjs oder gmhand) und den Kostengruppen im Katalog – der Ollama-Nachbau antwortet mit festen Befunden.
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { randomUUID } from 'node:crypto';

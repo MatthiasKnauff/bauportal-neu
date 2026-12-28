@@ -351,6 +351,10 @@ def main() -> None:
         assert c.post("/vorlage", json=v, headers=k).json()["dateien"] == 0, "vorhandene Datei bleibt"
         assert open(f"{ordner}/A483 Neubau/A483 1. Planung/A483 Adressdatei.xlsx", "rb").read() == b"eigen"
         assert c.post("/vorlage", json={**v, "ordner": ["../raus"]}, headers=k).status_code == 400
+        # „＋ Neuer Ordner“ in einem Ordner, den es erst mit dem Ablegen gäbe (28.12.2026): er entsteht mit; gibt es ihn schon, bleibt er
+        for name in ("Neu", "Noch einer"):
+            r = c.post("/aktion", json={"zugang": z, "art": "ordner", "ziel": "2026-01 Haus A/A001 5. Protokolle", "name": name}, headers=k)
+            assert r.status_code == 200 and r.json()["neu"] == [f"2026-01 Haus A/A001 5. Protokolle/{name}"], r.text
         assert c.post("/vorlage", json={**v, "kopien": [["../x", "y"]]}, headers=k).status_code == 400
         # Bauportal Office: Datei ersetzen – vorher eine Fassung; leere Dateien
         os.makedirs(f"{ordner}/Office", exist_ok=True)

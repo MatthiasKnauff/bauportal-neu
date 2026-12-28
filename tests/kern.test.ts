@@ -5804,6 +5804,15 @@ test('Ein neuer Katalog und ein neues Programm stoßen eine Neuberechnung an: wa
     const neue = (await db.query('select distinct benutzer_name, herkunft from kern_befehl where seq > $1', [vorher.rows[0].s])).rows as { benutzer_name: string; herkunft: string }[];
     assert.ok(neue.length && neue.every((b) => b.benutzer_name === 'System' && b.herkunft === 'gebaeudewissen'), JSON.stringify(neue));
     assert.equal(await rechnen(), 0, 'gerechnet ist gemerkt');
+    // Lässt sich das Haus gerade nicht rechnen (hier: ein Dämmstoff, den der Baukasten nicht hat), bleibt stehen, was da ist – mit dem Geschoss, in dem es steht (28.12.2026)
+    const g2 = (await db.query('select id, projekt from o_gebaeude where version = $1', [zwei])).rows[0] as { id: string; projekt: string }, beleg2 = (await db.query("select id from o_beleg where projekt = $1 and quelle = 'Test'", [g2.projekt])).rows[0].id as string;
+    const verloren = async () => (await db.query('select b.kennung from o_bauteil b join o_geschoss x on x.id = b.geschoss where b.version = $1 and not b.geloescht and x.geloescht', [zwei])).rows, geschosse = async () => Number((await db.query('select count(*) n from o_geschoss where version = $1 and not geloescht', [zwei])).rows[0].n);
+    const sag = (eigenschaft: string, w: Werte) => tun(db, leitung, { objekt: 'angabe', art: 'anlegen', werte: { projekt: g2.projekt, version: zwei, gebaeude: g2.id, eigenschaft, zustand: 'ziel', beleg: beleg2, ...w } });
+    assert.equal(await geschosse(), 2); await sag('daemmung_cm', { zahl: 14 }); await sag('fassade_daemmstoff', { wort: 'hanf' });
+    await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g2.id, werte: { geschosszahl: 1 } });
+    assert.deepEqual([await verloren(), await geschosse()], [[], 2]);
+    await sag('fassade_daemmstoff', { wort: 'eps' });
+    assert.deepEqual([await verloren(), await geschosse()], [[], 1], 'sobald es sich wieder rechnen lässt, geht das Geschoss mit seinen Bauteilen');
   } finally { await weg(); }
 });
 
@@ -6123,6 +6132,9 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       gs = await gsJetzt(); m = await gefuehrt();
       const neu = gs.find((x) => x.id === eg)!;
       assert.deepEqual([gs.some((x) => x.id === idEg), gs.length, Number(neu.hoehe), woher(neu, 'hoehe'), Number(neu.flaeche) > 50, woher(neu, 'flaeche'), m.bauteile.find((b) => b.kennung === 'gw:wand.geschoss:0:bestand')?.geschoss], [false, 4, 3.1, 'aussage', true, 'gebaeudewissen', eg]);
+      // zählt es nicht mehr zum Haus, geht, was die Schätzung ergänzt hat (28.12.2026: es blieb stehen); was jemand gesagt hat, bleibt
+      const egAls = async (name: string, ebene: number) => { await tun(db, leitung, { objekt: 'geschoss', art: 'aendern', objektId: eg, werte: { name, ebene } }); const x = (await gsJetzt()).find((y) => y.id === eg)!; return [Number(x.hoehe), x.flaeche == null]; };
+      assert.deepEqual(await egAls('Technik', 9), [3.1, true]); assert.deepEqual(await egAls('EG', 0), [3.1, false]);
       // nur ein Geschoss: Das Obergeschoss folgt nicht mehr aus den Angaben – es bleibt, solange der Raum daran hängt
       await tun(db, leitung, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { geschosszahl: 1 } });
       gs = await gsJetzt(); assert.deepEqual(gs.map((x) => [x.name, x.id === og]), [['Keller', false], ['EG', false], ['Dachgeschoss', true]], 'dieselbe Ebene, jetzt das Dachgeschoss');

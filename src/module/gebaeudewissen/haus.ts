@@ -548,7 +548,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   const innen = neubau.innen ? innenElemente(huelle, neubau.innen, neubau.vorlagen) : { elemente: [], aussagen: [] };
   // … und was angebaut wird: jeder Anbau für sich gerechnet wie ein Neubau, dann Teil dieses Hauses
   // … oder aufgestockt: auf der Grundfläche des Geschosses darunter, mit dem Abbruch des alten Dachs. Es gibt eine Aufstockung je Haus
-  const bleibendes = l.geschosse.filter((x) => !(l.dachOben === 'ausgebaut' && x.ebene === l.oberstes) && !x.neu), unter = bleibendes.at(-1), dachgeschoss = !!aufstockung && l.dachOben === 'ausgebaut' && form !== 'flach' ? l.geschosse.at(-1)! : null;
+  const mitDachgeschoss = l.dachOben === 'ausgebaut' && form !== 'flach', bleibendes = l.geschosse.filter((x) => !(mitDachgeschoss && x.ebene === l.oberstes) && !x.neu), unter = bleibendes.at(-1), dachgeschoss = !!aufstockung && mitDachgeschoss ? l.geschosse.at(-1)! : null;
   const unterbau = (): Unterbau => { const flachdach = flach && !dachgeschoss, dachteile = plan?.dach ?? [], steht = dachHeute?.flaeche ?? (dachMass || dachflaeche);
     const giebel = waende.filter((w) => w.dach), geruest = Number(eigene('daemmung_cm', 'ziel')?.werte.zahl) > 0 || eigene('kerndaemmung', 'ziel')?.werte.wort === 'ja';
     return { flaeche: unter?.flaeche ?? l.grund, frei: l.flaechen && l.nachbarn && l.flaechen.fassade.frei > 0 ? l.flaechen.fassade[l.nachbarn as Nachbarschaft] / l.flaechen.fassade.frei : 1, ab: (unter?.ebene ?? l.oberstes) + 1,

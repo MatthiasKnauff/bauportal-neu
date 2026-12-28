@@ -98,7 +98,8 @@ export const folgtLesen = (text: unknown): Eingang[] => { if (typeof text !== 's
 export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planTeile: Map<string, PlanTeil[]> = new Map(), wissen: Partial<Durchstich['bestand']> = {}, flaechenBeleg: Map<string, string> = new Map(), aufgestockt?: Haus['aufgestockt']): Soll {
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [], raumflaechen: SollRaumflaeche[] = [];
   const de = (x: number) => rund(x).toLocaleString('de-DE');
-  const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belege?: Belege; bauteilId?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { ...werte, gebaeude } });
+  // … immer mit den Feldern, die nur manche Leistung hat: Was nicht (mehr) gilt, steht ausdrücklich leer da – sonst bliebe es nach einer Änderung stehen
+  const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belege?: Belege; bauteilId?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { raeume: '', betrag: null, ...werte, gebaeude } });
   // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“
   const k = (...teile: string[]) => `${GW}${teile.join(':')}`;
   /** Die Teile eines Elements, an denen gearbeitet wird: das eine, das der Generator führt – oder die, die schon dastehen (aus einem Plan). */
@@ -123,7 +124,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     bauteile.push({ kennung: k(b.element, 'ziel', ...t.nr), aufbau, kg: null, ...(t.id ? { ersetzt: t.id } : {}), ...(statt ? { statt } : {}), ...(b.ort?.beleg ? { grund: b.ort.beleg } : {}), belege: { ...t.mehr.belege, ...belege }, werte: { ...t.ort, ...werte, menge: rund(t.flaeche), name, zustand: '', gebaeude } });
     leistung(k(b.element, 'herstellen', ...t.nr), aufbau, kg, k(b.element, 'ziel', ...t.nr), { name: `${name} – herstellen`, ...dort(b), art: 'herstellen', teil, menge: rund(t.flaeche - ohne), einheit: String(werte.einheit), rechenweg: werte.einheit === 'm2' ? `${flaecheVon(t)}${ohne > 0 ? ` − Sockel ${de(ohne)} m²` : ''}` : 'eine Anlage für das Haus' }, { ...t.mehr, belege: { ...t.mehr.belege, ...('menge' in belege ? { menge: belege.menge ?? null } : {}) } });
   };
-  const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[], belege: Belege = {}) => aufbauten.push({ kennung, werte: { moeglich: '', folgt: '', ...werte, gebaeude }, belege, schichten });
+  const aufbau = (kennung: string, werte: Werte, schichten: SollSchicht[], belege: Belege = {}) => aufbauten.push({ kennung, werte: { moeglich: '', folgt: '', u_wert: null, ...werte, gebaeude }, belege, schichten });
 
   /** Wände oder Fenster, aus denen dasselbe wird: die des ganzen Hauses, daneben die eines Geschosses oder einer Wohnung mit eigenem Ziel – je Los ein Aufbau. */
   const lose = (l: Bauteilbild[], w: Partial<Bestandswissen> | null | undefined) => [...new Set(l.filter((b) => b.ziel).map((b) => b.los ?? ''))].map((los) => { const teile = l.filter((b) => (b.los ?? '') === los), erstes = teile[0]!, ort = erstes.ort;
@@ -310,7 +311,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
     zeilen, { name: woher, u_wert: woher });
     // gebaut wird mitunter mehr, als das Bauteil groß ist (die Deckung mit Überstand) – seine Größe ist die kleinste Menge
     const eigen = stuecke.map((x) => x.m).reduce((x, y) => (y.menge < x.menge ? y : x));
-    bauteile.push({ kennung: k(`neu.${id}`, 'ziel'), aufbau: kAufbau, kg: null, ebene: m.ebene, belege: { ...beleg(eigen), aufbau: woher }, werte: { ...(m.geschoss ? { geschoss: m.geschoss } : {}), art, lage, einheit: e, ...(dach ? { grenzt_an: 'dachraum' } : id === 'decke.-1' ? { grenzt_an: 'keller' } : grenzt_an ? { grenzt_an } : {}), menge: rund(eigen.menge), name: m.name, zustand: '', gebaeude } });
+    bauteile.push({ kennung: k(`neu.${id}`, 'ziel'), aufbau: kAufbau, kg: null, ebene: m.ebene, belege: { ...beleg(eigen), aufbau: woher }, werte: { ...(m.geschoss ? { geschoss: m.geschoss } : {}), art, lage, einheit: e, grenzt_an: dach ? 'dachraum' : id === 'decke.-1' ? 'keller' : grenzt_an ?? '', menge: rund(eigen.menge), name: m.name, zustand: '', gebaeude } });
   }
   for (const { b, n } of neueTeile) for (const s of n.stuecke) for (const m of s.mengen) {
     const kg = s.vorlage.slice(0, 3), art = m.koerper ? koerperArt(m.koerper).art : '';

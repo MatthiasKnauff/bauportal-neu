@@ -1,5 +1,8 @@
 // Angebot aus Excel/CSV im Preisspiegel: Bieter:in wählen, Datei, Vorschau, Übernehmen – Preise in der Spalte, ein Rückgängig
 import { chromium } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+mkdirSync('/tmp/xl', { recursive: true });
+writeFileSync('/tmp/xl/angebot.csv', 'OZ;Kurztext;Menge;Einheit;EP\n01.0010;Wände streichen;200;m2;7,25\n01.0020;Decken streichen;80;m2;8,10\n09.0010;Sockelleisten;12;m;3,50\n');
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const a = await (await br.newContext({ viewport: { width: 1388, height: 806 } })).newPage();
 const ok = (b, t) => console.log(b ? 'ok   ' : 'FEHLT', t);

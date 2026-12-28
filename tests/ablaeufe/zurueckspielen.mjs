@@ -24,7 +24,7 @@ ok((await kontakte()).includes('Nachher GmbH'), 'nach der Sicherung ein neuer Ko
 ok((await ruf('/api/sicherung/zurueckspielen', { name: 'bauportal-20990101-000000-auto.dump' })).status === 409, 'eine Sicherung, die es nicht gibt: abgelehnt');
 
 const br = await chromium.launch(); const fehler = [];
-const ctx = await br.newContext({ viewport: { width: 1400, height: 900 } });
+const ctx = await br.newContext({ timezoneId: 'Europe/Berlin', viewport: { width: 1400, height: 900 } });
 await ctx.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=').slice(1).join('='), url: B }]);
 const a = await ctx.newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B + '/?app=verwaltung&ansicht=sicherung'); await a.locator('.sicherung-liste').waitFor();

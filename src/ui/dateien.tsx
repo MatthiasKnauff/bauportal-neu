@@ -66,10 +66,11 @@ export function ordnerKnoten(projekt: string, wurzel: string, dazu: string[] = [
   };
   return [{ id: '', titel: wurzel, kinder: unter('') }];
 }
+/** Ein Ordner mit allen darüber, vom Projektordner ('') an */
+const kette = (pfad: string) => ['', ...pfad.split('/').filter(Boolean).map((_, i, t) => t.slice(0, i + 1).join('/'))];
 /** Ordner im Projektordner wählen (Baum-Baustein, gleicher Speicher wie die Dateien-Ansicht): der gewählte ist vorausgewählt und aufgeklappt. */
 export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: string; onWahl: (pfad: string) => void; onDoppelklick?: (pfad: string) => void }): JSX.Element {
   const [stoerung, setStoerung] = createSignal('');
-  const kette = (pfad: string) => ['', ...pfad.split('/').filter(Boolean).map((_, i, t) => t.slice(0, i + 1).join('/'))];
   const holen = (pfad: string) => ordnerHolen(p.projekt, pfad).then(() => setStoerung(''), (e: Error) => setStoerung(e.message));
   // der Vorschlag und alles darüber gleich holen, damit er aufgeklappt dasteht
   createEffect(on(() => [p.projekt, p.gewaehlt], () => { for (const x of kette(p.gewaehlt)) if (!x || (ordnerInhalt(p.projekt, x.split('/').slice(0, -1).join('/')) ?? []).some((e) => e.ordner && e.name === x.split('/').pop())) void holen(x); }));
@@ -88,7 +89,8 @@ export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: strin
 export function OrdnerFeld(p: { projekt: string; wurzel: string; wert: string; onWert: (pfad: string) => void; gesperrt?: boolean }): JSX.Element {
   const ziel = () => p.wert.trim().replace(/^\/+|\/+$/g, '');
   // nach dem Anlegen den Ordner neu lesen (neu = true – sonst blieb der gemerkte Stand ohne den neuen Ordner stehen); ein Lesefehler wird gemeldet
-  const holen = (pfad: string) => ordnerHolen(p.projekt, pfad, true).catch(fehlerMelden);
+  // auch die Ordner darüber: Ein vorgeschlagener entsteht dabei oft erst mit
+  const holen = (pfad: string) => Promise.all(kette(pfad).map((x) => ordnerHolen(p.projekt, x, true))).catch(fehlerMelden);
   return (
     <div class="ordner-feld">
       <input value={p.wert} disabled={p.gesperrt} onInput={(e) => p.onWert(e.currentTarget.value)} aria-label="Ordner im Projektordner" />
