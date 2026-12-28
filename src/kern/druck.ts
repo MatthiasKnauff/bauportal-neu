@@ -9,8 +9,8 @@ import { zumDrucken } from './textergaenzung';
 import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
-import { ansichtImDruck, bezuege, elementGattung, istHinweis, istZuschlag, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
-import { geld, mitProjektnummer, jsonAus, anschriftText } from './werttext';
+import { ansichtImDruck, bezuege, elementGattung, istHinweis, istZuschlag, lvMenge, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
+import { geld, mitProjektnummer, jsonAus, anschriftText, rund2 } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
 import { datumText } from './datum';
@@ -886,8 +886,8 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, alleEintrae
       zeilen.push(`<tr class="lv-titel${neueSeite ? ' seite-vor' : ''}"${ebene === 1 ? ' data-titel="1"' : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td colspan="5" data-feld="kurztext">${kurz}</td></tr>`); continue; }
     if (istHinweis(art)) { zeilen.push(`<tr data-ziel="${b.objekt}:${id}"><td class="oz"></td><td colspan="5"><div class="kurz" data-feld="kurztext">${kurz}</div>${lang ? `<div class="lang" data-feld="langtext">${sicher(lang)}</div>` : ''}</td></tr>`); continue; }
     // Zuschlagsposition: Satz in % auf die GP ihrer Positionen (kern/lvarten.ts) – als Menge die Summe / 100
-    const zu = istZuschlag(art), menge = zu ? mengeVon({ id: '', werte: w }, alle, (y) => zahlVon(y.werte.menge), (y) => zahlVon(y.werte.ep)) : zahlVon(w.menge);
-    const ep = zahlVon(w.ep), gp = Math.round(menge * ep * 100) / 100, zaehlt = zaehltZurSumme(w), merk = merktext(w);
+    const zu = istZuschlag(art), menge = zu ? mengeVon({ id: '', werte: w }, alle, lvMenge, (y) => zahlVon(y.werte.ep)) : lvMenge({ werte: w });
+    const ep = zahlVon(w.ep), gp = rund2(menge * ep), zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     zeilen.push(`<tr${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz" data-feld="kurztext">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang" data-feld="langtext">${sicher(lang)}</div>` : ''}${!nurKurz && (fotos(id).length || ansicht(w)) ? `<div class="lv-bilder">${ansicht(w)}${fotos(id).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
       + `<td class="zahl"${zu ? '' : ' data-feld="menge"'}>${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td${zu ? '' : ' data-feld="einheit"'}>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
@@ -897,8 +897,8 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, alleEintrae
   gesamt += oben.reduce((s2, t) => s2 + t.summe, 0);
   const betrag = (n: number) => (preise ? geld(n) : leer);
   const zus = `<h2 class="zusammen-titel">Zusammenstellung</h2><table class="zusammen"><thead><tr><th>OZ</th><th>Titel</th><th class="betrag">Betrag netto</th></tr></thead><tbody>${oben.map((t) => `<tr><td class="oz">${sicher(t.oz)}</td><td>${sicher(t.text)}</td><td class="betrag">${betrag(t.summe)}</td></tr>`).join('')}`
-    + `<tr class="gesamt"><td></td><td>Summe netto</td><td class="betrag">${betrag(gesamt)}</td></tr><tr><td></td><td>zzgl. Umsatzsteuer 19 %</td><td class="betrag">${betrag(Math.round(gesamt * 19) / 100)}</td></tr>`
-    + `<tr class="gesamt"><td></td><td>Summe brutto</td><td class="betrag">${betrag(Math.round(gesamt * 119) / 100)}</td></tr></tbody></table>`;
+    + `<tr class="gesamt"><td></td><td>Summe netto</td><td class="betrag">${betrag(gesamt)}</td></tr><tr><td></td><td>zzgl. Umsatzsteuer 19 %</td><td class="betrag">${betrag(rund2(gesamt * 0.19))}</td></tr>`
+    + `<tr class="gesamt"><td></td><td>Summe brutto</td><td class="betrag">${betrag(rund2(gesamt * 1.19))}</td></tr></tbody></table>`;
   return `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2><table class="lv-tabelle" data-preise="${preise ? 'ja' : ''}"><thead><tr><th class="oz">OZ</th><th>Leistung</th><th class="zahl">Menge</th><th>Einheit</th><th class="betrag">EP €</th><th class="betrag">GP €</th></tr></thead><tbody>${zeilen.join('') || '<tr><td colspan="6">–</td></tr>'}</tbody></table>${zus}`;
 }
 

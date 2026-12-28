@@ -9,6 +9,7 @@ import type { Befehl } from '../kern/befehl';
 import type { Modulregister } from '../kern/modul';
 import type { Db } from './db';
 import { Ablehnung, vorgangAusfuehren, type Absender } from './protokoll';
+import { rund2 } from '../kern/werttext';
 
 export const TESTPROJEKT_NUMMER = 'A777';
 
@@ -78,7 +79,7 @@ export async function testprojektAnlegen(db: Db, register: Modulregister, wer: A
       let summe = 0;
       pos.forEach((q, k) => {
         if (i % 7 === 6 && k === pos.length - 1) return;   // eine Bieter:in lässt die letzte Position aus (fehlende Preise im Preisspiegel)
-        const ep = Math.round(q.ep * faktor * (0.9 + z() * 0.2) * 100) / 100;
+        const ep = rund2(q.ep * faktor * (0.9 + z() * 0.2));
         an('angebot_preis', { projekt: p, angebot: a, position: q.id, ep }); summe += ep * q.menge;
       });
       summen.push({ angebot: a, summe });
@@ -89,9 +90,9 @@ export async function testprojektAnlegen(db: Db, register: Modulregister, wer: A
       // Abrechnung: beim ersten Gewerk zwei Abschläge (einer geprüft und bezahlt), beim zweiten einer im Eingang
       const netto = Math.round(bestes.summe);
       if (gi === 0) {
-        an('rechnung', { projekt: p, lv, firma, art: 'abschlag', nummer: 'AR-1', lfd: 1, datum: tag(heute, -9), eingang: tag(heute, -8), betrag: Math.round(netto * 0.3 * 1.19 * 100) / 100, status: 'bezahlt', bezahlt_am: tag(heute, -2) });
-        an('rechnung', { projekt: p, lv, firma, art: 'abschlag', nummer: 'AR-2', lfd: 2, datum: tag(heute, -2), eingang: tag(heute, -1), betrag: Math.round(netto * 0.25 * 1.19 * 100) / 100 });
-      } else an('rechnung', { projekt: p, lv, firma, art: 'abschlag', nummer: 'AR-1', lfd: 1, datum: tag(heute, -1), eingang: tag(heute, 0), betrag: Math.round(netto * 0.2 * 1.19 * 100) / 100 });
+        an('rechnung', { projekt: p, lv, firma, art: 'abschlag', nummer: 'AR-1', lfd: 1, datum: tag(heute, -9), eingang: tag(heute, -8), betrag: rund2(netto * 0.3 * 1.19), status: 'bezahlt', bezahlt_am: tag(heute, -2) });
+        an('rechnung', { projekt: p, lv, firma, art: 'abschlag', nummer: 'AR-2', lfd: 2, datum: tag(heute, -2), eingang: tag(heute, -1), betrag: rund2(netto * 0.25 * 1.19) });
+      } else an('rechnung', { projekt: p, lv, firma, art: 'abschlag', nummer: 'AR-1', lfd: 1, datum: tag(heute, -1), eingang: tag(heute, 0), betrag: rund2(netto * 0.2 * 1.19) });
     }
   });
 

@@ -2,6 +2,7 @@
 // für Gebäude, zu denen es kein Flächenschätzverfahren gibt (gebaeudewissen/haus.ts). Reine Rechnung ohne Datenbank.
 import { SEITEN } from '../../kern/massenmodell';   // angenommenes Seitenverhältnis des Grundrisses (Länge : Breite) – dasselbe im 3D
 import type { Werte } from '../../kern/modell';
+import { rund2 } from '../../kern/werttext';
 
 export interface Schaetzung {
   geschosse: { schluessel: string; name: string; ebene: number; hoehe: number; flaeche: number }[];
@@ -90,5 +91,5 @@ export function schaetzen(a: Werte, neigung: Record<string, number>): Schaetzung
 export function traufhoehe(geschosse: { ebene: number; hoehe: number }[], geschosszahl?: number | null): number | null {
   const ueber = geschosse.filter((g) => g.ebene >= 0 && g.hoehe > 0).sort((a, b) => a.ebene - b.ebene);
   const n = geschosszahl && geschosszahl > 0 ? Math.min(geschosszahl, ueber.length) : ueber.length;
-  return n ? Math.round(ueber.slice(0, n).reduce((s, g) => s + g.hoehe, 0) * 100) / 100 : null;
+  return n ? rund2(ueber.slice(0, n).reduce((s, g) => s + g.hoehe, 0)) : null;
 }

@@ -14,14 +14,14 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import type { Db } from './db';
 import { werteAus } from './druck';
 import { skizzeImg } from '../kern/druck';
-import { ansichtImDruck } from '../kern/lvarten';
-import { geld, mengeText } from '../kern/werttext';
+import { ansichtImDruck, istZuschlag, zaehltZurSumme, zuschlagAuf } from '../kern/lvarten';
+import { gp, gpVon, lvMenge, nachKennung } from '../module/ava/rechnung';
+import { geld, mengeText, rund2, rundAuf } from '../kern/werttext';
 import { zahlLesen } from '../kern/modell';
 
 /** Vergabearten der VOB/A (öffentliche Auftraggeber): Angebote sieht das Büro erst bei der Eröffnung. */
 export const OEFFENTLICH = new Set(['Öffentliche Ausschreibung', 'Beschränkte Ausschreibung', 'Freihändige Vergabe / Verhandlungsvergabe']);
 const MIT_PREIS = new Set(['normal', 'bedarf', 'alternativ', 'pauschal', 'stundenlohn', 'zuschlag']);
-const IN_SUMME = new Set(['normal', 'pauschal', 'stundenlohn']);
 
 export interface Entwurf {
   ep: Record<string, number | null>; angaben: Record<string, string>;
@@ -56,11 +56,13 @@ export const positionOffen = (l: Lage, id: string): boolean => !l.entwurf.fertig
 /** Ist das Angebot zu (abgegeben und keine Nachfrage offen)? */
 export const angebotZu = (l: Lage): boolean => !!l.entwurf.fertig && !l.nachfrage?.size;
 
-/** Zahl aus der Eingabe (1.234,56 oder 1234.56) – leer: null. */
-export function zahlAus(s: string | null | undefined): number | null {
+/** Zahl aus der Eingabe (1.234,56 oder 1234.56) – leer: null. Preise und Sätze auf zwei Stellen. */
+export function zahlAus(s: string | null | undefined, stellen = 2): number | null {
   const n = zahlLesen(String(s ?? '').replace(/€/g, ''));
-  return n != null && Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+  return n != null && Number.isFinite(n) ? rundAuf(n, stellen) : null;
 }
+/** Menge aus der Eingabe: drei Stellen, wie Mengen überall stehen. */
+export const mengeAus = (s: string | null | undefined): number | null => zahlAus(s, 3);
 
 /** Alles, was die Seite braucht: LV (mit den geerbten Einstellungen), Positionen, Stand der Bieter:in. */
 export async function angebotLage(db: Db, register: Modulregister, freigabe: { id: string; f: Werte }): Promise<Lage | null> {
@@ -101,18 +103,19 @@ export async function lvEinstellung(db: Db, register: Modulregister, lvId: strin
 
 /** Muss die Position ausgefüllt werden? */
 export function pflicht(p: { w: Werte }, bedarf: string): boolean {
-  const art = String(p.w.art || 'normal');
-  if (IN_SUMME.has(art)) return true;
-  if (art === 'bedarf') return bedarf === 'immer' || (bedarf === 'lv' && p.w.mit_gp === true);
-  return false;
+  return p.w.art === 'bedarf' ? bedarf === 'immer' || (bedarf === 'lv' && p.w.mit_gp === true) : zaehltZurSumme(p.w);
 }
-const zaehlt = (p: { w: Werte }) => IN_SUMME.has(String(p.w.art || 'normal')) || (p.w.art === 'bedarf' && p.w.mit_gp === true);
+/** Gesamtpreis je Position mit den Preisen der Bieter:in – gerechnet wie im Bauportal (module/ava/rechnung.ts); ohne Preis null. */
+function gesamtpreise(l: Lage): (id: string) => number | null {
+  const alle = nachKennung(l.positionen.map((p) => ({ id: p.id, werte: p.w }))), ep = (y: { id: string }) => l.entwurf.ep[y.id] ?? null;
+  return (id) => (ep({ id }) == null ? null : gpVon(alle.get(id)!, alle, lvMenge, ep));
+}
+/** Gesamtpreis einer zusätzlichen Position (ohne Menge: eine Leistung im Ganzen). */
+const gpZusatz = (z: Entwurf['zusatz'][number]) => gp(z.menge ?? 1, z.ep);
 export function summe(l: Lage): { netto: number; nachNachlass: number } {
-  let s = 0;
-  for (const p of l.positionen) if (zaehlt(p) && l.entwurf.ep[p.id] != null) s += (Number(p.w.art === 'pauschal' ? 1 : p.w.menge ?? 0)) * l.entwurf.ep[p.id]!;
-  for (const z of l.entwurf.zusatz) if (z.ep != null) s += (z.menge ?? 1) * z.ep;
-  const n = Math.round(s * 100) / 100;
-  return { netto: n, nachNachlass: Math.round(n * (1 - (l.entwurf.nachlass ?? 0) / 100) * 100) / 100 };
+  const gpDer = gesamtpreise(l);
+  const n = rund2(l.positionen.filter((p) => zaehltZurSumme(p.w)).reduce((s, p) => s + (gpDer(p.id) ?? 0), 0) + l.entwurf.zusatz.reduce((s, z) => s + gpZusatz(z), 0));
+  return { netto: n, nachNachlass: rund2(n * (1 - (l.entwurf.nachlass ?? 0) / 100)) };
 }
 /** Was vor „Fertig“ noch fehlt (Pflichtpositionen ohne Preis). */
 export function fehlt(l: Lage): string[] {
@@ -133,7 +136,7 @@ export function entwurfAusFormular(l: Lage, b: URLSearchParams): Entwurf {
     for (let i = 0; i < 60; i++) {
       const k = String(b.get(`zk_${i}`) ?? '').trim().slice(0, 300);
       const lt = String(b.get(`zl_${i}`) ?? '').trim().slice(0, 4000);
-      if (k) z.push({ kurztext: k, ...(lt ? { langtext: lt } : {}), menge: zahlAus(b.get(`zm_${i}`)), einheit: String(b.get(`ze_${i}`) ?? '').trim().slice(0, 20), ep: zahlAus(b.get(`zp_${i}`)) });
+      if (k) z.push({ kurztext: k, ...(lt ? { langtext: lt } : {}), menge: mengeAus(b.get(`zm_${i}`)), einheit: String(b.get(`ze_${i}`) ?? '').trim().slice(0, 20), ep: zahlAus(b.get(`zp_${i}`)) });
     }
     e.zusatz = z;
   }
@@ -175,6 +178,9 @@ export const MELDUNG: Record<string, [string, boolean]> = {
   genug: ['Heute sind schon genug Dateien angekommen – bitte morgen wieder oder per Mail an das Büro.', false],
 };
 
+/** Menge mit Einheit – eine Zuschlagsposition nennt die Positionen, auf die ihr Satz rechnet. */
+const mengeZelle = (w: Werte) => (istZuschlag(w.art) ? `% auf ${zuschlagAuf(w).length} Pos.` : `${mengeText(w.menge)} ${sicher(String(w.einheit ?? ''))}`);
+
 /** Die Seite des Online-Angebots (Formular oder, nach „Fertig“, nur lesen). */
 export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – in der Bieteransicht des Büros „/api/bieteransicht/<LV>“ */, f: Werte, meldung: string, handy?: { t: string; qr: string }, fotos: Record<string, string[]> = {}, fragen = '', unterlagen: { schluessel: string; name: string }[] = []): string {
   // zugeklappt beginnen (Wunsch 07.12.2026): nur die obersten Titel – außer es fehlen Preise (dann stehen die roten Zeilen offen da)
@@ -184,20 +190,20 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
   // die Ansicht der Position (Fenster, Tür) wie im gedruckten LV – vor den Fotos (Wunsch 10.12.2026)
   const bilder = (id: string, w: Werte) => `${ansichtImDruck(w, undefined) ? `<div class="pfotos">${skizzeImg(w.skizze)}</div>` : ''}${fotos[id]?.length ? `<div class="pfotos">${fotos[id]!.map((k) => `<a href="${basis}/foto/${k}" target="_blank" rel="noopener"><img loading="lazy" src="${basis}/foto/${k}" alt="Foto zur Position"></a>`).join('')}</div>` : ''}`;
   const zu = !!l.entwurf.fertig, nf = l.nachfrage?.size ?? 0, frei = !angebotZu(l), rot = new Set(meldung === 'fehlt' ? l.positionen.filter((p) => pflicht(p, l.einstellung.bedarf) && l.entwurf.ep[p.id] == null).map((p) => p.id) : []);
-  const m = MELDUNG[meldung], sm = summe(l);
+  const m = MELDUNG[meldung], sm = summe(l), gpDer = gesamtpreise(l);
   const zeile = (p: { id: string; w: Werte }) => {
     const art = String(p.w.art || 'normal'), oz = sicher(String(p.w.oz ?? ''));
     // Gliederung auf- und zuklappen (Wunsch 07.12.2026): Klick auf einen Titel blendet alles darunter aus (data-oz, ANGEBOT_SKRIPT)
     if (art === 'titel') return `<tr class="titel" data-oz="${oz}" tabindex="0" aria-expanded="${offen ? 'true' : 'false'}"${weg(oz)}><td><span class="klapp" aria-hidden="true">${offen ? '▾' : '▸'}</span> ${oz}</td><td colspan="5"><b>${sicher(String(p.w.kurztext ?? ''))}</b></td></tr>`;
     if (!MIT_PREIS.has(art)) return `<tr class="text" data-oz="${oz}"${weg(oz)}><td></td><td colspan="5"><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}</td></tr>`;
-    const ep = l.entwurf.ep[p.id], gp = ep == null ? null : (art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * ep;
+    const ep = l.entwurf.ep[p.id];
     const zusatzArt = art === 'bedarf' ? ' <small>(Bedarf)</small>' : art === 'alternativ' ? ' <small>(Alternative)</small>' : art === 'zuschlag' ? ' <small>(Zuschlag in %)</small>' : '';
     const fest = !positionOffen(l, p.id), klasse = [rot.has(p.id) ? 'rot' : '', nf && !fest ? 'nachfrage' : ''].filter(Boolean).join(' ');
     return `<tr${klasse ? ` class="${klasse}"` : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}
       ${fest ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
-      <td class="r">${mengeText(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td>
+      <td class="r">${mengeZelle(p.w)}</td>
  
-      <td class="r">${fest ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gp)}</td></tr>`;
+      <td class="r">${fest ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gpDer(p.id))}</td></tr>`;
   };
   const zusatz = l.einstellung.zusatz ? `<h3>Zusätzliche Positionen</h3><p class="h">Was Sie zusätzlich anbieten möchten (z. B. eine nötige Leistung, die im LV fehlt).</p>
     <table class="kosten"><thead><tr><th>Kurztext</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${[...l.entwurf.zusatz, ...(zu ? [] : [null, null, null])].map((z, i) => zu
@@ -298,9 +304,11 @@ function senden(){t=0;if(!an)return;var d=new URLSearchParams(new FormData(f));d
 f.addEventListener('input',function(){if(!an)return;clearTimeout(t);t=setTimeout(senden,800);});
 function frag(){fetch(f.action.replace(/\\/angebot$/,'/live'),{credentials:'same-origin',cache:'no-store'}).then(function(r){return r.json();}).then(function(j){var neu=!!j.mitsehen,war=an;an=neu;if(neu&&!war)senden();document.body.classList.toggle('mitsehen',an);}).catch(function(){});}
 frag();setInterval(frag,5000);})();
-document.querySelectorAll('.rechnung form').forEach(function(f){function z(v){v=String(v||'').trim().replace(/\\s|€/g,'');if(!v)return 0;v=v.indexOf(',')>=0?v.replace(/\\./g,'').replace(',','.'):v;var n=Number(v);return isFinite(n)?n:0;}
+document.querySelectorAll('.rechnung form').forEach(function(f){var lesen=${zahlLesen.toString()},rund=${rundAuf.toString()};function z(v){var n=lesen(String(v||'').replace(/€/g,''));return n!=null&&isFinite(n)?n:0;}
 function g(n){return n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});}
-function neu(){var s=0;f.querySelectorAll('tr[data-ep]').forEach(function(r){var i=r.querySelector('input'),b=z(i&&i.value)*Number(r.getAttribute('data-f'))*Number(r.getAttribute('data-ep'));s+=b;r.querySelector('.gp').textContent=i&&i.value?g(b):'';});f.querySelector('.rsumme').textContent=g(s)+' €';}
+function neu(){var s=0,je={};function ein(r,menge,da){var b=rund(menge*Number(r.getAttribute('data-ep')),2);s+=b;je[r.getAttribute('data-id')]=b;r.querySelector('.gp').textContent=da?g(b):'';}
+f.querySelectorAll('tr[data-f]').forEach(function(r){var i=r.querySelector('input');ein(r,rund(z(i&&i.value)*Number(r.getAttribute('data-f')),4),i&&i.value);});
+f.querySelectorAll('tr[data-auf]').forEach(function(r){var m=r.getAttribute('data-auf').split(',').reduce(function(t,id){return t+(je[id]||0);},0)/100;ein(r,m,m);});f.querySelector('.rsumme').textContent=g(s)+' €';}
 f.addEventListener('input',neu);neu();});
 document.querySelectorAll('table.lv tr.titel').forEach(function(t){function um(){var oz=t.getAttribute('data-oz')+'.',auf=t.getAttribute('aria-expanded')!=='true';t.setAttribute('aria-expanded',auf?'true':'false');t.querySelector('.klapp').textContent=auf?'▾':'▸';
 var r=t.nextElementSibling;while(r&&(r.getAttribute('data-oz')||'').indexOf(oz)===0){if(auf){r.hidden=false;if(r.classList.contains('titel')){r.setAttribute('aria-expanded','true');r.querySelector('.klapp').textContent='▾';}}else r.hidden=true;r=r.nextElementSibling;}}
@@ -328,14 +336,14 @@ i.addEventListener('change',function(){g.textContent=Array.prototype.map.call(i.
 
 /** Die Quittung als Druckseite (für das PDF). */
 export function quittungHtml(l: Lage, bieter: string, buero: string): string {
-  const sm = summe(l), zeilen = l.positionen.filter((p) => MIT_PREIS.has(String(p.w.art || 'normal')) || p.w.art === 'titel');
+  const sm = summe(l), gpDer = gesamtpreise(l), zeilen = l.positionen.filter((p) => MIT_PREIS.has(String(p.w.art || 'normal')) || p.w.art === 'titel');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>.lt{font-size:8.5pt;color:#333;margin-top:1mm}body{font:10pt Arial,sans-serif;margin:18mm 16mm}h1{font-size:14pt;margin:0 0 4mm}table{width:100%;border-collapse:collapse}th,td{padding:2px 4px;border-bottom:0.3pt solid #bbb;text-align:left;vertical-align:top}.r{text-align:right;white-space:nowrap}tr.t td{font-weight:bold;background:#f2f2f2}.s{margin-top:4mm;font-size:11pt}.u{margin-top:18mm;display:flex;gap:20mm}.u div{flex:1;border-top:0.5pt solid #000;padding-top:1mm;font-size:8pt}.usig{margin:12mm 0 -17mm calc(50% + 10mm)}.usig img{max-height:16mm;max-width:70mm;display:block}.usig .unterschrift-name{font-size:8pt}</style></head><body>
     <h1>Angebot ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h1>
     <p>Bieter:in: <b>${sicher(bieter)}</b> · an: ${sicher(buero)}<br>${l.entwurf.fertig ? `Abgegeben am ${sicher(new Date(l.entwurf.fertig).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}` : `Stand (noch nicht abgegeben): ${sicher(new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}`}</p>
     <table><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>
     ${zeilen.map((p) => p.w.art === 'titel' ? `<tr class="t"><td>${sicher(String(p.w.oz ?? ''))}</td><td colspan="4">${sicher(String(p.w.kurztext ?? ''))}</td></tr>`
-      : `<tr><td>${sicher(String(p.w.oz ?? ''))}</td><td>${sicher(String(p.w.kurztext ?? ''))}${String(p.w.langtext ?? '').trim() ? `<div class="lt">${sicher(String(p.w.langtext).trim()).replace(/\n/g, '<br>')}</div>` : ''}${l.entwurf.angaben[p.id] ? `<br><i>${sicher(l.entwurf.angaben[p.id]!)}</i>` : ''}</td><td class="r">${mengeText(p.w.menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(l.entwurf.ep[p.id])}</td><td class="r">${l.entwurf.ep[p.id] == null ? '' : geld((p.w.art === 'pauschal' ? 1 : Number(p.w.menge ?? 0)) * l.entwurf.ep[p.id]!)}</td></tr>`).join('')}
-    ${l.entwurf.zusatz.map((z) => `<tr><td>+</td><td>${sicher(z.kurztext)}${z.langtext ? `<div class="lt">${sicher(z.langtext).replace(/\n/g, '<br>')}</div>` : ''}</td><td class="r">${mengeText(z.menge)} ${sicher(z.einheit)}</td><td class="r">${geld(z.ep)}</td><td class="r">${z.ep == null ? '' : geld((z.menge ?? 1) * z.ep)}</td></tr>`).join('')}
+      : `<tr><td>${sicher(String(p.w.oz ?? ''))}</td><td>${sicher(String(p.w.kurztext ?? ''))}${String(p.w.langtext ?? '').trim() ? `<div class="lt">${sicher(String(p.w.langtext).trim()).replace(/\n/g, '<br>')}</div>` : ''}${l.entwurf.angaben[p.id] ? `<br><i>${sicher(l.entwurf.angaben[p.id]!)}</i>` : ''}</td><td class="r">${mengeZelle(p.w)}</td><td class="r">${geld(l.entwurf.ep[p.id])}</td><td class="r">${geld(gpDer(p.id))}</td></tr>`).join('')}
+    ${l.entwurf.zusatz.map((z) => `<tr><td>+</td><td>${sicher(z.kurztext)}${z.langtext ? `<div class="lt">${sicher(z.langtext).replace(/\n/g, '<br>')}</div>` : ''}</td><td class="r">${mengeText(z.menge)} ${sicher(z.einheit)}</td><td class="r">${geld(z.ep)}</td><td class="r">${z.ep == null ? '' : geld(gpZusatz(z))}</td></tr>`).join('')}
     </tbody></table>
     <p class="s">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · Nachlass ${geld(l.entwurf.nachlass)} %: <b>${geld(sm.nachNachlass)} €</b>` : ''}${l.entwurf.skonto ? ` · Skonto ${geld(l.entwurf.skonto)} % binnen ${mengeText(l.entwurf.skonto_tage)} Tagen` : ''}</p>
     ${l.entwurf.bemerkung ? `<p>Bemerkung: ${sicher(l.entwurf.bemerkung)}</p>` : ''}

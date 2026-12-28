@@ -3,6 +3,7 @@
 // dann je Raum entweder eine Zeile mit der Fläche hinten oder der Name, Teilflächen darunter und eine Zeile „Summe“. Reine Rechnung, ohne KI.
 import type { Werte } from '../../kern/modell';
 import { nackt } from '../gebaeudewissen/unterlagen';
+import { rund2 } from '../../kern/werttext';
 
 /** `flaeche`: was die Datei als Ergebnis nennt, meist die Fläche nach WoFlV; `grund`: die Grundfläche, wenn sie eine eigene Spalte dafür hat – unter
  *  Dachschrägen und auf Balkonen ist sie größer, und der Boden eines Raums hat sie. */
@@ -18,11 +19,10 @@ export function wohnflaechenLesen(zeilen: string[][]): RaumAngabe[] {
   const aus: RaumAngabe[] = [];
   let geschoss = '', art: RaumAngabe['art'] = 'wohn', offen: { name: string; teile: number; summe: number | null } | null = null, begonnen = false;
   let spalteGrund = -1;   // die Spalte „Grundfläche“, wenn die Kopfzeile eine nennt
-  const rund = (x: number) => Math.round(x * 100) / 100;
   const dazu = (name: string, flaeche: number, grund?: number) => {
     if (!(flaeche > 0)) return;
     const da = aus.find((r) => r.geschoss === geschoss && r.name.toLowerCase() === name.toLowerCase());
-    if (da) { da.flaeche = rund(da.flaeche + flaeche); if (da.grund != null && grund) da.grund = rund(da.grund + grund); } else aus.push({ geschoss, name, flaeche: rund(flaeche), ...(grund ? { grund: rund(grund) } : {}), art });
+    if (da) { da.flaeche = rund2(da.flaeche + flaeche); if (da.grund != null && grund) da.grund = rund2(da.grund + grund); } else aus.push({ geschoss, name, flaeche: rund2(flaeche), ...(grund ? { grund: rund2(grund) } : {}), art });
   };
   const schliessen = () => { if (offen) dazu(offen.name, offen.summe ?? offen.teile); offen = null; };
   for (const z of zeilen) {

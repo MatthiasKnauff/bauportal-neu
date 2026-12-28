@@ -3,6 +3,7 @@
 // NICHT sein (ausschließen). Reine Logik ohne Oberfläche – die Filterkästen und das Suchfeld bauen darauf.
 
 export type Verknuepfung = 'und' | 'oder';
+import { zahlLesen } from './modell';
 import { umkreisKurz, umkreisText, type Umkreis } from './umkreis';
 
 export interface FilterWert { w: string; nicht: boolean; enthaelt?: boolean; km?: number; um?: string }   // um: Ort als Mitte des Umkreises (leer: die Baustelle)   // enthaelt: Teil des Textes (Filter im Spaltenkopf), sonst der ganze Wert; km: im Umkreis der Baustelle (w leer)
@@ -15,7 +16,7 @@ const klein = (s: string) => s.toLocaleLowerCase('de');
 /** Zahlenbereich aus einem getippten Filter (wie bisher „Preis von – bis“): „> 100“, „>= 100“, „< 50“, „≤ 50“, „100 - 200“ (mit Leerzeichen), „100 – 200“.
  *  Komma als Dezimalzeichen, Punkte als Tausender. Eine einzelne Zahl ohne Zeichen bleibt ein Text („enthält“) – null. */
 export function zahlBereich(text: string): { von: number | null; bis: number | null } | null {
-  const z = (s: string) => { const t = s.trim().replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; };
+  const z = (s: string) => zahlLesen(s) ?? NaN;
   const t = text.trim();
   const m = /^(>=|<=|≥|≤|>|<)\s*(.+)$/.exec(t);
   if (m) { const n = z(m[2]!); if (!Number.isFinite(n)) return null; return m[1]!.startsWith('>') || m[1] === '≥' ? { von: n, bis: null } : { von: null, bis: n }; }
@@ -108,7 +109,7 @@ export function enthaeltDazu(b: Bedingung, art: string, text: string): Bedingung
 /** Passt der Text einer Zelle zum Spaltenfilter? „< 100“, „<= 5“, „> 3“, „= 12,5“ vergleichen Zahlen (deutsche Schreibweise), sonst müssen alle Wörter vorkommen. */
 export function spalteFilterPasst(zelle: string, filter: string): boolean {
   const m = /^\s*(<=|>=|<|>|=)\s*(-?[\d.]*,?\d+)\s*$/.exec(filter);
-  if (m) { const n = (x: string) => Number(x.replace(/[^\d,.-]/g, '').replace(/\./g, '').replace(',', '.')), a = n(zelle), b = n(m[2]!); if (!/\d/.test(zelle) || Number.isNaN(a)) return false;
+  if (m) { const n = (x: string) => zahlLesen(x.replace(/[^\d,.-]/g, '')) ?? NaN, a = n(zelle), b = n(m[2]!); if (!/\d/.test(zelle) || Number.isNaN(a)) return false;
     return m[1] === '<' ? a < b : m[1] === '<=' ? a <= b : m[1] === '>' ? a > b : m[1] === '>=' ? a >= b : a === b; }
   const t = zelle.toLowerCase(); return filter.toLowerCase().split(/\s+/).filter(Boolean).every((w) => t.includes(w));
 }

@@ -6,7 +6,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { tabelleLesen } from '../kern/tabellendatei';
-import { mengeText } from '../kern/werttext';
+import { mengeText, rund2 } from '../kern/werttext';
 import { geltung, gibtEs, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { ebeneVon, raeumePruefen, wohnflaechenLesen, wohnflaechenPlan, type RaumAngabe } from '../module/gebaeudemodell/wohnflaeche';
@@ -108,7 +108,7 @@ function Fenster(p: { g: Gelesen }) {
       </Show>
       <Show when={ortFehlt}><label class="rh-feld"><span>Geschoss der Räume, zu denen die Datei keins nennt</span><Auswahlliste titel="Geschoss" wert={ohneOrt()} platzhalter="Geschoss wählen …" onWert={(w) => setOhneOrt(w ?? '')} optionen={orte().map((x) => ({ wert: x, titel: x }))} /></label></Show>
       <Show when={g.ki}><p class="still-text klein-text">Von der KI gelesen: Vergleiche mit der Datei und hake an, was stimmt. Nur das wird übernommen.</p></Show>
-      <p class="feld-titel">{g.ki ? `${gewaehlt().length} von ${plan().length} Räumen angehakt, ${mengeText(Math.round(gewaehlt().reduce((s, x) => s + flaecheVon(x.angabe), 0) * 100) / 100)} m²` : `${plan().length} ${plan().length === 1 ? 'Raum' : 'Räume'}`}{gewaehlt().length ? ': ' : ''}{[[zahl('neu'), 'neu'], [zahl('dazu'), 'in diesem Zustand noch nicht da'], [zahl('aendern'), 'mit anderer Fläche'], [zahl('gleich'), 'schon so da']].filter(([n]) => n).map((x) => x.join(' ')).join(', ')}</p>
+      <p class="feld-titel">{g.ki ? `${gewaehlt().length} von ${plan().length} Räumen angehakt, ${mengeText(rund2(gewaehlt().reduce((s, x) => s + flaecheVon(x.angabe), 0)))} m²` : `${plan().length} ${plan().length === 1 ? 'Raum' : 'Räume'}`}{gewaehlt().length ? ': ' : ''}{[[zahl('neu'), 'neu'], [zahl('dazu'), 'in diesem Zustand noch nicht da'], [zahl('aendern'), 'mit anderer Fläche'], [zahl('gleich'), 'schon so da']].filter(([n]) => n).map((x) => x.join(' ')).join(', ')}</p>
       <div class="wfl-liste"><table class="matrix" aria-label="Räume der Datei"><thead><tr><Show when={g.ki}><th><input type="checkbox" aria-label="alle Räume" checked={an().size === g.raeume.length} onChange={(e) => setAn(e.currentTarget.checked ? new Set(g.raeume.map((_, i) => i)) : new Set<number>())} /></th></Show><th>Geschoss</th><th>Raum</th><th class="z">Fläche in m²</th><th>Im Gebäudemodell</th></tr></thead>
         <tbody><For each={plan()}>{(x, i) => <tr><Show when={g.ki}><td><input type="checkbox" aria-label={`${x.angabe.name} ${mengeText(flaecheVon(x.angabe))} m²`} checked={an().has(i())} onChange={(e) => haken(i(), e.currentTarget.checked)} /></td></Show><td>{x.angabe.geschoss || '–'}{x.geschoss || !x.angabe.geschoss ? '' : ' (neu)'}</td><td>{x.angabe.name}</td><td class="z">{mengeText(flaecheVon(x.angabe))}</td>
           <td>{TUN[x.tun]}{x.tun === 'aendern' && x.bisher != null ? `, bisher ${mengeText(x.bisher)}` : ''}</td></tr>}</For></tbody></table></div>

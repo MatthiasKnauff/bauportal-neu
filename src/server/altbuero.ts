@@ -5,7 +5,7 @@
 // Bauzeitenplan rechnet das neue Bauportal selbst, die eigenen To-do-Erinnerungen hängen am To-do (Feld „Erinnerung“).
 import type { PoolClient } from 'pg';
 import type { Werte } from '../kern/modell';
-import { jsonAus, textVon, tagAus } from '../kern/werttext';
+import { jsonAus, textVon, tagAus, rundAuf } from '../kern/werttext';
 import { fassung } from '../module/wiki/wiki';
 import { KAPITEL, OHNE_KAPITEL } from '../module/wiki/beipackzettel';
 import { ERINNERUNG_VORLAUF } from '../module/post/aufgabe';
@@ -117,7 +117,7 @@ altBereich({ id: 'buero', titel: 'Büro: Anschrift, Logo, Briefbogen, Stempel, S
     const name = STEMPEL_NAMEN[x.key.slice(8)] ?? x.key.slice(8), png = Buffer.from(x.data, 'base64');
     if (!istPng(png) || stempelDa.has(name)) { je.stempel!.behalten++; continue; }
     const bild = randomUUID();
-    liste.push({ ...kopf(), objekt: 'stempel', art: 'anlegen', objektId: randomUUID(), werte: { name, bild, verhaeltnis: Math.round(png.readUInt32BE(16) / png.readUInt32BE(20) * 1000) / 1000 } });
+    liste.push({ ...kopf(), objekt: 'stempel', art: 'anlegen', objektId: randomUUID(), werte: { name, bild, verhaeltnis: rundAuf(png.readUInt32BE(16) / png.readUInt32BE(20), 3) } });
     danach.push(async () => { await db.query('insert into kern_bild (id, von, bild) values ($1, $2, $3)', [bild, ich, png]); });
     je.stempel!.neu++;
   }

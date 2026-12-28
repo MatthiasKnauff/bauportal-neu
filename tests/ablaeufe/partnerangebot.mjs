@@ -211,6 +211,9 @@ await g.goto(`${B}/partner/${s}`);
 await g.getByLabel('Rechnungsnummer').fill('AR-1'); await g.getByLabel('Rechnungsdatum').fill('2026-12-07');
 await g.getByLabel('Menge bisher 01.0010').fill('60'); await g.getByLabel('Anteil in % 01.0030').fill('50');
 ok(/2\.274,00 €/.test(await g.locator('.rsumme').innerText()), 'Leistungsstand rechnet mit (60 × 25,40 + 50 % von 1.500)');
+// „1.500“ sind anderthalb Tausend, auch ohne Komma – die Seite rechnet wie der Server (28.12.2026: sie las 1,5)
+await g.getByLabel('Menge bisher 01.0010').fill('1.500'); ok(/38\.850,00 €/.test(await g.locator('.rsumme').innerText()), 'Punkt als Tausender: 1.500 × 25,40 + 750 – ' + await g.locator('.rsumme').innerText());
+await g.getByLabel('Menge bisher 01.0010').fill('60');
 await g.setInputFiles('input[aria-label="Rechnung, Aufmaß und Fotos"]', [{ name: 'AR-1.pdf', mimeType: 'application/pdf', buffer: pdf }, { name: 'Aufmass.png', mimeType: 'image/png', buffer: bild }]);
 await g.getByRole('button', { name: 'Rechnung einreichen' }).click();
 ok(/Rechnung ist eingereicht/.test(await text()), 'Rechnung eingereicht');

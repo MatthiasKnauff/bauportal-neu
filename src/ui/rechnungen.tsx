@@ -25,7 +25,7 @@ import { springeZu } from './sprung';
 import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt, druckOeffnen } from './druck';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
-import { geld as eur, mengeText, nummerUndName } from '../kern/werttext';
+import { geld as eur, mengeText, nummerUndName, rund2 } from '../kern/werttext';
 import { insLv, lvAusRechnung, offeneZeilen, ohneOzBefehle, zuordnenBefehle, zuordnenFrage, zuordnenLesen, type OhneOzWeg } from '../module/ava/rechnungimport';
 import { kiAn, kiFragen } from './baukasten/ki';
 import { ausleseVon } from '../module/ava/belegpruefung';
@@ -92,7 +92,7 @@ const OHNE_WEGE: [OhneOzWeg, string, string, boolean][] = [
  *  gezeigt mit Summe und auf einem der vier Wege übernommen (module/ava/rechnungimport ohneOzBefehle), ein Schritt zum Rückgängigmachen. */
 function OhneLvPosition(p: { r: Zeile }): JSX.Element {
   const a = () => ausleseVon(p.r), alle = () => a()?.zeilen ?? [], Z = () => offeneZeilen(a());
-  const summe = () => Math.round(Z().reduce((s, z) => s + z.gp, 0) * 100) / 100;
+  const summe = () => rund2(Z().reduce((s, z) => s + z.gp, 0));
   // wie bisher „Mit KI zuordnen“: die offenen Zeilen und die Positionen des LV gehen über den KI-Ausgang; je Zeile ein Vorschlag, der erst mit ✓ gilt
   const positionen = () => lebendeMit('lv_position', 'lv', p.r.werte.lv);
   const [vorschlag, setVorschlag] = createSignal(new Map<number, { position: string; p: number; grund: string }>());
@@ -252,7 +252,7 @@ function Leistung(p: { r: Zeile; zumAufmass?: () => void }): JSX.Element {
       if (f != null || istZuschlag(q.werte.art)) laut += gpMit(q, (y) => firma.get(y.id) ?? 0, ep);
       const pr = pruefung(f, s); if (pr === 'abweichend' && (f != null || s)) abw++; else if (pr === 'offen' && f != null) offen++;
     }
-    return { laut: Math.round(laut * 100) / 100, abw, offen, firma: firma.size };
+    return { laut: rund2(laut), abw, offen, firma: firma.size };
   });
   return (
     <div class="re-leistung">
@@ -284,7 +284,7 @@ export function RechnungLeiter(p: { rechnung: Zeile; nurAnzeigen?: boolean }): J
   const vorschlag = createMemo(() => {
     const w = p.rechnung.werte, abnahme = String(w.abnahme || bed().abnahme || '');
     if (w.art !== 'schluss' || (w.strafe != null && w.strafe !== '') || !abnahme) return null;
-    return strafeVorschlag(bed(), Math.round(leistungJetzt(p.rechnung) * (1 - bed().nachlass / 100) * 100) / 100, abnahme);
+    return strafeVorschlag(bed(), rund2(leistungJetzt(p.rechnung) * (1 - bed().nachlass / 100)), abnahme);
   });
   // Abzüge auf die andere Seite der Umsatzsteuer ziehen (wie bisher, 15.12.2026): eigene des Auftrags (gilt für alle seine Rechnungen) oder nur dieser Rechnung
   let tabelle!: HTMLTableElement;
@@ -325,7 +325,7 @@ export function RechnungLeiter(p: { rechnung: Zeile; nurAnzeigen?: boolean }): J
         <Show when={z.summe && z.titel === 'Zahlbetrag'}><tr class="lt-kopf lt-brutto" classList={{ 'lt-ziel': ziel() === 'brutto' }}><td colSpan={3}>Abzüge brutto
           <Show when={schreib()}><button type="button" class="knopf klein still lt-neu" onClick={() => neu('brutto')}>＋ Abzug brutto</button></Show></td></tr></Show>
       </>}</For>
-        <Show when={zahl(p.rechnung.werte.betrag)}>{(() => { const d = () => Math.round((leistungJetzt(p.rechnung) - zahl(p.rechnung.werte.betrag)) * 100) / 100; return (
+        <Show when={zahl(p.rechnung.werte.betrag)}>{(() => { const d = () => rund2(leistungJetzt(p.rechnung) - zahl(p.rechnung.werte.betrag)); return (
           <tr class="hinweis" classList={{ 're-kuerzung': d() < -0.5 }}><td /><td>gefordert netto {eur(zahl(p.rechnung.werte.betrag))} € – {d() < -0.5 ? 'Kürzung' : 'Differenz'}</td><td class="zahl">{eur(d())} €</td></tr>); })()}</Show></tbody></table>
       <Show when={vorschlag()}>{(v) => (
         <p class="still-text klein-text">Vertragsstrafe laut Vertragsbedingungen: {v().tage} Tage Verzug bis zur Abnahme → {eur(v().betrag)} €.{' '}

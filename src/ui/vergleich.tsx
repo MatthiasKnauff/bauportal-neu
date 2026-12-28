@@ -6,7 +6,7 @@ import { Objektzeichen } from './baukasten/objektzeichen';
 import { BausteinTeilzeichen, teilZuSehen } from './gebaeudeteile';
 import { For, Show, createEffect, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { mengeText } from '../kern/werttext';
+import { mengeText, rund2 } from '../kern/werttext';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { ERBT_VON, ZUSTAENDE, geltung, schwaechster, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { flaechenVon } from '../module/gebaeudewissen/raumansicht';
@@ -50,7 +50,7 @@ export function aenderungen(bauteile: Zeile[], version: unknown, z: Zustand): Po
     if (f.im === 'bleibt') continue;
     const m = raumFlaeche(r.werte, f.teil);
     aus.push({ im: f.im, raumId: r.id, geschossId: String(r.werte.geschoss ?? ''), id: r.id, was: f.titel.replace(', bisher', ''), wo: [geschoss(r.werte.geschoss), raumName(r.id)].filter(Boolean).join(' · '),
-      menge: m == null ? '' : `${mengeText(Math.round(m * 100) / 100)} m²`, aufbau: String(sicht.aufbau?.[f.aufbau]?.werte.name ?? ''), zeile: r, feld: f.teil, beleg: f.beleg ?? '', raum: true, mass: m == null ? null : schwaechstesFeld(r, mengeAus(r.werte, f.teil)) });
+      menge: m == null ? '' : `${mengeText(rund2(m))} m²`, aufbau: String(sicht.aufbau?.[f.aufbau]?.werte.name ?? ''), zeile: r, feld: f.teil, beleg: f.beleg ?? '', raum: true, mass: m == null ? null : schwaechstesFeld(r, mengeAus(r.werte, f.teil)) });
   }
   return aus.sort((a, b) => a.wo.localeCompare(b.wo, 'de', { numeric: true }) || a.was.localeCompare(b.was, 'de', { numeric: true }));
 }

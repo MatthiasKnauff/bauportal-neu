@@ -4,6 +4,7 @@ import { createResource, type Accessor } from 'solid-js';
 import { ausDienst, ebene } from '../kern/grundstueckskarte';
 import { MASSSTAEBE, angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen as quellenText, type GrundstueckAngaben, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
 import { ruf } from './unterbau/api';
+import { rund2 } from '../kern/werttext';
 
 interface Geholt { angaben: [string, string][]; legenden: Record<string, number>; fehlt: string[] }   // fehlt: was nicht abgefragt werden konnte – steht wie im PDF auf dem Blatt   // Legenden: Anzahl der Bilder je Ebene (id|n)
 
@@ -59,7 +60,7 @@ export function kartenBedienung(wurzel: ShadowRoot, k: Accessor<KartenAuftrag | 
       bild.onpointermove = null; bild.onpointerup = null; bild.style.cursor = 'grab';
       const a = k()!, f = (jePx() / 1000) * a.massstab, dx = (u.clientX - x0) * f, dy = (u.clientY - y0) * f;
       if (Math.abs(u.clientX - x0) + Math.abs(u.clientY - y0) < 3) { for (const i of imgs) i.style.translate = ''; return; }
-      setzen({ ...a, mitte: { e: Math.round((a.mitte.e - dx) * 100) / 100, n: Math.round((a.mitte.n + dy) * 100) / 100 } });
+      setzen({ ...a, mitte: { e: rund2(a.mitte.e - dx), n: rund2(a.mitte.n + dy) } });
     };
   };
   bild.onwheel = (ev) => {

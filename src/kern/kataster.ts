@@ -2,6 +2,7 @@
 // amtlichen Daten wie in TIM-online. Hier die reinen Rechenteile: Koordinaten nach UTM 32, Flurstücke aus der GML-Antwort,
 // welches Flurstück zur Baustelle gehört (unter dem Punkt, dazu weitere mit derselben Hausnummer) und die Werte fürs Projekt.
 import { xmlLesen, type XmlKnoten } from './xml';
+import { rund2 } from './werttext';
 
 /** Geographische Koordinaten (Grad, WGS84 ≈ ETRS89) → Rechtswert e und Hochwert n in Metern (UTM Zone 32, EPSG:25832). */
 export function utm32(lat: number, lon: number): { e: number; n: number } {
@@ -108,7 +109,7 @@ export function katasterWerte(fs: Flurstueck[]): { gemarkung: string; flur: stri
   return {
     gemarkung: gem, flur: fluren.join(', '),
     flurstueck: fluren.length === 1 ? gleich.map((f) => f.flurstueck).join(', ') : fluren.map((fl) => `Flur ${fl}: ${gleich.filter((f) => f.flur === fl).map((f) => f.flurstueck).join(', ')}`).join('; '),
-    flaeche: gleich.every((f) => f.flaeche != null) ? Math.round(gleich.reduce((s, f) => s + f.flaeche!, 0) * 100) / 100 : null,
+    flaeche: gleich.every((f) => f.flaeche != null) ? rund2(gleich.reduce((s, f) => s + f.flaeche!, 0)) : null,
   };
 }
 

@@ -11,7 +11,7 @@ import { berechne, type Bauteil, type Ergebnis, type Glaser } from './physik';
 import { VORHABEN, WS_ZUSTAND, ZONEN } from './beipackzettel';
 import { huellflaeche, unbeheizt, wsZustand } from './huelle';
 import { TYPEN, fassung, fehlt, hoechstwert, massnahmen, ohneSchichten, rechenmodell, sollVon, stufe, type Massnahme } from './regeln';
-import { zahlOderNull } from '../../kern/werttext';
+import { zahlOderNull, rund2 } from '../../kern/werttext';
 
 type Eintrag = { id: string; werte: Werte };
 /** Woher der Nachweis seine Daten nimmt – in der Oberfläche aus der Sicht, im Ausdruck aus dem Geholten. */
@@ -55,7 +55,7 @@ export function zeilen(n: Werte | undefined, d: Daten): Zeile[] {
     const eigen = zahlOderNull(w.flaeche), ausModell = eigen == null && !!aufbau ? d.modellFlaeche(aufbau, w.kennung) : null;
     return { id: b.id, kurz: String(w.kurz ?? ''), name: String(w.name || typTitel(typ)), typ, typTitel: typTitel(typ), massnahme: massnahmen(typ).find((m) => m.nr === w.massnahme),
       flaeche: eigen ?? ausModell, flaecheAusModell: eigen == null && ausModell != null, modell, fehlt: offen, r, u, umax,
-      ok: u == null || umax == null ? null : Math.round(u * 100) / 100 <= umax + 1e-9, stufe: stufe(u, umax), aufbau };
+      ok: u == null || umax == null ? null : rund2(u) <= umax + 1e-9, stufe: stufe(u, umax), aufbau };
   });
 }
 

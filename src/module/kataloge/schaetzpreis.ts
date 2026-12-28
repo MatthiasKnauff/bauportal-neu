@@ -5,13 +5,14 @@
 import type { Werte } from '../../kern/modell';
 import { einheitGleich } from '../../kern/einheiten';
 import { AEHNLICH_AB, PREISART, textNaehe, type Preisart } from './erfahrung';
+import { rund2 } from '../../kern/werttext';
 
 export type Kandidat = { id: string; werte: Werte; naehe: number };
 /** Die ähnlichsten Katalogpositionen zu Kurztext und Einheit (ohne Einheit: jede), nächste zuerst – höchstens `anzahl`. */
 export function aehnlicheKatalogpositionen(kurz: string, einheit: string, zeilen: { id: string; werte: Werte }[], anzahl = 3): Kandidat[] {
   const eh = einheit.trim() ? einheitGleich(einheit) : '';
   return zeilen.filter((z) => !eh || einheitGleich(String(z.werte.einheit ?? '')) === eh)
-    .map((z) => ({ id: z.id, werte: z.werte, naehe: Math.round(textNaehe(kurz, String(z.werte.kurz ?? '')) * 100) / 100 }))
+    .map((z) => ({ id: z.id, werte: z.werte, naehe: rund2(textNaehe(kurz, String(z.werte.kurz ?? ''))) }))
     .sort((a, b) => b.naehe - a.naehe).slice(0, anzahl);   // Nähe 0 bleibt: die Suche am Server fand gemeinsame Wortstämme (Innenwandputz – Innenputz)
 }
 /** Gilt der beste Treffer ohne Rückfrage? */

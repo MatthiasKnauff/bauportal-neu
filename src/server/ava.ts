@@ -62,6 +62,7 @@ export function avaRouten(app: FastifyInstance, e: { db: Db; register: Modulregi
       if (!lvDa) liste.push({ id: randomUUID(), herkunft: 'gaeb', objekt: 'lv', art: 'anlegen', objektId: lvId, werte: { projekt: q.projekt!, name: d.name || 'LV aus GAEB', nummer: nrFrei ? d.nummer! : '', status: 'bearbeitung',
         ...(d.maske ? { oz_maske: d.maske } : {}), ...(d.eroeffnung ? { eroeffnung: d.eroeffnung } : {}), ...(d.abgabeort ? { abgabeort: d.abgabeort } : {}) } });
       await abgleichen('lv_position', d.posten.map((x, i) => ({ kennung: x.kennung, werte: () => ({ oz: x.oz, art: x.art, kurztext: x.kurztext, langtext: x.langtext, menge: x.menge, einheit: x.einheit, ep: x.ep, reihe: i + 1, ...(x.art === 'titel' ? {} : { herkunft }),
+        ...(x.art === 'bedarf' && x.mitGp != null ? { mit_gp: x.mitGp } : {}), ...(x.entfaellt != null ? { entfaellt: x.entfaellt, schwerpunkt: x.schwerpunkt === true } : {}),
         // Zuschlag: die Positionen über ihre Kennung aus der Datei – nach dem ersten Durchgang kennt der Abgleich ihre Kennung hier
         ...(x.bezug ? { bezug: abgleicherOrt.lv_position?.get(x.bezug) ?? null } : {}),
         ...(x.art === 'zuschlag' ? { zuschlag_auf: (x.zuschlagAuf ?? []).map((k) => abgleicherOrt.lv_position?.get(k)).filter(Boolean).join(',') || null } : {}) }) })),

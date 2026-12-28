@@ -65,7 +65,7 @@ import { schaetzHerkunft, schaetzText } from '../module/kataloge/schaetzpreis';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { spalteFilterPasst } from '../kern/filterbedingung';
-import { geld, nummerUndName, projektTitel } from '../kern/werttext';
+import { geld, nummerUndName, projektTitel, rundAuf } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
@@ -218,7 +218,7 @@ export const LV_SPALTEN: BaumSpalte[] = [
     setzen: (q, t) => { const n = zahlAus(t);
       if (typeof n !== 'string') { aendern(q.id, { menge: n, ...(q.werte.mengen_rechenweg ? { mengen_rechenweg: null } : {}) }, 'Menge'); return; }
       const r = rechenweg(t); if (r.summe == null) return 'Bitte eine Zahl oder einen Rechenweg eintragen, z. B. 12,5 oder 4,5*5 + 2*16,25';
-      aendern(q.id, { menge: Math.round(r.summe * 1000) / 1000, mengen_rechenweg: t.trim() }, 'Menge aus Rechenweg'); } },
+      aendern(q.id, { menge: rundAuf(r.summe, 3), mengen_rechenweg: t.trim() }, 'Menge aus Rechenweg'); } },
   { id: 'einheit', titel: 'EH', breite: 46, auswahl: 'einheit', wert: (q) => (istZuschlag(q.werte.art) ? '%' : String(q.werte.einheit ?? '')), setzen: (q, t) => aendern(q.id, { einheit: t }, 'Einheit') },
   { id: 'art', titel: 'Art', breite: 38, auswahl: 'art', hilfe: 'N Normal · E Bedarf · A Wahl · P Pauschal · S Stundenlohn · H Hinweistext', wert: (q) => ART_KURZ[String(q.werte.art ?? 'normal')] ?? '',
     setzen: (q, t) => { const w = ART_AUS[t.toUpperCase()]; if (!w) return 'Art: N Normal · E Bedarf · A Wahl · P Pauschal · S Stundenlohn · H Hinweistext'; aendern(q.id, { art: w }, 'Art'); } },

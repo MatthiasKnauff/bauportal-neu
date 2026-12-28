@@ -5,6 +5,7 @@
 // automatisch. Reine Rechnung, ohne KI – im Browser und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { ARBEITEN } from './arbeiten';
+import { rundAuf, rund2 } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export const MIN_PLAENE = 2;
@@ -27,7 +28,7 @@ export function dauerGelernt(vorgaenge: E[], plan: (v: E) => string | null, soll
     const ist = zahl(v.werte.dauer) + (v.werte.ueberzug_grund === 'leistung' ? zahl(v.werte.ueberzug) : 0);
     if (ist <= 0 || Math.abs(ist - vs) < 0.5) continue;
     gesehen.add(`${p}|${k}`);
-    (aus.get(k) ?? aus.set(k, []).get(k)!).push({ plan: p, f: Math.round(ist / vs * 1000) / 1000 });
+    (aus.get(k) ?? aus.set(k, []).get(k)!).push({ plan: p, f: rundAuf(ist / vs, 3) });
   }
   return aus;
 }
@@ -41,7 +42,7 @@ export function richtdauerVorschlag(richtdauer: number, gelernt: { plan: string;
   const s = [...faktoren].sort((a, b) => a - b), h = s.length >> 1;
   const faktor = s.length % 2 ? s[h]! : (s[h - 1]! + s[h]!) / 2;
   const dauer = Math.max(1, Math.round(richtdauer * faktor));
-  return dauer === Math.round(richtdauer) ? null : { dauer, faktor: Math.round(faktor * 100) / 100, plaene: faktoren.length, aus: neu.map((x) => x.plan) };
+  return dauer === Math.round(richtdauer) ? null : { dauer, faktor: rund2(faktor), plaene: faktoren.length, aus: neu.map((x) => x.plan) };
 }
 
 /** Von Hand dazugehängte Vorgänger (Verknüpfung ohne Kennung des Programms) zwischen zwei Katalog-Leistungen:

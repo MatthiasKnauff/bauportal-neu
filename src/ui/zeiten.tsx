@@ -29,7 +29,7 @@ import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
 import { setHandyPlus } from './unterbau/geraet';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, projektFarbe, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
-import { projektTitel, jsonAus, nachNummer } from '../kern/werttext';
+import { projektTitel, jsonAus, nachNummer, rund2 } from '../kern/werttext';
 import { vomServer } from './unterbau/vomserver';
 import { optionenFuer } from './baukasten/feld';
 
@@ -621,7 +621,7 @@ function Auswertung(p: Mitte) {
   type Projektzeiten = { id: string; name: string; je: Record<string, { min: number; kosten: number }>; personen: { name: string; min: number }[]; ohneSatz: number };
   const [d] = vomServer(() => true, () => ruf<{ projekte: Projektzeiten[] }>('/api/zeiten/auswertung'), { projekte: [] as Projektzeiten[] });
   const modellA = createMemo(auswertungModell);
-  const std = (m: number) => Math.round((m / 60) * 100) / 100;
+  const std = (m: number) => rund2(m / 60);
   const zeilen = createMemo((): Zeile[] => (d()?.projekte ?? []).map((x) => ({ id: x.id, geloescht: false, werte: {
     projekt: x.name, gesamt: std(Object.values(x.je).reduce((s, z) => s + z.min, 0)), ...Object.fromEntries(taetigkeiten().map(({ wert: k }) => [k, x.je[k] ? std(x.je[k]!.min) : null])),
     kosten: Math.round(Object.values(x.je).reduce((s, z) => s + z.kosten, 0)), personen: x.personen.map((y) => `${y.name} ${hm(y.min)}`).join(', ') } })));

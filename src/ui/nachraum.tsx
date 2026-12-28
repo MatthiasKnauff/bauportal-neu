@@ -8,7 +8,7 @@ import { Objektzeichen } from './baukasten/objektzeichen';
 import { BausteinTeilzeichen } from './gebaeudeteile';
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { mengeText } from '../kern/werttext';
+import { mengeText, rund2 } from '../kern/werttext';
 import { TEIL_TITEL, flaechenVon, raumTeile, type Im } from '../module/gebaeudewissen/raumansicht';
 import { raumleistungLesen } from '../module/gebaeudewissen/raumvergleich';
 import { TECHNIK_ARTEN } from '../module/gebaeudemodell/beipackzettel';
@@ -88,7 +88,7 @@ export function NachRaum(p: Mitte) {
                     return <tr class="nr-zeile" onClick={() => waehlen(r, null, f.teil)}>
                       <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); waehlen(r, null, f.teil); }}>{f.titel}</button></td>
                       <td><span class={imKlasse(f.im)}>{f.im}</span></td>
-                      <td class="zahl">{m == null ? '' : `${mengeText(Math.round(m * 100) / 100)} m²`}<Show when={m != null && s()} keyed>{(x) => <Belegstufe zeile={r} feld={x.feld} beleg={x.beleg} />}</Show></td>
+                      <td class="zahl">{m == null ? '' : `${mengeText(rund2(m))} m²`}<Show when={m != null && s()} keyed>{(x) => <Belegstufe zeile={r} feld={x.feld} beleg={x.beleg} />}</Show></td>
                       <td><div class="nr-aufbau"><span><Show when={a}><Objektzeichen objekt="aufbau" /></Show>{String(a?.werte.name ?? '')}<Belegstufe zeile={r} feld={f.teil} beleg={f.beleg ?? ''} /></span>
                         <Show when={w?.von && w.nach ? { raum: r, teil: f.teil, von: w.von, nach: w.nach } : null}>{(x) => <button type="button" class="knopf klein nr-schichten" aria-label={`Schichten: ${f.titel}`} title="Was bleibt, was wird erneuert – Schicht für Schicht" onClick={(e) => { e.stopPropagation(); setSchichten(x()); }}>Schichten …</button>}</Show></div></td>
                     </tr>; }}</For>

@@ -17,6 +17,7 @@
 // (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Gebäude und ihrer Kennung.
 import type { Werte } from '../../kern/modell';
 import { pruefsumme } from '../../kern/pruefsumme';
+import { rundAuf } from '../../kern/werttext';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
 import type { PlanTeil } from './plan';
 import { anEigeneWand, stoffeZu, type PlanSchicht } from './planwand';
@@ -52,7 +53,7 @@ export interface Soll { aufbauten: SollAufbau[]; bauteile: SollBauteil[]; leistu
 /** Was der Generator aus den Katalogen braucht: den Baustoff zu einer Kennung und den Rechenwert λ eines Stoffs, den die Rechnung selbst vergibt. */
 export interface Stoffquelle { baustoffId: (kennung: string) => string | null; lambda: (stoff: string) => number | null; /** die Stufe eines Belegs – für Mengen, die aus mehreren Teilen zusammenkommen */ stufe?: (beleg: string) => Stufe | undefined }
 
-const rund = (x: number, stellen = 2) => { const f = 10 ** stellen; return Math.round(x * f) / f; };
+const rund = (x: number, stellen = 2) => rundAuf(x, stellen);
 const json = (teile: Position[]) => JSON.stringify(teile);
 
 /** Eine Zeile „Schicht“ – immer mit allen Feldern, die der Generator führt: Was nicht (mehr) gilt, steht ausdrücklich leer da. */

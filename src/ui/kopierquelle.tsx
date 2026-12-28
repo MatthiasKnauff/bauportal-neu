@@ -8,7 +8,7 @@ import type { Zeile } from '../kern/befehl';
 import { lvZeilen } from '../module/ava/lvbaum';
 import { ablageAus, ablageAusKatalog, angebotsPreis, type Ablage, type Herkunft } from '../module/ava/kopierquelle';
 import { angeboteVon, name as bieterName, preiseVon } from './avadaten';
-import { zaehltZurSumme } from '../kern/lvarten';
+import { gpVon, lvMenge, nachKennung, zaehlt } from '../module/ava/rechnung';
 import { istText } from '../kern/lvarten';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Ebenen, astKlappen, Klappe, Ordner } from './baukasten/baum';
@@ -147,8 +147,8 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
     if (w === 'schaetz' || w === 'aus' || (w === 'mittel' && A.length > 1) || A.some((x) => x.id === w)) return w!;
     return !preise() ? 'aus' : A.find((x) => x.werte.beauftragt === true)?.id ?? (A.length > 1 ? 'mittel' : A[0]?.id ?? 'schaetz'); };
   const quellEp = (q: Zeile): number | null => { const w = lvPreisWahl(); return w === 'schaetz' ? (q.werte.ep == null || q.werte.ep === '' ? null : Number(q.werte.ep)) : angebotsPreis(quellPreise().get(q.id) ?? {}, w); };
-  const angebotSumme = (id: string) => (lvId() ? lebende('lv_position').filter((q) => q.werte.lv === lvId() && !q.werte.nachtrag && zaehltZurSumme(q.werte)) : [])
-    .reduce((s, q) => s + Math.round(Number(q.werte.menge ?? 0) * (quellPreise().get(q.id)?.[id] ?? 0) * 100) / 100, 0);
+  const angebotSumme = (id: string) => { const P = lvId() ? lebende('lv_position').filter((q) => q.werte.lv === lvId() && !q.werte.nachtrag) : [], alle = nachKennung(P);
+    return P.filter(zaehlt).reduce((s, q) => s + gpVon(q, alle, lvMenge, (y) => quellPreise().get(y.id)?.[id] ?? null), 0); };
   const lvPreise = () => <Auswahlliste titel="Welcher Preis als Schätzpreis mitkommt: der Auftrag, ein Angebot, das Mittel der Angebote oder die alte Schätzung dieses LV" vorsatz="Preise:"
     optionen={[...quellAngebote().map((x) => ({ wert: x.id, titel: `${x.werte.beauftragt === true ? 'Auftrag: ' : ''}${bieterName(x.werte.bieter)} · ${geld(angebotSumme(x.id))}` })),
       ...(quellAngebote().length > 1 ? [{ wert: 'mittel', titel: 'Mittel der Angebote' }] : []), { wert: 'schaetz', titel: 'Schätzpreise dieses LV' }, { wert: 'aus', titel: 'ohne Preise' }]}

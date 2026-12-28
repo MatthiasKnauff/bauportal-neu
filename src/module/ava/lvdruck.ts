@@ -3,15 +3,17 @@
 // Reine Rechnung als Druckquellen – im Browser aus der Sicht, auf dem Server aus der Datenbank.
 import type { Werte } from '../../kern/modell';
 import type { Druckquelle, DruckTabelle, Hole } from '../../kern/druck';
-import { istText } from '../../kern/lvarten';
+import { istText, istZuschlag, zuschlagAuf } from '../../kern/lvarten';
 import { anteilText, beitrag } from './aufmass';
-import { nachOz, wertung, zaehlt, zahl } from './rechnung';
-import { geld as eur, mengeText } from '../../kern/werttext';
+import { gpVon, lvEp, lvMenge, nachKennung, nachOz, wertung, zaehlt, zahl } from './rechnung';
+import { geld as eur, mengeText, rund2, rundAuf } from '../../kern/werttext';
 import { datumText } from '../../kern/datum';
 import { abweichungProzent } from '../../kern/abweichung';
 import { bemerkungen, fussnote, hoch } from './bemerkung';
 
 type E = { id: string; werte: Werte };
+/** Menge und Einheit einer Position für den Ausdruck – eine Zuschlagsposition nennt, worauf sie rechnet (wie im gedruckten LV). */
+const mengeUndEinheit = (q: E): [string, string] => (istZuschlag(q.werte.art) ? [`auf ${zuschlagAuf(q.werte).length} Pos.`, '%'] : [mengeText(lvMenge(q)), String(q.werte.einheit ?? '')]);
 
 /** Was der Preisspiegel außer EP und GP der Bieter:innen zeigt (Schalter in der Druckvorschau, Wunsch 10.12.2026): den Schätzpreis des LV,
  *  den Mittelwert der Bieter:innen und je Preis die Abweichung als kleinen Balken – vom Mittelwert oder vom Schätzpreis. */
@@ -27,15 +29,14 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
   const preis = (a: string, q: string) => ep.get(`${a}:${q}`) ?? null;
   const w = new Map(wertung(P, A, preis).map((x) => [x.angebot, x]));
   const gewertet = A.filter((a) => a.werte.ausgeschlossen !== true);
-  const schaetzEp = (q: E) => (q.werte.ep == null || q.werte.ep === '' ? null : zahl(q.werte.ep));
   const mittelEp = (q: E) => { const v = gewertet.map((a) => preis(a.id, q.id)).filter((x): x is number => x != null); return v.length ? v.reduce((t, x) => t + x, 0) / v.length : null; };
-  const gp = (q: E, e: number | null) => (e == null || !zaehlt(q) ? null : Math.round(zahl(q.werte.menge) * e * 100) / 100);
-  const bezugEp = mit.abweichung === 'schaetzung' ? schaetzEp : mit.abweichung === 'mittel' ? mittelEp : null;
+  const alle = nachKennung(P), gp = (q: E, ep: (y: E) => number | null) => (ep(q) == null || !zaehlt(q) ? null : gpVon(q, alle, lvMenge, ep));
+  const bezugEp = mit.abweichung === 'schaetzung' ? lvEp : mit.abweichung === 'mittel' ? mittelEp : null;
   // Bemerkungen (17.12.2026): Nummer am EP, der Text als Fußnote unter dem Preisspiegel – fortlaufend nach OZ, dann Bieter:in
   const B = mit.bemerkungen ? bemerkungen(P, A, preise) : [], nrVon = new Map(B.map((b) => [`${b.angebot}:${b.position}`, b.nr]));
   const mitNr = (a: E, q: E, t: string) => { const nr = nrVon.get(`${a.id}:${q.id}`); return nr ? `${t} ${hoch(nr)}` : t; };
   // Spalten: OZ, Leistung, Menge, EH, dann je Bieter:in EP | GP, danach wahlweise Schätzung und Mittel (EP | GP)
-  const extra = [...(mit.schaetzung ? [{ titel: 'Schätzung', ep: schaetzEp }] : []), ...(mit.mittel ? [{ titel: 'Mittelwert', ep: mittelEp }] : [])];
+  const extra = [...(mit.schaetzung ? [{ titel: 'Schätzung', ep: lvEp }] : []), ...(mit.mittel ? [{ titel: 'Mittelwert', ep: mittelEp }] : [])];
   const gruppen = A.length + extra.length, n = 4 + 2 * gruppen, leer = (k: number) => Array.from({ length: k }, () => '');
   const zeilen: DruckTabelle['zeilen'] = [];
   // Titelsummen: offene Titel (Ebene aus der OZ) sammeln die GP ihrer Positionen; mit dem nächsten Titel gleicher oder höherer Ebene schließen sie
@@ -50,21 +51,22 @@ export function preisspiegelTabelle(positionen: E[], angebote: E[], preise: E[],
       zeilen.push({ zellen: [oz, String(q.werte.kurztext ?? ''), ...leer(n - 2)], art: 'titel' });
       offen.push({ oz, text: String(q.werte.kurztext ?? ''), ebene, je: Array.from({ length: gruppen }, () => 0), bezug: 0 }); continue; }
     if (istText(q.werte.art)) continue;
-    const e = A.map((a) => preis(a.id, q.id)), min = Math.min(...e.filter((x): x is number => x != null)), m = zahl(q.werte.menge);
-    const ex = extra.map((x) => x.ep(q)), bezug = bezugEp?.(q) ?? null;
-    zeilen.push({ zellen: [oz, String(q.werte.kurztext ?? ''), mengeText(m), String(q.werte.einheit ?? ''),
-      ...e.flatMap((x, k) => (x == null ? [mitNr(A[k]!, q, '–'), ''] : [mitNr(A[k]!, q, `${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`), gp(q, x) == null ? '' : eur(gp(q, x)!)])),
-      ...ex.flatMap((x) => (x == null ? ['–', ''] : [eur(Math.round(x * 100) / 100), gp(q, x) == null ? '' : eur(gp(q, x)!)]))], art: zaehlt(q) ? undefined : 'hinweis',
+    const e = A.map((a) => preis(a.id, q.id)), min = Math.min(...e.filter((x): x is number => x != null));
+    const ex = extra.map((x) => x.ep(q)), bezug = bezugEp?.(q) ?? null, gps = [...A.map((a) => (y: E) => preis(a.id, y.id)), ...extra.map((x) => x.ep)].map((ep) => gp(q, ep));
+    const gpText = (k: number) => (gps[k] == null ? '' : eur(gps[k]!));
+    zeilen.push({ zellen: [oz, String(q.werte.kurztext ?? ''), ...mengeUndEinheit(q),
+      ...e.flatMap((x, k) => (x == null ? [mitNr(A[k]!, q, '–'), ''] : [mitNr(A[k]!, q, `${x === min && A.length > 1 ? '◆ ' : ''}${eur(x)}`), gpText(k)])),
+      ...ex.flatMap((x, k) => (x == null ? ['–', ''] : [eur(rund2(x)), gpText(A.length + k)]))], art: zaehlt(q) ? undefined : 'hinweis',
       ...(bezugEp ? { abweichung: [null, null, null, null, ...e.flatMap((x) => [abweichungProzent(x, bezug), null]), ...ex.flatMap(() => [null, null])] } : {}) });
-    for (const t of offen) { [...e, ...ex].forEach((x, k) => { t.je[k]! += gp(q, x) ?? 0; }); t.bezug += gp(q, bezug) ?? 0; }
+    for (const t of offen) { gps.forEach((x, k) => { t.je[k]! += x ?? 0; }); t.bezug += (bezugEp && gp(q, bezugEp)) || 0; }
     if (mit.lang) langZeile(zeilen, q, n);
   }
   schliessen(0);
-  const summeBezug = P.reduce((t, q) => t + (q.werte.art === 'titel' || istText(q.werte.art) ? 0 : gp(q, bezugEp?.(q) ?? null) ?? 0), 0);
+  const summeBezug = P.reduce((t, q) => t + (q.werte.art === 'titel' || istText(q.werte.art) || !bezugEp ? 0 : gp(q, bezugEp) ?? 0), 0);
   const unten = (titel: string, wert: (a: E) => string, art?: 'summe' | 'hinweis', extraWert?: (k: number) => string, abw?: (a: E) => number | null) =>
     zeilen.push({ zellen: ['', titel, '', '', ...A.flatMap((a) => ['', wert(a)]), ...extra.flatMap((_, k) => ['', extraWert?.(k) ?? ''])], ...(art ? { art } : {}),
       ...(abw && bezugEp ? { abweichung: [null, null, null, null, ...A.flatMap((a) => [null, abw(a)]), ...extra.flatMap(() => [null, null])] } : {}) });
-  const extraSumme = (k: number) => eur(P.reduce((t, q) => t + (q.werte.art === 'titel' || istText(q.werte.art) ? 0 : gp(q, extra[k]!.ep(q)) ?? 0), 0));
+  const extraSumme = (k: number) => eur(P.reduce((t, q) => t + (q.werte.art === 'titel' || istText(q.werte.art) ? 0 : gp(q, extra[k]!.ep) ?? 0), 0));
   unten('Summe netto', (a) => eur(w.get(a.id)?.netto ?? 0), 'summe', extraSumme, (a) => abweichungProzent(w.get(a.id)?.netto ?? null, summeBezug));
   unten('nach Nachlass', (a) => (a.werte.ausgeschlossen === true ? 'ausgeschlossen' : eur(w.get(a.id)?.nachLass ?? 0)));
   unten('Rang', (a) => { const x = w.get(a.id); return x?.rang ? String(x.rang) : ''; });
@@ -90,13 +92,13 @@ export function angebotsLvTabelle(positionen: E[], angebot: E, preise: E[], mitL
   if (!P.length) return [];
   const ep = new Map(preise.map((x) => [String(x.werte.position), x.werte.ep == null || x.werte.ep === '' ? null : zahl(x.werte.ep)]));
   const preis = (_a: string, q: string) => ep.get(q) ?? null;
-  const w = wertung(P, [angebot], preis)[0];
+  const w = wertung(P, [angebot], preis)[0], alle = nachKennung(P);
   const zeilen: DruckTabelle['zeilen'] = [];
   for (const q of P) {
     if (q.werte.art === 'titel') { zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'titel' }); continue; }
     if (istText(q.werte.art)) { zeilen.push({ zellen: ['', String(q.werte.kurztext ?? ''), '', '', '', ''], art: 'hinweis' }); if (mitLang) langZeile(zeilen, q, 6); continue; }
-    const e = preis('', q.id), m = zahl(q.werte.menge), g = e == null ? null : Math.round(m * e * 100) / 100;
-    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), mengeText(m), String(q.werte.einheit ?? ''), e == null ? '–' : eur(e), g == null || !zaehlt(q) ? '' : eur(g)], art: zaehlt(q) ? undefined : 'hinweis' });
+    const e = preis('', q.id), g = e == null ? null : gpVon(q, alle, lvMenge, (y) => preis('', y.id));
+    zeilen.push({ zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), ...mengeUndEinheit(q), e == null ? '–' : eur(e), g == null || !zaehlt(q) ? '' : eur(g)], art: zaehlt(q) ? undefined : 'hinweis' });
     if (mitLang) langZeile(zeilen, q, 6);
   }
   const leer = ['', '', '', ''];
@@ -116,7 +118,7 @@ export function massenTabelle(positionen: E[], aufmass: E[]): DruckTabelle[] {
     let summe = 0;
     for (const z of Z) { const b = beitrag(z); if (b != null) summe += b;
       zeilen.push({ zellen: ['', String(z.werte.datum ?? ''), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? '') + anteilText(z), b == null ? '?' : mengeText(b), String(q.werte.einheit ?? '')] }); }
-    zeilen.push({ zellen: ['', '', '', `Summe ${String(q.werte.oz ?? '')}`, mengeText(Math.round(summe * 1000) / 1000), String(q.werte.einheit ?? '')], art: 'summe' });
+    zeilen.push({ zellen: ['', '', '', `Summe ${String(q.werte.oz ?? '')}`, mengeText(rundAuf(summe, 3)), String(q.werte.einheit ?? '')], art: 'summe' });
   }
   return zeilen.length ? [{ spalten: [{ titel: 'OZ' }, { titel: 'Datum' }, { titel: 'Ort / Bauteil' }, { titel: 'Rechenweg' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }], zeilen }] : [];
 }
@@ -125,11 +127,11 @@ export function massenTabelle(positionen: E[], aufmass: E[]): DruckTabelle[] {
 export function nachtragsTabelle(positionen: E[]): DruckTabelle[] {
   const P = nachOz(positionen.filter((q) => !istText(q.werte.art)));
   if (!P.length) return [];
-  let summe = 0;
-  const zeilen: DruckTabelle['zeilen'] = P.map((q) => { const e = q.werte.ep == null || q.werte.ep === '' ? null : zahl(q.werte.ep), g = e == null || !zaehlt(q) ? null : Math.round(zahl(q.werte.menge) * e * 100) / 100;
+  let summe = 0; const alle = nachKennung(P);
+  const zeilen: DruckTabelle['zeilen'] = P.map((q) => { const e = lvEp(q), g = e == null || !zaehlt(q) ? null : gpVon(q, alle, lvMenge, lvEp);
     if (g) summe += g;
-    return { zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), mengeText(zahl(q.werte.menge)), String(q.werte.einheit ?? ''), e == null ? '' : eur(e), g == null ? '' : eur(g)] }; });
-  zeilen.push({ zellen: ['', 'Summe netto laut Positionen', '', '', '', eur(Math.round(summe * 100) / 100)], art: 'summe' });
+    return { zellen: [String(q.werte.oz ?? ''), String(q.werte.kurztext ?? ''), ...mengeUndEinheit(q), e == null ? '' : eur(e), g == null ? '' : eur(g)] }; });
+  zeilen.push({ zellen: ['', 'Summe netto laut Positionen', '', '', '', eur(rund2(summe))], art: 'summe' });
   return [{ spalten: [{ titel: 'OZ' }, { titel: 'Leistung' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, { titel: 'EP €', rechts: true }, { titel: 'GP €', rechts: true }], zeilen }];
 }
 

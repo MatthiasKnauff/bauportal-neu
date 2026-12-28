@@ -9,8 +9,8 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import { rechenweg } from '../../kern/rechenweg';
 import type { Werte } from '../../kern/modell';
-import { EINZELN, nachLfd, zahl } from './rechnung';
-import { zahlOderNull } from '../../kern/werttext';
+import { EINZELN, gp, nachLfd, zahl } from './rechnung';
+import { zahlOderNull, rund2 } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export type Kette = 'haupt' | 'nachtrag';
@@ -136,7 +136,7 @@ export function pruefFrist(eingang: unknown, art: unknown): string {
   return d.toISOString().slice(0, 10);
 }
 /** Summe der Zeilen von Hand (Stundenzettel, Positionen ohne Aufmaß). */
-export const zeilenSumme = (zeilen: E[]) => Math.round(zeilen.reduce((s, z) => s + zahl(z.werte.menge) * zahl(z.werte.ep), 0) * 100) / 100;
+export const zeilenSumme = (zeilen: E[]) => rund2(zeilen.reduce((s, z) => s + gp(z.werte.menge, z.werte.ep), 0));
 /** Wird diese Rechnung über das Aufmaß geprüft? Stundenlohn und Einzelrechnung nie, sonst wie eingestellt (ab Werk: nach Aufmaß). */
 export const nachAufmass = (r: E) => !EINZELN.has(String(r.werte.art)) && r.werte.pruefweg !== 'ohne';
 /** Abgerechnet (netto, vor Nachlass): je Kette der Stand der letzten geprüften Rechnung, dazu alle geprüften Stundenlohnrechnungen.
@@ -144,7 +144,7 @@ export const nachAufmass = (r: E) => !EINZELN.has(String(r.werte.art)) && r.wert
 export function abgerechnetAus(rechnungen: E[]): number {
   const R = reihe(rechnungen).filter(geprueft), st = (r: E) => zahl(r.werte.geprueft ?? r.werte.betrag);
   const letzte = (k: Kette) => R.filter((r) => ketteVon(r) === k).at(-1);
-  return Math.round(((letzte('haupt') ? st(letzte('haupt')!) : 0) + (letzte('nachtrag') ? st(letzte('nachtrag')!) : 0) + R.filter((r) => ketteVon(r) === null && r.werte.art !== 'sicherheit').reduce((s, r) => s + st(r), 0)) * 100) / 100;
+  return rund2((letzte('haupt') ? st(letzte('haupt')!) : 0) + (letzte('nachtrag') ? st(letzte('nachtrag')!) : 0) + R.filter((r) => ketteVon(r) === null && r.werte.art !== 'sicherheit').reduce((s, r) => s + st(r), 0));
 }
 
 /** Mehrmenge im Aufmaß (Einstellung des Büros, wie bisher): gelb ab „aufmass_gelb_ab“ % über der LV-Menge (ab Werk gleich die

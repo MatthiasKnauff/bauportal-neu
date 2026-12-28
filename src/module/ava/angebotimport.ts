@@ -5,6 +5,7 @@
 import type { Vorlage } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 import { lvAusTabelle, preiseAusTabelle, type LvEinlesung } from './lvexcel';
+import { rund2 } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export interface Kette {
@@ -70,5 +71,5 @@ export function angebotEinlesen(tabelle: string[][], k: Kette, vorhanden: E[], p
 export function vorschau(tabelle: string[][], vorhanden: E[]): { fehlen: number; titelFehlen: number; passend: number; summe: number; fehlendOz: string[] } {
   const lv = lvAusTabelle(tabelle, vorhanden), e = preiseAusTabelle(tabelle, vorhanden);
   const summe = lvAusTabelle(tabelle).zeilen.reduce((s, z) => s + (z.ep !== null && z.menge !== null ? z.ep * z.menge : 0), 0);
-  return { fehlen: lv.positionen, titelFehlen: lv.titel, passend: e.preise.length, summe: Math.round(summe * 100) / 100, fehlendOz: lv.zeilen.filter((z) => z.art !== 'titel').map((z) => z.oz) };
+  return { fehlen: lv.positionen, titelFehlen: lv.titel, passend: e.preise.length, summe: rund2(summe), fehlendOz: lv.zeilen.filter((z) => z.art !== 'titel').map((z) => z.oz) };
 }

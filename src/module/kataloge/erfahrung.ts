@@ -55,7 +55,7 @@ export function erfahrungspreise(q: Quellen, heute: string, ref: (code: string) 
     if (!code && nur !== undefined && aehnlich && !p.werte.nachtrag && preisVon.has(p.id)
       && String(p.werte.einheit ?? '').trim().toLowerCase() === aehnlich.einheit.trim().toLowerCase()) {
       const n = textNaehe(String(p.werte.kurztext ?? ''), aehnlich.kurz);
-      if (n >= AEHNLICH_AB) { code = nur; nah = { oz: String(p.werte.oz ?? ''), kurztext: String(p.werte.kurztext ?? ''), naehe: Math.round(n * 100) / 100 }; }
+      if (n >= AEHNLICH_AB) { code = nur; nah = { oz: String(p.werte.oz ?? ''), kurztext: String(p.werte.kurztext ?? ''), naehe: rund2(n) }; }
     }
     if (!code || p.werte.nachtrag || (nur !== undefined && code !== nur)) continue;
     const lv = q.lvs[String(p.werte.lv)], A = angebote.get(String(p.werte.lv)) ?? [], P = preisVon.get(p.id);

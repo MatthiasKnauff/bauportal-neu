@@ -9,6 +9,7 @@ import type { Werte } from '../../kern/modell';
 import { geltung, type Aussage } from './aussagen';
 import { rueckbauJeLage, vergleicheLagen, type Aenderung, type Befundfrage, type Lage } from './vergleich';
 import type { Schadstoff, Schichtart } from './schichtarten';
+import { rund2 } from '../../kern/werttext';
 
 /** Vorlagen des Baukastens für den Rückbau an Raumflächen: Bodenaufbau, Putz, Wandbelag, Unterdecke, Dämmung. */
 export const VORLAGEN_RUECKBAU_RAUM = ['394.03', '394.10', '394.11', '394.13', '394.16'];
@@ -155,7 +156,7 @@ export function raumleistungen(raeume: Raum[], aufbau: (id: string) => Vergleich
     const von = g.von ? aufbau(g.von) : undefined, nach = g.nach ? aufbau(g.nach) : undefined;
     const w: Wechsel = von ? wechsel(g.teil.teil, von, nach ?? null, vorlagen, g.wahl, befund?.(g.von!)) : { herstellen: null, rueckbau: [], schichten: [] };
     const dort = g.raeume.sort((a, b) => a.text.localeCompare(b.text, 'de', { numeric: true }) || a.id.localeCompare(b.id));   // in fester Folge – sonst sähe derselbe Stand jedes Mal anders aus
-    const kopf = { teil: g.teil.teil, menge: Math.round(g.menge * 100) / 100, rechenweg: dort.slice(0, 12).map((x) => x.text).join(' + ') + (dort.length > 12 ? ` und ${dort.length - 12} weitere Räume` : ''), raeume: dort.map((x) => x.id), belege: g.fehlt ? [null] : g.belege };
+    const kopf = { teil: g.teil.teil, menge: rund2(g.menge), rechenweg: dort.slice(0, 12).map((x) => x.text).join(' + ') + (dort.length > 12 ? ` und ${dort.length - 12} weitere Räume` : ''), raeume: dort.map((x) => x.id), belege: g.fehlt ? [null] : g.belege };
     return [
       // geht nur etwas (die Sockelleiste), ist nichts herzustellen: Die Leistung steht mit Menge 0 da – sonst zählte die Sammelzeile, als wäre alles neu
       ...(nach && mitBestand.has(`${g.teil.teil}:${g.nach}`) ? [{ ...kopf, ...(w.herstellen && !w.herstellen.length ? { menge: 0 } : {}), kennung: `${RAUMBUCH}${k}:herstellen`, art: 'herstellen' as const, kg: g.teil.kg,

@@ -1,7 +1,7 @@
 // Text ↔ Feldwert für Tabellen wie in Excel: was man tippt oder aus Excel einfügt, wird zum Wert des Felds –
 // Auswahl nach Titel oder Kürzel, Ja/Nein aus „x“, „ja“, „✓“, Mehrfach aus „Lichtausschnitt, OTS“, Zahlen mit Komma, Datum wie man es schreibt.
 // Reine Textfunktion: im Browser und auf dem Server gleich.
-import type { Feld, Wert } from './modell';
+import { zahlLesen, type Feld, type Wert } from './modell';
 import { datumAusText } from './datum';
 
 /** Ergänzen beim Einlesen: nur leere Felder füllen – was schon steht, bleibt. ohne: Felder, die nie überschrieben werden (der Zusammenhang). */
@@ -16,7 +16,7 @@ export function wertAusText(f: Feld, text: string): Wert | undefined {
   const t = text.trim();
   if (f.art === 'ja_nein') return JA.test(t);
   if (!t) return '';
-  if (f.art === 'zahl') { const n = Number(t.replace(/\s/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return Number.isFinite(n) ? n : undefined; }
+  if (f.art === 'zahl') { const n = zahlLesen(t); return n != null && Number.isFinite(n) ? n : undefined; }
   if (f.art === 'datum') { const d = datumAusText(t); return d === null ? undefined : d; }
   if (f.art === 'auswahl') {
     const o = f.optionen?.find((x) => x.titel.toLowerCase() === t.toLowerCase() || x.wert.toLowerCase() === t.toLowerCase())
@@ -66,9 +66,12 @@ export function tabellenText(text: string): string[][] {
 /** Zellen → Text für die Zwischenablage (wie Excel). */
 export const alsTabellenText = (zellen: string[][]): string => zellen.map((z) => z.map((x) => (/[\t\n"]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x)).join('\t')).join('\n');
 
-/** Betrag, wie man ihn hier schreibt: 1.234,50 – immer zwei Stellen, ohne Währung. */
+/** Kaufmännisch gerundet: die halbe Stelle weg von null („0,175“ → 0,18, „−0,125“ → −0,13). Der Rechner hält 0,35 × 0,50 für 0,17499…;
+ *  der Zuschlag von 1e-14 gleicht das aus – er ist größer als jeder Fehler dieser Art und kleiner als jede Stelle, die jemand eintippt.
+ *  Die eine Rundung für Beträge und Mengen (28.12.2026, vorher lag etwa jede 300. Position einen Cent neben dem richtigen Betrag). */
+export const rundAuf = (x: number, stellen: number): number => { const f = 10 ** stellen; return Math.sign(x) * Math.round(Math.abs(x) * f * (1 + 1e-14)) / f + 0; };
 /** auf Cent gerundet (zwei Nachkommastellen) – Rechnungen, Kosten, Honorar */
-export const rund2 = (x: number): number => Math.round(x * 100) / 100;
+export const rund2 = (x: number): number => rundAuf(x, 2);
 /** Kennungen aus einem Feld „a,b,c“ (Mehrfachauswahl, Personen, Teams) */
 export const kennungen = (x: unknown): string[] => String(x ?? '').split(',').filter(Boolean);
 /** ein Wert als Text ohne Rand – leer bei null/undefined */
@@ -107,6 +110,7 @@ export const zahlFest = (n: number, stellen = 0): string => n.toLocaleString('de
 /** Zahl mit höchstens so vielen Nachkommastellen: zahlBis(3, 2) = „3“ */
 export const zahlBis = (n: number, stellen: number): string => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
 /** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */
+/** Betrag, wie man ihn hier schreibt: 1.234,50 – immer zwei Stellen, ohne Währung. */
 export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
 /** Menge als Text, bis drei Nachkommastellen; leer bleibt leer */
 export const mengeText = (n: unknown): string => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));

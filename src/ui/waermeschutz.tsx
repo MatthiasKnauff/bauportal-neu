@@ -4,7 +4,7 @@
 import { projektTitel as projektTitelVon, jsonAus, zahlOderNull } from '../kern/werttext';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import type { Wert, Werte } from '../kern/modell';
+import { zahlLesen, type Wert, type Werte } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
 import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile, vomGebaeude, bauteileIm } from '../module/waermeschutz/nachweis';
@@ -265,7 +265,7 @@ function arbeitsstandEnde(b: Zeile, k: Zeile, zurueck: boolean) {
 /** Andere Dicken ausprobieren: Das Ergebnis der Karte rechnet sofort damit, gespeichert wird erst mit „Übernehmen“. Schließt man die Karte, ist der Versuch weg. */
 function Ausprobieren(p: { aufbau: Zeile; dicken: Record<string, number>; setze: (d: Record<string, number>) => void; vorher?: WsZeile; jetzt: WsZeile; schreiben: boolean }) {
   const liste = () => schichtenVon(p.aufbau.id).filter((s) => Number(s.werte.dicke) > 0), geaendert = () => liste().filter((s) => p.dicken[s.id] != null);
-  const tippen = (s: Zeile, text: string) => { const n = Number(text.replace(',', '.')), { [s.id]: _, ...rest } = p.dicken; p.setze(!text.trim() || !(n > 0) || n > 200 || n === Number(s.werte.dicke) ? rest : { ...rest, [s.id]: n }); };
+  const tippen = (s: Zeile, text: string) => { const n = zahlLesen(text) ?? 0, { [s.id]: _, ...rest } = p.dicken; p.setze(!(n > 0) || n > 200 || n === Number(s.werte.dicke) ? rest : { ...rest, [s.id]: n }); };
   const [neu, setNeu] = createSignal(1);   // Verwerfen baut die Felder neu – mit den gespeicherten Dicken
   const uebernehmen = () => { ausfuehrenMehrere(geaendert().map((s) => ({ objekt: 'aufbau_schicht', art: 'aendern' as const, objektId: s.id, werte: { dicke: p.dicken[s.id]! } })), `Dicke aus dem Wärmeschutz: „${String(p.aufbau.werte.name ?? '')}“`); p.setze({}); };
   // was der Assistent führt, ändert man dort: Sonst stünde beim nächsten Rechnen wieder die Dicke aus den Angaben zum Gebäude da
@@ -293,7 +293,7 @@ function Datenblatt(p: { b: Zeile; aufbau: Zeile | undefined; u: number | null }
   const ort = () => (angabe() ? 'gebaeude' : a() && !istGefuehrt(k()) ? 'aufbau' : 'nachweis');
   const da = () => lebendeMit('angabe', 'gebaeude', String(a()?.werte.gebaeude ?? '')).filter((x) => x.werte.eigenschaft === angabe()?.eigenschaft && x.werte.zustand === angabe()?.zustand);
   const setze = (text: string): void => {
-    const n = text.trim() === '' ? null : Number(text.replace(',', '.')), pr = String(p.b.werte.projekt ?? ''); if (n != null && !(n > 0 && n < 10)) { hinweis('Der U-Wert liegt zwischen 0 und 10 W/(m²K).', { art: 'fehler' }); return; }
+    const n = zahlLesen(text), pr = String(p.b.werte.projekt ?? ''); if (n != null && !(n > 0 && n < 10)) { hinweis('Der U-Wert liegt zwischen 0 und 10 W/(m²K).', { art: 'fehler' }); return; }
     if (ort() === 'nachweis') { feldAendern(modell('ws_bauteil'), p.b, feld('ws_bauteil', 'uw'), n); return; }
     if (eigen() != null) feldAendern(modell('ws_bauteil'), p.b, feld('ws_bauteil', 'uw'), null);
     if (ort() === 'aufbau') { feldAendern(modell('aufbau'), a()!, feld('aufbau', 'u_wert'), n); return; }

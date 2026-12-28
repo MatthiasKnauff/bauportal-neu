@@ -4,7 +4,7 @@
 // Gezählt wird erst, was bestätigt ist; Abwesenheiten wirken nach ihrer Art (Urlaub, Krank, Ausgleich, ohne Soll).
 import { datumText, plusTage } from '../../kern/datum';
 import { feiertage, tagAus, wochentag } from '../bauzeitenplan/kalender';
-import { jsonAus } from '../../kern/werttext';
+import { jsonAus, rund2 } from '../../kern/werttext';
 
 /** Aus einer Spanne [von, bis] herausnehmen, was belegt ist – übrig bleiben die freien Stücke. */
 export function ohneBelegt(spanne: [number, number], belegt: Iterable<[number, number]>): [number, number][] {
@@ -230,7 +230,7 @@ export const arbeitszeitLesen = (t: unknown): Arbeitszeit => { const j = jsonAus
 
 export const NACHWEIS_KOPF = ['Mitarbeiter:in', 'Datum', 'Tag', 'Kommen', 'Gehen', 'Pause', 'Arbeitszeit', 'Soll', 'Abwesenheit / Feiertag', 'bestätigt'];
 const WT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-const std = (m: number) => Math.round((m / 60) * 100) / 100;
+const std = (m: number) => rund2(m / 60);
 /** Arbeitszeitnachweis eines Monats für eine Person (wie bisher, für Lohn/Steuerbüro): je Tag mit Soll, Abwesenheit oder Bestätigung
  *  Kommen, Gehen, Pause, Arbeitszeit (Stunden), Soll, Abwesenheit bzw. Feiertag und ob bestätigt („offen“: Arbeitstag ohne Bestätigung). */
 export function nachweisZeilen(name: string, p: Person, kal: Kalender, monat: string, T: Partial<Tag>[]): (string | number)[][] {

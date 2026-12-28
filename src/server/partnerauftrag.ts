@@ -8,11 +8,13 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from './db';
 import type { Lage } from './partnerangebot';
-import { zahlAus } from './partnerangebot';
+import { mengeAus, zahlAus } from './partnerangebot';
 import { htmlText as sicher } from '../kern/xml';
 import { datumText as datumDe } from '../kern/datum';
 import type { Werte } from '../kern/modell';
-import { mengeText, geld } from '../kern/werttext';
+import { mengeText, geld, rund2, rundAuf } from '../kern/werttext';
+import { istZuschlag, zuschlagAuf } from '../kern/lvarten';
+import { gp, gpVon, lvMenge, nachKennung } from '../module/ava/rechnung';
 import type { FrageEingereicht } from './partnerfrage';
 import { gaebDekodieren, gaebMengen } from '../module/ava/gaeb';
 import { mengenZuordnen } from '../module/ava/aufmasslesen';
@@ -52,10 +54,10 @@ export function nachtragAusFormular(feld: (n: string) => string): { n: Omit<Nach
   const positionen: NachtragEingereicht['positionen'] = [];
   for (let i = 0; i < NACHTRAG_ZEILEN; i++) {
     const kurztext = feld(`nk_${i}`).trim().slice(0, 300);
-    if (kurztext) positionen.push({ kurztext, langtext: feld(`nl_${i}`).trim().slice(0, 4000), menge: zahlAus(feld(`nm_${i}`)), einheit: feld(`ne_${i}`).trim().slice(0, 20), ep: zahlAus(feld(`np_${i}`)) });
+    if (kurztext) positionen.push({ kurztext, langtext: feld(`nl_${i}`).trim().slice(0, 4000), menge: mengeAus(feld(`nm_${i}`)), einheit: feld(`ne_${i}`).trim().slice(0, 20), ep: zahlAus(feld(`np_${i}`)) });
   }
   const name = feld('name').trim().slice(0, 200), grund = GRUENDE_FIRMA.some((g) => g.wert === feld('grund')) ? feld('grund') : 'sonstiges';
-  const betrag = Math.round(positionen.reduce((s, p) => s + (p.menge ?? 0) * (p.ep ?? 0), 0) * 100) / 100;
+  const betrag = rund2(positionen.reduce((s, p) => s + gp(p.menge, p.ep), 0));
   const n = { id: randomUUID(), name, grund, begruendung: feld('begruendung').trim().slice(0, 4000), zeit: new Date().toISOString(), betrag, positionen };
   return { n, fehler: !name ? 'nachtrag_name' : !positionen.length || positionen.some((p) => p.menge == null || p.ep == null) ? 'nachtrag_positionen' : null };
 }
@@ -96,22 +98,21 @@ export const abrechenbar = (l: Lage, preise: Record<string, number>) => l.positi
   return ABGERECHNET.has(art) || (['bedarf', 'alternativ'].includes(art) && preise[p.id] != null);
 });
 
-/** Netto-Leistungsstand: Menge × EP (Pauschale: Anteil × EP). */
+/** Netto-Leistungsstand: Menge × EP (Pauschale: Anteil × EP), eine Zuschlagsposition aus dem Stand ihrer Positionen – wie im Bauportal. */
 export function betragVon(l: Lage, preise: Record<string, number>, mengen: Record<string, number>): number {
-  let s = 0;
-  for (const p of abrechenbar(l, preise)) s += (mengen[p.id] ?? 0) * (preise[p.id] ?? 0);
-  return Math.round(s * 100) / 100;
+  const P = abrechenbar(l, preise).map((p) => ({ id: p.id, werte: p.w })), alle = nachKennung(P);
+  return rund2(P.reduce((s, p) => s + gpVon(p, alle, (y) => mengen[y.id] ?? 0, (y) => preise[y.id] ?? 0), 0));
 }
 
 /** Aus dem Formular: Art, Nummer, Datum, Mengen (Pauschale in %). Fehler: was fehlt.
  *  gaeb: Mengen aus der angehängten GAEB-Datei der Firma (X31 Mengenermittlung, X89 Rechnung) – sie gelten vor dem Formular. */
 export function ausFormular(l: Lage, preise: Record<string, number>, feld: (n: string) => string, gaeb: { oz: string; menge: number | null }[] = []): { r: Omit<Eingereicht, 'anlagen'>; fehler: string | null } {
   const mengen: Record<string, number> = {};
-  const pos = abrechenbar(l, preise);
+  const pos = abrechenbar(l, preise).filter((p) => !istZuschlag(p.w.art));   // ein Zuschlag folgt aus seinen Positionen, niemand trägt ihn ein
   for (const p of pos) {
-    const z = zahlAus(feld(`m_${p.id}`));
+    const psch = p.w.art === 'pauschal', z = (psch ? zahlAus : mengeAus)(feld(`m_${p.id}`));
     if (z == null) continue;
-    mengen[p.id] = String(p.w.art) === 'pauschal' ? Math.round(z * Number(p.w.menge ?? 1)) / 100 : z;
+    mengen[p.id] = psch ? rundAuf(z / 100 * lvMenge({ werte: p.w }), 4) : z;
   }
   for (const t of mengenZuordnen(gaeb, pos.map((p) => ({ id: p.id, werte: p.w }))).treffer) mengen[t.position] = t.menge;
   const art = feld('art') === 'schluss' ? 'schluss' : 'abschlag', nummer = feld('nummer').trim().slice(0, 60), datum = /^\d{4}-\d{2}-\d{2}$/.test(feld('datum')) ? feld('datum') : '';
@@ -124,10 +125,12 @@ export function ausFormular(l: Lage, preise: Record<string, number>, feld: (n: s
 export function rechnungHtml(l: Lage, s: string, preise: Record<string, number>, bisher: Eingereicht[]): string {
   const letzte = bisher[0]?.mengen ?? {}, pos = abrechenbar(l, preise);
   const zeile = (p: { id: string; w: Werte }) => {
-    const psch = String(p.w.art) === 'pauschal', oz = sicher(String(p.w.oz ?? '')), vorher = letzte[p.id];
-    const wert = vorher == null ? '' : psch ? mengeText(Math.round(vorher / Number(p.w.menge ?? 1) * 10000) / 100) : mengeText(vorher);
-    return `<tr data-ep="${preise[p.id] ?? 0}" data-f="${psch ? Number(p.w.menge ?? 1) / 100 : 1}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div></td>
-      <td class="r">${mengeText(Number(p.w.menge ?? 0))} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(preise[p.id])}</td>
+    const psch = p.w.art === 'pauschal', oz = sicher(String(p.w.oz ?? '')), vorher = letzte[p.id], menge = lvMenge({ werte: p.w });
+    if (istZuschlag(p.w.art)) return `<tr data-id="${p.id}" data-ep="${preise[p.id] ?? 0}" data-auf="${zuschlagAuf(p.w).join(',')}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div></td>
+      <td class="r"></td><td class="r">${geld(preise[p.id])} %</td><td class="r">auf ${zuschlagAuf(p.w).length} Pos.</td><td class="r gp"></td></tr>`;
+    const wert = vorher == null ? '' : mengeText(psch && menge ? rund2(vorher / menge * 100) : vorher);
+    return `<tr data-id="${p.id}" data-ep="${preise[p.id] ?? 0}" data-f="${psch ? menge / 100 : 1}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div></td>
+      <td class="r">${mengeText(menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(preise[p.id])}</td>
       <td class="r"><input class="z" type="text" inputmode="decimal" name="m_${p.id}" value="${wert}" aria-label="${psch ? 'Anteil in % ' : 'Menge bisher '}${oz}">${psch ? ' %' : ''}</td><td class="r gp"></td></tr>`;
   };
   const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Rechnung</th><th>Datum</th><th class="r">Leistungsstand netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((r) =>

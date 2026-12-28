@@ -1,6 +1,7 @@
 // Kosten der KI (Anbieter außerhalb): aus den Tokens im Protokoll des KI-Ausgangs und den Preisen der Anbindung.
 // Reine Rechnung – der Server prüft damit den Kostendeckel, die Verwaltung zeigt den Verbrauch.
 
+import { rund2 } from './werttext';
 export interface Preise { preis_ein?: unknown; preis_aus?: unknown }
 const zahl = (w: unknown) => (typeof w === 'number' ? w : Number(w) || 0);
 
@@ -11,4 +12,4 @@ export const kosten = (ein: number, aus: number, p: Preise) => (ein * zahl(p.pre
 export const deckelErreicht = (monatEuro: number, deckel: unknown) => zahl(deckel) > 0 && monatEuro >= zahl(deckel);
 
 /** Restguthaben: aufgeladen minus Verbrauch seit der Aufladung – ohne Aufladung unbekannt. */
-export const guthaben = (aufgeladen: unknown, seitherEuro: number) => (zahl(aufgeladen) > 0 ? Math.round((zahl(aufgeladen) - seitherEuro) * 100) / 100 : null);
+export const guthaben = (aufgeladen: unknown, seitherEuro: number) => (zahl(aufgeladen) > 0 ? rund2(zahl(aufgeladen) - seitherEuro) : null);

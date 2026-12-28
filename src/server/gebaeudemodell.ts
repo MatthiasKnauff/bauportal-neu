@@ -30,6 +30,7 @@ import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
 import { abgleich } from '../kern/abgleich';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
 import type { Eintrag } from './uebernahme';
+import { rund2 } from '../kern/werttext';
 
 /** Größe und Gebäudeart je Projekt, aus der gültigen Version seines Gebäudemodells (eine ist immer gültig) – was die Person sehen darf. Das Gerät kennt nur die
  *  Modelle der geöffneten Projekte (Punkt 41); wer Projekte vergleicht (Baukosten → Kennwerte), fragt hier. */
@@ -213,9 +214,9 @@ export async function wechselNachfuehren(c: Pick<PoolClient, 'query'>, version: 
   const aussen = bauteile.filter((x) => soll.some((l) => l.kennung === `${WECHSEL}${x.b.id}:herstellen` && (l.kg === '335' || l.kg.startsWith('33')) && l.kg !== '336') && x.b.art === 'aussenwand' && x.b.einheit === 'm2' && Number(x.b.menge) > 0).map((x) => x.b);
   if (aussen.length && !(await lies("select id from o_leistung where version = $1 and not geloescht and art = 'geruest' and kennung like 'gw:%' limit 1", [version])).length) {
     const oeffnungen = await lies("select wand, menge, einheit, laenge, hoehe, flaeche from o_bauteil where version = $1 and not geloescht and wand = any($2) and art in ('fenster', 'tuer') and zustand <> 'abbruch'", [version, aussen.map((b) => b.id)]);
-    const netto = aussen.reduce((s, b) => s + Number(b.menge), 0), auf = oeffnungen.reduce((s, o) => s + (o.einheit === 'm2' ? Number(o.menge) || 0 : (Number(o.laenge) || 0) * (Number(o.hoehe) || 0) * (Number(o.menge) || 1)), 0), rund = (x: number) => Math.round(x * 100) / 100, text = (x: number) => rund(x).toLocaleString('de-DE');
+    const netto = aussen.reduce((s, b) => s + Number(b.menge), 0), auf = oeffnungen.reduce((s, o) => s + (o.einheit === 'm2' ? Number(o.menge) || 0 : (Number(o.laenge) || 0) * (Number(o.hoehe) || 0) * (Number(o.menge) || 1)), 0), text = (x: number) => rund2(x).toLocaleString('de-DE');
     soll.push({ kennung: `${WECHSEL}geruest`, kg: '392', beleg: null, aufbau: null, eigen: { kennung: `${WECHSEL}geruest`, name: 'Fassadengerüst', einheit: 'm2', schichten: [{ stelle: 'geruest', text: 'Fassadengerüst', teile: [[GERUEST, 1]] }] },
-      werte: { name: 'Fassadengerüst', art: 'geruest', menge: rund(netto + auf), einheit: 'm2', rechenweg: `${aussen.length === 1 ? 'Außenwand' : `${aussen.length} Außenwände`} ${text(netto)} m² + Öffnungen ${text(auf)} m²`, bauteil: null, raum: null, teil: 'aussenwand' } });
+      werte: { name: 'Fassadengerüst', art: 'geruest', menge: rund2(netto + auf), einheit: 'm2', rechenweg: `${aussen.length === 1 ? 'Außenwand' : `${aussen.length} Außenwände`} ${text(netto)} m² + Öffnungen ${text(auf)} m²`, bauteil: null, raum: null, teil: 'aussenwand' } });
   }
   // Kommt außen Dämmung dazu, passen die Fensterbänke nicht mehr: neue an den Fenstern, die bleiben (ein neues Fenster bringt seine mit) – je Ausladung eine Leistung
   const daemmt = new Map(bauteile.flatMap((x) => { const neu = aufbau(x.nach), cm = x.b.art === 'aussenwand' ? neueAussendaemmung(neu, bauteilwechsel(aufbau(x.von), neu, (id) => stoffe.get(id) ?? null)) : 0; return cm > 0 ? [[x.b.id, cm] as const] : []; }));
@@ -225,7 +226,7 @@ export async function wechselNachfuehren(c: Pick<PoolClient, 'query'>, version: 
     for (const code of new Set([...daemmt.values()].map(bankFuer))) {
       const hier = fenster.filter((f) => bankFuer(daemmt.get(String(f.wand))!) === code).map((f) => { const breit = Number(f.laenge) || 0, n = f.einheit === 'm2' ? 1 : Number(f.menge) || 1; return { f, gemessen: breit > 0, m: breit > 0 ? breit * n : (f.einheit === 'm2' ? Number(f.menge) || 0 : (Number(f.flaeche) || 0) * n) / BANK_HOEHE }; }).filter((x) => x.m > 0);
       if (!hier.length) continue;
-      const menge = Math.round(hier.reduce((s, x) => s + x.m, 0) * 100) / 100, kennung = `${WECHSEL}fensterbank:${code}`;
+      const menge = rund2(hier.reduce((s, x) => s + x.m, 0)), kennung = `${WECHSEL}fensterbank:${code}`;
       soll.push({ kennung, kg: '334', beleg: hier.every((x) => x.gemessen) ? schwaechster(hier.map((x) => belegeJeFeld(x.f).laenge), (b) => stufen.get(b)) : null, aufbau: null, eigen: { kennung, name: 'Fensterbank außen', einheit: 'm', schichten: [{ stelle: 'fensterbank', text: 'Fensterbank außen', teile: [[code, 1]] }] },
         werte: { name: 'Fensterbänke außen', art: 'anschluss', menge, einheit: 'm', rechenweg: `Breite der Fenster in den gedämmten Wänden: ${hier.map((x) => text(x.m)).join(' + ')} m`, bauteil: null, raum: null, teil: 'aussenwand' } });
     }
@@ -236,7 +237,7 @@ export async function wechselNachfuehren(c: Pick<PoolClient, 'query'>, version: 
       .map((f) => { const b = Number(f.laenge) || 0, h = Number(f.hoehe) || 0, n = f.einheit === 'm2' ? 1 : Number(f.menge) || 1, m2 = f.einheit === 'm2' ? Number(f.menge) || 0 : (Number(f.flaeche) || 0) * n; return { f, gemessen: b > 0 && h > 0, m: b > 0 && h > 0 ? leibungVon(b, h) * n : m2 * LEIBUNG_JE_M2 }; }).filter((x) => x.m > 0);
     if (offen.length) { const stufe = new Map((await lies('select id, stufe from o_beleg where id = any($1)', [[...new Set(offen.flatMap((x) => Object.values(belegeJeFeld(x.f))))]])).map((z) => [z.id, z.stufe as Stufe]));
       soll.push({ kennung: `${WECHSEL}leibung`, kg: '335', beleg: offen.every((x) => x.gemessen) ? schwaechster(offen.flatMap((x) => [belegeJeFeld(x.f).laenge, belegeJeFeld(x.f).hoehe]), (b) => stufe.get(b)) : null, aufbau: null, eigen: { kennung: `${WECHSEL}leibung`, name: 'Leibungsdämmung', einheit: 'm', schichten: [{ stelle: 'leibung', text: 'Leibungsdämmung', teile: [[LEIBUNG, 1]] }] },
-        werte: { name: 'Leibungen dämmen', art: 'anschluss', menge: Math.round(offen.reduce((s, x) => s + x.m, 0) * 100) / 100, einheit: 'm', rechenweg: `zwei Seiten und Sturz an ${offen.length} ${offen.length === 1 ? 'Öffnung' : 'Öffnungen'} der gedämmten Wände`, bauteil: null, raum: null, teil: 'aussenwand' } }); }
+        werte: { name: 'Leibungen dämmen', art: 'anschluss', menge: rund2(offen.reduce((s, x) => s + x.m, 0)), einheit: 'm', rechenweg: `zwei Seiten und Sturz an ${offen.length} ${offen.length === 1 ? 'Öffnung' : 'Öffnungen'} der gedämmten Wände`, bauteil: null, raum: null, teil: 'aussenwand' } }); }
   }
   // … und der Sockel (sockel.ts): an den gedämmten Wänden des Erdgeschosses, außer jemand hat ihn abgeschaltet, der Plan zeigt selbst einen, oder das Gebäudewissen führt ihn schon
   const unten = daemmt.size ? await lies(`select b.id, b.menge, b.laenge, g.hoehe, g.gebaeude, coalesce((select sum(case when o.einheit = 'm2' then o.menge else o.laenge * o.hoehe * coalesce(o.menge, 1) end) from o_bauteil o where o.wand = b.id and not o.geloescht and o.art in ('fenster', 'tuer') and o.zustand <> 'abbruch'), 0) as oeffnungen,
@@ -247,11 +248,11 @@ export async function wechselNachfuehren(c: Pick<PoolClient, 'query'>, version: 
   const waende = unten.flatMap((b) => { const lang = Number(b.laenge) || (Number(b.hoehe) > 0 ? (Number(b.menge) + Number(b.oeffnungen)) / Number(b.hoehe) : 0); return lang > 0 ? [{ id: b.id, m2: lang * HOEHE, lang, keller: !!b.keller, cm: daemmt.get(b.id)! }] : []; });
   const vorlage = waende.length ? (await rueckbauVorlagen(c, [VORLAGE_SOCKEL]))[0] : undefined;
   if (vorlage) {
-    const rund = (x: number) => Math.round(x * 100) / 100, text = (x: number) => rund(x).toLocaleString('de-DE'), lagen = sockelLagen({ vorlagen: { sockel: vorlage } }, Math.max(...waende.map((x) => x.cm)));
+    const text = (x: number) => rund2(x).toLocaleString('de-DE'), lagen = sockelLagen({ vorlagen: { sockel: vorlage } }, Math.max(...waende.map((x) => x.cm)));
     soll.push({ kennung: `${WECHSEL}sockel`, kg: '335', beleg: null, aufbau: null, eigen: { kennung: `${WECHSEL}sockel`, name: 'Sockel', einheit: 'm2', schichten: lagen.map((x) => ({ stelle: x.id, text: `${x.name}: ${x.text}`, teile: x.teile })) },
-      werte: { name: 'Sockel dämmen und abdichten (angenommen)', art: 'anschluss', menge: rund(waende.reduce((s, x) => s + x.m2, 0)), einheit: 'm2', rechenweg: `Länge der gedämmten Außenwände im Erdgeschoss ${text(waende.reduce((s, x) => s + x.lang, 0))} m × ${text(HOEHE)} m Sockelhöhe`, bauteil: null, raum: null, teil: 'aussenwand' } });
+      werte: { name: 'Sockel dämmen und abdichten (angenommen)', art: 'anschluss', menge: rund2(waende.reduce((s, x) => s + x.m2, 0)), einheit: 'm2', rechenweg: `Länge der gedämmten Außenwände im Erdgeschoss ${text(waende.reduce((s, x) => s + x.lang, 0))} m × ${text(HOEHE)} m Sockelhöhe`, bauteil: null, raum: null, teil: 'aussenwand' } });
     // ohne Keller ist er der unterste Streifen der Wand: Dort kommt keine Fassadendämmung hin
-    for (const x of waende.filter((y) => !y.keller)) { const l = soll.find((s) => s.kennung === `${WECHSEL}${x.id}:herstellen`); if (l) l.werte = { ...l.werte, menge: rund(Math.max(0, Number(l.werte.menge) - x.m2)), rechenweg: `${String(l.werte.rechenweg)} − Sockel ${text(x.m2)} m²` }; }
+    for (const x of waende.filter((y) => !y.keller)) { const l = soll.find((s) => s.kennung === `${WECHSEL}${x.id}:herstellen`); if (l) l.werte = { ...l.werte, menge: rund2(Math.max(0, Number(l.werte.menge) - x.m2)), rechenweg: `${String(l.werte.rechenweg)} − Sockel ${text(x.m2)} m²` }; }
   }
   const l = await leistungenNachfuehren(c, version, (bauteile[0]?.b.projekt ?? null) as string | null, WECHSEL, soll);
   return [...l.vorher, ...l.leistungen, ...l.nachher];

@@ -2,6 +2,7 @@
 // Erlaubt sind Zahlen mit Komma, + − * / und Klammern; Text vor einem Doppelpunkt ist Beschriftung. Die Zeilen werden
 // zusammengezählt. Gerechnet wird mit einem eigenen kleinen Leser – nie mit eval.
 
+import { rundAuf } from './werttext';
 export interface Ansatz { text: string; wert: number | null }
 export interface Rechenweg { zeilen: Ansatz[]; summe: number | null; fehler: boolean }
 
@@ -44,7 +45,7 @@ export function ausdruck(text: string): number | null {
   return w != null && i === t.length ? w : null;
 }
 
-const runden = (n: number) => Math.round(n * 1000) / 1000;
+const runden = (n: number) => rundAuf(n, 3);
 
 /** Den ganzen Rechenweg lesen: je Zeile (oder durch „;“ getrennt) ein Ansatz, Beschriftung vor dem letzten „:“ – „Wand: 2*3“. */
 export function rechenweg(text: unknown): Rechenweg {

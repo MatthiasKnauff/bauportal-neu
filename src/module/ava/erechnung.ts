@@ -3,6 +3,7 @@
 // oder schicken es allein (XRechnung). Gelesen werden CII (CrossIndustryInvoice) und UBL (Invoice/CreditNote).
 // Läuft im Browser und in den Tests gleich; die Datei geht nirgends hin.
 import { kind, kinder, xmlLesen, type XmlKnoten } from '../../kern/xml';
+import { rund2 } from '../../kern/werttext';
 
 /** UN/ECE Rec. 20 → Einheiten wie im LV */
 const EINHEIT: Record<string, string> = { MTK: 'm²', MTQ: 'm³', MTR: 'm', LM: 'm', H87: 'Stk', C62: 'Stk', EA: 'Stk', XPP: 'Stk', HUR: 'h', KGM: 'kg',
@@ -49,7 +50,7 @@ export function eRechnungLesen(xml: string): ERechnung | null {
   } else return null;
   const zeilen = z.filter((x) => (x.gp ?? 0) >= 0);
   return { ...kopf, zeilen, abzuege: z.filter((x) => (x.gp ?? 0) < 0).map((x) => ({ text: x.kurztext, betrag: x.gp! })),
-    netto: Math.round(zeilen.reduce((a, x) => a + (x.gp ?? 0), 0) * 100) / 100 };
+    netto: rund2(zeilen.reduce((a, x) => a + (x.gp ?? 0), 0)) };
 }
 
 const ist = (t: string) => /<(\w+:)?(CrossIndustryInvoice|Invoice|CreditNote)[\s>]/.test(t.slice(0, 4000));

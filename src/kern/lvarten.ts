@@ -1,6 +1,7 @@
 // Positionsarten eines LV: die eine Stelle für die Regel, welche Zeilen nur Text sind (ohne Menge und Preis).
 // Im Kern neben oz.ts, weil Druckwerk, GAEB, Rechenwege und Oberfläche sie gleichermaßen brauchen.
-import type { Werte } from './modell';
+import { zahlLesen, type Werte } from './modell';
+import { rund2 } from './werttext';
 
 /** Hinweistext oder Vorbemerkung (GAEB: Remark). */
 export const istHinweis = (art: unknown) => art === 'hinweis' || art === 'vorbemerkung';
@@ -28,6 +29,8 @@ type E = { id: string; werte: Werte };
 export const istZuschlag = (art: unknown) => art === 'zuschlag';
 /** Die Positionen, auf die der Zuschlag gerechnet wird (Kennungen, gespeichert als „a,b,c“). */
 export const zuschlagAuf = (w: Werte): string[] => String(w.zuschlag_auf ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+/** Menge, wie sie im LV steht. Eine Pauschale, an der keine steht, ist eine Leistung im Ganzen: 1. Die eine Stelle für diese Regel. */
+export const lvMenge = (y: { werte: Werte }): number => zahlLesen(y.werte.menge) ?? (y.werte.art === 'pauschal' ? 1 : 0);
 /** Positionen nach Kennung – für mengeVon. */
 export const nachKennung = <T extends E>(positionen: T[]): ReadonlyMap<string, T> => new Map(positionen.map((p) => [p.id, p]));
 /** Menge, mit der eine Position zählt: ihre eigene – bei einer Zuschlagsposition die Summe der GP ihrer Positionen / 100. */
@@ -36,7 +39,7 @@ export function mengeVon<T extends E>(q: T, alle: ReadonlyMap<string, T>, menge:
   let s = 0;
   for (const id of zuschlagAuf(q.werte)) {
     const y = alle.get(id); if (!y || istZuschlag(y.werte.art)) continue;
-    const e = ep(y); if (e != null) s += Math.round(menge(y) * e * 100) / 100;
+    const e = ep(y); if (e != null) s += rund2(menge(y) * e);
   }
   return s / 100;
 }

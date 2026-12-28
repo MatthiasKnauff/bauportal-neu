@@ -13,7 +13,7 @@
 // - Öffentliche Auftraggeber:innen: Pauschal nur in geeigneten Fällen (§ 4 Abs. 1 Nr. 2 VOB/A).
 // - Verbraucherbauvertrag: Abschläge zusammen höchstens 90 % der Gesamtvergütung, bei der ersten Abschlagszahlung 5 %
 //   Sicherheit (§ 650m Abs. 1 und 2 BGB).
-import { geld as eur } from '../../kern/werttext';
+import { geld as eur, rund2 } from '../../kern/werttext';
 
 export const VERGUETUNGSARTEN = [
   { wert: 'ep', titel: 'Einheitspreisvertrag' },
@@ -40,7 +40,7 @@ export function zahlungsplanLesen(text: unknown): Rate[] {
     return [{ anteil: Number(m[1]!.replace(',', '.')), wann, nachAbnahme: /abnahme|schlussrechnung/i.test(wann) }];
   });
 }
-const pz = (n: number) => `${String(Math.round(n * 100) / 100).replace('.', ',')} %`;
+const pz = (n: number) => `${String(rund2(n)).replace('.', ',')} %`;
 
 /** Was am Zahlungsplan nicht stimmt (leer = in Ordnung). */
 export function zahlungsplanPruefen(text: unknown, verbraucher: boolean): string[] {

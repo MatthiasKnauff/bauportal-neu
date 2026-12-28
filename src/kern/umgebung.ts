@@ -3,6 +3,7 @@
 // Baustelle) – im selben Format wie das Netz eines Plans (ui/baukasten/ansicht3d). Das Gebäude, auf dessen Grundfläche der Punkt liegt, fehlt:
 // das ist der Bestand bzw. der Platz des geplanten Hauses. Reine Rechnung – im Browser, auf dem Server und in den Tests gleich.
 import { utm32 } from './kataster';
+import { rund2 } from './werttext';
 
 /** UTM 32 → Breite/Länge (WGS 84) – umgekehrt zu utm32, durch Nachrechnen bis auf Millimeter. */
 export function geoAusUtm32(e: number, n: number): { lat: number; lon: number } {
@@ -131,7 +132,7 @@ export function inModell(teile: UmgebungsTeil[], punkt: { e: number; n: number }
  *  Gebäudeteil die Grundfläche in UTM 32 (m) und die Höhe vom tiefsten Punkt der Grundfläche bis zum höchsten Punkt (First). */
 export interface GebaeudeHoehe { k: string; ring: [number, number][]; hoehe: number }
 export function hoehenAus(j: CityJson): GebaeudeHoehe[] {
-  const pkt = punkteVon(j).map(([e, n, h]): Punkt3 => [Math.round(e * 100) / 100, Math.round(n * 100) / 100, h]);
+  const pkt = punkteVon(j).map(([e, n, h]): Punkt3 => [rund2(e), rund2(n), h]);
   const aus: GebaeudeHoehe[] = [];
   for (const [id, o] of Object.entries(j.CityObjects)) for (const g of o.geometry ?? []) {
     const alleF = flaechenVon(g), f = alleF.map((x) => x.ring);

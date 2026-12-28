@@ -3,6 +3,7 @@
 // Leistungsbereich (oberster Titel) und Gruppe (die Titel darunter). Die Einträge liegen wie die Positionsdatenbank nur am Server
 // (Nachschlag „importposition“) und gehen über die Kopierquelle ins LV. Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
+import { rund2 } from '../../kern/werttext';
 
 /** Eine Zeile in Katalog-Reihenfolge: Titel (mit Ebene, 0 = oberste) oder Position. */
 export interface Rohzeile {
@@ -13,7 +14,7 @@ export interface Rohzeile {
 const EINHEIT: Record<string, string> = { m2: 'm²', qm: 'm²', m3: 'm³', cbm: 'm³', lfm: 'm', lfdm: 'm', lm: 'm', stk: 'St', 'st.': 'St', st: 'St', stck: 'St', 'stück': 'St',
   pausch: 'psch', 'psch.': 'psch', pauschal: 'psch', pa: 'psch', std: 'h', 'std.': 'h', wo: 'Wo', to: 't' };
 export const einheitLesen = (e: string) => EINHEIT[e.trim().toLowerCase()] ?? e.trim();
-const zahl = (x: unknown) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : Math.round(Number(x) * 100) / 100);
+const zahl = (x: unknown) => (x == null || x === '' || !Number.isFinite(Number(x)) ? null : rund2(Number(x)));
 
 /** Zeilen → Einträge des Nachschlags (Schlüssel „Katalog:Nr.“). Gleiche Nr. bekommen ein ' dahinter (wie bisher). */
 export function katalogEintraege(katalog: string, zeilen: Rohzeile[], preisstand = ''): { schluessel: string; werte: Werte }[] {

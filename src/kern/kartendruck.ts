@@ -7,7 +7,7 @@ import type { Ausschnitt } from './grundstueckskarte';
 import type { Flurstueck } from './kataster';
 import type { Richtwert } from './grundstueckskarte';
 import { htmlText } from './xml';
-import { zahlFest } from './werttext';
+import { zahlFest, rund2 } from './werttext';
 
 /** Was der Druckauftrag mitbringt: Ort und Ausschnitt der Karte zum Zeitpunkt von „Drucken“ */
 export interface KartenAuftrag {
@@ -66,7 +66,7 @@ export function kartenMass(satz: { breite: number; hoehe: number }, rechts: bool
 /** Ausschnitt im Gelände für eine Karte von b × h mm im Maßstab 1 : m um die Mitte */
 export function druckAusschnitt(a: KartenAuftrag, mm: { breite: number; hoehe: number }): Ausschnitt {
   const w = (mm.breite / 1000) * a.massstab, h = (mm.hoehe / 1000) * a.massstab;
-  return [a.mitte.e - w / 2, a.mitte.n - h / 2, a.mitte.e + w / 2, a.mitte.n + h / 2].map((x) => Math.round(x * 100) / 100) as Ausschnitt;
+  return [a.mitte.e - w / 2, a.mitte.n - h / 2, a.mitte.e + w / 2, a.mitte.n + h / 2].map(rund2) as Ausschnitt;
 }
 
 /** Bildpunkte eines Kartenbilds für b × h mm (höchstens 2048 je Seite – so viel liefern die Dienste) */

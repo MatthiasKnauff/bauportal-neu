@@ -4,6 +4,7 @@
 // Fenster eines Hauses nur als Anteil geschätzt, kennt niemand ihre Einzelgröße – dann bleibt es bei der Menge des Modells. Reine Rechnung.
 import type { Werte } from '../../kern/modell';
 import { RAUMBUCH, raumbuchBauteile, type RaumTeile } from '../gebaeudemodell/raumbuch';
+import { rund2 } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 /** Bis zu welcher Einzelgröße (m²) eine Öffnung in einer Wand oder einem Dach übermessen wird – je Leistungsbereich mit der ATV, aus der es kommt. Gelesen aus
@@ -26,7 +27,7 @@ export function aufmessen(menge: number, o: Oeffnungen | undefined, regel: Ueber
   const klein = (o?.flaechen ?? []).filter((f) => f <= regel.bis + 1e-9), summe = (l: number[]) => l.reduce((s, f) => s + f, 0);
   return { netto: menge - (o?.brutto ? summe(o.flaechen) : 0), ueber: summe(klein), anzahl: klein.length };
 }
-const z2 = (n: number) => (Math.round(n * 100) / 100).toLocaleString('de-DE', { maximumFractionDigits: 2, useGrouping: false });
+const z2 = (n: number) => (rund2(n)).toLocaleString('de-DE', { maximumFractionDigits: 2, useGrouping: false });
 /** Der Rechenweg an der LV-Position (Baustein kern/rechenweg.ts liest ihn): netto und was übermessen ist – leer, wenn es nichts zu übermessen gab. */
 export const rechenwegText = (a: Aufgemessen, r: Uebermessen): string => (a.anzahl ? `netto: ${z2(a.netto)}; übermessen (${a.anzahl} ${a.anzahl === 1 ? 'Öffnung' : 'Öffnungen'} bis ${z2(r.bis)} m², ATV ${r.atv}): ${z2(a.ueber)}` : '');
 

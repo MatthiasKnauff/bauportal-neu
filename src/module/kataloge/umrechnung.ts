@@ -2,7 +2,7 @@
 // Baupreisindex zum Preisstand des Katalogs × Regionalfaktor des Büros. Index: Wohngebäude (Destatis, Basis 2021 = 100) aus den Katalogen.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Indexwert } from '../gebaeudemodell/kosten';
-import { jsonAus } from '../../kern/werttext';
+import { jsonAus, rund2 } from '../../kern/werttext';
 
 const Q: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4 };
 const wann = (x: Indexwert) => x.jahr * 10 + (Q[x.quartal] ?? 0);
@@ -48,7 +48,7 @@ export function umrechnungFuerProjekt(reihe: Indexwert[], stand: unknown, buero:
 export const indexwertAus = (w: Record<string, unknown>): Indexwert => ({ jahr: Number(w.jahr), quartal: String(w.quartal ?? ''), wohn: Number(w.wohn), buero: Number(w.buero), gewerbe: Number(w.gewerbe) });
 
 export const umrechnen = (preis: unknown, u: Umrechnung): number | null =>
-  (preis == null || preis === '' || !Number.isFinite(Number(preis)) ? null : Math.round(Number(preis) * u.faktor * 100) / 100);
+  (preis == null || preis === '' || !Number.isFinite(Number(preis)) ? null : rund2(Number(preis) * u.faktor));
 
 /** Zuschlag auf Stoff und Gerät in der Kalkulation der Positionsdatenbank (wie bisher: EP = Zeitansatz × Verrechnungslohn + (Stoff + Gerät) × 1,12) */
 export const STOFFZUSCHLAG = 0.12;
@@ -65,7 +65,7 @@ export function preisMitLohn(w: Record<string, unknown>, feld: string, u: Umrech
   if (!lohn || !(h > 0) || !(mittel > 0) || preis == null || preis === '' || !Number.isFinite(Number(preis))) return umrechnen(preis, u);
   const sg = ((Number(w.stoff) || 0) + (Number(w.geraet) || 0)) * (1 + STOFFZUSCHLAG);
   const neu = h * lohn + sg * u.faktor;
-  return Math.round(neu * (Number(preis) / mittel) * 100) / 100;
+  return rund2(neu * (Number(preis) / mittel));
 }
 const JE_ZEIT = /^(?:Tag|Mon|(?:St|m²|m)?Wo)$/;
 /** Der Zeitansatz, nach dem eine Arbeit dauert (h je Einheit). Was je Tag, Woche oder Monat abgerechnet wird (Baustelleneinrichtung, Bauzaun, Gerüst vorhalten),
@@ -75,5 +75,5 @@ export const arbeitszeit = (w: Record<string, unknown> | undefined): number => (
 export function katalogLohn(w: Record<string, unknown>): number | null {
   const h = Number(w.stunden), m = Number(w.ep_mittel);
   if (!(h > 0) || !(m > 0)) return null;
-  return Math.round((m - ((Number(w.stoff) || 0) + (Number(w.geraet) || 0)) * (1 + STOFFZUSCHLAG)) / h * 100) / 100;
+  return rund2((m - ((Number(w.stoff) || 0) + (Number(w.geraet) || 0)) * (1 + STOFFZUSCHLAG)) / h);
 }

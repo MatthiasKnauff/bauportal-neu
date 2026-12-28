@@ -10,6 +10,7 @@ import { geltung, type Aussage, type Stufe } from './aussagen';
 import { ab, eins, mit, neuEigenschaft, neuelement, type Menge, type Neuteil, type Neuvorlage, type Neuweg, type Vorlagenteil } from './neubau';
 import type { Raumstand } from './raumvergleich';
 import type { Element } from './wand';
+import { rund2 } from '../../kern/werttext';
 
 /** Ein Raum, an dem gearbeitet wird. `bekannt`: die Flächen (boden, wand, decke), deren heutiger Aufbau gesagt ist – ihr Rückbau folgt aus dem Vergleich.
  *  `gesagt`: die Flächen, deren geplanten Aufbau jemand selbst am Raum gewählt hat – dort gilt das, nicht das Ziel des Bereichs. */
@@ -109,7 +110,7 @@ export function raeumeVorschlag(flaeche: number, zimmer: number, geschosse: { id
     const groesster = aus.reduce((x, y) => (y.flaeche > x.flaeche ? y : x), aus[0]!); if (groesster) groesster.flaeche = Math.round((groesster.flaeche + soll - aus.reduce((s, x) => s + x.flaeche, 0)) * 10) / 10; return aus; });
 }
 /** Der Umfang eines Raums dieser Fläche, als Rechteck 1,25 : 1 (eigener Richtwert). */
-export const umfangAus = (flaeche: number): number => Math.round(4.5 * Math.sqrt(flaeche / 1.25) * 100) / 100;
+export const umfangAus = (flaeche: number): number => rund2(4.5 * Math.sqrt(flaeche / 1.25));
 
 /** Das Innere eines Gebäudes aus den Zeilen des Gebäudemodells – dieselbe Lesart auf dem Gerät und am Server. `aussagen`: alles, was mit „innen_…“ für den
  *  geplanten Zustand gesagt ist, am Gebäude (Element = `gebaeude`), an Wohnungen und Geschossen. `flaechen`: die Beziehungen „hat den Aufbau“ der Räume;

@@ -28,3 +28,12 @@ test('alle Eingaben lesen eine Zahl gleich: „52.50“ ist nicht 5.250', () => 
   assert.ok(Number.isNaN(zahlLesen('abc')) && Number.isNaN(zahlLesen('1.2.3')));
   assert.deepEqual([zahl('abc'), zahl(''), positiveZahl('abc'), positiveZahl('0'), positiveZahl('-3'), positiveZahl('85.5')], [0, 0, null, null, null, 85.5]);
 });
+
+test('Tabelle und Filter lesen Zahlen wie jedes Eingabefeld: „0,125“ und „0.125“ sind ein Achtel, „1.500“ anderthalb Tausend (28.12.2026)', async () => {
+  const { wertAusText } = await import('../src/kern/werttext');
+  const { zahlBereich, spalteFilterPasst } = await import('../src/kern/filterbedingung');
+  const f = { name: 'menge', titel: 'Menge', art: 'zahl' } as const;
+  assert.deepEqual(['0.125', '0,125', '1.500', '1.234,56', 'abc', '12 abc'].map((t) => wertAusText(f, t)), [0.125, 0.125, 1500, 1234.56, undefined, undefined]);
+  assert.deepEqual([zahlBereich('> 0.125'), zahlBereich('> 1.500'), zahlBereich('> x')], [{ von: 0.125, bis: null }, { von: 1500, bis: null }, null]);
+  assert.deepEqual([spalteFilterPasst('2,00', '> 1.5'), spalteFilterPasst('1.234,50 €', '> 1.200'), spalteFilterPasst('–', '> 1')], [true, true, false]);
+});

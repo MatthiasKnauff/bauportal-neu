@@ -3,7 +3,7 @@
 // Je LV wählbar, geerbt vom Projekt und vom Büro; überall leer: ab der Auftragssumme, die das Büro festlegt. Reine Rechnung.
 import type { Werte } from '../../kern/modell';
 import { datumText as tag } from '../../kern/datum';
-import { nummerUndName } from '../../kern/werttext';
+import { nummerUndName, rund2 } from '../../kern/werttext';
 
 export const NACHTRAGSABLAEUFE = [{ wert: 'einfach', titel: 'Einfach', beschreibung: 'Stand und Betrag' }, { wert: 'pruefung', titel: 'Mit Prüfablauf', beschreibung: 'Akte, drei Beträge, Fristen, Empfehlung' }];
 
@@ -34,4 +34,4 @@ export function nachtragsErinnerung(e: Werte, feld: string, projekt: string, lv:
 }
 
 /** Strittiger Nachtrag (Anordnung nach § 650b BGB, keine Einigung): in Abschlagsrechnungen 80 % des Angebots (§ 650c Abs. 3 BGB). */
-export const strittigerAbschlag = (angeboten: unknown) => (angeboten == null || angeboten === '' ? null : Math.round(Number(angeboten) * 80) / 100);
+export const strittigerAbschlag = (angeboten: unknown) => (angeboten == null || angeboten === '' ? null : rund2(Number(angeboten) * 0.8));

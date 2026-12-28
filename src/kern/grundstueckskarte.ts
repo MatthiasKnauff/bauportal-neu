@@ -3,6 +3,7 @@
 // Rechenteile: welche Ebenen es gibt, der Ausschnitt in UTM 32 (EPSG:25832) und die Antwort des Bodenrichtwerts.
 // Datenlizenz Deutschland – Zero 2.0 (Geobasis NRW, BORIS-NRW, Hochwassergefahrenkarte NRW); BK50 des Geologischen Dienstes: Namensnennung 2.0.
 
+import { rund2 } from './werttext';
 export interface Ebene {
   id: string; titel: string; /** Pfad beim Kartendienst (Vorgabe: von NRW, www.wms.nrw.de) */ dienst: string; layer: string; format: 'image/png' | 'image/jpeg';
   /** über dem Luftbild durchsichtig */ durchsichtig: boolean; vorgabe: boolean; quelle: string;
@@ -80,7 +81,7 @@ export const wmtsAdresse = (basis: string, e: Ebene, stufe: number, i: number, j
 export type Ausschnitt = [number, number, number, number];   // Rechtswert/Hochwert links unten, rechts oben (EPSG:25832)
 /** Ausschnitt um die Mitte (e, n) für ein Bild von b × h Bildpunkten. */
 export const ausschnitt = (e: number, n: number, mpp: number, b: number, h: number): Ausschnitt =>
-  [e - (b / 2) * mpp, n - (h / 2) * mpp, e + (b / 2) * mpp, n + (h / 2) * mpp].map((x) => Math.round(x * 100) / 100) as Ausschnitt;
+  [e - (b / 2) * mpp, n - (h / 2) * mpp, e + (b / 2) * mpp, n + (h / 2) * mpp].map(rund2) as Ausschnitt;
 
 /** Grob in NRW (UTM 32, mit Rand) – mehr fragt der Server bei den Kartendiensten nicht an. */
 export const inNrwUtm = (a: Ausschnitt) => a[0] >= 250000 && a[2] <= 560000 && a[1] >= 5560000 && a[3] <= 5850000 && a[2] > a[0] && a[3] > a[1] && a[2] - a[0] <= 110000 && a[3] - a[1] <= 110000;   // bis etwa 100 km (Übersicht in der App „Karte“)
@@ -218,7 +219,7 @@ export function legendeAus(xml: string, layer: string): string | null {
 export const KACHEL = 256;
 export const kachelAusschnitt = (stufe: number, i: number, j: number): Ausschnitt => {
   const k = KACHEL * STUFEN[stufe]!;
-  return [RASTER.e + i * k, RASTER.n - (j + 1) * k, RASTER.e + (i + 1) * k, RASTER.n - j * k].map((x) => Math.round(x * 100) / 100) as Ausschnitt;
+  return [RASTER.e + i * k, RASTER.n - (j + 1) * k, RASTER.e + (i + 1) * k, RASTER.n - j * k].map(rund2) as Ausschnitt;
 };
 /** Die Kacheln, die einen Ausschnitt (Mitte, Maßstab, b × h Bildpunkte) bedecken – mit einem Rand von einer Kachel (schon geladen,
  *  wenn man verschiebt); links/oben: Lage im Bild in Bildpunkten. */

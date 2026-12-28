@@ -2,6 +2,7 @@
 // abzüglich Urlaub und Feiertage, davon noch der Ausfall (Krankheit, Fortbildung, Büroarbeit ohne Projekt). Mit diesem Satz rechnen die
 // Kosten der Zeiten im Honorar (Arbeitszeitmodell → Stundensatz). Dazu die Aufbewahrungsfrist der Personalakte. Reine Rechnung – Server und Tests gleich.
 
+import { rund2 } from '../../kern/werttext';
 /** Werte ab Werk (wie bisher), solange unter Verwaltung → Apps → Personal nichts steht */
 export const PERSONAL_AB_WERK = { ag: 21, ausfall: 5, feiertage: 10 };
 export type Personalwerte = typeof PERSONAL_AB_WERK;
@@ -17,7 +18,7 @@ export function kostensatz(gehalt: number, p: { soll: number; tage: number; urla
   if (!(gehalt > 0) || !(p.soll > 0)) return null;
   const tage = p.tage > 0 ? p.tage : 5;
   const stunden = (p.soll * 52 - ((p.urlaub || 0) + e.feiertage) * p.soll / tage) * (1 - e.ausfall / 100);
-  return stunden > 0 ? Math.round((gehalt * 12 * (1 + e.ag / 100) / stunden) * 100) / 100 : null;
+  return stunden > 0 ? rund2(gehalt * 12 * (1 + e.ag / 100) / stunden) : null;
 }
 
 /** Aufbewahrung der Personalakte nach dem Austritt in Jahren (wie bisher 1–30, leer: 3) */

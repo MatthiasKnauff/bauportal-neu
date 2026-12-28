@@ -2,6 +2,7 @@
 // Reine Rechnung – im Browser und in den Tests gleich. Mehrere Zeilen derselben OZ (Aufmaßblatt mit Einzelansätzen) werden addiert.
 import type { Werte } from '../../kern/modell';
 import { gaebMengen } from './gaeb';
+import { rundAuf } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 
@@ -63,7 +64,7 @@ export function mengenZuordnen(paare: { oz: string; menge: number | null }[], po
     const p = nachSchluessel.get(ozSchluessel(o));
     if (!p) { if (!fremd.includes(o)) fremd.push(o); continue; }
     const t = treffer.get(p.id);
-    if (t) { t.menge = Math.round((t.menge + m) * 1000) / 1000; t.zeilen++; }
+    if (t) { t.menge = rundAuf(t.menge + m, 3); t.zeilen++; }
     else treffer.set(p.id, { position: p.id, oz: String(p.werte.oz), menge: m, zeilen: 1 });
   }
   return { treffer: [...treffer.values()], fremd };

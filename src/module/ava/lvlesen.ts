@@ -8,7 +8,7 @@
 //   (gleiche OZ noch einmal) fällt weg.
 // Reine Rechnung (Browser und Server), nichts wird gespeichert; was übernommen wird, entscheidet der Mensch.
 import { ART, EXCEL_KOPF } from './lvexcel';
-import { mengeText } from '../../kern/werttext';
+import { mengeText, rundAuf, rund2 } from '../../kern/werttext';
 
 export type Wort = [number, number, number, number, string];   // x0, y0, x1, y1 als Anteil der Seite (oben links), Text
 export interface Seite { bild: string | null; woerter: Wort[] }
@@ -220,7 +220,7 @@ function auswerten(b: Block, S: Spalten | null, textX: number | null): Vorschlag
   const mengen: Record<string, number> = {};
   for (const k of ['menge_bis', 'menge_akt', 'menge_ges']) { const v = nums.filter((x) => x.sp === k); if (v.length) mengen[k.slice(6)] = v[v.length - 1]!.v; }
   if (mengen.ges !== undefined) menge = mengen.ges;
-  else if (mengen.bis !== undefined && mengen.akt !== undefined) menge = Math.round((mengen.bis + mengen.akt) * 1000) / 1000;
+  else if (mengen.bis !== undefined && mengen.akt !== undefined) menge = rundAuf(mengen.bis + mengen.akt, 3);
   // Preise: aus den Spalten, sonst die zwei Zahlen, für die Menge × EP = GP aufgeht
   const passt = (m: number, e: number, g: number) => Math.abs(m * e - g) <= Math.max(0.05, Math.abs(g) * 0.002);
   let ep: number | null = null, gp: number | null = null;
@@ -242,7 +242,7 @@ function auswerten(b: Block, S: Spalten | null, textX: number | null): Vorschlag
   // „100,00 % Pauschale … 361,30“: Prozent einer Pauschale – als 1 psch zum genannten Betrag
   const mz = nums.find((x) => x.menge);
   if (mz && !eh && b.zeilen[mz.z]!.ws.some((w) => w.text === '%' && w.x0 >= mz.w.x1 && w.x0 - mz.w.x1 < 25)) { const g = gp ?? ep; menge = 1; eh = 'psch'; ep = gp = g; }
-  if (ep === null && gp !== null && menge) ep = Math.round(gp / menge * 100) / 100;
+  if (ep === null && gp !== null && menge) ep = rund2(gp / menge);
   if (menge === null && ep === null && gp === null) {   // nur ein Betrag ohne Menge (z. B. „100,00 % Pauschale … 361,30“): Pauschale
     const r = rest(); if (r.length === 1 && b.zeilen[0]!.ws.some((w) => w.text === '%' || /pauschal/i.test(w.text))) { menge = 1; eh = 'psch'; ep = gp = r[0]!; }
   }

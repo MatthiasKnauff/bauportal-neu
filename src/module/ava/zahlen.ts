@@ -4,11 +4,11 @@
 import type { Werte } from '../../kern/modell';
 import type { Druckquelle, Hole } from '../../kern/druck';
 import { auftragsstand, ausgeschrieben, gpVon, nachKennung, nachOz, summeGeschaetzt, wertung, zaehlt, zahl, bedingungenAus, gewaehrleistungBis, type Auftragsstand } from './rechnung';
-import { abgerechnetAus, standAus, zeilenBis } from './aufmass';
+import { abgerechnetAus, geprueft, ketteVon, standAus, zeilenBis } from './aufmass';
 import { epAus } from './freigabe';
 import { LV_STATUS } from './beipackzettel';
 import { BUERO_ID } from '../verwaltung/beipackzettel';
-import { nachNummer, euro0 } from '../../kern/werttext';
+import { nachNummer, euro0, rund2 } from '../../kern/werttext';
 import { datumText } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
@@ -29,12 +29,14 @@ export function lvZahlenAus(d: LvDaten): LvZahlenRoh {
   // Leistungsstand: geprüfte Mengen (Aufmaß) × EP des Auftrags (Nachtragspositionen: ihr eigener EP), nach Nachlass
   const ep = epAus(d.angebote, d.preise), stand = standAus(zeilenBis(d.aufmass, rechnungen, null));
   const alle = nachKennung(alleP), menge = (y: E) => stand.get(y.id) ?? 0;
-  const leistung = auftrag ? alleP.filter(zaehlt).reduce((s, q) => s + gpVon(q, alle, menge, ep), 0) * (1 - nachlass / 100) : 0;
+  const summe = (P: E[]) => P.filter(zaehlt).reduce((s, q) => s + gpVon(q, alle, menge, ep), 0);
+  // der Nachlass in € geht einmal vom Hauptauftrag ab, sobald dort etwas geleistet bzw. abgerechnet ist – wie in der Rechenleiter (rechnung.ts)
+  const nachNachlass = (betrag: number, haupt: boolean) => rund2(betrag * (1 - nachlass / 100) - (haupt ? zahl(auftrag?.werte.nachlass_eur) : 0));
   return {
-    leistung: Math.round(leistung * 100) / 100,
+    leistung: auftrag ? nachNachlass(summe(alleP), summe(pos) > 0) : 0,
     schaetzung: summeGeschaetzt(pos), bestes: erster?.nachLass ?? null, besterAngebot: erster?.angebot ?? null,
     auftrag, haupt, nachlass, stand: auftragsstand(haupt, auftrag ? d.nachtraege : [], alleP, nachlass),
-    abgerechnet: Math.round(abgerechnetAus(rechnungen) * (1 - nachlass / 100) * 100) / 100, rechnungen: rechnungen.length, angebote: w.filter((x) => x.rang != null).length,
+    abgerechnet: nachNachlass(abgerechnetAus(rechnungen), rechnungen.some((r) => geprueft(r) && ketteVon(r) === 'haupt')), rechnungen: rechnungen.length, angebote: w.filter((x) => x.rang != null).length,
   };
 }
 
@@ -43,8 +45,8 @@ export function lvZahlenAus(d: LvDaten): LvZahlenRoh {
 export function kostenZeile(z: LvZahlenRoh) {
   const v = z.auftrag ? z.stand.aktuell : z.bestes;
   return { schaetzung: z.schaetzung || null, bestes: z.bestes, auftrag: z.auftrag ? z.haupt : null, nachtraege: z.auftrag && z.stand.beauftragt ? z.stand.beauftragt : null,
-    abgerechnet: z.rechnungen ? z.abgerechnet : null, offen: z.auftrag ? Math.round((z.stand.aktuell - z.abgerechnet) * 100) / 100 : null,
-    abweichung: v == null || !z.schaetzung ? null : Math.round((v - z.schaetzung) * 100) / 100, prozent: v == null || !z.schaetzung ? null : (v - z.schaetzung) / z.schaetzung * 100 };
+    abgerechnet: z.rechnungen ? z.abgerechnet : null, offen: z.auftrag ? rund2(z.stand.aktuell - z.abgerechnet) : null,
+    abweichung: v == null || !z.schaetzung ? null : rund2(v - z.schaetzung), prozent: v == null || !z.schaetzung ? null : (v - z.schaetzung) / z.schaetzung * 100 };
 }
 export const KK_STAND: Record<string, string> = Object.fromEntries(LV_STATUS.map((x) => [x.wert, x.titel]));
 const pz = (p: number | null) => (p == null ? '' : `${p >= 0 ? '+' : ''}${Math.round(p)} %`);

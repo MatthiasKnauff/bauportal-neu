@@ -18,7 +18,7 @@ import { Spaltenfeld } from './baukasten/spaltenfeld';
 import { For, Show, createEffect, createMemo, createSelector, createSignal, on, onCleanup, onMount, untrack } from 'solid-js';
 import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import type { Vorlage as KernVorlage, Zeile } from '../kern/befehl';
-import type { Wert } from '../kern/modell';
+import { zahlLesen, type Wert } from '../kern/modell';
 import { BUNDESLAENDER, MONATE_KURZ as MONATE, datumLesen, isoAus, tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { pfeilWege } from '../module/bauzeitenplan/pfeile';
 import { abschnitteLesen, abschnitteSchreiben, type Art, type Termin } from '../module/bauzeitenplan/rechnung';
@@ -404,7 +404,7 @@ export function Balkenplan(p: Mitte) {
       case 'gewerk': if (text !== String(v.werte.gewerk ?? '')) aendern({ gewerk: text }, 'Gewerk'); break;
       // andere Leute: Die Dauer rechnet aus den Stunden gleich mit, solange sie niemand selbst gesetzt hat
       case 'leute': { const n = Number(text); if (t.gruppe || !text || !Number.isInteger(n) || n < 1 || n > 50) return fehler('Leute: eine ganze Zahl von 1 bis 50'); if (n !== Number(v.werte.leute ?? 0)) ausfuehren(leuteSetzen(alsGefuehrt(v, (f) => v.herkunft?.[f]), n), `Leute von „${name}“ ändern`); break; }
-      case 'pct': { const n = text ? Number(text.replace(',', '.').replace('%', '')) : 0; if (!Number.isFinite(n) || n < 0 || n > 100) return fehler('% abgeschlossen: eine Zahl von 0 bis 100'); if (n !== Number(v.werte.fortschritt ?? 0)) aendern({ fortschritt: Math.round(n) }, '% abgeschlossen'); break; }
+      case 'pct': { const n = zahlLesen(text.replace('%', '')) ?? 0; if (!Number.isFinite(n) || n < 0 || n > 100) return fehler('% abgeschlossen: eine Zahl von 0 bis 100'); if (n !== Number(v.werte.fortschritt ?? 0)) aendern({ fortschritt: Math.round(n) }, '% abgeschlossen'); break; }
       case 'dauer': {
         if (t.gruppe) return fehler('Die Dauer einer Gruppe ergibt sich aus ihren Leistungen');
         const d = dauerLesen(text, kal().woche);

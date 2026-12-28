@@ -2,7 +2,7 @@
 // öffentlichen Geodaten um die Baustelle – Ebenen einzeln schaltbar (zuerst Kataster, dazu Luftbild und Bodenrichtwerte) – und daneben
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // Über den Rand des Browsers gezogen steht sie als eigenes Fenster außerhalb (unterbau/ausserhalb). Die Bilder holt der Server (kern/grundstueckskarte).
-import { projektTitel, zahlFest } from '../kern/werttext';
+import { projektTitel, zahlFest, rund2 } from '../kern/werttext';
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { EBENEN, STUFEN, STUFE_AB_WERK, ausDienst, flaecheInhalt, streckeLaenge, timOnlineAdresse, type Messpunkt, ausschnitt, stadtDienste, type StadtThema, ebene, kachelnFuer, reiheLesen, schichten, sichtbar, type Richtwert } from '../kern/grundstueckskarte';
@@ -74,7 +74,7 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
       if (Math.abs(z.x) + Math.abs(z.y) > 3) { p.onMitte({ e: p.mitte.e - z.x * mpp(), n: p.mitte.n + z.y * mpp() }); return; }
       // ein Klick (kaum bewegt): diese Stelle wählen
       const r = feld.getBoundingClientRect();
-      klick({ e: Math.round((p.mitte.e + (ev.clientX - r.left - r.width / 2) * mpp()) * 100) / 100, n: Math.round((p.mitte.n - (ev.clientY - r.top - r.height / 2) * mpp()) * 100) / 100 });
+      klick({ e: rund2(p.mitte.e + (ev.clientX - r.left - r.width / 2) * mpp()), n: rund2(p.mitte.n - (ev.clientY - r.top - r.height / 2) * mpp()) });
     }, e);
   };
   const rad = (e: WheelEvent) => { e.preventDefault(); p.onStufe(Math.max(0, Math.min(STUFEN.length - 1, p.stufe + (e.deltaY > 0 ? 1 : -1)))); };

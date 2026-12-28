@@ -7,6 +7,7 @@ import type { Werte } from '../../kern/modell';
 import { zip } from '../../kern/xlsx';
 import { optionText, preisVon, vorlageLesen, type Teil, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { SCHICHT_KATEGORIEN, dickenVon, type Familie } from './schichten';
+import { rundAuf } from '../../kern/werttext';
 
 export const MAX_STD = 96;   // höchstens so viele Standardelemente je Vorlage (wie bisher)
 
@@ -166,7 +167,7 @@ export function allplanZip(el: Element[], positionen: Record<string, Werte | und
           kat.push(zeile(ref, `${e.code} ${txt}`));
           ktx.push(ref);
           const L = [...umbrechen(e.bez), ...e.lang.split('\n').flatMap((a) => umbrechen(a)), ers(`Einheit: ${e.einheit}, KG ${e.kg}`), ers(`Bestandteile je ${e.einheit}:`),
-            ...e.teile.flatMap(([c, f]) => umbrechen(`${String(Math.round(f * 1000) / 1000).replace('.', ',')} ${String(positionen[c]?.einheit ?? '')} ${String(positionen[c]?.kurz ?? c)}`))];
+            ...e.teile.flatMap(([c, f]) => umbrechen(`${String(rundAuf(f, 3)).replace('.', ',')} ${String(positionen[c]?.einheit ?? '')} ${String(positionen[c]?.kurz ?? c)}`))];
           ktx.push(...L.map((x) => ' '.repeat(18) + x.slice(0, 40)));
         }
         dateien.push([`${k.id}/${dn}.kat`, datei(kat)], [`${k.id}/${dn}.ktx`, datei(ktx)]);

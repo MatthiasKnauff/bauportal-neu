@@ -6,7 +6,7 @@
 import { datumText } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import type { Bauteil, Schicht, Stoff } from './physik';
-import { zahlOderNull } from '../../kern/werttext';
+import { zahlOderNull, rund2 } from '../../kern/werttext';
 
 export const TYPEN = [
   { wert: 'wand', titel: 'Außenwand', kurz: 'AW' }, { wert: 'steildach', titel: 'Steildach / Dachschräge', kurz: 'D' }, { wert: 'flachdach', titel: 'Flachdach', kurz: 'FD' },
@@ -43,7 +43,7 @@ export const massnahmen = (typ: string) => ANLAGE7[GRUPPE_A7[typ] ?? 'wand'] ?? 
 // Referenzgebäude Wohngebäude (GModG Anlage 1, Nr. 1.1–1.7)
 export const REF: Record<string, number> = { wand: 0.28, erdwand: 0.35, bodenplatte: 0.35, kellerdecke: 0.35, innenwand: 0.35, steildach: 0.20, flachdach: 0.20, ogd: 0.20,
   decke_aussen: 0.28, fenster: 1.3, tuer: 1.8 };
-const mal = (f: number) => Object.fromEntries(Object.entries(REF).map(([k, v]) => [k, Math.round(v * f * 100) / 100]));
+const mal = (f: number) => Object.fromEntries(Object.entries(REF).map(([k, v]) => [k, rund2(v * f)]));
 
 /** Maßstab fürs ganze Gebäude: „gm7“ = Höchstwert nach der Maßnahme am Bauteil (Anlage 7); sonst je Bauteilgruppe bzw. -art. */
 type G = 'wand' | 'dach' | 'unten' | 'erde' | 'aussen' | 'fenster' | 'tuer';
@@ -82,7 +82,7 @@ export function hoechstwert(b: { typ: string; massnahme?: string; zone?: string 
 export const STUFEN = [{ zeichen: '✓✓', text: 'deutlich besser' }, { zeichen: '✓', text: 'erfüllt' }, { zeichen: '⚠', text: 'knapp drüber' }, { zeichen: '✗', text: 'nicht erfüllt' }, { zeichen: '✗✗', text: 'weit drüber' }];
 export function stufe(u: number | null, umax: number | null): { stufe: number; zeichen: string; text: string; prozent: number } | null {
   if (u == null || umax == null) return null;
-  const q = Math.round(u * 100) / 100 / umax, e = 1e-9;
+  const q = rund2(u) / umax, e = 1e-9;
   const s = q <= 0.8 + e ? 0 : q <= 1 + e ? 1 : q <= 1.1 + e ? 2 : q <= 1.5 + e ? 3 : 4;
   return { stufe: s, ...STUFEN[s]!, prozent: Math.round(q * 100) };
 }

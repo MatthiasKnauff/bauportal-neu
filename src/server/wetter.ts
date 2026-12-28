@@ -8,7 +8,7 @@ import { alsBenutzer, type Db } from './db';
 import { Ablehnung } from './protokoll';
 import type { Benutzer } from './anmeldung';
 import { impressumLesen } from './impressum';
-import { anschriftText } from '../kern/werttext';
+import { anschriftText, rundAuf } from '../kern/werttext';
 
 const geo = () => process.env.WETTER_GEO_URL ?? 'https://nominatim.openstreetmap.org';
 const dienst = (alt: boolean) => process.env.WETTER_URL ?? (alt ? 'https://archive-api.open-meteo.com/v1/archive' : 'https://api.open-meteo.com/v1/forecast');
@@ -27,7 +27,7 @@ export async function ortSuchen(anschrift: string, genau = false): Promise<{ lat
     ort = { lat: Number(t[0].lat), lon: Number(t[0].lon), land: /^DE-[A-Z]{2}$/.test(iso) ? iso.slice(3) : '' };
     orte.set(anschrift, ort);
   }
-  const r = (x: number) => Math.round(x * 1000) / 1000;
+  const r = (x: number) => rundAuf(x, 3);
   return genau ? ort : { ...ort, lat: r(ort.lat), lon: r(ort.lon) };
 }
 
@@ -58,7 +58,7 @@ export function wetterlage(code: number, wind: number, temperatur: number): stri
 export interface Baustelle { strasse: string; plz: string; ort: string; lat?: number | null; lon?: number | null }
 /** Standort einer Baustelle: der gespeicherte des Projekts (wie bisher lat/lon), sonst aus der Anschrift gesucht. */
 export async function standortVon(p: Baustelle, genau = false): Promise<{ lat: number; lon: number }> {
-  const r = (x: number) => (genau ? x : Math.round(x * 1000) / 1000);   // wie bei der Anschrift: fürs Wetter auf rund 100 m gerundet
+  const r = (x: number) => (genau ? x : rundAuf(x, 3));   // wie bei der Anschrift: fürs Wetter auf rund 100 m gerundet
   if (p.lat != null && p.lon != null && Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon))) return { lat: r(Number(p.lat)), lon: r(Number(p.lon)) };
   const o = await ortSuchen(anschriftText(p), genau);
   return { lat: o.lat, lon: o.lon };

@@ -13,6 +13,7 @@ import { BAUTEILARTEN, bauteil as BAUTEIL, raum as RAUM } from './beipackzettel'
 import { teileLesen } from './baukasten';
 import { LEISTUNGSARTEN } from './wissenmodell';
 import { RAUMBUCH, raumFlaeche } from './raumbuch';
+import { rundAuf } from '../../kern/werttext';
 
 /** Die Zustände der IFC-Eigenschaft „Status“ (PEnum_ElementStatus) – so kennzeichnen auch die Zeichenprogramme Neubau, Bestand und Abbruch. */
 export type IfcStatus = 'NEW' | 'EXISTING' | 'DEMOLISH';
@@ -83,7 +84,7 @@ export function ifcModell(q: IfcQuelle, z: Zustand): IfcModell {
     const hier = geschosse.filter((g) => text(g.werte.gebaeude) === haus), hoehe = (g: Zeile) => zahl(g.werte.hoehe) ?? 0;
     let h = -hier.filter((g) => Number(g.werte.ebene ?? 0) < 0).reduce((s, g) => s + hoehe(g), 0);
     // steht auf einer Ebene heute etwas anderes als geplant (das alte Dachgeschoss, ein neues Geschoss), liegen beide auf derselben Höhe
-    for (const ebene of new Set(hier.map((g) => Number(g.werte.ebene ?? 0)))) { const dort = hier.filter((g) => Number(g.werte.ebene ?? 0) === ebene); for (const g of dort) unten.set(g.id, Math.round((zahl(g.werte.unten) ?? h) * 1000) / 1000); h += hoehe(dort.find((g) => g.werte.zustand !== 'abbruch') ?? dort[0]!); }
+    for (const ebene of new Set(hier.map((g) => Number(g.werte.ebene ?? 0)))) { const dort = hier.filter((g) => Number(g.werte.ebene ?? 0) === ebene); for (const g of dort) unten.set(g.id, rundAuf(zahl(g.werte.unten) ?? h, 3)); h += hoehe(dort.find((g) => g.werte.zustand !== 'abbruch') ?? dort[0]!); }
   }
 
   // jedes Bauteil einmal: der Bestand, an dem etwas geändert wird, mit dem Aufbau seines geplanten Nachfolgers

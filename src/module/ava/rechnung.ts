@@ -1,23 +1,23 @@
 // Ausschreibung: Summen und Wertung – reine Rechnung, im Browser, auf dem Server und in den Tests gleich.
-import { datumText } from '../../kern/datum';
+import { datumPlus, datumText } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
-import { mengeVon, nachKennung } from '../../kern/lvarten';
-export { istZuschlag, mengeVon, nachKennung, zuschlagAuf } from '../../kern/lvarten';
+import { lvMenge, mengeVon, nachKennung } from '../../kern/lvarten';
+export { istZuschlag, lvMenge, mengeVon, nachKennung, zuschlagAuf } from '../../kern/lvarten';
 import { zaehltZurSumme } from '../../kern/lvarten';
 import { zahlLesen } from '../../kern/modell';
+import { rund2 } from '../../kern/werttext';
 export { nachOz, ozVergleich } from '../../kern/oz';
 
 type E = { id: string; werte: Werte };
 /** Positionen, die in die Summe eingehen: Bedarfs- und Alternativpositionen nicht (sie stehen nur mit EP im LV), Titel und Hinweise ohnehin nicht. */
 export const zaehlt = (p: E) => zaehltZurSumme(p.werte);
 export const zahl = (w: unknown): number => zahlLesen(w) || 0;
-export const gp = (menge: unknown, ep: unknown) => Math.round(zahl(menge) * zahl(ep) * 100) / 100;
+export const gp = (menge: unknown, ep: unknown) => rund2(zahl(menge) * zahl(ep));
 /** GP einer Position mit Menge und EP aus derselben Quelle (LV, Angebot, Auftrag, Aufmaß) – Zuschlagspositionen rechnen auf ihre Positionen. */
 export const gpVon = <T extends E>(q: T, alle: ReadonlyMap<string, T>, menge: (y: T) => number, ep: (y: T) => number | null): number =>
   gp(mengeVon(q, alle, menge, ep), ep(q) ?? 0);
-/** Menge und EP, wie sie im LV stehen (Schätzung). */
-export const lvMenge = (y: E) => zahl(y.werte.menge);
+/** EP, wie er im LV steht (Schätzung). */
 export const lvEp = (y: E) => (y.werte.ep == null || y.werte.ep === '' ? null : zahl(y.werte.ep));
 
 /** OZ für eine neue Position: hinter der letzten Position des LV, in Zehnerschritten mit gleicher Stellenzahl (01.0030 → 01.0040). */
@@ -31,7 +31,7 @@ export function naechsteOz(positionen: E[]): string {
 }
 
 /** Summe eines LV mit den geschätzten Preisen. */
-export const summeGeschaetzt = (positionen: E[]) => { const alle = nachKennung(positionen); return Math.round(positionen.filter(zaehlt).reduce((s, p) => s + gpVon(p, alle, lvMenge, lvEp), 0) * 100) / 100; };
+export const summeGeschaetzt = (positionen: E[]) => { const alle = nachKennung(positionen); return rund2(positionen.filter(zaehlt).reduce((s, p) => s + gpVon(p, alle, lvMenge, lvEp), 0)); };
 
 export interface Wertung { angebot: string; netto: number; nachLass: number; fehlend: number; rang: number | null }
 /**
@@ -44,9 +44,9 @@ export function wertung(positionen: E[], angebote: E[], preis: (angebot: string,
     let netto = 0, fehlend = 0;
     const ep = (y: E) => preis(a.id, y.id);
     for (const p of zaehlende) { const e = ep(p); if (e == null) fehlend++; else netto += gpVon(p, alle, lvMenge, ep); }
-    netto = Math.round(netto * 100) / 100;
+    netto = rund2(netto);
     // Nachlass in % und/oder als fester Betrag € (wie bisher) – erst %, dann €
-    return { angebot: a.id, netto, nachLass: Math.round((netto * (1 - zahl(a.werte.nachlass) / 100) - zahl(a.werte.nachlass_eur)) * 100) / 100, fehlend, rang: null as number | null, aus: a.werte.ausgeschlossen === true };
+    return { angebot: a.id, netto, nachLass: rund2(netto * (1 - zahl(a.werte.nachlass) / 100) - zahl(a.werte.nachlass_eur)), fehlend, rang: null as number | null, aus: a.werte.ausgeschlossen === true };
   });
   [...w].filter((x) => !x.aus && x.netto > 0).sort((a, b) => a.nachLass - b.nachLass).forEach((x, i) => { x.rang = i + 1; });
   return w.map(({ aus: _aus, ...x }) => x);
@@ -91,9 +91,9 @@ export interface Bedingungen {
 }
 /** Die Bedingungen aus den Werten von LV und beauftragtem Angebot. */
 /** Netto einer Zahlung ohne Rechnung: eingetragen, sonst aus brutto mit der Umsatzsteuer. */
-export const zahlungNetto = (z: Werte) => (z.netto != null && z.netto !== '' ? zahl(z.netto) : r2(zahl(z.brutto) / (1 + UST)));
+export const zahlungNetto = (z: Werte) => (z.netto != null && z.netto !== '' ? zahl(z.netto) : rund2(zahl(z.brutto) / (1 + UST)));
 export const bedingungenAus = (lv: Werte = {}, auftrag: Werte = {}, zahlungen: Werte[] = []): Bedingungen => ({
-  vorherFrei: r2(zahlungen.reduce((s, z) => s + zahlungNetto(z), 0)),
+  vorherFrei: rund2(zahlungen.reduce((s, z) => s + zahlungNetto(z), 0)),
   nachlass: zahl(auftrag.nachlass), nachlassEur: zahl(auftrag.nachlass_eur), abzuege: leiterAus(lv.abzuege), skonto: zahl(auftrag.skonto), skontoTage: zahl(auftrag.skonto_tage), skontoArt: String(auftrag.skonto_art ?? 'kt'),
   ve: lv.ve_prozent == null || lv.ve_prozent === '' ? undefined : zahl(lv.ve_prozent), veForm: String(lv.ve_form ?? 'einbehalt'),
   ma: lv.ma_prozent == null || lv.ma_prozent === '' ? undefined : zahl(lv.ma_prozent), maForm: String(lv.ma_form ?? 'einbehalt'),
@@ -107,7 +107,6 @@ const prozent = (x: number) => String(x).replace('.', ',');
  *  Sicherheit (VOB/B § 17, wie bisher: Austausch gegen Bürgschaft oder Rückgabe nach Ablauf der Verjährung – eigene Rechnung über den
  *  freigegebenen Einbehalt, ohne Nachlass, ohne Einbehalt, ohne Skonto). */
 export const EINZELN: ReadonlySet<string> = new Set(['stundenlohn', 'einzel', 'sicherheit']);
-const r2 = (x: number) => Math.round(x * 100) / 100;
 /** Reihenfolge der Rechnungen eines Auftrags: die laufende Nummer (beim Anlegen vergeben, danach fest) – nie Datum oder Rechnungsnummer,
  *  sonst rutschte eine neue Rechnung vor geprüfte (Fehler 09.12.2026). */
 export const nachLfd = (a: E, b: E): number => (Number(a.werte.lfd) || Infinity) - (Number(b.werte.lfd) || Infinity) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -125,13 +124,13 @@ export function abzugImAuftrag(b: Bedingungen, k: string): boolean {
  *  im Hauptauftrag; Abzüge nur dieser Rechnung), dann der Sicherheitseinbehalt – eine Rechnung für Rechenleiter und Stand der Sicherheit. */
 function abzuege(r: E, b: Bedingungen, st: number) {
   const art = String(r.werte.art ?? ''), frei = art === 'sicherheit', haupt = !EINZELN.has(art) && art !== 'nachtrag';
-  const nachlass = frei || !abzugGilt(r, b, 'nachlass') ? 0 : r2(st * b.nachlass / 100 + (haupt ? b.nachlassEur ?? 0 : 0)), netto = r2(st - nachlass);
+  const nachlass = frei || !abzugGilt(r, b, 'nachlass') ? 0 : rund2(st * b.nachlass / 100 + (haupt ? b.nachlassEur ?? 0 : 0)), netto = rund2(st - nachlass);
   const umlagen = frei ? [] : (b.abzuege?.eigen ?? []).filter((z) => z.seite === 'netto' && (z.typ === 'pct' || haupt)).map((z) => {
-    const an = abzugGilt(r, b, `e:${z.id}`); return { z, an, betrag: an ? r2(z.typ === 'pct' ? netto * z.wert / 100 : z.wert) : 0 }; });
-  const einmal = rechnungsAbzugAus(r.werte.abzug).eigen.filter((z) => z.seite === 'netto').map((z) => ({ z, betrag: r2(z.typ === 'pct' ? netto * z.wert / 100 : z.wert) }));
-  const basis = r2(netto - umlagen.reduce((s, x) => s + x.betrag, 0) - einmal.reduce((s, x) => s + x.betrag, 0));
-  const si = sicherheit(r, b), einbehaltAn = abzugGilt(r, b, 'einbehalt'), einbehalt = einbehaltAn ? r2(basis * si.satz / 100) : 0;
-  return { nachlass, netto, umlagen, einmal, basis, si, einbehalt, einbehaltAn, anerkannt: r2(basis - einbehalt) };
+    const an = abzugGilt(r, b, `e:${z.id}`); return { z, an, betrag: an ? rund2(z.typ === 'pct' ? netto * z.wert / 100 : z.wert) : 0 }; });
+  const einmal = rechnungsAbzugAus(r.werte.abzug).eigen.filter((z) => z.seite === 'netto').map((z) => ({ z, betrag: rund2(z.typ === 'pct' ? netto * z.wert / 100 : z.wert) }));
+  const basis = rund2(netto - umlagen.reduce((s, x) => s + x.betrag, 0) - einmal.reduce((s, x) => s + x.betrag, 0));
+  const si = sicherheit(r, b), einbehaltAn = abzugGilt(r, b, 'einbehalt'), einbehalt = einbehaltAn ? rund2(basis * si.satz / 100) : 0;
+  return { nachlass, netto, umlagen, einmal, basis, si, einbehalt, einbehaltAn, anerkannt: rund2(basis - einbehalt) };
 }
 /** Satz der Sicherheit für diese Rechnung: in der Schlussrechnung Mängelansprüche, sonst Vertragserfüllung; ist die Bürgschaft
  *  eingegangen, kein Einbehalt (bis dahin wird einbehalten); von Hand eingetragen geht vor. */
@@ -174,30 +173,30 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     const live = stand && r.werte.status !== 'geprueft' && r.werte.status !== 'bezahlt' ? stand(r) : null;
     const st = live ?? zahl(r.werte.geprueft ?? r.werte.betrag);
     const { nachlass, netto, umlagen, einmal, si, einbehalt, einbehaltAn, anerkannt } = abzuege(r, b, st);
-    const vorherAn = abzugGilt(r, b, 'vorher'), bisher = folge && vorherAn ? (vorher[folge] ?? 0) : 0, rechnerisch = r2(anerkannt - bisher);
-    const hand = r.werte.zahlbetrag_hand != null && r.werte.zahlbetrag_hand !== '' ? r2(zahl(r.werte.zahlbetrag_hand)) : null;
+    const vorherAn = abzugGilt(r, b, 'vorher'), bisher = folge && vorherAn ? (vorher[folge] ?? 0) : 0, rechnerisch = rund2(anerkannt - bisher);
+    const hand = r.werte.zahlbetrag_hand != null && r.werte.zahlbetrag_hand !== '' ? rund2(zahl(r.werte.zahlbetrag_hand)) : null;
     // § 13b UStG: keine Umsatzsteuer auf der Rechnung – der Auftraggeber führt sie ab; Zahlbetrag = netto
-    const ohneUst = r.werte.ust_13b === true, zahlNetto = hand ?? rechnerisch, ust = ohneUst ? 0 : r2(zahlNetto * UST), brutto = r2(zahlNetto + ust);
+    const ohneUst = r.werte.ust_13b === true, zahlNetto = hand ?? rechnerisch, ust = ohneUst ? 0 : rund2(zahlNetto * UST), brutto = rund2(zahlNetto + ust);
     const schluss = r.werte.art === 'schluss', strafeAn = abzugGilt(r, b, 'strafe');
     const strafe = schluss && strafeAn ? zahl(r.werte.strafe) : 0;
     // Abzüge brutto des Auftrags (Gegenforderung, Aufrechnung …): in % vom Zahlbetrag, in € nur in der Schlussrechnung – ohne Umsatzsteuer
     const bruttoZ = frei ? [] : (b.abzuege?.eigen ?? []).filter((z) => z.seite === 'brutto' && (z.typ === 'pct' || schluss)).map((z) => {
-      const an = abzugGilt(r, b, `e:${z.id}`); return { z, an, betrag: an ? r2(z.typ === 'pct' ? brutto * z.wert / 100 : z.wert) : 0 }; });
+      const an = abzugGilt(r, b, `e:${z.id}`); return { z, an, betrag: an ? rund2(z.typ === 'pct' ? brutto * z.wert / 100 : z.wert) : 0 }; });
     // Abzüge brutto nur dieser Rechnung: in % vom Zahlbetrag oder in €
-    const einmalB = rechnungsAbzugAus(r.werte.abzug).eigen.filter((z) => z.seite === 'brutto').map((z) => ({ z, betrag: r2(z.typ === 'pct' ? brutto * z.wert / 100 : z.wert) }));
-    const nachStrafe = r2(brutto - strafe - bruttoZ.reduce((s, x) => s + x.betrag, 0) - einmalB.reduce((s, x) => s + x.betrag, 0));
+    const einmalB = rechnungsAbzugAus(r.werte.abzug).eigen.filter((z) => z.seite === 'brutto').map((z) => ({ z, betrag: rund2(z.typ === 'pct' ? brutto * z.wert / 100 : z.wert) }));
+    const nachStrafe = rund2(brutto - strafe - bruttoZ.reduce((s, x) => s + x.betrag, 0) - einmalB.reduce((s, x) => s + x.betrag, 0));
     const datum = String(r.werte.datum ?? r.werte.eingang ?? '');
     const bauAn = abzugGilt(r, b, 'bauabzug');
-    const bau = bauAn && !(b.freistellungBis && b.freistellungBis >= (datum || '0000')) && nachStrafe > 0 ? r2(nachStrafe * BAUABZUG) : 0;
-    const auszahlung = r2(nachStrafe - bau);
+    const bau = bauAn && !(b.freistellungBis && b.freistellungBis >= (datum || '0000')) && nachStrafe > 0 ? rund2(nachStrafe * BAUABZUG) : 0;
+    const auszahlung = rund2(nachStrafe - bau);
     const skontoAn = abzugGilt(r, b, 'skonto');
-    const skontoBetrag = b.skonto && skontoAn && auszahlung > 0 && !frei ? r2(auszahlung * b.skonto / 100) : 0;
+    const skontoBetrag = b.skonto && skontoAn && auszahlung > 0 && !frei ? rund2(auszahlung * b.skonto / 100) : 0;
     if (r.id !== id) {
       // gezahlt (brutto) weniger als freigegeben (Skonto gilt als bezahlt): der Rest zählt nicht als „bisher“ – die nächste Rechnung holt ihn nach
       const gz = r.werte.gezahlt == null || r.werte.gezahlt === '' ? null : zahl(r.werte.gezahlt);
       const fehlt = gz == null ? 0 : Math.max(0, auszahlung - skontoBetrag - gz);
-      const fehltNetto = fehlt > 0.005 ? r2(fehlt / ((1 + UST) * (bau ? 1 - BAUABZUG : 1))) : 0;
-      if (folge) vorher[folge] = r2((vorher[folge] ?? 0) + zahlNetto - fehltNetto);
+      const fehltNetto = fehlt > 0.005 ? rund2(fehlt / ((ohneUst ? 1 : 1 + UST) * (bau ? 1 - BAUABZUG : 1))) : 0;
+      if (folge) vorher[folge] = rund2((vorher[folge] ?? 0) + zahlNetto - fehltNetto);
       continue;
     }
     // eine Zeile mit Schalter: in dieser Rechnung an/aus, orange, wenn anders als im Auftrag
@@ -212,7 +211,7 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     const mitNetto = vorn.length > 1 && vorn.slice(1).some((z) => z.betrag);
     const z: Leiterzeile[] = [
       ...vorn,
-      ...(mitNetto ? [{ titel: 'netto nach Abzügen', betrag: r2(netto - umlagen.reduce((s, x) => s + x.betrag, 0) - einmal.reduce((s, x) => s + x.betrag, 0)), summe: true }] : []),
+      ...(mitNetto ? [{ titel: 'netto nach Abzügen', betrag: rund2(netto - umlagen.reduce((s, x) => s + x.betrag, 0) - einmal.reduce((s, x) => s + x.betrag, 0)), summe: true }] : []),
       ...(si.satz && zeigen('einbehalt', einbehalt, einbehaltAn) ? [sz('einbehalt', `− ${si.titel} ${prozent(si.satz)} % (Einbehalt)`, einbehalt, einbehaltAn), ...(einbehalt ? [{ titel: 'anerkannt netto', betrag: anerkannt, summe: true }] : [])] : []),
       ...(folge && (vorher[folge] || !vorherAn) ? [sz('vorher', `− bisherige Zahlungen netto${!vorherAn ? ' – Achtung: Doppelzahlung bei kumulierten Rechnungen' : ''}`, vorher[folge] ?? 0, vorherAn)] : []),
       ...(hand != null ? [{ titel: 'Zahlbetrag netto rechnerisch', betrag: rechnerisch, hinweis: true },
@@ -229,7 +228,7 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
     if (skontoBetrag) {
       const sk = skontoBetrag, eingang = String(r.werte.eingang ?? '');
       z.push({ titel: `bei Zahlung ${b.skontoTage ? (eingang ? `bis ${datumText(fristEnde(eingang, b.skontoTage, b.skontoArt))}` : `binnen ${b.skontoTage} ${FRIST_WORT[b.skontoArt ?? 'kt'] ?? 'Tagen'}`) : 'mit Skonto'}: − ${prozent(b.skonto ?? 0)} % Skonto`, betrag: -sk, hinweis: true },
-        { titel: 'Auszahlung mit Skonto', betrag: r2(auszahlung - sk), summe: true, hinweis: true });
+        { titel: 'Auszahlung mit Skonto', betrag: rund2(auszahlung - sk), summe: true, hinweis: true });
     }
     if (r.werte.gezahlt != null && r.werte.gezahlt !== '') z.push({ titel: `gezahlt${r.werte.bezahlt_am ? ` am ${datumText(String(r.werte.bezahlt_am))}` : ''}`, betrag: zahl(r.werte.gezahlt), hinweis: true });
     return z;
@@ -240,14 +239,13 @@ export function leiter(rechnungen: E[], id: string, bedingungen: Bedingungen | n
 /** Stand der Sicherheit (wie bisher „einbehalten · freigegeben · noch einbehalten“): einbehalten ist je Kette der Einbehalt der letzten
  *  geprüften Rechnung (die Rechnungen kumulieren) und der Einbehalt geprüfter Einzelrechnungen; freigegeben die geprüften Freigaben. */
 export function sicherheitStand(rechnungen: E[], b: Bedingungen): { einbehalten: number; freigegeben: number; offen: number } {
-  const g = [...rechnungen].filter((r) => r.werte.status === 'geprueft' || r.werte.status === 'bezahlt')
-    .sort((x, y) => String(x.werte.datum ?? '').localeCompare(String(y.werte.datum ?? '')) || (x.id < y.id ? -1 : 1));
+  const g = rechnungen.filter((r) => r.werte.status === 'geprueft' || r.werte.status === 'bezahlt').sort(nachLfd);
   const eb = (r: E) => abzuege(r, b, zahl(r.werte.geprueft ?? r.werte.betrag)).einbehalt;
   const letzte = (k: string) => g.filter((r) => (r.werte.art === 'nachtrag' ? 'n' : EINZELN.has(String(r.werte.art)) ? '' : 'h') === k).at(-1);
-  const einbehalten = r2((letzte('h') ? eb(letzte('h')!) : 0) + (letzte('n') ? eb(letzte('n')!) : 0)
+  const einbehalten = rund2((letzte('h') ? eb(letzte('h')!) : 0) + (letzte('n') ? eb(letzte('n')!) : 0)
     + g.filter((r) => EINZELN.has(String(r.werte.art)) && r.werte.art !== 'sicherheit').reduce((s, r) => s + eb(r), 0));
-  const freigegeben = r2(g.filter((r) => r.werte.art === 'sicherheit').reduce((s, r) => s + zahl(r.werte.geprueft ?? r.werte.betrag), 0));
-  return { einbehalten, freigegeben, offen: r2(einbehalten - freigegeben) };
+  const freigegeben = rund2(g.filter((r) => r.werte.art === 'sicherheit').reduce((s, r) => s + zahl(r.werte.geprueft ?? r.werte.betrag), 0));
+  return { einbehalten, freigegeben, offen: rund2(einbehalten - freigegeben) };
 }
 
 /** Ende der Verjährungsfrist für Mängelansprüche: Abnahme + Jahre (leer ohne Abnahme). */
@@ -266,8 +264,7 @@ export function sicherheitsErinnerung(was: (typeof SICHERHEITS_ERINNERUNGEN)[num
   const b = bedingungenAus(lv), bis = gewaehrleistungBis(b), name = `LV ${[lv.nummer, lv.name].filter(Boolean).join(' ')}`.trim(), wo = `${projekt ? `${projekt} – ` : ''}${name}`;
   if (!b.abnahme || lv.archiviert === true) return null;
   if (was === 'begehung') {
-    const d = new Date(`${bis}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() - 3);
-    return { faellig: d.toISOString().slice(0, 10), betreff: `Gewährleistung endet am ${datumText(bis)}: ${name}`,
+    return { faellig: datumPlus(bis, { monate: -3 }), betreff: `Gewährleistung endet am ${datumText(bis)}: ${name}`,
       text: `${wo}\nDie Verjährungsfrist für Mängelansprüche endet am ${datumText(bis)} (Abnahme ${datumText(b.abnahme)}, ${b.gewaehrleistungJahre} Jahre).\nJetzt begehen und Mängel rügen, solange die Frist läuft.` };
   }
   if (was === 'ma') return lv.ma_form === 'buergschaft' && lv.ma_eingang && !lv.ma_rueckgabe
@@ -284,7 +281,7 @@ export function strafeVorschlag(b: Bedingungen, abrechnungNetto: number, abnahme
   for (let d = tageNach(b.fertigstellung, 1); d <= abnahme; d = tageNach(d, 1)) if (tagZaehlt(d, art)) tage++;
   let betrag = abrechnungNetto * b.strafe / 100 * tage;
   if (b.strafeMax) betrag = Math.min(betrag, abrechnungNetto * b.strafeMax / 100);
-  return { tage, betrag: Math.round(betrag * 100) / 100 };
+  return { tage, betrag: rund2(betrag) };
 }
 
 /** Text der Vertragsbedingungen für Protokoll und Bauvertrag – aus denselben Zahlen, kein zweites Textfeld. */
@@ -312,19 +309,19 @@ export const NACHTRAG_OFFEN = ['angemeldet', 'angeboten', 'geprueft', 'strittig'
 export function nachtragNetto(nachtrag: E, positionen: E[]): number {
   const eigene = positionen.filter((p) => p.werte.nachtrag === nachtrag.id && zaehlt(p));
   const alle = nachKennung(positionen);
-  return eigene.length ? Math.round(eigene.reduce((s, p) => s + gpVon(p, alle, lvMenge, lvEp), 0) * 100) / 100 : zahl(nachtrag.werte.betrag);
+  return eigene.length ? rund2(eigene.reduce((s, p) => s + gpVon(p, alle, lvMenge, lvEp), 0)) : zahl(nachtrag.werte.betrag);
 }
 export interface Auftragsstand { auftrag: number; beauftragt: number; offen: number; aktuell: number; prognose: number }
 /** Hauptauftrag (nach Nachlass) und Nachträge (Nachlass des Auftrags gilt auch für sie): aktuell = Auftrag + beauftragte, Prognose = dazu die offenen. */
 export function auftragsstand(auftragNachLass: number, nachtraege: E[], positionen: E[], nachlassProzent: number): Auftragsstand {
-  const r2 = (x: number) => Math.round(x * 100) / 100, f = 1 - nachlassProzent / 100;
+  const f = 1 - nachlassProzent / 100;
   let beauftragt = 0, offen = 0;
   for (const n of nachtraege) {
     const b = nachtragNetto(n, positionen) * f, st = String(n.werte.stand ?? '');
     if (st === 'beauftragt') beauftragt += b; else if (NACHTRAG_OFFEN.includes(st)) offen += b;
   }
-  beauftragt = r2(beauftragt); offen = r2(offen);
-  return { auftrag: auftragNachLass, beauftragt, offen, aktuell: r2(auftragNachLass + beauftragt), prognose: r2(auftragNachLass + beauftragt + offen) };
+  beauftragt = rund2(beauftragt); offen = rund2(offen);
+  return { auftrag: auftragNachLass, beauftragt, offen, aktuell: rund2(auftragNachLass + beauftragt), prognose: rund2(auftragNachLass + beauftragt + offen) };
 }
 /** Nächste Nachtrags-Nr.: N1, N2 … */
 export const naechsterNachtrag = (nachtraege: E[]) => `N${Math.max(0, ...nachtraege.map((n) => Number(/^N(\d+)$/i.exec(String(n.werte.nummer ?? ''))?.[1] ?? 0))) + 1}`;

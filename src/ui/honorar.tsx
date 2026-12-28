@@ -31,7 +31,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, wirksameWerte } fro
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { euro0, euro, projektTitel, nachNummer } from '../kern/werttext';
+import { euro0, euro, projektTitel, nachNummer, rund2 } from '../kern/werttext';
 import { Zeichen } from './baukasten/zeichen';
 import { projektdatenOeffnen } from './avakopf';
 import { vomServer } from './unterbau/vomserver';
@@ -195,7 +195,7 @@ function standFuer(au: Zeile, r: { id?: string; werte: Record<string, unknown> }
   const zusatz = lebendeMit('honorar_zusatz', 'auftrag', au.id).filter((x) => !x.werte.datum || String(x.werte.datum) <= datum)
     .sort((x, y) => String(x.werte.datum ?? '').localeCompare(String(y.werte.datum ?? '')))
     .map((x) => { const art = String(x.werte.art || 'leistung'), menge = x.werte.menge == null ? 1 : zahl(x.werte.menge), ep = x.werte.ep == null ? satzVon(art) : zahl(x.werte.ep);
-      return { text: String(x.werte.text ?? ''), menge, einheit: art === 'leistung' ? '' : 'Std.', ep, ohne: x.werte.ohne === true, betrag: Math.round(menge * ep * 100) / 100 }; });
+      return { text: String(x.werte.text ?? ''), menge, einheit: art === 'leistung' ? '' : 'Std.', ep, ohne: x.werte.ohne === true, betrag: rund2(menge * ep) }; });
   return { ...abrechnung(a, k, frueher, zahl(r.werte.anteil), fremd, zusatz), art: a.art, kosten: a.kosten, zone: a.zone, satz: a.satz, grund: k.grund, summeLph: k.summeLph, nk_art: a.nk_art, nk_p: a.nk_p, umbau_p: a.umbau, mwst_p: MWST,
     kosten_info: String(au.werte.kosten_info ?? '').trim(), ziel: Number(e.zahlungsziel) || 14 };
 }
@@ -453,7 +453,7 @@ function versionAnlegen(z: Zeile, n: string, nettoHier?: () => number) {
   const auftraege = je === 'projekt' ? lebendeMit('honorar_auftrag', 'projekt', z.werte.projekt) : [z];
   const netto = (a: Zeile) => (a.id === z.id && nettoHier ? nettoHier() : rechne(auftragAus(a.werte), {}, nkAufwandVon(a.id)).netto);
   return auftraege.map((a) => ({ objekt: 'honorar_version', art: 'anlegen' as const, objektId: neueKennung(), werte: { projekt: a.werte.projekt ?? null, auftrag: a.id, name: n, datum: heuteIso(), gilt: false,
-    netto: Math.round(netto(a) * 100) / 100, stand: JSON.stringify({ ...Object.fromEntries(VERSION_FELDER.map((f) => [f, a.werte[f] ?? null])), name: a.werte.name ?? null }), auftraggeber: a.werte.auftraggeber ?? null, gruppe } }));
+    netto: rund2(netto(a)), stand: JSON.stringify({ ...Object.fromEntries(VERSION_FELDER.map((f) => [f, a.werte[f] ?? null])), name: a.werte.name ?? null }), auftraggeber: a.werte.auftraggeber ?? null, gruppe } }));
 }
 /** „Neue Version“ im Schritt Angebot (wie bisher): der jetzige Stand als „Angebot n“. */
 function neueVersion(z: Zeile) { const n = `Angebot ${versionsGruppen(z).length + 1}`; ausfuehrenMehrere(versionAnlegen(z, n), `Version „${n}“ gespeichert`); }

@@ -9,7 +9,7 @@ import { empfaenger } from '../bauantrag/anschreiben';
 import { ARTEN, MWST, auftragAus, rechne, satzText, tafelNachbarn, ZONEN, type abrechnung } from './rechnen';
 import { BUERO_ID } from '../verwaltung/beipackzettel';
 import { HONORAR_EINSTELLUNG_ID } from './beipackzettel';
-import { euro, projektTitel, jsonAus, anschriftText, ortText, prozentText } from '../../kern/werttext';
+import { euro, projektTitel, jsonAus, anschriftText, ortText, prozentText, rund2 } from '../../kern/werttext';
 
 /** Werte einer Version (honorar_version.stand) – die Felder des Auftrags zur Zeit der Version */
 export function versionsStand(w: Werte): Werte { const x = jsonAus<Werte>(w.stand, {}); return typeof x === 'object' ? x : {}; }
@@ -156,7 +156,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       const t: DruckTabelle[] = lz ? [zwei([['Leistungszeitraum', lz.von ? `${datumText(lz.von)} – ${datumText(lz.bis)}` : `bis ${datumText(lz.bis)}`]])] : [];
       // Rechnungsbetrag und Zahlbetrag in drei Spalten netto · MwSt · brutto (Wunsch 17.12.2026, wie A494 A10): die Leistung kumuliert,
       // abzüglich der Zahlungen auf die Rechnungen davor (stornierte genannt, noch offene mit ihrem Betrag) – Stände von vorher: der Rechnungen
-      const mw = (n: number) => Math.round(n * s.mwst_p) / 100, drei = (n: number, m = mw(n)) => [euro(n), euro(m), euro(Math.round((n + m) * 100) / 100)];
+      const mw = (n: number) => rund2(n * s.mwst_p / 100), drei = (n: number, m = mw(n)) => [euro(n), euro(m), euro(rund2(n + m))];
       const zeilen: DruckTabelle['zeilen'] = [{ zellen: ['Rechnungsbetrag', ...drei(s.kum)] }];
       if (s.frueher.length) zeilen.push({ zellen: ['abzüglich:', '', '', ''] });
       for (const f of s.frueher) {
@@ -164,7 +164,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
         if (f.storniert) zeilen.push({ zellen: [`Storniert: ${was}`, '', '', ''] });
         else if (f.zahlung === undefined) zeilen.push({ zellen: [`${was} vom ${datumText(f.datum)}`, ...drei(-f.betrag)] });
         else if (f.zahlung === null) zeilen.push({ zellen: [`${was} vom ${datumText(f.datum)} (offen)`, ...drei(-f.betrag)] });
-        else zeilen.push({ zellen: [`Zahlung auf ${was}`, ...drei(-f.zahlung, -(Math.round(((f.zahlungBrutto ?? 0) - f.zahlung) * 100) / 100))] });
+        else zeilen.push({ zellen: [`Zahlung auf ${was}`, ...drei(-f.zahlung, -(rund2((f.zahlungBrutto ?? 0) - f.zahlung)))] });
       }
       zeilen.push({ zellen: [s.frueher.length ? 'Zahlbetrag' : 'Rechnungsbetrag', euro(s.betrag), euro(s.mwst), euro(s.brutto)], art: 'summe' });
       if (!s.frueher.length) zeilen.splice(0, 1);
@@ -197,8 +197,8 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       z.push([s.nk_art === 'pauschal' ? `zuzüglich Nebenkosten ${prozentText(s.nk_p)}` : 'Nebenkosten nach Aufwand', euro(s.nk)]);
       for (const f of s.fremd) z.push([f.text, euro(f.betrag)]);
       z.push(['Summe netto (Leistung kumuliert)', euro(s.kum), 'summe']);
-      const mw = Math.round(s.kum * s.mwst_p) / 100;
-      z.push([`${prozentText(s.mwst_p)} MwSt.`, euro(mw)], ['Rechnungsbetrag brutto', euro(Math.round((s.kum + mw) * 100) / 100), 'summe']);
+      const mw = rund2(s.kum * s.mwst_p / 100);
+      z.push([`${prozentText(s.mwst_p)} MwSt.`, euro(mw)], ['Rechnungsbetrag brutto', euro(rund2(s.kum + mw)), 'summe']);
       t.push(zwei(z));
       return t;
     },

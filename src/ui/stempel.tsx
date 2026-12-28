@@ -7,6 +7,7 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { pngSenden } from './baukasten/unterschrift';
+import { rundAuf } from '../kern/werttext';
 
 
 async function hochladen(datei: File): Promise<void> {
@@ -14,7 +15,7 @@ async function hochladen(datei: File): Promise<void> {
   const bild = await createImageBitmap(png);
   const j = await pngSenden('/api/bild', png);   // derselbe Weg wie für Unterschriften
   if (!j.id) throw new Error('Das Bild kam nicht an');
-  ausfuehren({ objekt: 'stempel', art: 'anlegen', objektId: neueKennung(), werte: { name: datei.name.replace(/\.[^.]+$/, ''), bild: j.id, verhaeltnis: Math.round((bild.width / bild.height) * 1000) / 1000 } }, 'Stempel anlegen');
+  ausfuehren({ objekt: 'stempel', art: 'anlegen', objektId: neueKennung(), werte: { name: datei.name.replace(/\.[^.]+$/, ''), bild: j.id, verhaeltnis: rundAuf(bild.width / bild.height, 3) } }, 'Stempel anlegen');
 }
 
 /** Verwaltung → Büro & Standort: die Stempel des Büros. */

@@ -2,6 +2,7 @@
 // Standard hell und dunkel sind eingebaut. Weitere Designs werden im shadcn-Format eingefügt (tweakcn, shadcn.io …)
 // und hier in unsere Variablen übersetzt – gespeichert im Büro, nie live von außen geladen.
 
+import { rund2 } from './werttext';
 export type Satz = Record<string, string>;
 export interface Design { hell: Satz; dunkel: Satz }
 
@@ -75,7 +76,7 @@ export function themeLesen(css: string): Design {
     for (const [, name, wert] of m[1]!.matchAll(/--([a-z0-9-]+)\s*:\s*([^;]+);/gi)) {
       const w = wert!.trim();
       if (/[{}<>]|url\(|expression|javascript:/i.test(w) || w.length > 300) continue;   // nur Werte, keine eingeschmuggelten Regeln
-      if (name === 'radius') { const r = /^([\d.]+)(rem|px)$/.exec(w); if (r) aus.rund = String(Math.round((Number(r[1]) * (r[2] === 'rem' ? 16 : 1) / 8) * 100) / 100); continue; }
+      if (name === 'radius') { const r = /^([\d.]+)(rem|px)$/.exec(w); if (r) aus.rund = String(rund2(Number(r[1]) * (r[2] === 'rem' ? 16 : 1) / 8)); continue; }
       const ziel = ABBILDUNG[name!]; if (!ziel) continue;
       aus[ziel] = /^[\d.]+\s+[\d.]+%\s+[\d.]+%$/.test(w) ? `hsl(${w})` : w;   // ältere shadcn-Themes: nur die HSL-Zahlen
     }

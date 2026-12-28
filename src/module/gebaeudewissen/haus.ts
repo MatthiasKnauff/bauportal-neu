@@ -33,6 +33,7 @@ import { innenElemente, ortsziele, type Huellteil, type Innenstand, type Ortszie
 import { ALS_ANGABE, NASSRAUM, OBERSTE_DECKE, QUELLE_NEUBAU, entschiedenAus, istNeubau, koerperArt, neuEigenschaft, neubauAnnahmen, neuelement, neuteile, obersteDecke, passende, programmFlaeche, programmLesen, schichtenVon, UEBERSTAND, type Aufsatz, type Baukoerper, type Neuteil, type Neuvorlage } from './neubau';
 import { HAUSMASS } from './hausmass';
 import { NICHTS_IM_PLAN, dachHuelleLesen, huelleLesen, type Gelesen } from './planwand';
+import { rund2, rundAuf } from '../../kern/werttext';
 
 // Die Positionen der Baudaten, mit denen gerechnet wird (Positionsdatenbank, nach Nummer): Gerüst, Fensterbank schmal/breit.
 export const GERUEST = '001.01.001.02001', BANK_SCHMAL = '022.03.001.01001', BANK_BREIT = '022.03.001.02001';
@@ -415,13 +416,13 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   const teil = annahmenJeTeil(l, huelle, bibliothek, h), { zeilen: gespeichert, fehlend } = gespeicherte(gruppiert(Object.values(teil).flat(), h), zeilen, eigen, belege);
   // Maße aus dem Plan: die Summe der Außenwände einer Ebene und der Dachflächen als Fläche, die Fenster als Öffnungen – mit dem Beleg der
   // Bauteile, aus denen sie kommen (bei mehreren der schwächste). Die geschätzte Fläche steht als Stufe C daneben (überholt).
-  const planTeile = new Map<string, PlanTeil[]>(), ausPlan: Aussage[] = [], cm2 = (n: number) => Math.round(n * 100) / 100;
+  const planTeile = new Map<string, PlanTeil[]>(), ausPlan: Aussage[] = [];
   const belegt = (el: string, eig: string, wert: string | number, beleg: string, dazu = ''): Aussage => ({ id: `${el}.${eig}.plan`, element: el, eigenschaft: eig, wert, stufe: belege.get(beleg)!.stufe, quelle: belege.get(beleg)!.quelle + dazu, zustand: 'bestand', beleg });
   const flaecheAus = (el: string, teile: PlanTeil[] | undefined, geschaetzt: number) => {
     const beleg = teile?.length ? schwaechster(teile.map((x) => x.beleg), (id) => belege.get(id)?.stufe) : null; if (!beleg || !belege.has(beleg)) return;
     planTeile.set(el, teile!);
     // die Schätzung daneben – der gezeigte Teil eines Geschosses hat für sich keine
-    ausPlan.push(belegt(el, FLAECHE, cm2(teile!.reduce((m, x) => m + x.flaeche, 0)), beleg), ...(geschaetzt > 0 ? [a(el, FLAECHE, runde(geschaetzt), stufe, schaetz)] : []));
+    ausPlan.push(belegt(el, FLAECHE, rund2(teile!.reduce((m, x) => m + x.flaeche, 0)), beleg), ...(geschaetzt > 0 ? [a(el, FLAECHE, runde(geschaetzt), stufe, schaetz)] : []));
   };
   for (const w of waende) {
     flaecheAus(w.id, w.plan?.waende, w.netto);
@@ -429,17 +430,17 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
     // die Fensterbänke: so lang wie die Fenster breit sind – kennt der Plan die Breiten nicht, aus der Fläche bei 1,30 m Höhe (eigener Richtwert)
     const breiten = (w.plan?.fensterTeile ?? []).map((x) => Number(x.ort.laenge) || 0), gemessen = breiten.length > 0 && breiten.every((x) => x > 0);
     const masse = (w.plan?.fensterTeile ?? []).map((x): [number, number] => [Number(x.ort.laenge) || 0, Number(x.ort.hoehe) || 0]), mitHoehe = masse.length > 0 && masse.every(([b, h]) => b > 0 && h > 0);
-    if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', cm2(f), fb), gemessen ? belegt(w.id, 'fensterbank_m', runde(breiten.reduce((s, x) => s + x, 0)), fb, ': Summe der Fensterbreiten') : belegt(w.id, 'fensterbank_m', runde(f / BANK_HOEHE), fb, ': Fensterfläche ÷ 1,30 m Höhe'),
+    if (planTeile.has(w.id) && f != null && fb && belege.has(fb)) ausPlan.push(belegt(w.id, 'oeffnungen_m2', rund2(f), fb), gemessen ? belegt(w.id, 'fensterbank_m', runde(breiten.reduce((s, x) => s + x, 0)), fb, ': Summe der Fensterbreiten') : belegt(w.id, 'fensterbank_m', runde(f / BANK_HOEHE), fb, ': Fensterfläche ÷ 1,30 m Höhe'),
       mitHoehe ? belegt(w.id, LEIBUNG_M, runde(masse.reduce((s, [b, h]) => s + leibungVon(b, h), 0)), fb, ': zwei Seiten und Sturz je Fenster') : belegt(w.id, LEIBUNG_M, runde(f * LEIBUNG_JE_M2), fb, LEIBUNG_TEXT));
   }
   if (geneigt || ausbau) { flaecheAus('dach', plan?.dach, dachflaeche); const t = planTeile.get('dach');   // steht es über, wird mehr gedeckt als gedämmt
-    if (t?.some((x) => x.gedeckt)) { const beleg = schwaechster(t.map((x) => x.beleg), (id) => belege.get(id)?.stufe)!; ausPlan.push(belegt('dach', GEDECKT, cm2(t.reduce((m, x) => m + (x.gedeckt ?? x.flaeche), 0)), beleg)); } }
+    if (t?.some((x) => x.gedeckt)) { const beleg = schwaechster(t.map((x) => x.beleg), (id) => belege.get(id)?.stufe)!; ausPlan.push(belegt('dach', GEDECKT, rund2(t.reduce((m, x) => m + (x.gedeckt ?? x.flaeche), 0)), beleg)); } }
   // Maße des ganzen Hauses (3D-Gebäudemodell des Landes), wo kein Plan genauer ist: die Fassade verteilt auf die Geschosse wie die geschätzte, der Giebel
   // am Dachgeschoss, dazu Dachfläche, Decke und Boden. Die Schätzung steht auch hier daneben (überholt). Der Anteil der Fenster bleibt geschätzt.
   const flaechenBeleg = new Map<string, string>(), fensterteil = new Map<string, number>();
   const mass = (el: string, eig: string, von: string, teil: number, schaetzung: number) => {
     const z = eigene(von), beleg = String(z?.werte.beleg ?? ''); if (!z || planTeile.has(el) || !belege.has(beleg)) return;
-    const wert = Number(z.werte.zahl) * teil; ausPlan.push(belegt(el, eig, cm2(wert), beleg), a(el, eig, runde(schaetzung), stufe, schaetz));
+    const wert = Number(z.werte.zahl) * teil; ausPlan.push(belegt(el, eig, rund2(wert), beleg), a(el, eig, runde(schaetzung), stufe, schaetz));
     if (eig === BRUTTO) fensterteil.set(el, schaetzung > 0 ? wert / schaetzung : 1); else flaechenBeleg.set(el, beleg);
   };
   const voll = waende.filter((w) => !w.dach), summe = voll.reduce((m, w) => m + w.ganz, 0);
@@ -475,17 +476,17 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
       if (imPlan) {
         if (!eigene.length) { if (!vonPlan(x).length && !w.id.endsWith('.plan')) ohneOrt.push(`Fenster ${x.name}: Im Plan steht nicht, welche dazugehören – am Fenster den Raum angeben`); continue; }
         const beleg = schwaechster(eigene.map((t) => t.beleg), (b) => belege.get(b)?.stufe); if (!beleg || !belege.has(beleg)) continue;
-        planTeile.set(nr, eigene); ausPlan.push(belegt(nr, FLAECHE, cm2(eigene.reduce((m, t) => m + t.flaeche, 0)), beleg)); uebrig = uebrig!.filter((t) => !eigene.includes(t));
+        planTeile.set(nr, eigene); ausPlan.push(belegt(nr, FLAECHE, rund2(eigene.reduce((m, t) => m + t.flaeche, 0)), beleg)); uebrig = uebrig!.filter((t) => !eigene.includes(t));
       } else {
         const anteil = nutzbar > 0 ? Math.min(rest, x.flaeche / nutzbar) : 0; if (!anteil || vonPlan(x).length) continue;
         rest -= anteil; raumbelege.set(nr, x.belege);
-        ausPlan.push(a(nr, WOHNUNGSANTEIL, Math.round(anteil * 1000) / 1000, [l.flaechen ? stufe : 'D', ...x.belege.map((b) => belege.get(b)?.stufe ?? 'D')].sort().at(-1)!, `Räume der Wohnung ${runde(x.flaeche)} m² von rund ${runde(nutzbar)} m² Wohnfläche des Geschosses`));
+        ausPlan.push(a(nr, WOHNUNGSANTEIL, rundAuf(anteil, 3), [l.flaechen ? stufe : 'D', ...x.belege.map((b) => belege.get(b)?.stufe ?? 'D')].sort().at(-1)!, `Räume der Wohnung ${runde(x.flaeche)} m² von rund ${runde(nutzbar)} m² Wohnfläche des Geschosses`));
       }
       aus.push(el({ ...dort, ort: ortVon(x, 'fenster', true) }));
     }
     if (!aus.length) return [el(ort)];
-    if (imPlan) { planTeile.set(id, uebrig!); const beleg = schwaechster(uebrig!.map((t) => t.beleg), (b) => belege.get(b)?.stufe) ?? w.plan!.fensterBeleg!; ausPlan.push(belegt(id, FLAECHE, cm2(uebrig!.reduce((m, t) => m + t.flaeche, 0)), beleg)); }
-    else ausPlan.push(a(id, WOHNUNGSANTEIL, Math.round(rest * 1000) / 1000, l.flaechen ? stufe : 'D', 'was die Wohnungen mit einem eigenen Ziel übrig lassen'));
+    if (imPlan) { planTeile.set(id, uebrig!); const beleg = schwaechster(uebrig!.map((t) => t.beleg), (b) => belege.get(b)?.stufe) ?? w.plan!.fensterBeleg!; ausPlan.push(belegt(id, FLAECHE, rund2(uebrig!.reduce((m, t) => m + t.flaeche, 0)), beleg)); }
+    else ausPlan.push(a(id, WOHNUNGSANTEIL, rundAuf(rest, 3), l.flaechen ? stufe : 'D', 'was die Wohnungen mit einem eigenen Ziel übrig lassen'));
     return [el({ ...ort, name: `${name} (übrige)` }), ...aus];
   });
   // die untere Grenze: über einem unbeheizten Keller seine Decke, ohne Keller der Boden – ein beheizter Keller hat seine eigene Hülle (noch nicht gerechnet)
@@ -496,7 +497,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   // und ihre Fenster hängen immer auch daran (der Anteil der Fenster), solange kein Plan sie zeigt
   const formel = gespeichert(teil.flaechen), formelBeleg = formel[0]?.beleg, belegtDurchFormel = (x: Aussage): Aussage => (formelBeleg ? { ...x, beleg: formelBeleg } : x), ausFormel = (el: string, eig: string, wert?: number) => {
     const x = formel.find((y) => y.eigenschaft === eig); if (!x || planTeile.has(el) || flaechenBeleg.has(el)) return;
-    ausPlan.push({ ...x, id: `${el}.${FLAECHE}.formel`, element: el, eigenschaft: FLAECHE, wert: wert == null ? x.wert : cm2(wert) }); flaechenBeleg.set(el, x.beleg!);
+    ausPlan.push({ ...x, id: `${el}.${FLAECHE}.formel`, element: el, eigenschaft: FLAECHE, wert: wert == null ? x.wert : rund2(wert) }); flaechenBeleg.set(el, x.beleg!);
   };
   if (kalt) ausFormel('decke_oben', BODENFLAECHE);
   if (untenEl) ausFormel(untenEl.id, BODENFLAECHE);
@@ -512,7 +513,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   const aussagen: Aussage[] = [
     ...ausPlan,
     ...waende.flatMap((w) => [
-      ...(w.imPlan && w.imPlanBeleg && belege.has(w.imPlanBeleg) ? [belegt(w.id, IM_PLAN, cm2(w.imPlan), w.imPlanBeleg)] : []),
+      ...(w.imPlan && w.imPlanBeleg && belege.has(w.imPlanBeleg) ? [belegt(w.id, IM_PLAN, rund2(w.imPlan), w.imPlanBeleg)] : []),
       ...(planTeile.has(w.id) || fensterteil.has(w.id) ? [] : w.anteil != null ? [belegtDurchFormel(a(w.id, GESCHOSSANTEIL, w.anteil, stufe, schaetz))] : w.dach ? [a(w.id, 'haus_laenge', runde(hausLaenge), 'D', rechteck), a(w.id, 'haus_breite', runde(hausBreite), 'D', rechteck)]
         : [a(w.id, 'laenge', runde(w.ganz / w.hoehe), stufe, schaetz), a(w.id, 'hoehe', w.hoehe, stufe, schaetz)]),
       !w.ganz ? a(w.id, 'oeffnungen_m2', 0, 'D', 'der Plan zeigt hier keine Fenster mit Maßen') : (ausbau || w.ungeheizt) && w.dach ? a(w.id, 'oeffnungen_m2', 0, 'D', 'Fenster im Giebel sind nicht bekannt') : g.fensteranteil === 'gross' ? a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), 'D', `${schaetz}, 1,4-fach für große Fenster`) : belegtDurchFormel(a(w.id, 'oeffnungen_m2', runde(w.fenster * (fensterteil.get(w.id) ?? 1)), stufe, schaetz)), a(w.id, 'fensterbank_m', runde((w.fenster * (fensterteil.get(w.id) ?? 1)) / 1.3), 'D', 'Fensterfläche ÷ 1,30 m Höhe'),

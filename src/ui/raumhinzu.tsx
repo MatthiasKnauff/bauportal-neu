@@ -5,7 +5,7 @@
 // Raums übernehmen. Was hier entsteht, sind Aussagen und Beziehungen mit Beleg; die Felder errechnet das Programm.
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import type { Werte } from '../kern/modell';
+import { zahlLesen, type Werte } from '../kern/modell';
 import { mengeText } from '../kern/werttext';
 import { geltung, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { GRUPPE, gruppeVon, type Gruppe, type Treffer } from '../module/gebaeudewissen/raumansicht';
@@ -84,7 +84,7 @@ export function RaumHinzu(p: ({ raum: Zeile } | { massnahme: Zeile; ohnePosition
 
   const ok = () => {
     const t = wahl(); if (!t) return;
-    const stueck = !flaeche(t.gruppe), zahl = Number(menge().replace(',', '.')), leistung = stueck && alsLeistung();
+    const stueck = !flaeche(t.gruppe), zahl = zahlLesen(menge()) ?? 0, leistung = stueck && alsLeistung();
     if (leistung && !massnahme()) { hinweis('Bitte die Maßnahme wählen, zu der die Leistung gehört.', { art: 'fehler' }); return; }
     if (stueck && !(zahl > 0)) { hinweis('Bitte die Menge nennen.', { art: 'fehler' }); return; }
     const b = beleg.fertig(); if (!b) return;

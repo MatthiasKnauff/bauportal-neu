@@ -6,6 +6,7 @@
 
 import { xmlText as sicher } from './xml';
 import { istKennung } from './modell';
+import { rund2 } from './werttext';
 
 // Werkzeuge wie im bisherigen Bauportal: Stift, Marker, Text, Pfeil, Rechteck, Kreis, Haken, Kreuz – dazu die Wolke (Änderungswolke wie in
 // Plänen üblich, Wunsch 03.12.2026)
@@ -25,7 +26,7 @@ export interface Angeheftet { anker: string; strich: Strich; id?: string; gewaeh
 export const FARBEN = ['#e0322b', '#1d6fd6', '#111111', '#1f9d55', '#e08a00', '#8e4ec6', '#0e9aa7', '#d6409f'];
 export const FARB_TITEL = ['Rot', 'Blau', 'Schwarz', 'Grün', 'Orange', 'Violett', 'Türkis', 'Pink'];
 
-const zahl = (n: number) => Math.round(n * 100) / 100;
+const zahl = (n: number) => rund2(n);
 const farbe = (f: string) => (/^#[0-9a-f]{6}$/i.test(f) ? f : FARBEN[0]!);
 
 /** Die Striche lesen, wie sie im Eintrag stehen (JSON) – Unlesbares fällt weg. */

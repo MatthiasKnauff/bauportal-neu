@@ -18,11 +18,12 @@ import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvBlaettern, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { rechenweg } from '../kern/rechenweg';
-import { geld as eur } from '../kern/werttext';
+import { geld as eur, rundAuf, rund2 } from '../kern/werttext';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { nachtragAnlegen } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
+import { zahlLesen } from '../kern/modell';
 import { istText } from '../kern/lvarten';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -122,7 +123,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       setzen: (q, t) => {
         if (!schreiben()) return a.fest() ? 'Diese Rechnung ist geprüft – das Aufmaß steht fest.' : 'Keine Berechtigung.';
         const Z = a.eigene(q.id); if (Z.length !== 1) return Z.length ? 'Diese Position hat mehrere Aufmaßzeilen – den Anteil rechts in der Karte je Zeile ändern.' : 'Erst eine Menge aufmessen, dann den Anteil.';
-        const x = t.trim().replace('%', '').trim(), v = x ? Number(x.replace(',', '.')) : null;
+        const x = t.trim().replace('%', '').trim(), v = zahlLesen(x);
         if (v != null && (!Number.isFinite(v) || v < 0 || v > 100)) return 'Der anerkannte Anteil ist eine Zahl von 0 bis 100.';
         ausfuehren({ objekt: 'aufmass', art: 'aendern', objektId: Z[0]!.id, werte: { anteil: v == null || v === 100 ? null : v } }, 'Anerkannter Anteil');
       } },
@@ -255,7 +256,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   // Anerkannter Anteil: leer oder 100 = ganz; sonst 0–100. Die Zeile zählt mit Menge × Anteil, der Stand davor (basis) bleibt.
   const anteilAls = (z: Zeile) => (z.werte.anteil == null ? '' : String(z.werte.anteil).replace('.', ','));
   const anteilAendern = (z: Zeile, feld: HTMLInputElement) => {
-    const t = feld.value.trim(), v = t ? Number(t.replace('%', '').replace(',', '.')) : null;
+    const t = feld.value.trim(), v = zahlLesen(t.replace('%', ''));
     if (v != null && (!Number.isFinite(v) || v < 0 || v > 100)) { hinweis('Der anerkannte Anteil ist eine Zahl von 0 bis 100.', { art: 'fehler' }); feld.value = anteilAls(z); return; }
     aendern(z, { anteil: v == null || v === 100 ? null : v }, 'Anerkannter Anteil');
   };
@@ -319,7 +320,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
       <Show when={!q().werte.nachtrag && stand() > menge() && menge() > 0 && darf('nachtrag', 'schreiben') && sicht.lv?.[String(q().werte.lv)]}>
         <p class="still-text klein-text">Mehrmenge {zahlText(stand() - menge())} {String(q().werte.einheit ?? '')} über der LV-Menge.{' '}
           <button type="button" class="knopf klein" onClick={() => { const n = nachtragAnlegen(sicht.lv![String(q().werte.lv)]!, `Mehrmenge ${String(q().werte.oz ?? '')} ${String(q().werte.kurztext ?? '')}`.trim(), [{
-            kurztext: String(q().werte.kurztext ?? ''), langtext: q().werte.langtext ?? null, einheit: q().werte.einheit ?? null, menge: Math.round((stand() - menge()) * 1000) / 1000, ep: a.ep(q()), kostengruppe: q().werte.kostengruppe ?? null }]);
+            kurztext: String(q().werte.kurztext ?? ''), langtext: q().werte.langtext ?? null, einheit: q().werte.einheit ?? null, menge: rundAuf(stand() - menge(), 3), ep: a.ep(q()), kostengruppe: q().werte.kostengruppe ?? null }]);
             hinweis(`Nachtrag ${n.nr} für die Mehrmenge angelegt (Stand „angemeldet“) – unter „Aufträge“ weiter bearbeiten.`); }}>Nachtrag für die Mehrmenge</button></p>
       </Show>
       <Show when={kum()} fallback={<div class="am-std"><div class="an"><span>in {a.r() ? kurz(a.r()!) : 'dieser Rechnung'}</span><b>{zahlText(a.eigene(q().id).reduce((x, z) => x + (beitrag(z) ?? 0), 0))} {eh()}</b></div><div><span>Abschlagsstand</span><b class="still-text">unberührt</b></div></div>}>
@@ -416,7 +417,7 @@ function AusDemRaumbuch(p: { position: Zeile; rechnung: string | null; zu: () =>
   const raeume = createMemo(() => raeumeVon(String(p.position.werte.projekt ?? '')));
   const [gewaehlt, setGewaehlt] = createSignal(new Set(raeume().map((r) => r.id)));
   const [art, setArt] = createSignal('f');
-  const k = (x: number) => String(Math.round(x * 100) / 100).replace('.', ',');   // ohne Tausenderpunkt – so liest der Rechenweg die Zahl
+  const k = (x: number) => String(rund2(x)).replace('.', ',');   // ohne Tausenderpunkt – so liest der Rechenweg die Zahl
   const formel = (r: Raum) => (art() === 'f' ? k(r.flaeche) : art() === 'v' ? `${k(r.flaeche)}*${k(r.hoehe)}` : `4*${k(Math.sqrt(r.flaeche))}*${k(r.hoehe)}`);
   const ohneHoehe = () => art() !== 'f' && raeume().some((r) => gewaehlt().has(r.id) && !r.hoehe);
   const uebernehmen = () => {

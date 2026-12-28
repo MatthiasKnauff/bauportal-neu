@@ -5,6 +5,7 @@
 // Reine Rechnung: Server, Oberfläche und Tests.
 import type { SollZeile } from '../../kern/abgleich';
 import type { Werte } from '../../kern/modell';
+import { rund2 } from '../../kern/werttext';
 
 export const RAUMTEILE = [
   { teil: 'boden', titel: 'Böden', art: 'bodenbelag', kg: '353' },
@@ -91,7 +92,7 @@ export function raumbuchBauteile(raeume: { id?: string; werte: Werte; teile?: Ra
   }
   return [...je.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([kennung, e]) => ({
     kennung, eingaenge: { menge: e.fehlt || !e.belegMenge.length ? [null] : e.belegMenge, aufbau: e.belegAufbau }, raeume: e.raeume,
-    werte: { name: `${e.teil.titel}: ${aufbauName(e.aufbau)}`, art: e.teil.art, lage: 'innen', zustand: e.zustand, menge: Math.round(e.menge * 100) / 100, einheit: 'm2', aufbau: e.aufbau,
+    werte: { name: `${e.teil.titel}: ${aufbauName(e.aufbau)}`, art: e.teil.art, lage: 'innen', zustand: e.zustand, menge: rund2(e.menge), einheit: 'm2', aufbau: e.aufbau,
       abmessung: e.nummern.sort((a, b) => a.localeCompare(b, 'de', { numeric: true })).join(', ') + (e.fehlt ? ` (${e.fehlt} ohne ${e.teil.teil === 'wand' || e.teil.teil === 'wand_rest' ? 'Umfang' : 'Fläche'})` : '') },
   }));
 }

@@ -6235,3 +6235,54 @@ test('Gebäudewissen: der Server führt Bauteile, Aufbauten und Schichten des Ge
       const wieder = await gs(); assert.deepEqual([wieder.map((x) => x.kennung), wieder[2]!.id], [['gw:geschoss:-1', 'gw:geschoss:0', 'gw:geschoss:1', 'gw:geschoss:2'], og]); }
   } finally { await weg(); }
 });
+
+test('Eine Rundung (28.12.2026): die halbe Stelle weg von null, auch wo der Rechner sie knapp darunter hält', async () => {
+  const { rund2, rundAuf } = await import('../src/kern/werttext');
+  assert.deepEqual([rund2(0.35 * 0.5), rund2(1.005), rund2(-0.125), rund2(8.375), rundAuf(0.0005, 3), Object.is(rund2(-0.001), 0)], [0.18, 1.01, -0.13, 8.38, 0.001, true]);
+  // gegen die exakte Rechnung in ganzen Zahlen: Mengen mit zwei und drei Stellen
+  let falsch = 0;
+  for (let i = 0; i < 200_000; i++) {
+    const s = i % 2 ? 3 : 2, m = (i * 7919) % 10 ** (3 + (i % 4)), e = (i * 104729) % 10 ** (3 + (i % 5)), q = 10n ** BigInt(s);
+    if (rund2((m / 10 ** s) * (e / 100)) !== Number((BigInt(m) * BigInt(e) * 2n + q) / (2n * q)) / 100) falsch++;
+  }
+  assert.equal(falsch, 0);
+});
+
+test('Rechenleiter: Minderzahlung bei § 13b UStG holt die nächste Rechnung ganz nach; Sicherheit und Nachlass in € zählen nach der Reihe der Rechnungen', async () => {
+  const { leiter, sicherheitStand } = await import('../src/module/ava/rechnung');
+  const { lvZahlenAus } = await import('../src/module/ava/zahlen');
+  const R: { id: string; werte: Werte }[] = [{ id: 'a', werte: { art: 'abschlag', lfd: 1, datum: '2026-05-10', status: 'bezahlt', geprueft: 1000, gezahlt: 900, ust_13b: true } },
+    { id: 'b', werte: { art: 'abschlag', lfd: 2, datum: '2026-05-02', status: 'geprueft', geprueft: 3000, ust_13b: true } }];
+  assert.equal(leiter(R, 'b', { nachlass: 0, ve: 0 }).find((z) => z.titel === 'Zahlbetrag netto')!.betrag, 3000 - 900, 'gezahlt sind 900 – nicht 1.000 minus 100/1,19');
+  // die zweite Rechnung trägt das frühere Datum: Es zählt die laufende Nummer
+  assert.equal(sicherheitStand(R, { nachlass: 0, ve: 5 }).einbehalten, 150);
+  const z = lvZahlenAus({ positionen: [{ id: 'p', werte: { oz: '01.0010', art: 'normal', menge: 100, einheit: 'm2' } }],
+    angebote: [{ id: 'x', werte: { bieter: 'f', beauftragt: true, nachlass: 2, nachlass_eur: 100 } }], preise: [{ id: 'y', werte: { angebot: 'x', position: 'p', ep: 100 } }], nachtraege: [], aufmass: [],
+    rechnungen: [{ id: 'r', werte: { art: 'schluss', lfd: 1, status: 'geprueft', geprueft: 10000 } }] });
+  assert.deepEqual([z.stand.aktuell, z.abgerechnet], [9700, 9700], 'ganz abgerechnet: nichts mehr offen');
+});
+
+test('Preisspiegel, Angebots-LV und Nachtrag im Ausdruck: Zuschlagsposition mit ihrem Betrag, auch in den Titelsummen', async () => {
+  const { preisspiegelTabelle, angebotsLvTabelle, nachtragsTabelle } = await import('../src/module/ava/lvdruck');
+  const P: { id: string; werte: Werte }[] = [{ id: 't', werte: { oz: '01', art: 'titel', kurztext: 'Dach' } }, { id: 'a', werte: { oz: '01.0010', art: 'normal', menge: 10, einheit: 'm2', ep: 20 } },
+    { id: 'z', werte: { oz: '01.0020', art: 'zuschlag', kurztext: 'Zuschlag', zuschlag_auf: 'a', ep: 5 } }];
+  const A = [{ id: 'x', werte: { bieter: 'f' } }], pr = [{ id: '1', werte: { angebot: 'x', position: 'a', ep: 30 } }, { id: '2', werte: { angebot: 'x', position: 'z', ep: 10 } }];
+  const z = preisspiegelTabelle(P, A, pr, () => 'F', { schaetzung: true })[0]!.zeilen.map((y) => y.zellen);
+  assert.deepEqual(z.find((y) => y[0] === '01.0020')!.slice(2), ['auf 1 Pos.', '%', '10,00', '30,00', '5,00', '10,00']);
+  assert.deepEqual(z.find((y) => String(y[1]).startsWith('Summe Dach'))!.slice(4), ['', '330,00', '', '210,00']);
+  assert.equal(angebotsLvTabelle(P, A[0]!, pr)[0]!.zeilen.find((y) => y.zellen[0] === '01.0020')!.zellen[5], '30,00');
+  assert.equal(nachtragsTabelle(P)[0]!.zeilen.at(-1)!.zellen[5], '210,00');
+});
+
+test('GAEB hin und zurück: Bedarf mit Gesamtpreis, Stundenlohn, entfällt, Schwerpunkt und Pauschale ohne Menge kommen wieder an – die Summe bleibt dieselbe', async () => {
+  const g = await import('../src/module/ava/gaeb');
+  const { summeGeschaetzt } = await import('../src/module/ava/rechnung');
+  const P: { id: string; werte: Werte }[] = [{ id: 't', werte: { oz: '01', art: 'titel', kurztext: 'Dach' } }, ...([
+    { art: 'normal', menge: 12.345, ep: 9.99, schwerpunkt: true }, { art: 'bedarf', menge: 3, ep: 50, mit_gp: true }, { art: 'bedarf', menge: 4, ep: 60 }, { art: 'alternativ', menge: 5, ep: 70 },
+    { art: 'pauschal', menge: null, ep: 800 }, { art: 'stundenlohn', menge: 10, ep: 65 }, { art: 'normal', menge: 7, ep: 10, entfaellt: true }] as Werte[]).map((w, i) => ({ id: `p${i}`, werte: { oz: `01.00${i + 1}0`, kurztext: `Position ${i + 1}`, einheit: 'St', ...w } }))];
+  const x = g.lvAlsPlanung({ name: 'Dach', nummer: '1' }, P, 'P', '82', (q) => Number(q.werte.ep)), d = g.gaebLesen(x.xml);
+  const zurueck = d.posten.map((y) => ({ id: y.kennung, werte: { oz: y.oz, art: y.art, menge: y.menge, ep: y.ep, mit_gp: y.mitGp === true, entfaellt: y.entfaellt === true, schwerpunkt: y.schwerpunkt === true } }));
+  assert.deepEqual(zurueck.slice(1).map((y) => [y.werte.art, y.werte.mit_gp, y.werte.entfaellt, y.werte.schwerpunkt]), [['normal', false, false, true], ['bedarf', true, false, false], ['bedarf', false, false, false],
+    ['alternativ', false, false, false], ['pauschal', false, false, false], ['stundenlohn', false, false, false], ['normal', false, true, false]]);
+  assert.equal(summeGeschaetzt(zurueck), summeGeschaetzt(P)); assert.equal(summeGeschaetzt(P), 123.33 + 150 + 800 + 650);
+});

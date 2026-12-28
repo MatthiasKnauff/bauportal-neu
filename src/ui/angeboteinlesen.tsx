@@ -19,7 +19,7 @@ import { ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './un
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { lvName } from './avadaten';
-import { nachNummer } from '../kern/werttext';
+import { nachNummer, rund2 } from '../kern/werttext';
 
 /** datei: gleich diese lesen (z. B. aus „Ablegen“ – „Neues LV aus diesem Angebot“) */
 interface Auftrag { projekt: string; lv: string | null; bieter: string | null; onFertig?: (lv: string) => void; datei?: File }
@@ -62,7 +62,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
   const [vergeben, setVergeben] = createSignal(false), [ep, setEp] = createSignal<Record<string, number | null>>({});
   const zeilen = createMemo(() => (tabelle() && vergeben() ? preisZeilen(tabelle()!) : []));
   const epVon = (z: { oz: string; ep: number | null }) => (z.oz in ep() ? ep()[z.oz]! : z.ep);
-  const auftragssumme = () => Math.round(zeilen().reduce((s, z) => s + (epVon(z) ?? 0) * (z.menge ?? 0), 0) * 100) / 100;
+  const auftragssumme = () => rund2(zeilen().reduce((s, z) => s + rund2((epVon(z) ?? 0) * (z.menge ?? 0)), 0));
 
   const lesen = (t: string[][], d: string) => { setTabelle(t); setDatei(d); if (!name()) setName(d.replace(/\.[^.]+$/, '')); };
   const excel = () => tabelleWaehlen((d, z) => { setBefunde([]); lesen(z, d); });

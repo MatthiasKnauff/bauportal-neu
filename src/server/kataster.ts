@@ -16,7 +16,7 @@ import { baustelleVon, ortSuchen } from './wetter';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { KACHEL, STUFEN, wmtsAdresse, ausDienst, ausschnittLesen, stadtDienste, type StadtThema, ebene, infoBei, kachelAusschnitt, linksAus, getFeatureInfo, getMap, getMapBei, inNrwUtm, legendeAus, richtwerteLesen, type Ausschnitt, type Ebene, type Richtwert } from '../kern/grundstueckskarte';
 import { angabenZeilen, bildpunkte, druckAusschnitt, kartenQuellen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
-import { anschriftText } from '../kern/werttext';
+import { anschriftText, rund2 } from '../kern/werttext';
 
 const WFS = () => process.env.ALKIS_URL ?? 'https://www.wfs.nrw.de/geobasis/wfs_nw_alkis_vereinfacht';
 const WCS = () => process.env.DGM_URL ?? 'https://www.wcs.nrw.de/geobasis/wcs_nw_dgm';
@@ -86,7 +86,7 @@ async function hoehe(e: number, n: number): Promise<number> {
   const roh = await holen(`${WCS()}?${q}`, 'image/tiff');
   const w = tiffWerte(roh).filter((v): v is number => v != null && v > -500 && v < 3000).sort((a, b) => a - b);
   if (!w.length) throw new Ablehnung('Der Höhendienst liefert am Punkt keine Höhe');
-  return Math.round(w[Math.floor(w.length / 2)]! * 100) / 100;
+  return rund2(w[Math.floor(w.length / 2)]!);
 }
 
 /** Werte des ersten Bildes eines GeoTIFF: Gleitkomma oder Ganzzahl, ohne/Deflate/LZW-Kompression, Prädiktor 1–3, Streifen oder Kacheln. */
@@ -223,7 +223,7 @@ export async function katasterFuer(db: Db, wer: Parameters<typeof alsBenutzer>[1
   try { h = await hoehe(e, n); } catch (x) { hinweise.push(`Geländehöhe: ${(x as Error).message}`); }
   const w = katasterWerte(fs);
   if (!w) hinweise.push('Am Punkt der Baustelle wurde kein Flurstück gefunden.');
-  return { werte: { ...(w ?? {}), ...(h != null ? { hoehe_nhn: h } : {}) }, flurstuecke: fs, hinweise, punkt: { e: Math.round(e * 100) / 100, n: Math.round(n * 100) / 100 } };
+  return { werte: { ...(w ?? {}), ...(h != null ? { hoehe_nhn: h } : {}) }, flurstuecke: fs, hinweise, punkt: { e: rund2(e), n: rund2(n) } };
 }
 
 /** Tatsächliche Nutzung am Punkt (ave:Nutzung, ±2 m) */
@@ -307,7 +307,7 @@ export function katasterRouten(app: FastifyInstance, e: { db: Db; nurAngemeldet:
     return b.punkt ? { punkt: { e: Number(b.punkt.e), n: Number(b.punkt.n) } } : b.anschrift ? { anschrift: String(b.anschrift) } : { projekt: String(b.projekt ?? '') }; };
   app.post('/api/grundstueck/ort', { preHandler: e.nurAngemeldet }, async (req) => {
     const b = await punktVon(e.db, req.benutzer!, wo(req));
-    return { e: Math.round(b.e * 100) / 100, n: Math.round(b.n * 100) / 100 };
+    return { e: rund2(b.e), n: rund2(b.n) };
   });
   app.post('/api/grundstueck/werte', { preHandler: e.nurAngemeldet }, async (req) => grundstueckWerte(e.db, req.benutzer!, wo(req)));
   // Koordinate in der Karte (Wunsch 19.12.2026): nur die Geländehöhe am angeklickten Punkt – schneller als alle Werte

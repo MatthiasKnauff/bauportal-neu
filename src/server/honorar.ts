@@ -7,6 +7,7 @@ import { aufrunden, type Zeitsumme } from '../module/honorar/rechnen';
 import { minuten } from '../module/zeiten/rechnen';
 import { darf, type Db } from './db';
 import { Ablehnung } from './protokoll';
+import { rund2 } from '../kern/werttext';
 
 /** Zeiten je Projekt und Tätigkeit (ein Projekt oder alle) – Minuten, Kosten nach Stundensatz der Person bzw. des Büros, abgerechnet je
  *  Eintrag auf die Einheit aufgerundet; dazu die Minuten je Person. Für den Abgleich im Honorar und die Auswertung in Zeiten. */
@@ -24,7 +25,7 @@ export async function zeitenSummen(db: Db, projekt: string | null, einheit = 15,
     const n = namen.get(String(z.benutzer)) ?? '?'; p.pers.set(n, (p.pers.get(n) ?? 0) + m);
   }
   return new Map([...aus].map(([k, p]) => {
-    for (const x of Object.values(p.je)) { x.kosten = Math.round(x.kosten * 100) / 100; x.abrechnung = Math.round(x.abrechnung * 100) / 100; }
+    for (const x of Object.values(p.je)) { x.kosten = rund2(x.kosten); x.abrechnung = rund2(x.abrechnung); }
     return [k, { je: p.je, personen: [...p.pers].map(([name, min]) => ({ name, min })).sort((x, y) => y.min - x.min), ohneSatz: p.ohneSatz }];
   }));
 }

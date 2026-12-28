@@ -2,6 +2,7 @@
 // gewählte Titel bringen alles darunter mit; Mengen und Preise (als Schätzung) wahlweise. Dieselbe Ablage nimmt Kopieren/Einfügen.
 import type { Werte } from '../../kern/modell';
 import type { LvZeile } from './lvbaum';
+import { rund2 } from '../../kern/werttext';
 
 export type Ablage = { titel: boolean; oz: string; werte: Werte }[];
 /** Was beim Kopieren einer Zeile mitgeht. */
@@ -21,7 +22,7 @@ export function herkunftLesen(w: unknown): Herkunft | null {
  *  „mittel“ (Mittel der Angebote mit Preis) oder „aus“. 0 heißt „ohne Preis angeboten“ (in anderer Position enthalten) – kein Schätzpreis. */
 export function angebotsPreis(preise: Record<string, number>, wahl: string | number): number | null {
   if (wahl === 'aus') return null;
-  if (wahl === 'mittel') { const l = Object.values(preise).filter((x) => x > 0); return l.length ? Math.round((l.reduce((s, x) => s + x, 0) / l.length) * 100) / 100 : null; }
+  if (wahl === 'mittel') { const l = Object.values(preise).filter((x) => x > 0); return l.length ? rund2(l.reduce((s, x) => s + x, 0) / l.length) : null; }
   const x = preise[String(wahl)]; return x ? x : null;
 }
 export function ablageAus(zeilen: LvZeile[], werteVon: (id: string) => Werte | undefined, gewaehlt: string[], o: { mengen?: boolean; preise?: boolean; herkunft?: (id: string) => Herkunft } = {}): Ablage {
@@ -41,7 +42,7 @@ export function ablageAus(zeilen: LvZeile[], werteVon: (id: string) => Werte | u
 export function ablageAusKatalog(treffer: Werte[], o: { preis?: (t: Werte) => number | null; herkunft?: (i: number) => Herkunft } = {}): Ablage {
   return treffer.map((t, i) => ({ titel: false, oz: `k${String(i).padStart(5, '0')}`, werte: {
     art: 'normal', kurztext: String(t.kurz ?? '').slice(0, 300), langtext: [t.grundtext, t.langtext].map((x) => String(x ?? '').trim()).filter(Boolean).join('\n'),
-    menge: null, einheit: String(t.einheit ?? ''), ep: ((x) => (x == null ? null : Math.round(x * 100) / 100))(o.preis?.(t) ?? null), kostengruppe: null, katalog: String(t.kennung ?? t.code ?? '') || null, herkunft: o.herkunft ? herkunftText(o.herkunft(i)) : null } }));
+    menge: null, einheit: String(t.einheit ?? ''), ep: ((x) => (x == null ? null : rund2(x)))(o.preis?.(t) ?? null), kostengruppe: null, katalog: String(t.kennung ?? t.code ?? '') || null, herkunft: o.herkunft ? herkunftText(o.herkunft(i)) : null } }));
 }
 
 /** Text, der aus einer Internetseite (z. B. ausschreiben.de) per Drag & Drop ins LV gezogen wird, als neue Position (Wunsch 18.12.2026):

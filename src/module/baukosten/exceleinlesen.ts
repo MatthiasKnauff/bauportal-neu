@@ -5,7 +5,7 @@
 // Daraus wird ein Stand der Kostenermittlung (Zeilen wie Bauteile: 1 psch × Betrag). Reine Rechnung: im Browser und in den Tests gleich.
 import { spaltenName, zelleBei, type Zellen } from '../../kern/tabellendatei';
 import type { Basiszeile } from './rechnen';
-import { euro, jsonAus } from '../../kern/werttext';
+import { euro, jsonAus, rund2 } from '../../kern/werttext';
 import { zahlLesen } from '../../kern/modell';
 
 /** DIN 276-1:2008-12 → DIN 276:2018-12 (3. Ebene; nur, was sich geändert hat). 700er nach Inhalt (Objektplanung, Fachplanung, Allgemeine
@@ -76,7 +76,7 @@ export function excelLesen(datei: string, Z: Zellen): ExcelStand {
     if (!betrag) continue;
     const extern = !!f && (f.includes('[') || f.includes('!')), neu = UM[kg] ?? kg;
     (teile && teile.length > 1 ? teile : [betrag]).forEach((b, k, a) => {
-      zeilen.push({ id: `xl:${++nr}`, kg: neu, kgAlt: kg, nameAlt: nm, name: a.length > 1 ? `Betrag ${k + 1}` : nm, betrag: Math.round(b * 100) / 100, nr: k + 1, extern });
+      zeilen.push({ id: `xl:${++nr}`, kg: neu, kgAlt: kg, nameAlt: nm, name: a.length > 1 ? `Betrag ${k + 1}` : nm, betrag: rund2(b), nr: k + 1, extern });
     });
     if (extern) befunde.push({ art: 'ohne_aufteilung', kg: neu, text: `${kg} ${nm}: der Betrag (${euro(betrag)}) kommt aus einer anderen Datei, die nicht dabei war – nur die Summe wird übernommen` });
     if (neu !== kg) befunde.push({ art: 'umgesetzt', kg: neu, text: `${kg} „${nm}“ → ${neu} (DIN 276:2018)` });
@@ -92,7 +92,7 @@ export function excelLesen(datei: string, Z: Zellen): ExcelStand {
   if (summe('441')) befunde.push({ art: 'pruefen', kg: '441', nach: '444', text: `441 Hoch- und Mittelspannungsanlagen (${euro(summe('441'))}) – bei Wohn- und kleinen Gebäuden ist das meist 444 Niederspannungsinstallation` });
   if (summe('429') && !['421', '422', '423'].some((k) => hat.has(k))) befunde.push({ art: 'pruefen', kg: '429', text: `429 Wärmeversorgung, sonstiges (${euro(summe('429'))}) – üblich ist die Aufteilung auf 421 Wärmeerzeugung, 422 Verteilung, 423 Heizflächen` });
   if (zeilen.some((z) => z.kg[0] === '3' || z.kg[0] === '4')) for (const [k, t] of LUECKEN) if (!hat.has(k)) befunde.push({ art: 'luecke', kg: k, text: `${k} ${t}: 0 € – beim Bauen meist nötig` });
-  return { datei: datei.slice(0, 200), zeilen, befunde, summe: Math.round(zeilen.reduce((s, z) => s + z.betrag, 0) * 100) / 100,
+  return { datei: datei.slice(0, 200), zeilen, befunde, summe: rund2(zeilen.reduce((s, z) => s + z.betrag, 0)),
     liste: [...new Set([...kgZeile.keys()].map((k) => UM[k] ?? k))].sort(), namenAlt };
 }
 

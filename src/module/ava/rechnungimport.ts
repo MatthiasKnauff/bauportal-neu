@@ -12,6 +12,7 @@ import { istText } from '../../kern/lvarten';
 import type { ERechnung, ERechnungZeile } from './erechnung';
 import { RX_EH, alsTabelle, zahlAus, type Vorschlag } from './lvlesen';
 import { naechsteOz, nachOz } from './rechnung';
+import { rund2, rundAuf } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 /** Rahmen auf einer Seite: x0, y0, x1, y1 als Anteil der Seite (oben links). */
@@ -36,12 +37,12 @@ const RX_NR = /(?:rechnungs?\s*-?\s*(?:nr|nummer|no)|rg\.?\s*-?\s*nr|beleg\s*-?\
 const RX_DATUM = /(\d{1,2})\.(\d{1,2})\.(\d{2,4})/;
 const iso = (m: RegExpExecArray) => { const j = m[3]!.length === 2 ? `20${m[3]}` : m[3]!; return `${j}-${m[2]!.padStart(2, '0')}-${m[1]!.padStart(2, '0')}`; };
 
-const gpAus = (menge: number | null, ep: number | null) => (menge != null && ep != null ? Math.round(menge * ep * 100) / 100 : null);
+const gpAus = (menge: number | null, ep: number | null) => (menge != null && ep != null ? rund2(menge * ep) : null);
 /** Rechnung aus gelesenen Zeilen (GAEB, Excel): Positionen und Titel, netto ist ihre Summe; Nummer und Datum trägt das Büro ein. */
 export function rechnungAusZeilen(posten: { art: string; oz: string; kurztext: string; menge: number | null; einheit: string; ep: number | null }[], firma = ''): { r: ERechnung; titel: Vorschlag[] } {
   const zeilen = posten.filter((x) => x.art !== 'titel').map((x): ERechnungZeile => ({ oz: x.oz, kurztext: x.kurztext, menge: x.menge, einheit: x.einheit, ep: x.ep, gp: gpAus(x.menge, x.ep) }));
   const titel = posten.filter((x) => x.art === 'titel').map((x): Vorschlag => ({ art: 'titel', oz: x.oz, kurztext: x.kurztext, langtext: '', menge: null, einheit: '', ep: null, gp: null, zeilen: [] }));
-  return { r: { nummer: '', datum: '', firma, netto: Math.round(zeilen.reduce((s, x) => s + (x.gp ?? 0), 0) * 100) / 100, ust: null, brutto: null, zahlbetrag: null, zeilen, abzuege: [] }, titel };
+  return { r: { nummer: '', datum: '', firma, netto: rund2(zeilen.reduce((s, x) => s + (x.gp ?? 0), 0)), ust: null, brutto: null, zahlbetrag: null, zeilen, abzuege: [] }, titel };
 }
 /** Rechnung als GAEB X89 (oder P89): Positionen mit Menge, Einheit und EP der Firma in der Form der E-Rechnung, dazu die Titel.
  *  Nummer und Datum stehen in X89 nicht verlässlich – die trägt das Büro im Fenster ein. */
@@ -86,7 +87,7 @@ export function rechnungAusDatei(zeilen: LeseZeile[], vorschlag: Vorschlag[]): {
   const summePos = zeilenR.reduce((x, z) => x + (z.gp ?? 0), 0);
   const gedruckt = summen.netto?.wert ?? null;
   // steht eine passende Nettosumme in der Rechnung, gilt die (Rundung); sonst die Summe der Positionen
-  const netto = gedruckt != null && (!summePos || Math.abs(gedruckt - summePos) <= Math.max(1, Math.abs(summePos) * 0.02)) ? gedruckt : Math.round(summePos * 100) / 100;
+  const netto = gedruckt != null && (!summePos || Math.abs(gedruckt - summePos) <= Math.max(1, Math.abs(summePos) * 0.02)) ? gedruckt : rund2(summePos);
   return {
     r: { nummer: nr, datum: dm ? iso(dm) : '', firma: '', netto, ust: summen.ust?.wert ?? null, brutto: summen.brutto?.wert ?? null, zahlbetrag: summen.brutto?.wert ?? null, zeilen: zeilenR, abzuege: [] },
     auslese: { stellen, summen, ...(zeilenOhne.length ? { zeilen: zeilenOhne } : {}), ...(Object.keys(zahlen).length ? { zahlen } : {}) }, titel: vorschlag.filter((v) => v.art === 'titel'),
@@ -120,7 +121,7 @@ export function ohneOzAus(zeilen: LeseZeile[], vorschlag: Vorschlag[]): OhneOz[]
 export function ohneOzBefehle(weg: OhneOzWeg, r: E, auslese: Auslese, k: { positionen: E[]; auftrag: string | null; nachtrag?: { id: string; nr: string } }, id: () => string): Vorlage[] {
   const Z = offeneZeilen(auslese), projekt = r.werte.projekt ?? null;
   const fertig: Vorlage = { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { auslese: JSON.stringify({ ...auslese, uebernommen: weg }) } };
-  if (weg === 'frei') { fertig.werte!.pruefweg = 'ohne'; fertig.werte!.geprueft = Math.round(Z.reduce((s, z) => s + z.gp, 0) * 100) / 100; return [fertig]; }
+  if (weg === 'frei') { fertig.werte!.pruefweg = 'ohne'; fertig.werte!.geprueft = rund2(Z.reduce((s, z) => s + z.gp, 0)); return [fertig]; }
   if (weg === 'stundenlohn') {
     Object.assign(fertig.werte!, { art: 'stundenlohn', pruefweg: 'ohne' });
     return [fertig, ...Z.map((z): Vorlage => ({ objekt: 'rechnungszeile', art: 'anlegen', objektId: id(), werte: { projekt, rechnung: r.id, text: z.text, menge: z.menge, einheit: z.einheit || null, ep: z.ep } }))];
@@ -139,7 +140,7 @@ export function zuordnenBefehle(r: E, auslese: Auslese, i: number, position: str
   const z = auslese.zeilen?.[i]; if (!z || z.pos) return [];
   const zeilen = auslese.zeilen!.map((x, k) => (k === i ? { ...x, pos: position } : x));
   return [{ objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { auslese: JSON.stringify({ ...auslese, zeilen }) } },
-    da ? { objekt: 'rechnungsmenge', art: 'aendern', objektId: da.id, werte: { menge: Math.round(((Number(da.werte.menge) || 0) + z.menge) * 1000) / 1000 } }
+    da ? { objekt: 'rechnungsmenge', art: 'aendern', objektId: da.id, werte: { menge: rundAuf((Number(da.werte.menge) || 0) + z.menge, 3) } }
       : { objekt: 'rechnungsmenge', art: 'anlegen', objektId: id(), werte: { projekt: r.werte.projekt ?? null, rechnung: r.id, position, menge: z.menge } }];
 }
 

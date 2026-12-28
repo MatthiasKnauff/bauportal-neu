@@ -10,7 +10,7 @@ import { abdruck, type LvZeilePlan } from './lvplan';
 import { aufmessen, rechenwegText, regelFuer, type Aufgemessen, type Oeffnungen, type Uebermessen } from './uebermessung';
 import { teileLesen, type Teil } from '../gebaeudemodell/baukasten';
 import { arbeitVon, schwaechsteStufe } from '../gebaeudewissen/gefuehrt';
-import { zahlBis } from '../../kern/werttext';
+import { zahlBis, rund2, rundAuf } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export const MODELL = 'modell';
@@ -101,7 +101,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
       for (const b of bts) { const e = t(b.werte, 'einheit') || 'm2'; (jeEinheit.get(e) ?? jeEinheit.set(e, []).get(e)!).push(b); }
       // woher die Mengen kommen (Bauteile, Aufbau) steht nicht im Langtext – den lesen die Bieter:innen als Leistung; der Quellverweis an der
       // Position zeigt es aus dem Modell (21.12.2026)
-      const menge = (be: E[]) => Math.round(be.reduce((x, b) => x + (Number(b.werte.menge) || 0), 0) * 100) / 100;
+      const menge = (be: E[]) => rund2(be.reduce((x, b) => x + (Number(b.werte.menge) || 0), 0));
       const dazu = (z: LvZeilePlan, w?: Werte, mass?: Pos['mass']) => blk.pos.push({ ...z, ...stufeVon(z.herkunft), stellen: stellenVon(z, t(w, 'gruppe')), ...(mass ? { mass } : {}), aufteilung: t(w, 'bereich') || (kg === 'ohne' ? 'Weitere Leistungen' : kgTitel), bereich: t(w, 'bereich'), gruppe: t(w, 'gruppe'), text: posText(w) });
       // die Stelle im Modell: Bauteil und Schicht (genau diese), Bauteil und Gruppe der Positionsdatenbank (für einen ganz anderen Aufbau)
       const stellenVon = (z: LvZeilePlan, gruppe: string) => { const s = z.schluessel.split('|')[3] ?? '', stelle = t(S.find((x) => x.id === s)?.werte, 'kennung');
@@ -118,7 +118,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
           const teileMass = regel && be.some((b) => oeffnungen.has(b.id)) ? be.map((b) => aufmessen(Number(b.werte.menge) || 0, oeffnungen.get(b.id), regel)) : null;
           const mass = regel && teileMass ? { regel, netto: teileMass.reduce((x, y) => x + y.netto, 0) * f, ueber: teileMass.reduce((x, y) => x + y.ueber, 0) * f, anzahl: teileMass.reduce((x, y) => x + y.anzahl, 0) } : undefined;
           dazu({ schluessel: `${k}|${code}|${e}`, art: 'normal', kurztext: t(w, 'kurz') || `Position ${code}`, einheit,
-            katalog: code, menge: mass ? mengeAus(mass) : Math.round(menge(be) * f * 100) / 100, langtext: [posText(w), vor].filter(Boolean).join('\n\n'), herkunft: be.map((b) => b.id),
+            katalog: code, menge: mass ? mengeAus(mass) : rund2(menge(be) * f), langtext: [posText(w), vor].filter(Boolean).join('\n\n'), herkunft: be.map((b) => b.id),
             ...(preis && w ? { ep: preis(w) } : {}) }, w, mass);
         }
       };
@@ -136,7 +136,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
 }
 
 /** Menge aus netto und übermessen – jeder Teil auf zwei Stellen, damit der Rechenweg genau auf sie kommt. */
-const mengeAus = (m: Aufgemessen) => Math.round((Math.round(m.netto * 100) / 100 + Math.round(m.ueber * 100) / 100) * 100) / 100;
+const mengeAus = (m: Aufgemessen) => rund2(rund2(m.netto) + rund2(m.ueber));
 const ohneMeta = ({ bereich: _b, gruppe: _g, text: _t, mass, ...z }: Pos): LvZeilePlan => { const r = mass ? rechenwegText(mass, mass.regel) : ''; return r ? { ...z, rechenweg: r } : z; };
 /** Blöcke → LV-Zeilen in der gewählten Gliederung. */
 function gliedern(bloecke: Block[], g: LvGliederung): LvZeilePlan[] {
@@ -156,7 +156,7 @@ function gliedern(bloecke: Block[], g: LvGliederung): LvZeilePlan[] {
   for (const b of bloecke) for (const p of b.pos) {
     const tk = titelVon(b, p), bk = blockVon(b, p), G = gruppen.get(tk) ?? gruppen.set(tk, new Map()).get(tk)!, L = G.get(bk) ?? G.set(bk, []).get(bk)!;
     const x = L.find((y) => (y.z.katalog || y.z.kurztext) === (p.katalog || p.kurztext) && y.z.einheit === p.einheit && (y.z.ep ?? null) === (p.ep ?? null));
-    if (x) { x.z.menge = Math.round(((x.z.menge ?? 0) + (p.menge ?? 0)) * 1000) / 1000;
+    if (x) { x.z.menge = rundAuf((x.z.menge ?? 0) + (p.menge ?? 0), 3);
       // eine der beiden ist aufgemessen: Die Rechenwege laufen zusammen, die andere zählt netto
       const regel = x.p.mass?.regel ?? p.mass?.regel, a = (q: Pos) => q.mass ?? { netto: q.menge ?? 0, ueber: 0, anzahl: 0 };
       if (regel) { const [m, n] = [a(x.p), a(p)]; x.p = { ...x.p, mass: { regel, netto: m.netto + n.netto, ueber: m.ueber + n.ueber, anzahl: m.anzahl + n.anzahl } }; const r = rechenwegText(x.p.mass!, regel); x.z.menge = mengeAus(x.p.mass!); if (r) x.z.rechenweg = r; }
@@ -185,6 +185,6 @@ export function herkunftImModell(ids: string[], baustein: (id: string) => (E & {
   for (const id of ids) { const b = baustein(id); if (!b || b.geloescht) continue;
     const a = String(b.werte.aufbau ?? ''), e = t(b.werte, 'einheit') || 'm2', k = `${a}|${e}`;
     const x = je.get(k) ?? je.set(k, { aufbau: a, name: t(aufbauten[a]?.werte, 'name') || t(b.werte, 'name'), menge: 0, einheit: EINHEIT[e] ?? e, ids: [] }).get(k)!;
-    x.ids.push(id); x.menge = Math.round((x.menge + (Number(b.werte.menge) || 0)) * 100) / 100; }
+    x.ids.push(id); x.menge = rund2(x.menge + (Number(b.werte.menge) || 0)); }
   return [...je.values()].sort((x, y) => x.name.localeCompare(y.name, 'de', { numeric: true }));
 }

@@ -73,3 +73,31 @@ test('Online-Angebot: Nachfrage nach der Abgabe – nur geänderte Positionen of
   // ohne Nachfrage: abgegeben, nichts offen
   l.nachfrage = new Set(); assert.ok(!angebotHtml(l, '/partner/x', {}, '').includes('name="ep_n"'));
 });
+
+test('Online-Angebot: Summe wie im Bauportal – Zuschlag auf seine Positionen, je Position gerundet, Pauschale mit ihrer Menge', () => {
+  const l = lage();
+  l.positionen[1]!.w.menge = 0.35; l.positionen[3]!.w.menge = null;
+  l.positionen.push({ id: 'z', w: { oz: '01.0040', art: 'zuschlag', kurztext: 'Zuschlag Baustelle', zuschlag_auf: 'n,p' } }, { id: 'q', w: { oz: '01.0050', art: 'pauschal', kurztext: 'Umsetzen', menge: 2, einheit: 'psch' } });
+  l.entwurf.ep = { n: 0.5, p: 100, z: 10, q: 40 };
+  // 0,35 × 0,50 = 0,175 → 0,18; 10 % auf 100,18 = 10,02; ohne Menge zählt die Pauschale einmal, sonst mit ihrer Menge
+  assert.equal(summe(l).netto, 0.18 + 100 + 10.02 + 80);
+  const html = angebotHtml(l, '/partner/x', {}, '');
+  assert.ok(html.includes('% auf 2 Pos.')); assert.ok(html.includes('<td class="r">10,02</td>'));
+  assert.ok(pflicht(l.positionen[4]!, 'lv'), 'was in der Summe zählt, muss einen Preis haben');
+});
+
+test('Rechnung der Firma: Anteil einer Pauschale und Mengen genau, Zuschlag aus seinen Positionen – Seite und Server rechnen gleich', async () => {
+  const { ausFormular, rechnungHtml, nachtragAusFormular } = await import('../src/server/partnerauftrag');
+  const { ANGEBOT_SKRIPT } = await import('../src/server/partnerangebot');
+  const l = lage(); l.positionen.push({ id: 'z', w: { oz: '01.0040', art: 'zuschlag', kurztext: 'Zuschlag', zuschlag_auf: 'n,p' } });
+  const preise = { n: 25, p: 1800, z: 10 }, felder: Record<string, string> = { nummer: '1', datum: '2026-12-28', m_n: '1.500', m_p: '12,5', m_z: '99' };
+  const { r } = ausFormular(l, preise, (n) => felder[n] ?? '');
+  assert.deepEqual(r.mengen, { n: 1500, p: 0.125 });
+  assert.equal(r.betrag, 37500 + 225 + 3772.5);
+  assert.equal(ausFormular(l, preise, (n) => (n === 'm_n' ? '12,345' : felder[n] ?? '')).r.mengen.n, 12.345);
+  assert.ok(rechnungHtml(l, 's', preise, [{ ...r, anlagen: [] }]).includes('value="12,5"'), 'der Anteil steht wieder so da, wie er eingetragen war');
+  assert.equal(nachtragAusFormular((n) => ({ name: 'N', nk_0: 'a', nm_0: '0,335', np_0: '100' } as Record<string, string>)[n] ?? '').n.betrag, 33.5);
+  // das Skript der Seite liest und rundet mit denselben Funktionen (im Browser: tests/ablaeufe/partnerangebot.mjs)
+  const [, lesen, rund] = /var lesen=([\s\S]*?),rund=([\s\S]*?);function z/.exec(ANGEBOT_SKRIPT)!;
+  assert.equal(new Function(`return (${lesen})('1.500')`)(), 1500); assert.equal(new Function(`return (${rund})(0.175, 2)`)(), 0.18);
+});

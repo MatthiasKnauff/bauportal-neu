@@ -8,7 +8,7 @@ import { ozSchluessel } from './aufmasslesen';
 import { BRAUCHT, abrechnungAus, epAus, leistungAus, type Abrechnung } from './freigabe';
 import { UST, bedingungenAus, leiter } from './rechnung';
 import type { Auslese, Rahmen, Zahlstelle } from './rechnungimport';
-import { geld, jsonAus } from '../../kern/werttext';
+import { geld, jsonAus, rund2 } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export interface Korrektur { seite: number; rahmen: Rahmen; text: string; summe?: boolean; ohneStrich?: boolean }
@@ -46,13 +46,13 @@ function begonnen(d: Abrechnung, r: E): boolean {
  *  (nach Einbehalt und bisherigen Zahlungen – so rechnen Abschlagsrechnungen) oder auf den ganzen Leistungsstand. Der erste Wert ist der
  *  geprüfte, den die Korrektur zeigt. */
 function summenSoll(d: Abrechnung, r: E): Record<'netto' | 'ust' | 'brutto', number[]> & { zahlbetrag: number | null; zahlbetragNetto: number | null } {
-  const ep = epAus(d.angebote, d.preise), r2 = (x: number) => Math.round(x * 100) / 100;
-  const netto = r2(leistungAus(d, r, ep)), ust = r.werte.ust_13b === true ? 0 : r2(netto * UST);
+  const ep = epAus(d.angebote, d.preise);
+  const netto = rund2(leistungAus(d, r, ep)), ust = r.werte.ust_13b === true ? 0 : rund2(netto * UST);
   const L = leiter(d.rechnungen, r.id, bedingungenAus(d.lv?.werte, d.angebote.find((x) => x.werte.beauftragt === true)?.werte, (d.zahlungen ?? []).map((z) => z.werte)), (x) => leistungAus(d, x, ep));
   const wert = (t: (s: string) => boolean) => L.find((x) => t(x.titel))?.betrag ?? null;
   const lUst = wert((t) => t.startsWith('+ Umsatzsteuer')), zahlbetrag = wert((t) => t === 'Zahlbetrag'), aus = wert((t) => t === 'Auszahlung an die Firma');
   const je = (...w: (number | null)[]) => [...new Set(w.filter((x): x is number => x != null))];
-  return { netto: [netto], ust: je(lUst, ust), brutto: je(aus, zahlbetrag, r2(netto + ust)), zahlbetrag: zahlbetrag ?? L.filter((x) => x.summe).at(-1)?.betrag ?? null,
+  return { netto: [netto], ust: je(lUst, ust), brutto: je(aus, zahlbetrag, rund2(netto + ust)), zahlbetrag: zahlbetrag ?? L.filter((x) => x.summe).at(-1)?.betrag ?? null,
     zahlbetragNetto: wert((t) => t === 'Zahlbetrag netto') };
 }
 /** Der Sollwert, zu dem die Zahl der Firma passt (bis 1 € Abstand) – null: keiner. */
@@ -77,7 +77,7 @@ export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; ze
     const m = stand.get(q.id) ?? 0, e = ep(q), f = s.werte, hier: Rahmen[] = [];
     if (s.menge && (f.menge == null || !gleich(f.menge, m, 1e-6))) { korrekturen.push({ seite: s.seite, rahmen: s.menge, text: mengeText(m) }); hier.push(s.menge); }
     if (s.ep && e != null && f.ep != null && !gleich(f.ep, e)) { korrekturen.push({ seite: s.seite, rahmen: s.ep, text: geld(e) }); hier.push(s.ep); }
-    const gp = e != null ? Math.round(m * e * 100) / 100 : null;
+    const gp = e != null ? rund2(m * e) : null;
     if (s.gp && gp != null && (f.gp == null || !gleich(f.gp, gp))) { korrekturen.push({ seite: s.seite, rahmen: s.gp, text: geld(gp) }); hier.push(s.gp); }
     const zz = [s.menge, s.ep, s.gp].filter(Boolean) as Rahmen[], y = zz.length ? (zz[0]![1] + zz[0]![3]) / 2 : (s.zeile[1] + s.zeile[3]) / 2;
     zeichen.push({ seite: s.seite, x: Math.min(0.985, Math.max(s.zeile[2], ...zz.map((z) => z[2])) + 0.012), y, ok: !hier.length });

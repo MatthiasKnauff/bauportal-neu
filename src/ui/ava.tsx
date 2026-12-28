@@ -68,7 +68,7 @@ import { datumText, heuteIso as heute } from '../kern/datum';
 import { rechnungAnlegen } from './rechnungpruefen';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
-import { geld as eur, nummerUndName, projektTitel, euro0, prozentText } from '../kern/werttext';
+import { geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2 } from '../kern/werttext';
 import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
@@ -451,7 +451,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
                       <Show when={darf('nachtrag', 'loeschen') && !alle().some((q) => q.werte.nachtrag === n.id)}> <Kreuz titel={`Nachtrag ${String(n.werte.nummer ?? '')} löschen`} onZu={() => { ausfuehren({ objekt: 'nachtrag', art: 'loeschen', objektId: n.id }, `Nachtrag ${String(n.werte.nummer ?? '')} löschen`); hinweis(`Nachtrag ${String(n.werte.nummer ?? '')} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); }} /></Show></Show></td>
                     <td><Show when={darf('nachtrag', 'schreiben')} fallback={NACHTRAGSSTAENDE.find((x) => x.wert === n.werte.stand)?.titel ?? ''}>
                       <Auswahlliste titel={`Stand ${String(n.werte.nummer ?? '')}`} voll wert={String(n.werte.stand ?? '')} optionen={NACHTRAGSSTAENDE} onWert={(w) => nachtragStandSetzen(n, w)} /></Show></td>
-                    <td class="zahl">{eur(Math.round(nachtragNetto(n, alle()) * (1 - nachlass() / 100) * 100) / 100)}</td>
+                    <td class="zahl">{eur(rund2(nachtragNetto(n, alle()) * (1 - nachlass() / 100)))}</td>
                   </tr>
                   <For each={posVon(n)}>{(q) => <tr class="nt-pos"><td>{String(q.werte.oz ?? '')}</td><td colSpan={2}>{String(q.werte.kurztext ?? '')} · {String(q.werte.menge ?? '').replace('.', ',')} {String(q.werte.einheit ?? '')} × {q.werte.ep != null ? eur(zahl(q.werte.ep)) : '–'} €</td><td class="zahl still-text">{eur(gpMit(q))}</td></tr>}</For>
                 </>)}</For>
@@ -461,8 +461,8 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
                 <tr><td colSpan={3}>offene Nachträge (angemeldet bis geprüft)</td><td class="zahl">{eur(stand().offen)}</td></tr>
                 <tr class="ps-summe"><td colSpan={3}>Prognose</td><td class="zahl">{eur(stand().prognose)}</td></tr>
                 <tr><td colSpan={3}>abgerechnet (geprüfte Rechnungen, Leistungsstand nach Nachlass)</td><td class="zahl">{eur(abgerechnet())}</td></tr>
-                <tr><td colSpan={3}>noch abzurechnen laut Prognose</td><td class="zahl">{eur(Math.round((stand().prognose - abgerechnet()) * 100) / 100)}</td></tr>
-                <Show when={zahl(lv()!.werte.budget)}><tr><td colSpan={3}>Kostenansatz · Abweichung der Prognose</td><td class="zahl">{eur(zahl(lv()!.werte.budget))} · {stand().prognose - zahl(lv()!.werte.budget) >= 0 ? '+' : ''}{eur(Math.round((stand().prognose - zahl(lv()!.werte.budget)) * 100) / 100)}</td></tr></Show>
+                <tr><td colSpan={3}>noch abzurechnen laut Prognose</td><td class="zahl">{eur(rund2(stand().prognose - abgerechnet()))}</td></tr>
+                <Show when={zahl(lv()!.werte.budget)}><tr><td colSpan={3}>Kostenansatz · Abweichung der Prognose</td><td class="zahl">{eur(zahl(lv()!.werte.budget))} · {stand().prognose - zahl(lv()!.werte.budget) >= 0 ? '+' : ''}{eur(rund2(stand().prognose - zahl(lv()!.werte.budget)))}</td></tr></Show>
               </tfoot>
             </table>
           </div>
