@@ -4,7 +4,6 @@
 // Vorgänger sind abgeschlossen (ihre Summe steht in der Zusammenstellung). Ein Titel bleibt immer mit seiner ersten Zeile zusammen.
 // Läuft im fertigen Blatt (Vorschau und – als eingebettetes Skript – im Druckdienst): misst die Zeilen und setzt die Umbrüche selbst.
 // Die Funktion braucht nichts von außen (sie wird für das PDF als Text eingebettet).
-import { geld } from './werttext';
 
 export interface UebertragMasse {
   hoeheMm: number;     // nutzbare Höhe einer Seite (Papier minus Rand oben/unten)
@@ -15,7 +14,8 @@ export interface UebertragMasse {
 
 export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
   const px = 96 / 25.4, H = (o.hoeheMm - 4) * px, H1 = ((o.ersteHoeheMm ?? o.hoeheMm) - 4) * px, S = o.streifenMm * px;   // 4 mm Luft: lieber etwas früher umbrechen als zu spät
-  // eigene Zeile: die Funktion wird als Text ins PDF eingebettet und darf nichts einbinden
+  // eigene Zeile statt `geld` aus werttext: Die Funktion wird als Text ins PDF eingebettet und darf nichts einbinden (28.12.2026: mit dem Import fehlte der Übertrag im PDF)
+  const geld = (n: number) => n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   for (const tabelle of Array.from(wurzel.querySelectorAll<HTMLTableElement>('table.lv-tabelle'))) {
     const seite = tabelle.closest('.seite') as HTMLElement | null;
     if (!seite || tabelle.dataset.uebertrag === 'fertig') continue;

@@ -4464,6 +4464,11 @@ test('Umkreis um die Baustelle: Entfernung, „30 km“, Filter', async () => {
   assert.equal(satz(b, () => 'Ort'), 'Ort: im Umkreis von 20 km um die Baustelle');
 });
 
+test('Übertrag auf Folgeseiten (28.12.2026): Das Skript für das PDF bindet nichts ein – was von außen käme, gäbe es im Druckdienst nicht', async () => {
+  const { readFileSync } = await import('node:fs');
+  assert.doesNotMatch(readFileSync(new URL('../src/kern/uebertrag.ts', import.meta.url), 'utf8'), /^import (?!type )/m);
+});
+
 test('Übertrag mit Briefbogen: die erste Seite rechnet mit den Rändern des Briefbogens, auf allen Seiten jede', async () => {
   const { uebertragMasse } = await import('../src/kern/druck');
   const a = register.module.find((m) => m.id === 'ava')!.ausdrucke!.find((x) => x.id === 'ava.lv')!;
