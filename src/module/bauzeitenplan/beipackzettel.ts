@@ -100,7 +100,7 @@ export const verknuepfung: ObjektModell = {
 // Leistungskatalog: über den Katalog-Kanal, vom Büro ergänzbar. Der Terminplan nimmt von ihm Gewerk, Bauphase und Reihenfolge – und was nicht im Gebäudemodell steht (Trocknung, Abnahmen), mit seiner Dauer.
 const katalogRechte = { lesen: ALLE, schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] };
 export const leistungsvorlage: ObjektModell = {
-  name: 'leistungsvorlage', titel: 'Leistung im Katalog', titelMehrzahl: 'Leistungskatalog', anzeigeFeld: 'name', rechte: katalogRechte,
+  name: 'leistungsvorlage', titel: 'Leistung im Katalog', titelMehrzahl: 'Leistungen im Katalog', anzeigeFeld: 'name', rechte: katalogRechte,
   felder: [
     { name: 'name', titel: 'Leistung', art: 'text', pflicht: true, inListe: true, breite: 320, gruppe: 'Leistung' },
     { name: 'abschnitt', titel: 'Abschnitt', art: 'text', inListe: true, breite: 200, gruppe: 'Leistung' },

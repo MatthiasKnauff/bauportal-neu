@@ -1,7 +1,7 @@
 // Baustein „Feld“: ein Eingabefeld, erzeugt aus der Feldbeschreibung im Datenmodell.
 import { Schlagworte, vorkommen } from './schlagworte';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
-import { gilt, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
+import { gilt, keineVon, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
 import { HERKUNFT, type Zeile } from '../../kern/befehl';
 import { ebenenFeld, geerbt } from '../../kern/erben';
 import { feldtext } from '../../kern/druck';
@@ -341,7 +341,7 @@ export function FeldEingabe(p: {
           {/* lange Sätze (z. B. „Sonstige Vereinbarungen“): gleich breite Kästchen in zwei Spalten statt unterschiedlich langer Ovale (15.12.2026) */}
           <div class="auswahl" classList={{ klein: !!p.knoepfeKlein, saetze: mehrfachOptionen(p.feld, text()).some((o) => o.titel.length > 30) }} role="group" id={id} aria-label={p.feld.titel}>
             {/* nichts zur Wahl (z. B. noch keine Projektteams, 07.12.2026): sagen, statt nur die Überschrift zu zeigen */}
-            <For each={mehrfachOptionen(p.feld, text())} fallback={<span class="still-text klein-text">Noch keine {p.feld.ziel ? modell(p.feld.ziel).titelMehrzahl : 'Werte'} angelegt.</span>}>{(o) => {
+            <For each={mehrfachOptionen(p.feld, text())} fallback={<span class="still-text klein-text">Noch {p.feld.ziel ? keineVon(modell(p.feld.ziel)) : 'keine Werte'} angelegt.</span>}>{(o) => {
               const an = () => text().split(',').includes(o.wert);
               return <button type="button" role="checkbox" aria-checked={an()} classList={{ aktiv: an() }} disabled={p.gesperrt}
                 onClick={() => p.onWert(mehrfachOptionen(p.feld, text()).filter((x) => (x.wert === o.wert) !== text().split(',').includes(x.wert)).map((x) => x.wert).join(','))}>{o.titel}</button>;

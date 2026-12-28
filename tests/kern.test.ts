@@ -2733,7 +2733,10 @@ test('Mailclient: Anhänge als Datei oder Link (12.12.2026) – Anhang im Text d
   const t = anhangText({ art: 'maildatei', id, name: 'Plan A|1.pdf' });
   assert.deepEqual(anhaengeVon({ anhaenge: t }), [{ art: 'maildatei', id, name: 'Plan A|1.pdf' }]);
   const b = linkBlock([{ id, name: 'Film <groß>.mp4', groesse: 30 * 1024 * 1024 }], 'https://partner.example.org', 30, new Date('2026-12-12T10:00:00Z'));
-  assert.match(b.text, /bis 11\.1\.2027/); assert.match(b.text, new RegExp(`https://partner\\.example\\.org/partner/d/${id}/Film%20%3Cgro%C3%9F%3E\\.mp4`));
+  assert.match(b.text, /bis 11\.01\.2027/);
+  // am Abend vor der Zeitumstellung zählt der Kalendertag, nicht 24 Stunden
+  assert.match(linkBlock([{ id, name: 'a.pdf', groesse: 1 }], '', 1, new Date('2027-03-27T22:30:00Z')).text, /bis 28\.03\.2027/);
+  assert.match(b.text, new RegExp(`https://partner\\.example\\.org/partner/d/${id}/Film%20%3Cgro%C3%9F%3E\\.mp4`));
   assert.match(b.text, /30 MB/); assert.ok(b.html.includes('Film &lt;groß&gt;.mp4') && !b.html.includes('<groß>'), 'im HTML entschärft');
 });
 

@@ -11,6 +11,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Benutzer } from './anmeldung';
 import { Ablehnung } from './protokoll';
 import { xmlText as esc } from '../kern/xml';
+import { datumText, heuteBerlin, plusTage, tagBerlin } from '../kern/datum';
 
 /** ab hier fragt der Mailclient, ob die Datei als Link geht – größere Anhänge nehmen viele Mailserver nicht an */
 export const ANHANG_GRENZE = 25 * 1024 * 1024;
@@ -29,21 +30,24 @@ const nameSauber = (n: string) => n.split(/[\\/]/).pop()!.replace(/[\u0000-\u001
 
 /** Abgelaufenes aufräumen: Links nach ihrem Ablauf, Dateien ohne Link nach OHNE_LINK_TAGE. */
 async function aufraeumen(db: Db): Promise<void> {
-  const weg = (await db.query(`delete from kern_maildatei where (link_bis is null and angelegt < now() - interval '${OHNE_LINK_TAGE} days') or link_bis < current_date returning id`)).rows;
+  const weg = (await db.query(`delete from kern_maildatei where (link_bis is null and angelegt < now() - interval '${OHNE_LINK_TAGE} days') or link_bis < $1::date returning id`, [heuteBerlin()])).rows;
   for (const z of weg) rmSync(mailDateiPfad(String(z.id)), { force: true });
 }
 
 /** Die Dateien, die als Link gelten – für den Abgleich mit dem Partnerportal und die Seite im Bauportal selbst. */
 export async function mailLinks(db: Db): Promise<{ id: string; groesse: number; holen: () => Promise<Buffer> }[]> {
-  return (await db.query('select id, groesse from kern_maildatei where link_bis >= current_date')).rows
+  return (await db.query('select id, groesse from kern_maildatei where link_bis >= $1::date', [heuteBerlin()])).rows
     .map((z) => ({ id: String(z.id), groesse: Number(z.groesse), holen: async () => readFileSync(mailDateiPfad(String(z.id))) }));
 }
 /** Eine Datei, solange ihr Link gilt (null: gibt es nicht oder abgelaufen). */
 export async function mailLinkDatei(db: Db, id: string): Promise<Buffer | null> {
   if (!MAILDATEI.test(id)) return null;
-  const z = (await db.query('select id from kern_maildatei where id = $1 and link_bis >= current_date', [id])).rows[0];
+  const z = (await db.query('select id from kern_maildatei where id = $1 and link_bis >= $2::date', [id, heuteBerlin()])).rows[0];
   return z && existsSync(mailDateiPfad(id)) ? readFileSync(mailDateiPfad(id)) : null;
 }
+
+/** Der letzte Tag, an dem ein Link gilt, der heute verschickt wird – so steht er in der Mail und in der Datenbank. */
+const letzterTag = (tage: number, heute = new Date()) => plusTage(tagBerlin(heute), Math.max(1, Math.round(tage)));
 
 /** Beim Senden: nur eigene Dateien; die als Link gehen, gelten ab jetzt so viele Tage, wie das Büro es eingestellt hat. Gibt Name und Größe zurück. */
 export async function mailDateienFuerVersand(db: Db, wer: Benutzer, anhaenge: string[], links: string[], tage: number): Promise<Map<string, { name: string; groesse: number }>> {
@@ -52,14 +56,14 @@ export async function mailDateienFuerVersand(db: Db, wer: Benutzer, anhaenge: st
   const z = (await db.query('select id, name, groesse from kern_maildatei where id = any($1::uuid[]) and benutzer = $2', [ids, wer.id])).rows;
   if (z.length !== ids.length) throw new Ablehnung('Eine angehängte Datei gibt es nicht (mehr) – bitte noch einmal anhängen');
   const linkIds = links.filter((x) => MAILDATEI.test(x));
-  if (linkIds.length) await db.query(`update kern_maildatei set link_bis = current_date + $2::int where id = any($1::uuid[])`, [linkIds, Math.max(1, Math.round(tage))]);
+  if (linkIds.length) await db.query(`update kern_maildatei set link_bis = $2::date where id = any($1::uuid[])`, [linkIds, letzterTag(tage)]);
   return new Map(z.map((x) => [String(x.id), { name: String(x.name), groesse: Number(x.groesse) }]));
 }
 /** Adresse einer Datei im Partnerportal – der Name steht nur der Lesbarkeit wegen mit drin. */
 export const mailLinkPfad = (id: string, name: string) => `/partner/d/${id}/${encodeURIComponent(name)}`;
 /** Die Links unter der Mail, als Text und als HTML. */
 export function linkBlock(l: { id: string; name: string; groesse: number }[], basis: string, tage: number, heute = new Date()): { text: string; html: string } {
-  const bis = new Date(heute.getTime() + tage * 86400000).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' });
+  const bis = datumText(letzterTag(tage, heute));
   const mb = (b: number) => `${(b / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
   const kopf = `Zum Herunterladen (bis ${bis}):`;
   return { text: [kopf, ...l.map((d) => `• ${d.name} (${mb(d.groesse)}): ${basis}${mailLinkPfad(d.id, d.name)}`)].join('\n'),

@@ -112,6 +112,10 @@ export interface Erben {
   ebenen: { objekt: string; ueber?: string; titel: string }[];   // ueber: Verweisfeld zur Ebene (ohne: das Objekt gibt es einmal, „einzeln“)
 }
 
+/** „keine Kontakte“, „keine eigenen Positionen“ – ein Eigenschaftswort am Anfang der Mehrzahl wird mitgebeugt. */
+export const keineVon = (m: { titelMehrzahl: string }): string =>
+  `keine ${m.titelMehrzahl.replace(/^(Eigene|Eingelesene|Freie|Gemeinsame|Gemerkte|Laufende|Zusätzliche)(?= )/, (w) => `${w.toLowerCase()}n`)}`;
+
 export type Rechtart = 'lesen' | 'schreiben' | 'loeschen';
 
 export interface ObjektModell {

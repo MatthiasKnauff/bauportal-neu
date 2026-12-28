@@ -3,7 +3,7 @@
 // seitenweise vom Server: Suche und Ast links fragen neu, beim Rollen ans Ende kommt die nächste Seite. Nur lesen.
 import { Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
-import type { Feld, ObjektModell } from '../../kern/modell';
+import { keineVon, type Feld, type ObjektModell } from '../../kern/modell';
 import type { Nachschlag } from '../../kern/modul';
 import { Rahmen, type RahmenSteuer } from './rahmen';
 import type { Knopf } from './menueleiste';
@@ -196,7 +196,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
           auswahl={auswahl} auswahlMenue={auswahl ? (e) => auswahlMenue(auswahl, befehle(), e) : undefined}
           sort={() => sortierung() ?? { feld: '', ab: false }} onSort={(x) => setSortierung(x.feld ? x : null)} zelle={zelle} zeilenKlasse={p.zeilenKlasse} onDoppelklick={(z) => { setGewaehlt(z.id); p.detailsReiter?.onWahl(null); setSchwebend(z.id); }}
           filter={p.filtern ? entwurf() : undefined} onFilter={p.filtern ? (f, t) => setEntwurf({ ...entwurf(), [f]: t }) : undefined} onFilterFest={p.filtern ? spalteFest : undefined}
-          leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch keine ${n.titelMehrzahl} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
+          leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch ${keineVon(n)} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
         <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={() => zeilen().map((z) => z.id)} befehle={befehle().filter((x) => !x.nurMenue)} />}</Show>
       </>}
       details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen?.heftzweckeRechts()} {...kartenTeile}

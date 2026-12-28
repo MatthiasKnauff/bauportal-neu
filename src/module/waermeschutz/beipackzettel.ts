@@ -73,7 +73,7 @@ export const wsBauteil: ObjektModell = {
 /** Bauteilkatalog des Büros (wie bisher): eigene Aufbauten zum Wiederverwenden – aus dem Aufbau eines Bauteils übernommen, an einem
  *  anderen Bauteil (auch in einem anderen Projekt) wieder als Aufbau im Gebäudemodell angelegt. Die Schichten stehen als Liste darin. */
 export const wsKatalog: ObjektModell = {
-  name: 'ws_katalog', titel: 'Aufbau im Bauteilkatalog', titelMehrzahl: 'Bauteilkatalog des Büros', anzeigeFeld: 'name', sortierFeld: 'name',
+  name: 'ws_katalog', titel: 'Aufbau im Bauteilkatalog', titelMehrzahl: 'Aufbauten im Bauteilkatalog', anzeigeFeld: 'name', sortierFeld: 'name',
   rechte: { lesen: OHNE_GAST, schreiben: ['bueroleitung', 'bauleitung', 'mitarbeiter'], loeschen: ['bueroleitung', 'bauleitung', 'mitarbeiter'] },
   felder: [
     { name: 'name', titel: 'Bezeichnung', art: 'text', pflicht: true, inListe: true, breite: 360, gruppe: 'Aufbau' },

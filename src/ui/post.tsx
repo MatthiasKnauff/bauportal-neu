@@ -28,7 +28,7 @@ import { besprechungVorgabe } from './baubesprechung';
 import { bezugAuf, erkennen, mitBezug, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
 import type { Befehl } from './suche';
 import { projektId } from './projekt';
-import { heuteIso, datumText, tagVonZeit } from '../kern/datum';
+import { heuteIso, datumText, tagVonZeit, plusTage } from '../kern/datum';
 import { tabelleEinlesen, zuordnungVorschlagen } from './baukasten/tabelleeinlesen';
 import { projektZuText, todoAusZeile, type ProjektKurz } from '../module/post/todoimport';
 import { nurZeichen } from '../kern/werttext';
@@ -189,7 +189,7 @@ const [erinnerungFuer, setErinnerungFuer] = createSignal<string | null>(null);  
 // an dem Tag; die zentrale Versandstelle verschickt sie gebündelt zur eingestellten Uhrzeit. Rückgängig wie überall.
 function NeueErinnerung(p: { projekt: string; onZu: () => void }) {
   const heute = heuteIso;
-  const plus = (t: number) => new Date(Date.now() + t * 86400000).toLocaleDateString('sv');
+  const plus = (t: number) => plusTage(heuteIso(), t);
   const [titel, setTitel] = createSignal(''), [notiz, setNotiz] = createSignal(''), [projekt, setProjekt] = createSignal<string | null>(p.projekt || null);
   const [wann, setWann] = createSignal<string>(plus(7)), [an, setAn] = createSignal<string>(ich().id);
   const ohneMail = () => an().split(',').filter(Boolean).filter((id) => !String(sicht.benutzer?.[id]?.werte.email ?? '').includes('@'));

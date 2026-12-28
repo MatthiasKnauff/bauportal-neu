@@ -118,7 +118,7 @@ export const planProjekt: ObjektModell = {
 };
 /** Ein Planversand (wie bisher die Planversandliste): wer wann welche Pläne mit welchem Index an wen geschickt hat. */
 export const planversand: ObjektModell = {
-  name: 'planversand', titel: 'Planversand', titelMehrzahl: 'Planversandliste', anzeigeFeld: 'betreff', sortierFeld: 'datum', projektFeld: 'projekt', rechte,
+  name: 'planversand', titel: 'Planversand', titelMehrzahl: 'Planversendungen', anzeigeFeld: 'betreff', sortierFeld: 'datum', projektFeld: 'projekt', rechte,
   felder: [
     { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
     { name: 'datum', titel: 'Datum', art: 'datum', inListe: true, breite: 110 },

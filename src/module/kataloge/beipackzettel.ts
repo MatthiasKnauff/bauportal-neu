@@ -128,7 +128,7 @@ const reihe = (wert: string, titel: string) => ({ name: wert, titel, art: 'zahl'
 export const baupreisindex: ObjektModell = {
   name: 'baupreisindex',
   titel: 'Baupreisindex',
-  titelMehrzahl: 'Baupreisindex',
+  titelMehrzahl: 'Stände des Baupreisindex',
   anzeigeFeld: 'zeitraum',
   rechte: { lesen: ALLE, schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] },
   felder: [

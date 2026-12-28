@@ -47,17 +47,28 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
   };
   /** Schließen über Abbrechen: bei Änderungen erst fragen. */
   const abbrechen = (tun: () => void) => { if (p.geaendert?.()) setFrage(() => tun); else tun(); };
+  // Tab läuft im Fenster im Kreis: Nach dem letzten Knopf kommt das erste Feld, nicht die verdeckte Seite dahinter (28.12.2026)
+  const imKreis = (e: KeyboardEvent) => {
+    const jetzt = kasten.ownerDocument.activeElement;
+    if (!kasten.contains(jetzt)) return;
+    const ziele = [...kasten.querySelectorAll<HTMLElement>('a[href], button, input, select, textarea, iframe, [contenteditable="true"], [tabindex]')]
+      .filter((x) => x.tabIndex >= 0 && !(x as HTMLButtonElement).disabled && x.getClientRects().length > 0);
+    const erstes = ziele[0], letztes = ziele[ziele.length - 1];
+    if (!erstes || !letztes) { e.preventDefault(); return; }
+    if (e.shiftKey ? jetzt === erstes || jetzt === kasten : jetzt === letztes) { e.preventDefault(); (e.shiftKey ? letztes : erstes).focus(); }
+  };
   const taste = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !p.onAbbrechen) return;
-    // Esc gilt dem obersten Fenster (z. B. die Karte, die aus der Druckvorschau geöffnet wurde) – nicht allen offenen
+    if (e.key !== 'Tab' && (e.key !== 'Escape' || !p.onAbbrechen)) return;
+    // Tasten gelten dem obersten Fenster (z. B. die Karte, die aus der Druckvorschau geöffnet wurde) – nicht allen offenen
     const alle = kasten.ownerDocument.querySelectorAll('.fenster-hinter, .schwebefenster');
     if (alle[alle.length - 1] !== kasten.parentElement) return;
+    if (e.key === 'Tab') { imKreis(e); return; }
     // Wird gerade direkt im Inhalt geschrieben (z. B. ein Wert im Ausdruck), verwirft Esc dort – nicht das ganze Fenster
     if ((e.composedPath()[0] as HTMLElement | undefined)?.isContentEditable) return;
     // eine offene Auswahl (Liste, Menü) im Fenster schließt Esc selbst – erst das nächste Esc gilt dem Fenster
     if ((e.composedPath()[0] as HTMLElement | undefined)?.closest?.('.schwebt, [role=listbox], [role=menu]')) return;
     e.stopPropagation();
-    if (frage()) setFrage(null); else abbrechen(p.onAbbrechen);
+    if (frage()) setFrage(null); else abbrechen(p.onAbbrechen!);
   };
   // Knöpfe mit data-abbrechen laufen über dieselbe Rückfrage
   const klick = (e: MouseEvent) => {
@@ -66,6 +77,7 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     e.stopPropagation(); e.preventDefault();
     setFrage(() => () => { k.removeAttribute('data-abbrechen'); k.click(); });
   };
+  const vorher = document.activeElement as HTMLElement | null;   // wo man war – dorthin geht es nach dem Schließen zurück
   const ziel = portalZiel();   // aus einem herausgezogenen Fenster geöffnet: dort (unterbau/ausserhalb)
   onMount(() => {
     ziel.ownerDocument.addEventListener('keydown', taste, true);
@@ -76,7 +88,9 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     // allein wirkte im Dialog nicht, der Sprung ins erste Feld kam danach)
     if (p.gross || tippen(kasten.ownerDocument.defaultView ?? window)) kasten.focus(); else (kasten.querySelector<HTMLElement>('[autofocus]') ?? kasten.querySelector<HTMLElement>('input, textarea, button'))?.focus();
   });
-  onCleanup(() => { ziel.ownerDocument.removeEventListener('keydown', taste, true); kasten.ownerDocument.removeEventListener('keydown', taste, true); hereinholen(kasten.parentElement!); });
+  onCleanup(() => { ziel.ownerDocument.removeEventListener('keydown', taste, true); kasten.ownerDocument.removeEventListener('keydown', taste, true); hereinholen(kasten.parentElement!);
+    // nur, wenn danach nichts anderes den Fokus hat (ein nächstes Fenster) – und nicht mit dem Finger: ein Feld öffnete die Tastatur
+    if (vorher && !tippen(window)) queueMicrotask(() => { if (vorher.isConnected && document.activeElement === document.body) vorher.focus({ preventScroll: true }); }); });
   return (
     <Portal mount={ziel}>
       <div class="fenster-hinter" classList={{ 'ueber-ansehen': ueberAnsehen, vollbild: p.vollbild, unten: p.vonUnten, draussen: draussen() }}>
