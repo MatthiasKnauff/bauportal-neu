@@ -82,7 +82,7 @@ test('Online-Angebot: Summe wie im Bauportal – Zuschlag auf seine Positionen, 
   // 0,35 × 0,50 = 0,175 → 0,18; 10 % auf 100,18 = 10,02; ohne Menge zählt die Pauschale einmal, sonst mit ihrer Menge
   assert.equal(summe(l).netto, 0.18 + 100 + 10.02 + 80);
   const html = angebotHtml(l, '/partner/x', {}, '');
-  assert.ok(html.includes('% auf 2 Pos.')); assert.ok(html.includes('<td class="r">10,02</td>'));
+  assert.ok(html.includes('% auf 2 Pos.')); assert.ok(html.includes('<td class="r" data-t="GP €">10,02</td>'));
   assert.ok(pflicht(l.positionen[4]!, 'lv'), 'was in der Summe zählt, muss einen Preis haben');
 });
 

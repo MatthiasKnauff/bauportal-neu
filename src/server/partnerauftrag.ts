@@ -66,8 +66,8 @@ export function nachtragAusFormular(feld: (n: string) => string): { n: Omit<Nach
 export function nachtragHtml(s: string, bisher: NachtragEingereicht[]): string {
   const zeilen = Array.from({ length: NACHTRAG_ZEILEN }, (_, i) => `<tr><td><input type="text" name="nk_${i}" maxlength="300" aria-label="Kurztext Position ${i + 1}">
       <textarea name="nl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext Position ${i + 1}"></textarea></td>
-      <td class="r"><input class="z" type="text" inputmode="decimal" name="nm_${i}" aria-label="Menge Position ${i + 1}"></td><td><input class="e" type="text" name="ne_${i}" aria-label="Einheit Position ${i + 1}"></td>
-      <td class="r"><input class="z" type="text" inputmode="decimal" name="np_${i}" aria-label="EP Position ${i + 1}"></td></tr>`).join('');
+      <td class="r" data-t="Menge"><input class="z" type="text" inputmode="decimal" name="nm_${i}" aria-label="Menge Position ${i + 1}"></td><td data-t="Einheit"><input class="e" type="text" name="ne_${i}" aria-label="Einheit Position ${i + 1}"></td>
+      <td class="r" data-t="EP €"><input class="z" type="text" inputmode="decimal" name="np_${i}" aria-label="EP Position ${i + 1}"></td></tr>`).join('');
   const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Nachtrag</th><th class="r">netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((n) =>
     `<tr><td>${sicher(n.name)}</td><td class="r">${geld(n.betrag)}</td><td>${sicher(new Date(n.zeit).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }))}</td></tr>`).join('')}</tbody></table>` : '';
   return `<section class="block nachtrag"><h3>Nachtrag einreichen</h3>
@@ -76,7 +76,7 @@ export function nachtragHtml(s: string, bisher: NachtragEingereicht[]): string {
       <div class="kond"><label>Bezeichnung <input type="text" name="name" required maxlength="200"></label>
         <label>Grund <select name="grund">${GRUENDE_FIRMA.map((g) => `<option value="${g.wert}">${g.titel}</option>`).join('')}</select></label></div>
       <p><label>Begründung <textarea name="begruendung" maxlength="4000" rows="3"></textarea></label></p>
-      <table class="kosten"><thead><tr><th>Leistung</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${zeilen}</tbody></table>
+      <table class="kosten karten"><thead><tr><th>Leistung</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${zeilen}</tbody></table>
       <label class="ablage"><b>Anlagen hierher ziehen</b><span>Kalkulation, Fotos, Pläne – PDF oder Foto, auch mehrere</span><span class="gewaehlt"></span>
         <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png" multiple aria-label="Anlagen zum Nachtrag"></label>
       <p class="knoepfe"><button type="submit">Nachtrag einreichen</button></p>
@@ -127,11 +127,11 @@ export function rechnungHtml(l: Lage, s: string, preise: Record<string, number>,
   const zeile = (p: { id: string; w: Werte }) => {
     const psch = p.w.art === 'pauschal', oz = sicher(String(p.w.oz ?? '')), vorher = letzte[p.id], menge = lvMenge({ werte: p.w });
     if (istZuschlag(p.w.art)) return `<tr data-id="${p.id}" data-ep="${preise[p.id] ?? 0}" data-auf="${zuschlagAuf(p.w).join(',')}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div></td>
-      <td class="r"></td><td class="r">${geld(preise[p.id])} %</td><td class="r">auf ${zuschlagAuf(p.w).length} Pos.</td><td class="r gp"></td></tr>`;
+      <td class="r"></td><td class="r" data-t="Zuschlag">${geld(preise[p.id])} %</td><td class="r" data-t="Bezug">auf ${zuschlagAuf(p.w).length} Pos.</td><td class="r gp" data-t="Betrag €"></td></tr>`;
     const wert = vorher == null ? '' : mengeText(psch && menge ? rund2(vorher / menge * 100) : vorher);
     return `<tr data-id="${p.id}" data-ep="${preise[p.id] ?? 0}" data-f="${psch ? menge / 100 : 1}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div></td>
-      <td class="r">${mengeText(menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r">${geld(preise[p.id])}</td>
-      <td class="r"><input class="z" type="text" inputmode="decimal" name="m_${p.id}" value="${wert}" aria-label="${psch ? 'Anteil in % ' : 'Menge bisher '}${oz}">${psch ? ' %' : ''}</td><td class="r gp"></td></tr>`;
+      <td class="r" data-t="Auftrag">${mengeText(menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r" data-t="EP €">${geld(preise[p.id])}</td>
+      <td class="r" data-t="Stand"><input class="z" type="text" inputmode="decimal" name="m_${p.id}" value="${wert}" aria-label="${psch ? 'Anteil in % ' : 'Menge bisher '}${oz}">${psch ? ' %' : ''}</td><td class="r gp" data-t="Betrag €"></td></tr>`;
   };
   const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Rechnung</th><th>Datum</th><th class="r">Leistungsstand netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((r) =>
     `<tr><td>${r.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${sicher(r.nummer)}</td><td>${datumDe(r.datum)}</td><td class="r">${geld(r.betrag)}</td><td>${sicher(new Date(r.zeit).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }))}</td></tr>`).join('')}</tbody></table>` : '';
@@ -141,7 +141,7 @@ export function rechnungHtml(l: Lage, s: string, preise: Record<string, number>,
     <form method="post" action="/partner/${s}/rechnung" enctype="multipart/form-data">
       <div class="kond"><label>Art <select name="art"><option value="abschlag">Abschlagsrechnung</option><option value="schluss">Schlussrechnung</option></select></label>
         <label>Rechnungsnummer <input type="text" name="nummer" required maxlength="60"></label><label>Rechnungsdatum <input type="date" name="datum" required></label></div>
-      <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Auftrag</th><th class="r">EP €</th><th class="r">Stand</th><th class="r">Betrag €</th></tr></thead><tbody>${pos.map(zeile).join('')}</tbody></table>
+      <table class="kosten lv karten"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Auftrag</th><th class="r">EP €</th><th class="r">Stand</th><th class="r">Betrag €</th></tr></thead><tbody>${pos.map(zeile).join('')}</tbody></table>
       <p class="summe">Leistungsstand netto: <b class="rsumme">${geld(betragVon(l, preise, letzte))} €</b></p>
       <label class="ablage"><b>Rechnung, Aufmaß, Fotos hierher ziehen</b><span>oder klicken zum Auswählen – auch mehrere, PDF, Foto oder GAEB (X31/X89)</span><span class="gewaehlt"></span>
         <input type="file" name="datei" accept=".pdf,.jpg,.jpeg,.png,${GAEB_MENGE}" multiple aria-label="Rechnung, Aufmaß und Fotos"></label>

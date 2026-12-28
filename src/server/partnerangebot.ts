@@ -201,15 +201,14 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     const fest = !positionOffen(l, p.id), klasse = [rot.has(p.id) ? 'rot' : '', nf && !fest ? 'nachfrage' : ''].filter(Boolean).join(' ');
     return `<tr${klasse ? ` class="${klasse}"` : ''} data-oz="${oz}"${weg(oz)}><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}${zusatzArt}${pflicht(p, l.einstellung.bedarf) ? '' : ' <small>– freiwillig</small>'}</div><p class="lt">${sicher(String(p.w.langtext ?? '')).replace(/\n/g, '<br>')}</p>${bilder(p.id, p.w)}
       ${fest ? (l.entwurf.angaben[p.id] ? `<p>Angaben: ${sicher(l.entwurf.angaben[p.id]!)}</p>` : '') : `<label>Angaben (Fabrikat, Typ …) <input type="text" name="ag_${p.id}" value="${sicher(l.entwurf.angaben[p.id] ?? '')}" maxlength="500"></label>`}</td>
-      <td class="r">${mengeZelle(p.w)}</td>
- 
-      <td class="r">${fest ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r">${geld(gpDer(p.id))}</td></tr>`;
+      <td class="r" data-t="Menge">${mengeZelle(p.w)}</td>
+      <td class="r" data-t="EP €">${fest ? geld(ep) : `<input class="z" type="text" inputmode="decimal" name="ep_${p.id}" value="${geld(ep)}" aria-label="Einheitspreis ${oz}">`}</td><td class="r" data-t="GP €">${geld(gpDer(p.id))}</td></tr>`;
   };
   const zusatz = l.einstellung.zusatz ? `<h3>Zusätzliche Positionen</h3><p class="h">Was Sie zusätzlich anbieten möchten (z. B. eine nötige Leistung, die im LV fehlt).</p>
-    <table class="kosten"><thead><tr><th>Kurztext</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${[...l.entwurf.zusatz, ...(zu ? [] : [null, null, null])].map((z, i) => zu
-      ? `<tr><td><div class="kt">${sicher(z!.kurztext)}</div>${z!.langtext ? `<p class="lt">${sicher(z!.langtext).replace(/\n/g, '<br>')}</p>` : ''}</td><td class="r">${mengeText(z!.menge)}</td><td>${sicher(z!.einheit)}</td><td class="r">${geld(z!.ep)}</td></tr>`
+    <table class="kosten karten"><thead><tr><th>Kurztext</th><th class="r">Menge</th><th>Einheit</th><th class="r">EP €</th></tr></thead><tbody>${[...l.entwurf.zusatz, ...(zu ? [] : [null, null, null])].map((z, i) => zu
+      ? `<tr><td><div class="kt">${sicher(z!.kurztext)}</div>${z!.langtext ? `<p class="lt">${sicher(z!.langtext).replace(/\n/g, '<br>')}</p>` : ''}</td><td class="r" data-t="Menge">${mengeText(z!.menge)}</td><td data-t="Einheit">${sicher(z!.einheit)}</td><td class="r" data-t="EP €">${geld(z!.ep)}</td></tr>`
       : `<tr><td><input type="text" name="zk_${i}" value="${sicher(z?.kurztext ?? '')}" aria-label="Kurztext zusätzliche Position ${i + 1}">
-          <textarea name="zl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext zusätzliche Position ${i + 1}">${sicher(z?.langtext ?? '')}</textarea></td><td class="r"><input class="z" type="text" name="zm_${i}" value="${mengeText(z?.menge)}" aria-label="Menge"></td><td><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
+          <textarea name="zl_${i}" rows="2" maxlength="4000" placeholder="Langtext (optional)" aria-label="Langtext zusätzliche Position ${i + 1}">${sicher(z?.langtext ?? '')}</textarea></td><td class="r" data-t="Menge"><input class="z" type="text" name="zm_${i}" value="${mengeText(z?.menge)}" aria-label="Menge"></td><td data-t="Einheit"><input class="e" type="text" name="ze_${i}" value="${sicher(z?.einheit ?? '')}" aria-label="Einheit"></td><td class="r" data-t="EP €"><input class="z" type="text" name="zp_${i}" value="${geld(z?.ep)}" aria-label="EP"></td></tr>`).join('')}</tbody></table>` : '';
   const feld = (name: string, titel: string, wert: string) => (zu ? `<p>${titel}: ${wert || '–'}</p>` : `<label>${titel} <input class="z" type="text" name="${name}" value="${sicher(wert)}"></label>`);
   // Dateien per Drag & Drop (das Dateifeld liegt unsichtbar über der Fläche – Ziehen und Klicken gehen ohne Skript)
   const ablage = (zweck: string, titel: string, hinweis: string, mehrere: boolean) => `<form method="post" action="${basis}/datei" enctype="multipart/form-data">
@@ -233,7 +232,7 @@ export function angebotHtml(l: Lage, basis: string /* „/partner/<Link>“ – 
     <p class="mitsehen-hinweis" role="status">● Das Büro sieht gerade mit – Ihre Eingaben kommen dort sofort an.</p>
     <form method="post" action="${basis}/angebot" id="pa-angebot">
     <section class="block">${schritt(1, 'Leistungsverzeichnis – Preise eintragen')}
-    <table class="kosten lv"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>${l.positionen.map(zeile).join('')}</tbody></table>
+    <table class="kosten lv karten"><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>${l.positionen.map(zeile).join('')}</tbody></table>
     <p class="summe">Summe netto: <b>${geld(sm.netto)} €</b>${l.entwurf.nachlass ? ` · nach Nachlass: <b>${geld(sm.nachNachlass)} €</b>` : ''}</p>
     ${frei ? '<p class="knoepfe"><button type="submit" name="aktion" value="speichern" class="zweit">Zwischendurch speichern</button></p>' : ''}</section>
     ${zusatz ? `<section class="block">${zusatz}</section>` : ''}
