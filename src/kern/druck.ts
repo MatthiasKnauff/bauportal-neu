@@ -22,7 +22,7 @@ export type Druckblock = { nurMit?: string } & (
   | { id: string; art: 'titel'; text: string; unter?: string }         // Überschrift; {feld} wird ersetzt
   | { id: string; art: 'felder'; felder: string[]; linien?: string[]; titel?: string; einspaltig?: boolean }   // Beschriftung + Wert, nebeneinander; linien: diese Felder als Linie zum Ausfüllen (Blanko); titel: Überschrift (einstellbar); einspaltig: eine Angabe je Zeile, darf über die Seite laufen (wie ein Protokoll)
   | { id: string; art: 'text'; feld: string; titel?: string; linien?: number; kapitel?: boolean /* Absätze, deren erste Zeile kurz ist und nicht mit Punkt endet, bekommen sie als Überschrift (wie bisher die Vorbemerkungen) */ }   // langer Text mit Überschrift (ab Werk die des Felds, titel '' ohne), über mehrere Seiten; linien: statt des Texts so viele Linien (Blanko)
-  | { id: string; art: 'absatz'; text: string; strich?: boolean; kapitel?: boolean }      // fester Text (z. B. Anrede und Gruß eines Briefs); {feld} wird ersetzt, einstellbar; strich: mit Linie links (Hinweis); kapitel: Absätze mit Überschrift wie beim Text (z. B. Datenschutzhinweise aus {eigen.…})
+  | { id: string; art: 'absatz'; text: string; strich?: boolean; kapitel?: boolean; mitNaechstem?: boolean /* bleibt mit dem nächsten Block auf einer Seite (Gruß und Unterschrift) */ }      // fester Text (z. B. Anrede und Gruß eines Briefs); {feld} wird ersetzt, einstellbar; strich: mit Linie links (Hinweis); kapitel: Absätze mit Überschrift wie beim Text (z. B. Datenschutzhinweise aus {eigen.…})
   // Kapitelüberschrift mit Linie darunter (wie bisher im LV-Ausdruck „Projekt“, „Angebotsabgabe“ …); {feld} wird ersetzt
   | { id: string; art: 'kapitel'; text: string }
   // neue Seite (z. B. nach dem Deckblatt)
@@ -441,7 +441,7 @@ const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', '
 /**
  * Ersetzt {feld} durch den Wert des Objekts, {buero} und {projekt} durch Büro- und Projektnamen, {buero.feld} und {projekt.feld}
  * durch Felder des Büros bzw. Projekts, {datum:wochentag} durch den Wochentag. {a|b}: der erste Platzhalter mit Wert.
- * [ … ] fällt weg, wenn ein Platzhalter darin leer ist (z. B. „[ (bis {frist})]“). werte: ab Werk die des gedruckten Objekts.
+ * [ … ] fällt weg, wenn ein Platzhalter darin leer ist (z. B. „[ (bis {frist})]“), ebenso eine Klammer, in der nichts steht. werte: ab Werk die des gedruckten Objekts.
  */
 /** marke: jeden eingesetzten Wert aus den Daten kennzeichnen (Vorschau – „direkt im Ausdruck bearbeiten“ wie bisher), siehe wertMarken. */
 /** zeilen: Zeilenumbrüche bleiben (Absätze eines Briefs, Kapitel) – sonst wird alles eine Zeile (Titel, Dateiname, Zellen). */
@@ -477,7 +477,7 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
   const markiert = (k: string) => { const n = k.split('|').find((x) => eins(x) !== ''); const name = n?.split(':')[0] ?? '';
     const v = n ? eins(n) : ''; return v && name && name !== 'buero' && name !== 'projekt' && name !== 'heute' && !name.startsWith('eigen.') && !(d.extra && name in d.extra) ? `${MARKE[0]}${name}${MARKE[1]}${v}${MARKE[2]}` : v; };
   const fertig = vorlage.replace(/\[([^\[\]]*\{[^\[\]]*)\]/g, (_g, innen: string) => ([...innen.matchAll(/\{([a-z0-9_.:|]+)\}/g)].every((x) => wert(x[1]!) !== '') ? innen : ''))
-    .replace(/\{([a-z0-9_.:|]+)\}/g, (_g, k: string) => (marke ? markiert(k) : wert(k)));
+    .replace(/\{([a-z0-9_.:|]+)\}/g, (_g, k: string) => (marke ? markiert(k) : wert(k))).replace(/ ?\(\)/g, '');
   return (zeilen ? fertig.replace(/[^\S\n]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n') : fertig.replace(/\s+/g, ' ')).trim();
 }
 
@@ -515,7 +515,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .felder.einspaltig { grid-template-columns: 1fr; break-inside: auto; } .felder.einspaltig > div { break-inside: avoid; } .felder.einspaltig dt { flex-basis: 30%; }
   .textblock { margin-bottom: 5mm; }
   .absatz { margin-bottom: 5mm; } .absatz p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .unterschriften { display: flex; gap: 14mm; margin-top: 16mm; break-inside: avoid; }
+  .unterschriften { display: flex; gap: 14mm; margin-top: 16mm; margin-bottom: 5mm; break-inside: avoid; }
   .unterschriften > div { flex: 1; }
   /* Unterschrift etwa doppelt so groß (Wunsch 11./12.12.2026, so groß wie unterschrieben), Name und Datum dicht darunter links */
   .unterschriften .linie { display: flex; align-items: flex-end; border-bottom: .3mm solid #111; min-height: 28mm; }
@@ -594,6 +594,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .angaben dt { flex: 0 0 40mm; font-size: .78em; font-weight: 700; text-transform: uppercase; color: #333; padding-top: .3mm; }
   .angaben dd { margin: 0; flex: 1; white-space: pre-wrap; }
   .angaben .paar > span { flex: 1; display: flex; gap: 3mm; } .angaben .paar dt { flex: 0 0 27mm; }
+  .absatz.mit-naechstem { break-after: avoid; }
   .absatz.strich p { border-left: .7mm solid #bbb; padding: .5mm 0 .5mm 3mm; margin: 4mm 0; }
   .umbruch { break-after: page; height: 0; }
   .summenkasten { border: .25mm solid #111; padding: 1.5mm 3mm 2mm; margin: 6mm 0; break-inside: avoid; }
@@ -609,7 +610,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .lv table { width: 100%; border-collapse: collapse; }
   .lv th { text-align: left; font-weight: 400; color: #444; font-size: .9em; border-bottom: .3mm solid #111; padding: .8mm 2mm .8mm 0; }
   .lv td { vertical-align: top; padding: 1.4mm 2mm 1.4mm 0; border-bottom: .2mm solid #ddd; }
-  .lv tr { break-inside: avoid; }
+  .lv tr { break-inside: avoid; } .lv tr.lv-lang { break-inside: auto; }
   .lv tr.seite-vor { break-before: page; }
   .lv tr.lv-uebertrag td { font-style: italic; color: #333; border-bottom: 0; border-top: .2mm solid #999; }
   .lv tr.lv-uebertrag.oben { break-before: page; } .lv tr.lv-uebertrag.oben td { border-top: 0; border-bottom: .2mm solid #999; }
@@ -620,7 +621,8 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .lv .leer { color: #555; letter-spacing: .3mm; }
   .lv .lv-titel td { font-weight: 700; padding-top: 2mm; padding-bottom: 2mm; background: #efede8; border-bottom: 0; break-after: avoid; }
   .lv .lv-summe td { font-weight: 600; border-bottom: .3mm solid #111; }
-  .lv .kurz { font-weight: 600; overflow-wrap: anywhere; }   /* lange Wörter brechen um, statt die Spalte zu sprengen (12.12.2026) */
+  .lv .kurz { font-weight: 600; }
+  .lv .kurz, .lv .lv-titel td, .lv .lv-summe td, .lv .zusammen td { overflow-wrap: anywhere; }   /* lange Wörter brechen um, statt die Spalte zu sprengen (12.12.2026; Titel und Zusammenstellung 28.12.2026) */
   .lv .lang { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: .8mm; }
   .lv .merk { color: #444; font-size: .9em; }
   .lv .lv-bezug { display: inline-block; margin-top: .8mm; padding: .3mm 1.6mm; background: #e9e9e9; color: #444; font-size: .92em; }   /* wie in ORCA: grau hinterlegt am Rand */
@@ -770,7 +772,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
       return huelle(b.id, `bilder${bilder.length ? '' : ' leer'}${spalten === '1' ? ' eins' : spalten === '3' ? ' drei' : ''}${b.neueSeite ? ' neueseite' : ''}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${unter ? `<div class="unter bildunter">${sicher(unter)}</div>` : ''}<div class="bildraster">${
         bilder.map((z, i) => `<figure data-ziel="${b.objekt}:${z.id}"><img src="${sicher(d.bild(z.id))}" alt=""><figcaption>${b.nummern ? `<b>Foto ${i + 1}</b> ` : ''}${sicher(String(z.werte[b.beschriftung] ?? ''))}</figcaption></figure>`).join('') || '–'}</div>`);
     }
-    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text, true); return t.trim() ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}${b.kapitel ? ' textblock kapitel' : ''}`, b.kapitel ? kapitelHtml(t) : `<p>${sicher(t)}</p>`) : ''; }
+    if (b.art === 'absatz') { const t = ein(e[`${b.id}.text`] || b.text, true); return t.trim() ? huelle(b.id, `absatz${b.strich ? ' strich' : ''}${b.kapitel ? ' textblock kapitel' : ''}${b.mitNaechstem ? ' mit-naechstem' : ''}`, b.kapitel ? kapitelHtml(t) : `<p>${sicher(t)}</p>`) : ''; }
     if (b.art === 'kapitel') return huelle(b.id, 'kapitel', `<h2>${sicher(ein(e[`${b.id}.text`] || b.text))}</h2>`);
     if (b.art === 'umbruch') return huelle(b.id, 'umbruch', '');
     if (b.art === 'angaben') {
@@ -935,7 +937,7 @@ export const BRIEFBOGEN_WAHL = [{ wert: 'ohne', titel: 'ohne' }, { wert: 'erste'
 export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = [], bild?: BildAdresse, skript?: { code: string; hash: string }, briefbogen?: { oben: number; unten: number; alle: boolean }): string {
   const schrift = '8pt Arial, "Liberation Sans", Helvetica, sans-serif';
   const v = vorlageVon(a, e, alle[0]?.layout), r = v.rand, um = uebertragMasse(a, e, alle[0]);
-  const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre; } }`).join('\n  ');
+  const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre-line; } }`).join('\n  ');
   // Kopfzeile ab Seite 2 (wie bisher): auf der ersten Seite jedes Eintrags nicht
   const css = (t: string) => `"${t.replace(/[\\"]/g, '\\$&')}"`;
   const kopf = v.kopf ? alle.map((d, i) => `@page s${i} { @top-left { content: ${css(einsetzen(v.kopf!.links, m, d))}; font: ${schrift}; color: #444; } @top-right { content: ${css(einsetzen(v.kopf!.rechts, m, d))}; font: ${schrift}; color: #444; } }
@@ -943,7 +945,7 @@ export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e:
   const bb = briefbogen ? alle.map((_d, i) => `@page s${i}${briefbogen.alle ? '' : ':first'} { margin-top: ${briefbogen.oben}mm; margin-bottom: ${briefbogen.unten}mm; @bottom-left { content: none; } @bottom-right { vertical-align: top; } }`).join('\n  ') : '';
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:${skript ? `; script-src 'sha256-${skript.hash}'` : ''}"><title>${sicher(a.titel)}</title><style>
   @page { size: ${papier(a, e, alle[0]).breite}mm ${papier(a, e, alle[0]).hoehe}mm; margin: ${r.oben}mm ${r.rechts}mm ${r.unten}mm ${r.links}mm;
-    @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: ${schrift}; color: #444; } }
+    @bottom-right { content: "Seite " counter(page) " von " counter(pages); font: ${schrift}; color: #444; white-space: nowrap; } }
   ${seiten}
   ${kopf}
   ${bb}

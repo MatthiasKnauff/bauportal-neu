@@ -55,7 +55,7 @@ export function offeneVon<T extends { id: string; werte: Werte }>(vorige: T[], h
 
 export const besprechungAusdruck: Ausdruck = {
   id: 'post.besprechung', skizzieren: true, titel: 'Besprechungsprotokoll', objekt: 'baubesprechung', dateiname: 'Protokoll {nummer} {thema} {datum}', rolle: 'protokolle', vermerk: 'pdf',
-  fuss: '{buero} · {projekt} · Besprechung {nummer} vom {datum}',
+  fuss: '{buero} · {projekt} · Besprechung {nummer}[ vom {datum}]',
   bloecke: [
     { id: 'kopf', art: 'briefkopf' },
     { id: 'titel', art: 'titel', text: 'Besprechungsprotokoll[ Nr. {nummer}]', unter: '{projekt}[ · {thema}]' },

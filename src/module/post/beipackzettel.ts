@@ -285,7 +285,7 @@ export const post: Beipackzettel = {
     ],
   }, {
     id: 'post.vorgang', skizzieren: true, titel: 'Vorgang', objekt: 'postvorgang', dateiname: '{art} {datum} {firma}', rolle: 'protokolle', rolleJe: { feld: 'art', rollen: { gespraech: 'gespraechsnotizen' } }, vermerk: 'pdf', beimErzeugen: true, signieren: true,   // Rügen und Schreiben an Firmen: gleich in den Projektordner (04.12.2026)
-    fuss: '{buero} · {projekt} · {art} vom {datum}',
+    fuss: '{buero} · {projekt} · {art}[ vom {datum}]',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'titel', art: 'titel', text: '{art}', unter: '{projekt}' },

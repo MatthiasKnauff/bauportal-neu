@@ -115,7 +115,7 @@ const UNTERSCHRIFTEN = PARTEIEN.map((x) => ({ text: x.titel, bild: `unterschrift
 
 export const abnahmeAusdruck: Ausdruck = {
   id: 'post.abnahme', skizzieren: true, titel: 'Abnahmeniederschrift', objekt: 'abnahme', dateiname: 'Abnahme {firma} {abnahme_am}', rolle: 'protokolle', vermerk: 'pdf',
-  fuss: '{buero} · {projekt} · Abnahme {firma} vom {abnahme_am}',
+  fuss: '{buero} · {projekt} · Abnahme {firma}[ vom {abnahme_am}]',
   bloecke: [
     { id: 'kopf', art: 'briefkopf' },
     { id: 'titel', art: 'titel', text: 'Abnahmeniederschrift zur technischen Abnahme einer Bauleistung', unter: '{projekt}' },

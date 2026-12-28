@@ -41,8 +41,10 @@ export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
     for (const tr of Array.from(tabelle.tBodies[0]?.rows ?? [])) {
       const titel1 = tr.dataset.titel === '1', vor = tr.classList.contains('seite-vor');
       // ein Gliederungspunkt zählt mit seiner ersten Zeile: er bleibt nicht allein unten auf der Seite stehen
-      const h = hoch(tr), mitNaechster = h + (tr.classList.contains('lv-titel') && tr.nextElementSibling ? hoch(tr.nextElementSibling) : 0);
       const oben = S + kopf + zeileH;
+      // eine Zeile, die auf keine Seite passt (sehr langer Langtext), läuft über die Seiten weiter – sie braucht nur Platz für ihren Anfang
+      const lang = (el: Element) => hoch(el) > H - oben - zeileH, braucht = (el: Element) => (lang(el) ? 4 * zeileH : hoch(el));
+      const h = hoch(tr), mitNaechster = braucht(tr) + (tr.classList.contains('lv-titel') && tr.nextElementSibling ? braucht(tr.nextElementSibling) : 0);
       if ((vor || y + mitNaechster + zeileH > (erste ? H1 : H)) && y > oben + 1) {
         if (titel1) { tr.classList.add('seite-vor'); y = S + kopf; }   // der vorige Titel ist zu Ende: neue Seite ohne Übertrag
         else {
@@ -54,7 +56,11 @@ export function uebertragSetzen(wurzel: ParentNode, o: UebertragMasse): void {
         erste = false;
       }
       if (titel1) summe = 0;   // neuer Titel der obersten Ebene: neue laufende Summe
-      y += h;
+      if (lang(tr)) {
+        tr.classList.add('lv-lang');
+        const rest = h - ((erste ? H1 : H) - y), je = H - S - kopf;
+        if (rest > 0) { y = S + kopf + (rest % je); erste = false; } else y += h;
+      } else y += h;
       summe += Number(tr.dataset.gp ?? 0) || 0;
     }
   }

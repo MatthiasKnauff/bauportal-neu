@@ -47,5 +47,6 @@ test('Ausführung „laut Bauzeitenplan“ mit den Daten in Klammern (16.12.2026
   const d = (w: Record<string, unknown>) => einsetzen(text, lv, { werte: w as never, buero: {}, projekt: '', verweis: () => '', kinder: () => [], bild: () => '', modell: () => lv });
   assert.equal(d({ ausfuehrung_beginn: '2027-04-12', ausfuehrung_ende: '2027-05-28', ausfuehrung_plan: 'plan' }), 'laut Bauzeitenplan (12.04.2027 – 28.05.2027)');
   assert.equal(d({ ausfuehrung_beginn: '2027-04-12', ausfuehrung_ende: '2027-05-28' }), '12.04.2027 – 28.05.2027');
+  assert.equal(d({ ausfuehrung_plan: 'plan' }), 'laut Bauzeitenplan', 'noch ohne Termine: keine leere Klammer');
   assert.ok(!deckblattAngaben(A, lv, projekt).some((x) => x.feld === 'ausfuehrung_plan'), 'der Schalter fehlt nie');
 });

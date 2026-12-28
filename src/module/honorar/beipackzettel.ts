@@ -263,7 +263,7 @@ export const honorar: Beipackzettel = {
       { id: 'empfang_titel', art: 'titel', text: 'Empfangsbestätigung' },
       { id: 'empfang', art: 'absatz', text: 'Ich/wir habe(n) die Widerrufsbelehrung und das Muster-Widerrufsformular zum Architektenvertrag {projekt} – {name} erhalten.' },
       { id: 'vorzeitig', art: 'berechnet', quelle: 'honorar.vorzeitig', titel: '' },
-      { id: 'unterschrift', art: 'unterschriften', parteien: ['Ort, Datum', 'Unterschrift Auftraggeber:in'] },
+      { id: 'unterschrift', art: 'unterschriften', parteien: ['Unterschrift Auftraggeber:in'] },
     ],
   }, {
     id: 'honorar.angebot', skizzieren: true, titel: 'Honorarangebot', objekt: 'honorar_auftrag', rolle: 'honorar', briefbogen: 'erste',
@@ -276,7 +276,7 @@ export const honorar: Beipackzettel = {
       { id: 'honorar', art: 'berechnet', quelle: 'honorar.angebot', titel: '' },
       { id: 'notiz', art: 'text', feld: 'notiz', titel: 'Erläuterungen' },
       { id: 'bindefrist', art: 'berechnet', quelle: 'honorar.bindefrist', titel: '' },
-      { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
+      { id: 'gruss', art: 'absatz', mitNaechstem: true, text: 'Mit freundlichen Grüßen' },
       { id: 'ab', art: 'absatz', text: '{buero}' },
     ],
   }, {
@@ -290,7 +290,7 @@ export const honorar: Beipackzettel = {
       { id: 'einleitung', art: 'absatz', text: 'Gern bieten wir Ihnen unsere Leistungen wie folgt an. Die Werte der Honorartafel sind Orientierungswerte der HOAI 2021; das Honorar ist frei vereinbar.' },
       { id: 'honorar', art: 'berechnet', quelle: 'honorar.angebot_version', titel: '' },
       { id: 'bindefrist', art: 'berechnet', quelle: 'honorar.bindefrist_version', titel: '' },
-      { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
+      { id: 'gruss', art: 'absatz', mitNaechstem: true, text: 'Mit freundlichen Grüßen' },
       { id: 'ab', art: 'absatz', text: '{buero}' },
     ],
   }, {
@@ -316,8 +316,8 @@ export const honorar: Beipackzettel = {
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'an', art: 'berechnet', quelle: 'honorar.empfaenger', titel: '' },
-      { id: 'titel', art: 'titel', text: 'Zahlungserinnerung', unter: '{titel} Nr. {nr} vom {datum} · {projekt}' },
-      { id: 'anrede', art: 'absatz', text: 'Sehr geehrte Damen und Herren,\n\nzu unserer {titel} Nr. {nr} vom {datum} konnten wir bisher keinen Zahlungseingang feststellen. Sicher ist das nur übersehen worden.' },
+      { id: 'titel', art: 'titel', text: 'Zahlungserinnerung', unter: '{titel} Nr. {nr}[ vom {datum}] · {projekt}' },
+      { id: 'anrede', art: 'absatz', text: 'Sehr geehrte Damen und Herren,\n\nzu unserer {titel} Nr. {nr}[ vom {datum}] konnten wir bisher keinen Zahlungseingang feststellen. Sicher ist das nur übersehen worden.' },
       { id: 'betrag', art: 'berechnet', quelle: 'honorar.betrag', titel: '' },
       { id: 'frist', art: 'absatz', text: 'Wir bitten Sie, den offenen Betrag[ bis zum {mahnung_frist}] zu überweisen. Sollte sich Ihre Zahlung mit diesem Schreiben überschnitten haben, betrachten Sie es bitte als gegenstandslos.\n\nMit freundlichen Grüßen' },
     ],

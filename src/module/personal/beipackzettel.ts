@@ -87,7 +87,7 @@ export const DATENSCHUTZ_AB_WERK = `Entwurf ab Werk
 Vor Gebrauch von der bzw. dem Datenschutzbeauftragten oder einer Anwältin bzw. einem Anwalt prüfen lassen – und diesen Absatz dann löschen (Verwaltung → Eigene Variablen „datenschutzhinweise“).
 
 Wer verantwortlich ist
-{buero.name}, {buero.strasse}, {buero.plz} {buero.ort}. Fragen zum Datenschutz richten Sie an die Geschäftsführung.
+{buero.name}[, {buero.strasse}][, {buero.plz} {buero.ort}]. Fragen zum Datenschutz richten Sie an die Geschäftsführung.
 
 Welche Daten das Bauportal über Sie speichert
 Ihr Konto (Name, E-Mail, Rolle, Anmeldungen), Arbeitszeiten und Abwesenheiten, was Sie im Bauportal anlegen oder ändern (Berichte, Fotos, Diktate, Mails, Notizen, Pläne) und wer wann was geändert hat (Verlauf). In der Personalakte liegen Vertrag, Nachweise und Schriftverkehr.
@@ -123,7 +123,7 @@ const einwilligungAusdruck: Ausdruck = {
     { id: 'titel', art: 'titel', text: 'Datenschutzhinweise und Einwilligung', unter: '{buero.name} · für: {benutzer}' },
     { id: 'text', art: 'absatz', text: '{eigen.datenschutzhinweise}', kapitel: true },
     { id: 'kenntnis', art: 'absatz', text: 'Ich habe diese Hinweise erhalten und zur Kenntnis genommen. Die angekreuzten Einwilligungen erteile ich freiwillig.' },
-    { id: 'unterschrift', art: 'unterschriften', parteien: ['Ort, Datum', 'Unterschrift {benutzer}'] },
+    { id: 'unterschrift', art: 'unterschriften', parteien: ['Unterschrift {benutzer}'] },
   ],
 };
 

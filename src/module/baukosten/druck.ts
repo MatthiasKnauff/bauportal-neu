@@ -5,7 +5,7 @@ import type { DruckTabelle, Druckquelle, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
 import { STUFEN } from './beipackzettel';
 import { ansaetzeAus, ZIEL_QUELLE, einstellungen, kostenzeilen, rechnen, standLesen, type Ergebnis } from './rechnen';
-import { euro0, prozentText as pz, zahlBis } from '../../kern/werttext';
+import { euro, euro0, prozentText as pz, zahlBis } from '../../kern/werttext';
 import { GRADE, gradVon, istBelegt, stufeImSatz } from './grad';
 
 
@@ -58,7 +58,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
     tabellen: (hole, e): DruckTabelle[] => {
       const c = ergebnis(hole, e);
       return [{ spalten: [{ titel: 'Bauteil' }, { titel: 'KG' }, { titel: 'Menge', rechts: true }, { titel: 'EP', rechts: true }, { titel: 'Betrag', rechts: true }],
-        zeilen: [...c.zeilen.map((z) => ({ zellen: [[z.name, z.aufbau].filter(Boolean).join(' – '), z.kg, `${zahlBis(z.menge, 2)} ${z.einheit}`, z.ep == null ? 'offen' : `${zahlBis(z.ep, 2)} €`, euro0(z.betrag)] })),
+        zeilen: [...c.zeilen.map((z) => ({ zellen: [[z.name, z.aufbau].filter(Boolean).join(' – '), z.kg, `${zahlBis(z.menge, 2)} ${z.einheit}`, z.ep == null ? 'offen' : euro(z.ep), euro0(z.betrag)] })),
           { zellen: ['Summe Bauteile', '', '', '', euro0(c.bauwerk + c.extra)] }] }];
     },
   },

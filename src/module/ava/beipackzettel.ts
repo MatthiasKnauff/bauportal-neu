@@ -890,7 +890,7 @@ export const ava: Beipackzettel = {
       { id: 'kopf', art: 'briefkopf' },
       { id: 'an', art: 'felder', felder: ['an'] },
       { id: 'titel', art: 'titel', text: 'Auftragsschreiben', unter: '{gegenstand}' },
-      { id: 'anrede', art: 'absatz', text: 'Sehr geehrte Damen und Herren,\n\nauf Grundlage Ihres Angebots erteilen wir Ihnen im Namen und im Auftrag der Auftraggeber:in den Auftrag über: {gegenstand}.' },
+      { id: 'anrede', art: 'absatz', text: 'Sehr geehrte Damen und Herren,\n\nauf Grundlage Ihres Angebots erteilen wir Ihnen im Namen und im Auftrag der Auftraggeber:in den Auftrag[ über: {gegenstand}].' },
       ...([['bestandteile', 'Vertragsbestandteile'], ['verguetung', 'Vergütung'], ['termine', 'Ausführungsfristen'], ['zahlung', 'Abrechnung und Zahlung'], ['sicherheiten', 'Sicherheiten'],
         ['abnahme', 'Abnahme und Mängelansprüche'], ['weiteres', 'Weitere Vereinbarungen']] as const).map(([feld, titel]) => ({ id: feld, art: 'text' as const, feld, titel })),
       { id: 'gruss', art: 'absatz', text: 'Bitte bestätigen Sie den Auftrag durch Ihre Unterschrift und senden Sie uns ein Exemplar zurück.\n\nMit freundlichen Grüßen' },
@@ -899,7 +899,7 @@ export const ava: Beipackzettel = {
   }, {
     id: 'ava.besprechung', skizzieren: true, titel: 'Protokoll Angebotsbesprechung', objekt: 'besprechung',
     fassungen: [{ titel: 'ausgefüllt', ausdruck: 'ava.besprechung' }, { titel: 'blanko', ausdruck: 'ava.besprechung_blanko' }],
-    dateiname: 'Angebotsbesprechung {lv} {datum}', fuss: '{buero} · Angebotsbesprechung {lv} vom {datum}', rolle: 'protokolle',
+    dateiname: 'Angebotsbesprechung {lv} {datum}', fuss: '{buero} · Angebotsbesprechung {lv}[ vom {datum}]', rolle: 'protokolle',
     bloecke: [
       { id: 'kopf', art: 'briefkopf' },
       { id: 'titel', art: 'titel', text: 'Angebotsbesprechung', unter: 'Protokoll · {lv}' },

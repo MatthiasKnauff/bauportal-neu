@@ -200,7 +200,7 @@ export const bauantragModul: Beipackzettel = {
       { id: 'an', art: 'berechnet', quelle: 'bauantrag.empfaenger', titel: '' },
       { id: 'brief', art: 'berechnet', quelle: 'bauantrag.brief', titel: '' },
       // wie bisher: Gruß, Platz für die Unterschrift, Büro – danach die Anlagen (18.12.2026 übernommen)
-      { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
+      { id: 'gruss', art: 'absatz', mitNaechstem: true, text: 'Mit freundlichen Grüßen' },
       { id: 'ab', art: 'absatz', text: '\n\n{buero}' },
       { id: 'anlagen', art: 'berechnet', quelle: 'bauantrag.anlagen', titel: '' },
     ],
@@ -212,7 +212,7 @@ export const bauantragModul: Beipackzettel = {
       { id: 'kopf', art: 'briefkopf' },
       { id: 'an', art: 'berechnet', quelle: 'bauantrag.empfaenger_bh', titel: '' },
       { id: 'brief', art: 'berechnet', quelle: 'bauantrag.brief_bh', titel: '' },
-      { id: 'gruss', art: 'absatz', text: 'Mit freundlichen Grüßen' },
+      { id: 'gruss', art: 'absatz', mitNaechstem: true, text: 'Mit freundlichen Grüßen' },
       { id: 'ab', art: 'absatz', text: '\n\n{buero}' },
       { id: 'anlage', art: 'absatz', text: 'Anlage\nAntragsunterlagen in einer Ausfertigung' },   // wie bisher
     ],

@@ -38,5 +38,17 @@ const s30 = seiten.findIndex((t) => /Innenputz Position 30\b/.test(t));
   ok(s30 > 0 && /02\s+Außenputz/.test(kopf) && !/Übertrag/.test(kopf) && !/Innenputz Position 29\b/.test(seiten[s30]), 'Titel 02 beginnt oben auf einer neuen Seite – ohne Übertrag');
   const davor = seiten[s30 - 1]?.split('\n').filter((z) => z.trim()).slice(-4).join('\n') ?? '';
   ok(!/Übertrag/.test(davor), 'unten davor kein Übertrag – Titel 01 ist zu Ende'); }
+// Ungewöhnliches (28.12.2026): ein Langtext über mehrere Seiten läuft einfach weiter (vorher stand der Titel allein auf einer Seite), ein sehr
+// langes Wort im Titel schiebt Menge und Preis nicht aus dem Blatt, ein langer Name des LVs nicht die Seitenzahl
+{ const lv2 = crypto.randomUUID(), p2 = (werte) => b('lv_position', { lv: lv2, ...werte });
+  await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'lv', art: 'anlegen', objektId: lv2, werte: { projekt: pr.id, nummer: '78', name: 'Putz- und Stuckarbeiten, Wärmedämmverbundsystem an der Straßen- und Hoffassade einschließlich Gerüst und Baustelleneinrichtung für das Vorderhaus' } },
+    p2({ oz: '01', art: 'titel', kurztext: 'Lang' + 'wort'.repeat(35) }), p2({ oz: '01.0010', art: 'normal', kurztext: 'Vielzeilig', langtext: 'Absatz des Langtextes\n'.repeat(130), menge: 4, einheit: 'm2', ep: 25 }),
+    p2({ oz: '01.0020', art: 'normal', kurztext: 'Danach', menge: 3, einheit: 'm2', ep: 10 })] } });
+  const f = await a.request.post(B + '/api/druck/pdf', { data: { ausdruck: 'ava.lv', objekt: lv2 } }); writeFileSync('/tmp/pruef/uebertrag2.pdf', await f.body());
+  const s2 = execFileSync('pdftotext', ['-layout', '/tmp/pruef/uebertrag2.pdf', '-']).toString().split('\f').filter((x) => x.trim());
+  const erste = s2.find((t) => /Vielzeilig/.test(t)) ?? '';
+  ok(/Langwort/.test(erste) && /Absatz des Langtextes/.test(erste), 'langer Langtext beginnt gleich unter seinem Titel');
+  ok(/Vielzeilig\s+4\s+m²?2?\s+25,00\s+100,00/.test(erste), 'Menge, EP und GP stehen da, auch bei einem sehr langen Wort im Titel');
+  ok(s2.every((t, i) => new RegExp(`Seite ${i + 1} von ${s2.length}(\\D|$)`).test(t)), `Seitenzahl auf jeder der ${s2.length} Seiten in einer Zeile, auch bei langem Namen`); }
 ok(!fehler.length, 'keine JS-Fehler' + (fehler.length ? ': ' + fehler.join(' | ') : ''));
 await br.close();
