@@ -12,7 +12,7 @@ const k = rechne(a, {});
 const s = { ...abrechnung(a, k, [{ nr: '2026-001', art: 'abschlag', datum: '2026-11-01', betrag: 1000 }]), art: 'hoai', kosten: 500000, zone: 3, satz: 0, grund: k.grund, summeLph: k.summeLph, nk_art: 'pauschal', nk_p: 5, umbau_p: 0, mwst_p: 19 } as Stand;
 const daten = { nr: '2026-002', datum: '2026-12-16', art: 'abschlag', zahlungsziel: 14, leistung: 'Neubau EFH · M-001', referenz: '991-12345-67',
   verkaeufer: { name: 'GK3 Architektur', strasse: 'Musterweg 1', plz: '45127', ort: 'Essen', email: 'mail@example.org', telefon: '0201 123', steuer: 'DE123456789', iban: 'DE02 1203 0000 0000 2020 51' },
-  kaeufer: { name: 'Stadt Musterstadt', strasse: 'Rathausplatz 1', plz: '45000', ort: 'Musterstadt' }, stand: s };
+  kaeufer: { name: 'Stadt Musterstadt', strasse: 'Rathausplatz 1', plz: '45000', ort: 'Musterstadt', email: 'rechnung@example.org' }, stand: s };
 
 test('Zeilen: Summe = Rechnungsbetrag netto, frühere Rechnung negativ', () => {
   const z = zeilenVon(s);
@@ -24,7 +24,17 @@ test('Zeilen: Summe = Rechnungsbetrag netto, frühere Rechnung negativ', () => {
 test('Pflichtangaben: IBAN, Steuernummer, Empfänger:in', () => {
   assert.deepEqual(fehlt(daten), []);
   const f = fehlt({ ...daten, verkaeufer: { ...daten.verkaeufer, iban: '', steuer: '' }, kaeufer: { ...daten.kaeufer, ort: '' } });
-  assert.ok(f.some((x) => /IBAN/.test(x)) && f.some((x) => /Steuernummer/.test(x)) && f.some((x) => /Empfänger/.test(x)));
+  assert.ok(f.some((x) => /IBAN/.test(x)) && f.some((x) => /Steuernummer/.test(x)) && f.some((x) => /Anschrift von Stadt Musterstadt/.test(x)));
+  // ohne sie lehnt die amtliche Prüfung (KoSIT, XRechnung 3.0) die Datei ab: BR-DE-9 und PEPPOL-EN16931-R010
+  assert.deepEqual(fehlt({ ...daten, kaeufer: { ...daten.kaeufer, plz: '', email: '' } }).map((x) => x.split(' von ')[0]), ['Anschrift', 'E-Mail-Adresse']);
+  assert.ok(fehlt({ ...daten, kaeufer: { name: '', strasse: '', plz: '', ort: '' } }).some((x) => /^Empfänger:in/.test(x)));
+});
+
+test('Büro mit Steuernummer statt USt-IdNr.: Sie steht auch als Kennung da (BR-CO-26)', () => {
+  const x = xrechnung({ ...daten, verkaeufer: { ...daten.verkaeufer, steuer: '112/5000/1234' } });
+  assert.match(x, /<ram:SellerTradeParty>\s*<ram:ID>112\/5000\/1234<\/ram:ID>\s*<ram:Name>/);
+  assert.match(x, /<ram:ID schemeID="FC">112\/5000\/1234</);
+  assert.doesNotMatch(xrechnung(daten), /<ram:SellerTradeParty>\s*<ram:ID>/);
 });
 
 test('XML: wohlgeformt, XRechnung 3.0, Summen und Leitweg-ID', () => {

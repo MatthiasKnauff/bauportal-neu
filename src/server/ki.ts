@@ -148,20 +148,27 @@ const zugang = async (db: Db, a: Anbindung) => ({ art: a.art, adresse: a.adresse
 
 /** Alles, was im Büro als Name oder Anschrift bekannt ist – das geht nie im Klartext an eine KI außerhalb. */
 async function bekannteNamen(db: Db): Promise<string[]> {
-  // person = true: Namen von Menschen – im Text steht oft nur der Nachname, deshalb zählen auch die einzelnen Namensteile
+  // wie: person = Namen von Menschen – im Text steht oft nur der Nachname, deshalb zählen auch die einzelnen Namensteile;
+  // strasse = Anschriften, auch die der Baustelle – sie zählen auch ohne Hausnummer
   const r = await db.query(`
-    select name as n, (art = 'bauherr' and not coalesce(ist_firma, false)) as person from o_kontakt union select ansprechpartner, true from o_kontakt union select strasse, false from o_kontakt
-    union select name, false from o_projekt union select name, true from o_benutzer union select anmeldename, false from o_benutzer
-    union select name, false from o_buero union select strasse, false from o_buero`);
+    select name as n, case when art = 'bauherr' and not coalesce(ist_firma, false) then 'person' end as wie from o_kontakt union select ansprechpartner, 'person' from o_kontakt union select strasse, 'strasse' from o_kontakt
+    union select wert, 'person' from o_kontaktweg where art = 'person' union select strasse, 'strasse' from o_kontaktweg
+    union select name, null from o_projekt union select bauherr, 'person' from o_projekt union select strasse, 'strasse' from o_projekt
+    union select bauherr, 'person' from o_akquise union select ansprech, 'person' from o_akquise union select split_part(adresse, ',', 1), 'strasse' from o_akquise
+    union select name, 'person' from o_benutzer union select anmeldename, null from o_benutzer
+    union select name, null from o_buero union select strasse, 'strasse' from o_buero`);
   const aus = new Set<string>();
-  for (const { n, person } of r.rows as { n: string | null; person: boolean }[]) {
-    if (!n) continue;
+  for (const { n, wie } of r.rows as { n: string | null; wie: 'person' | 'strasse' | null }[]) {
+    if (!n?.trim()) continue;
     aus.add(n);
-    if (person) for (const teil of n.split(/[\s,]+/)) if (teil.length >= 4 && /^\p{Lu}/u.test(teil) && !ANREDEN.has(teil.toLowerCase())) aus.add(teil);
+    if (wie === 'strasse') aus.add(n.replace(/\s+\d.*$/, ''));
+    if (wie !== 'person') continue;
+    const nachname = n.split(',')[0]!.trim().split(/\s+/).at(-1);   // „Hans Ott“ oder „Ott, Hans“: der Nachname auch mit drei Buchstaben
+    for (const teil of n.split(/[\s,]+/)) if ((teil.length >= 4 || (teil.length === 3 && teil === nachname)) && /^\p{Lu}/u.test(teil) && !ANREDEN.has(teil.toLowerCase())) aus.add(teil);
   }
   return [...aus];
 }
-const ANREDEN = new Set(['herr', 'frau', 'familie', 'eheleute', 'dipl', 'dipl.-ing', 'prof']);
+const ANREDEN = new Set(['herr', 'frau', 'familie', 'eheleute', 'dipl', 'dipl.-ing', 'dipl.-ing.', 'ing.', 'prof', 'prof.', 'gmbh', 'gbr', 'mbh', 'bauherr', 'bauherrin']);
 
 export async function kiText(db: Db, wer: Benutzer, anbindungId: string, aufgabe: string, text: string, projekt?: string): Promise<{ vorschlag: string; extern: boolean; ersetzt: number }> {
   const auf = AUFGABEN[aufgabe];

@@ -4,10 +4,14 @@
 
 export interface XmlKnoten { name: string; attr: Record<string, string>; kinder: XmlKnoten[]; text: string }
 
-const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+const ENT: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ',
+  auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', euro: '€', ndash: '–', mdash: '—', bdquo: '„', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', sbquo: '‚', hellip: '…', bull: '•', middot: '·', sup2: '²', sup3: '³', deg: '°', sect: '§', times: '×', eacute: 'é', egrave: 'è', agrave: 'à', ccedil: 'ç', copy: '©', reg: '®', zwnj: '', shy: '' };
 /** HTML-/XML-Entitäten auflösen (auch im Browser und für HTML-Texte von Internetseiten, ausschreiben.de). */
-export const entitaeten = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e: string) =>
-  e[0] === '#' ? String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e] ?? m);
+export const entitaeten = (s: string) => s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+[23]?);/gi, (m, e: string) => {
+  if (e[0] !== '#') return ENT[e] ?? m;
+  const n = /^#x/i.test(e) ? parseInt(e.slice(2), 16) : Number(e.slice(1));
+  return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;   // eine Nummer, die es nicht gibt, bleibt stehen
+});
 const ohneNs = (n: string) => n.slice(n.indexOf(':') + 1);
 
 export class XmlFehler extends Error {}

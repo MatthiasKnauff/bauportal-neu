@@ -2,7 +2,7 @@
 // Je Postfach wählbar: ein gängiger Mailserver (SMTP, gesendete Mails per IMAP in „Gesendet“) oder Microsoft 365 mit
 // Microsoft-Anmeldung (OAuth, verschickt über Microsoft Graph – ohne gespeichertes Kennwort). Kennwörter, die Anmeldung bei
 // Microsoft und das Geheimnis der Büro-App stehen verschlüsselt in der Datenbank (geheimnisSetzen), nie in den Feldern.
-import { cidEinsetzen } from '../kern/mailhtml';
+import { cidEinsetzen, mailAlsText } from '../kern/mailhtml';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomBytes, randomUUID } from 'node:crypto';
 import nodemailer from 'nodemailer';
@@ -183,7 +183,7 @@ export async function mailsLesen(db: Db, register: Modulregister, pf: PostfachId
         let inhalt = '';
         if (text) {
           try { inhalt = (await imapLaden(c, String(m.uid), text.part ?? '1', 20000)).toString('utf8'); } catch { /* ohne Text: nur Betreff */ }
-          if (text.type === 'text/html') inhalt = inhalt.replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ');
+          if (text.type === 'text/html') inhalt = mailAlsText(inhalt);
         }
         const e = m.envelope, zeit = (e?.date ?? m.internalDate ?? new Date()) as Date;
         if (zeit < seit) continue;
@@ -351,7 +351,7 @@ export async function mailInhalt(db: Db, register: Modulregister, pf: PostfachId
     if (!m) throw new Ablehnung('Die Mail gibt es im Postfach nicht mehr (gelöscht oder verschoben)');
     const T = imapTeile(m.bodyStructure), text = T.find((x) => x.type === 'text/plain' && x.disposition !== 'attachment') ?? T.find((x) => x.type?.startsWith('text/') && x.disposition !== 'attachment');
     let inhalt = text ? (await imapLaden(c, uid, text.part ?? '1', 500000)).toString('utf8') : '';
-    if (text?.type === 'text/html') inhalt = inhalt.replace(/<style[\s\S]*?<\/style>|<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/[ \t]+/g, ' ');
+    if (text?.type === 'text/html') inhalt = mailAlsText(inhalt);
     const adr = (l?: { address?: string }[]) => (l ?? []).map((y) => String(y.address ?? '')).filter(Boolean);
     return { text: inhalt.trim(), anhaenge: T.filter((x) => x !== text && (x.disposition === 'attachment' || imapName(x))).map((x) => ({ id: x.part ?? '', name: imapName(x) || 'Anhang', groesse: Number(x.size ?? 0) })),
       an: adr(m.envelope?.to), cc: adr(m.envelope?.cc) }; }); }

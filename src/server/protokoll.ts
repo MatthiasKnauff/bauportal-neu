@@ -25,6 +25,8 @@ function deute(e: unknown, m: ObjektModell): never {
 /** „gesehen“ der Befehle ohne Stand (die der Server selbst schreibt): der Stand, der jetzt gilt – nichts davon ist gleichzeitig überschrieben. */
 const ALLES_GESEHEN = Number.MAX_SAFE_INTEGER;
 
+// beides steht so nur in JSON; als Text getippt hat „\u0000“ dort zwei Schrägstriche
+const NULLZEICHEN = /(?<!\\)(?:\\\\)*\\u0000/, HALBES_ZEICHEN = /(?<!\\)((?:\\\\)*)\\ud[89a-f][0-9a-f]{2}/g;
 export function pruefeBefehl(roh: unknown): Befehl & { gesehen: number } {
   const b = roh as Partial<Befehl> | null;
   if (!b || typeof b !== 'object') throw new Ablehnung('Befehl fehlt');
@@ -37,12 +39,15 @@ export function pruefeBefehl(roh: unknown): Befehl & { gesehen: number } {
   const gesehen = typeof b.gesehen === 'number' && Number.isFinite(b.gesehen) ? b.gesehen : ALLES_GESEHEN;
   // Nullzeichen nimmt die Datenbank in keinem Text an: abgelehnt wie jede ungültige Eingabe, statt die ganze Sendung scheitern zu lassen –
   // das Gerät schickte sie sonst endlos neu (Fehler 15.12.2026, Zeichensalat aus einem ORCA-Langtext)
-  if (b.werte !== undefined && JSON.stringify(b.werte).includes('\\u0000')) throw new Ablehnung('Ein Text enthält ungültige Zeichen (Nullzeichen) – bitte neu einlesen');
+  const alsText = b.werte === undefined ? '' : JSON.stringify(b.werte);
+  if (NULLZEICHEN.test(alsText)) throw new Ablehnung('Ein Text enthält ungültige Zeichen (Nullzeichen) – bitte neu einlesen');
   if (b.herkunft !== undefined && (typeof b.herkunft !== 'string' || !/^[a-z_]{1,20}$/.test(b.herkunft))) throw new Ablehnung('Ungültige Herkunft');
   if (b.herkunftFelder !== undefined && !(Array.isArray(b.herkunftFelder) && b.herkunftFelder.every((k) => typeof k === 'string'))) throw new Ablehnung('Ungültige Felder zur Herkunft');
   if (b.beleg !== undefined && (typeof b.beleg !== 'string' || !UUID.test(b.beleg))) throw new Ablehnung('Ungültiger Beleg');
   if (b.vorgang !== undefined && (typeof b.vorgang !== 'string' || !/^(r:)?[0-9a-f-]{36}$/i.test(b.vorgang))) throw new Ablehnung('Ungültiger Vorgang');
-  return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte: b.werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft } : {}), ...(b.beleg ? { beleg: b.beleg } : {}), ...(b.vorgang ? { vorgang: b.vorgang } : {}),
+  // Ein halbes Zeichen (ein Emoji, beim Kürzen eines Texts durchgeschnitten) kennt die Datenbank ebenso wenig – es sagt nichts und fällt weg
+  const heil = alsText.replace(HALBES_ZEICHEN, '$1'), werte = heil === alsText ? b.werte : JSON.parse(heil) as Werte;
+  return { id: b.id, objekt: b.objekt, art: b.art!, objektId: b.objektId, werte, gesehen, ...(b.herkunft ? { herkunft: b.herkunft } : {}), ...(b.beleg ? { beleg: b.beleg } : {}), ...(b.vorgang ? { vorgang: b.vorgang } : {}),
     ...((b.herkunft || b.beleg) && b.herkunftFelder ? { herkunftFelder: b.herkunftFelder } : {}) };
 }
 

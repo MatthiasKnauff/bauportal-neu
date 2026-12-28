@@ -8,9 +8,15 @@ export interface Ersetzt { text: string; karte: Map<string, string> }   // karte
 const MUSTER = [
   /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,                               // E-Mail
   /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?\b/g,   // IBAN
-  /(?<![\w/])(?:\+\d{2}|0)[\d ()/-]{6,}\d/g,                     // Telefon
+  /(?<![\w/])(?:\+\d{2}|0)[\d ()/–-]{6,}\d/g,                     // Telefon
 ];
 const maske = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// Derselbe Name in anderer Schreibweise: Müller/Mueller, Weiß/Weiss, Wieprechtstraße/Wieprechtstr.
+const LAUTE: [RegExp, string][] = [[/ä|ae/gi, '(?:ä|ae)'], [/ö|oe/gi, '(?:ö|oe)'], [/ü|ue/gi, '(?:ü|ue)'], [/ß|ss/gi, '(?:ß|ss)'], [/\s+/g, '\\s+']];
+const STRASSE = /(stra(?:ß|ss)e|str\.)/i;
+const spielarten = (name: string) => name.split(STRASSE).map((t, i) => (i % 2 ? '(?:stra(?:ß|ss)e|str\\.?)' : LAUTE.reduce((x, [wie, neu]) => x.replace(wie, neu), maske(t)))).join('');
+const wortform = (w: string) => w.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/str(asse)?$/, 'str');
+const WORT = /[\p{L}\p{N}]+/gu;
 
 function nummer(vergeben: Set<string>): string {
   for (;;) {
@@ -31,12 +37,16 @@ export function anonymisieren(text: string, namen: Iterable<string>): Ersetzt {
     if (!n) { n = nummer(vergeben); rueck.set(k, n); karte.set(n, klar); }
     return `[[${n}]]`;
   };
-  let aus = text;
+  let aus = text.normalize('NFC');   // aus PDFs kommen Umlaute oft zerlegt (u und Punkte einzeln)
   for (const m of MUSTER) aus = aus.replace(m, (treffer) => marke(treffer));
   // die längsten zuerst: „Müller Bau GmbH“ vor „Müller“
-  const liste = [...new Set([...namen].map((n) => n.trim()).filter((n) => n.length >= 3))].sort((a, b) => b.length - a.length);
+  const liste = [...new Set([...namen].map((n) => n.trim().normalize('NFC')).filter((n) => n.length >= 3))].sort((a, b) => b.length - a.length);
+  // gesucht wird nur, was vorkommen kann: Das erste Wort des Namens steht im Text (bei tausenden Kontakten sonst Sekunden)
+  const worte = new Set((aus.match(WORT) ?? []).map(wortform).flatMap((w) => (w.endsWith('s') ? [w, wortform(w.slice(0, -1))] : [w])));
   for (const n of liste) {
-    aus = aus.replace(new RegExp(`(?<![\\p{L}\\p{N}\\[])${maske(n).replace(/\s+/g, '\\s+')}(?![\\p{L}\\p{N}])`, 'giu'), (treffer) => marke(treffer));
+    if (!worte.has(wortform(n.match(WORT)?.[0] ?? ''))) continue;
+    // auch im Genitiv („Müllers Haus“) – das s bleibt stehen
+    aus = aus.replace(new RegExp(`(?<![\\p{L}\\p{N}\\[])${spielarten(n)}(?=['’]?s?(?![\\p{L}\\p{N}]))`, 'giu'), (treffer) => marke(treffer));
   }
   return { text: aus, karte };
 }

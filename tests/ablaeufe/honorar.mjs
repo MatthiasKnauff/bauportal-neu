@@ -215,6 +215,8 @@ await a.goto(B + '/?app=honorar&ansicht=auftraege'); await a.waitForTimeout(1500
       const ag = (await S()).kontakt.find((x) => !x.geloescht && x.werte.ort);
       const R0 = (await S()).honorar_rechnung.filter((x) => !x.geloescht && ['gestellt', 'bezahlt'].includes(x.werte.status));
       await a.request.post(B + '/api/befehle', { data: { befehle: R0.map((r0) => ({ id: crypto.randomUUID(), gesehen: 0, objekt: 'honorar_rechnung', art: 'aendern', objektId: r0.id, werte: { empfaenger: ag.id } })) } }); await a.waitForTimeout(1000);
+      // ohne E-Mail-Adresse der Empfänger:in wäre die Datei ungültig (28.12.2026)
+      if (!ag.werte.email) await a.request.post(B + '/api/befehle', { data: { befehle: [{ id: crypto.randomUUID(), gesehen: 0, objekt: 'kontakt', art: 'aendern', objektId: ag.id, werte: { email: 'familie@example.org' } }] } }); await a.waitForTimeout(600);
       const [dl] = await Promise.all([a.waitForEvent('download', { timeout: 8000 }).catch(() => null), mk.locator('.ho-re-liste').getByRole('button', { name: 'E-Rechnung' }).first().click()]);
       const xml = dl ? await (await import('node:fs/promises')).readFile(await dl.path(), 'utf8') : '';
       ok(/xrechnung_3\.0/.test(xml) && /<ram:IBANID>DE02120300000000202051<\/ram:IBANID>/.test(xml) && /XRechnung\.xml$/.test(dl?.suggestedFilename() ?? ''), 'E-Rechnung als XRechnung (XML) ' + (dl?.suggestedFilename() ?? 'kein Download: ' + (await a.locator('.meldung, [role=status], [role=alert]').allInnerTexts()).join(' | '))); }

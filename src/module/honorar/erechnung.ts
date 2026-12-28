@@ -4,6 +4,7 @@
 // Läuft im Browser und in den Tests gleich. Fehlt etwas, das die XRechnung verlangt, sagt fehlt(), was – erzeugt wird dann nichts.
 import type { Stand } from './druck';
 import { abzugVon } from './rechnen';
+import { rund2 } from '../../kern/werttext';
 import { xmlText as esc } from '../../kern/xml';
 import { datumText } from '../../kern/datum';
 
@@ -13,7 +14,7 @@ export interface ERechnungDaten {
   leistung: string;                                                 // z. B. „Architektenleistungen LPh 1–9 · A498 Wieprechtstraße 15“
   referenz: string;                                                 // Leitweg-ID (öffentliche Auftraggeber:innen), sonst z. B. die Projektnummer
   verkaeufer: { name: string; strasse: string; plz: string; ort: string; email: string; telefon: string; steuer: string; iban: string; bic?: string; kontoinhaber?: string };
-  kaeufer: { name: string; strasse: string; plz: string; ort: string; email?: string };
+  kaeufer: { name: string; strasse: string; plz: string; ort: string; email?: string };   // E-Mail: Pflicht (elektronische Adresse, BT-49), prüft fehlt()
   stand: Stand;
   auftragsdatum?: string;                                           // Beginn des Leistungszeitraums der ersten Rechnung
 }
@@ -37,7 +38,12 @@ export function fehlt(d: Omit<ERechnungDaten, 'stand'> & { stand: Stand | null }
   if (!v.steuer) f.push('Steuernummer oder USt-IdNr. des Büros');
   if (!v.email || !v.telefon) f.push('E-Mail und Telefon des Büros');
   if (!v.iban) f.push('IBAN des Büros (Verwaltung → Büro)');
-  if (!d.kaeufer.name || !d.kaeufer.ort) f.push('Empfänger:in mit Ort (An bzw. Auftraggeber:in in den Projektdaten)');
+  const k = d.kaeufer;
+  if (!k.name) f.push('Empfänger:in (An bzw. Auftraggeber:in in den Projektdaten)');
+  else {
+    if (!k.strasse || !k.plz || !k.ort) f.push(`Anschrift von ${k.name} (Straße, Postleitzahl, Ort – in den Kontakten)`);
+    if (!k.email) f.push(`E-Mail-Adresse von ${k.name} (in den Kontakten; die XRechnung verlangt sie)`);
+  }
   return f;
 }
 
@@ -63,8 +69,8 @@ export function zeilenVon(s: Stand): { text: string; cent: number }[] {
 /** XRechnung (CII) als Text. Vorher fehlt() prüfen. */
 export function xrechnung(d: ERechnungDaten): string {
   const s = d.stand, z = zeilenVon(s), netto = z.reduce((a, x) => a + x.cent, 0), satz = s.mwst_p ?? 19;
-  const steuer = Math.round((netto * satz) / 100), brutto = netto + steuer, v = d.verkaeufer, k = d.kaeufer;
-  const ust = /^[A-Z]{2}[0-9A-Z]+$/.test(v.steuer.replace(/\s/g, ''));   // USt-IdNr. (DE…) – sonst Steuernummer
+  const steuer = cent(rund2((netto / 100 * satz) / 100)), brutto = netto + steuer, v = d.verkaeufer, k = d.kaeufer;
+  const ust = /^[A-Z]{2}[0-9A-Z]+$/.test(v.steuer.replace(/\s/g, ''));   // USt-IdNr. (DE…) – sonst Steuernummer; dann steht sie auch als Kennung des Büros da, ohne die eine XRechnung ungültig ist (BR-CO-26)
   const faellig = plusTage(d.datum, d.zahlungsziel), lz = leistungszeitraum(s, d.datum, d.auftragsdatum);
   const anschrift = (a: { strasse: string; plz: string; ort: string }) =>
     `<ram:PostalTradeAddress><ram:PostcodeCode>${esc(a.plz)}</ram:PostcodeCode><ram:LineOne>${esc(a.strasse)}</ram:LineOne><ram:CityName>${esc(a.ort)}</ram:CityName><ram:CountryID>DE</ram:CountryID></ram:PostalTradeAddress>`;
@@ -95,7 +101,8 @@ export function xrechnung(d: ERechnungDaten): string {
   <rsm:SupplyChainTradeTransaction>${z.map(zeile).join('')}
     <ram:ApplicableHeaderTradeAgreement>
       <ram:BuyerReference>${esc(d.referenz || 'n/a')}</ram:BuyerReference>
-      <ram:SellerTradeParty>
+      <ram:SellerTradeParty>${ust ? '' : `
+        <ram:ID>${esc(v.steuer)}</ram:ID>`}
         <ram:Name>${esc(v.name)}</ram:Name>
         <ram:DefinedTradeContact><ram:PersonName>${esc(v.name)}</ram:PersonName><ram:TelephoneUniversalCommunication><ram:CompleteNumber>${esc(v.telefon)}</ram:CompleteNumber></ram:TelephoneUniversalCommunication><ram:EmailURIUniversalCommunication><ram:URIID>${esc(v.email)}</ram:URIID></ram:EmailURIUniversalCommunication></ram:DefinedTradeContact>
         ${anschrift(v)}

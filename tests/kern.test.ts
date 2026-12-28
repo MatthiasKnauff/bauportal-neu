@@ -281,6 +281,11 @@ test('Nullzeichen in einem Text: der Befehl wird abgelehnt, nicht die ganze Send
   try {
     const { leitung: anna } = await leute(db);
     await assert.rejects(befehlAusfuehren(db, register, anna, bef({ art: 'anlegen', objektId: randomUUID(), werte: { name: 'Dach\u0000GmbH' } })), (e: Error) => e instanceof Ablehnung && /Nullzeichen/.test(e.message));
+    // „\\u0000“ als getippter Text ist kein Nullzeichen; ein beim Kürzen halbiertes Emoji (28.12.2026: die Sendung scheiterte, das Gerät schickte sie endlos neu) fällt weg
+    for (const [ein, aus] of [['Pfad C:\\u0000', 'Pfad C:\\u0000'], ['Dach 🏠🏠'.slice(0, -1), 'Dach 🏠'], ['\udc00Dach \\ud83d', 'Dach \\ud83d']] as [string, string][]) {
+      const id = randomUUID(); await befehlAusfuehren(db, register, anna, bef({ art: 'anlegen', objektId: id, werte: { name: ein } }));
+      assert.equal((await db.query('select name from o_kontakt where id = $1', [id])).rows[0].name, aus);
+    }
   } finally { await weg(); }
 });
 
@@ -968,6 +973,11 @@ test('KI: nach außen nur ohne Namen, im Büro unverändert, Protokoll ohne Inha
   const [n] = [...e.karte.keys()];
   assert.equal(klartext(`Vor ${n} und [[${n}]] und [[999999999999]]`, e.karte), `Vor ${e.karte.get(n!)} und ${e.karte.get(n!)} und [[999999999999]]`, 'auch ohne Klammern zurück; Unbekanntes bleibt stehen');
 
+  // andere Schreibweisen desselben Namens, Genitiv, zerlegte Umlaute aus PDFs
+  const v = anonymisieren(`Müllers Haus, Mueller, Mu\u0308ller, Wieprechtstr. 15, WIEPRECHTSTRASSE 15, Herr Weiss, Müllermeister. Tel. 0201 – 12 34 56`, ['Müller', 'Wieprechtstraße 15', 'Weiß']);
+  assert.match(v.text, /^\[\[\d{12}\]\]s Haus, (\[\[\d{12}\]\], ){4}Herr \[\[\d{12}\]\], Müllermeister\. Tel\. \[\[\d{12}\]\]$/, v.text);
+  assert.equal(klartext(v.text, v.karte), 'Müllers Haus, Mueller, Müller, Wieprechtstr. 15, WIEPRECHTSTRASSE 15, Herr Weiss, Müllermeister. Tel. 0201 – 12 34 56', 'zurück im Wortlaut');
+
   // Der Weg über den Server, mit einem nachgestellten KI-Ausgang
   const gesehen: { anweisung: string; text: string; art: string; schluessel: string }[] = [];
   const ausgang = createServer((req, res) => {
@@ -997,6 +1007,14 @@ test('KI: nach außen nur ohne Namen, im Büro unverändert, Protokoll ohne Inha
     assert.ok(!/Schmitz|Jörg/.test(gesehen[1]!.text) && gesehen[1]!.anweisung.includes('doppelten eckigen Klammern') && gesehen[1]!.schluessel === 'sk-geheim', gesehen[1]!.text);
     assert.deepEqual([r.extern, r.ersetzt, r.vorschlag], [true, 2, 'Heute hat Schmitz betoniert.'], 'die Antwort kommt in Klartext zurück');
     await assert.rejects(kiText(db, als(mit, 'mitarbeiter'), aus, 'glaetten', text), /ausgeschaltet/);
+    // auch die Anschrift der Baustelle (ohne Hausnummer genauso) und weitere Ansprechpersonen eines Kontakts gehen nicht hinaus
+    const elektro = randomUUID(), vorher = gesehen.length;
+    await tun(db, admin, { objekt: 'kontakt', art: 'anlegen', objektId: elektro, werte: { name: 'Elektro Nord' } });
+    await tun(db, admin, { objekt: 'kontaktweg', art: 'anlegen', werte: { kontakt: elektro, art: 'person', wert: 'Hans Ott' } });
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', werte: { name: 'Umbau Nord', strasse: 'Wieprechtstraße 15' } });
+    await kiText(db, als(admin, 'admin'), aussen, 'glaetten', 'Baustelle Wieprechtstr. 15: Herr Ott war da, die Wieprechtstraße ist gesperrt.');
+    assert.match(gesehen[vorher]!.text, /^Baustelle \[\[\d{12}\]\]: Herr \[\[\d{12}\]\] war da, die \[\[\d{12}\]\] ist gesperrt\.$/);
+    await db.query("delete from kern_ki_ausgang where ersetzt = 3");
     await assert.rejects(kiText(db, als(gast, 'gast'), buero, 'glaetten', text), /gibt es nicht/, 'Gäste sehen keine Anbindung');
     await assert.rejects(kiText(db, als(mit, 'mitarbeiter'), buero, 'dichten', text), Ablehnung);
     const p = (await db.query('select anbindung, aufgabe, extern, ersetzt, tokens_ein, fehler from kern_ki_ausgang order by id')).rows;
