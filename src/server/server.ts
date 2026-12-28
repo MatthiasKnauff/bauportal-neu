@@ -177,13 +177,23 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     return p;
   };
   const schreibe = (r: ServerResponse, b: Protokolliert) => r.write(`id: ${b.seq}\ndata: ${JSON.stringify(b)}\n\n`);
+  // Alles, was nach „ab“ im Protokoll steht, in Teilen – auch ein Einlesen mit tausenden Befehlen (28.12.2026: Angeschlossene Geräte bekamen
+  // davon nur die ersten 5.000, der Rest fehlte dort bis zum Neuladen des Bestands).
+  const nachliefern = async (g: Geraet, ab: number) => {
+    for (;;) {
+      const teil = await befehleSeit(db, g.wer, ab, 2000, g.bestand);
+      for (const b of teil) schreibe(g.r, b);
+      if (teil.length < 2000) return;
+      ab = teil[teil.length - 1]!.seq;
+    }
+  };
   // Jedes Gerät bekommt nur, was sein Benutzer sehen darf – gefiltert von der Datenbank.
   const verteilen = (rechteGeaendert = false) => nacheinander(async () => {
     const ziel = await stand(db);
     for (const g of [...geraete]) {
       if (rechteGeaendert && !(await anm.istAktiv(db, g.wer.id))) { g.r.end(); geraete.delete(g); continue; }
       if (g.pos < ziel) {
-        for (const b of await befehleSeit(db, g.wer, g.pos, 5000, g.bestand)) schreibe(g.r, b);
+        await nachliefern(g, g.pos);
         g.pos = ziel;
       }
       if (rechteGeaendert) g.r.write('event: rechte\ndata: {}\n\n');
@@ -385,10 +395,10 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     return { kennung: dbKennung, ...(await schnappschuss(db, register, req.benutzer!, q.projekt ? { projekt: q.projekt } : q.teil === 'grund' ? 'grund' : undefined)) };
   });
 
-  // ein Vorgang kommt ganz in einer Sendung (ein LV mit allen Positionen, ein Terminplan) – dafür ist hier Platz
+  // ein Vorgang kommt ganz in einer Sendung (ein LV mit allen Positionen, ein Terminplan, ein gelöschtes Projekt) – dafür ist hier Platz; begrenzt ist nur die Größe (28.12.2026, vorher auch auf 5.000 Befehle)
   app.post('/api/befehle', { preHandler: nurAngemeldet, bodyLimit: 16 * 1024 * 1024 }, async (req) => {
     const liste = ((req.body ?? {}) as { befehle?: unknown[] }).befehle;
-    if (!Array.isArray(liste) || liste.length > 5000) throw new Ablehnung('Befehle fehlen');
+    if (!Array.isArray(liste)) throw new Ablehnung('Befehle fehlen');
     const { ergebnis, rechteGeaendert } = await befehleAnnehmen(db, register, req.benutzer!, liste);
     void verteilen(rechteGeaendert);
     return { ergebnis };
@@ -565,14 +575,9 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     await nacheinander(async () => {
       // Erst alles nachliefern, was dem Gerät fehlt, dann hängt es am Live-Strom.
       g.pos = await stand(db);
-      let ab = seit;
-      for (;;) {
-        const teil = await befehleSeit(db, wer, ab, 2000, bestand);
-        for (const b of teil) schreibe(r, b);
-        if (teil.length < 2000) break;
-        ab = teil[teil.length - 1]!.seq;
-      }
-      r.write(`event: aktuell\ndata: ${JSON.stringify({ kennung: dbKennung })}\n\n`);   // eine andere Kennung (z. B. nach dem Zurückspielen einer Sicherung): das Gerät lädt neu
+      await nachliefern(g, seit);
+      // sicht: woran das Gerät merkt, dass sich seine Rechte geändert haben, während es nicht verbunden war (28.12.2026) – „rechte“ geht nur an verbundene
+      r.write(`event: aktuell\ndata: ${JSON.stringify({ kennung: dbKennung, sicht: (await anm.meineRechte(db, register, wer)).sichtKennung })}\n\n`);   // eine andere Kennung (z. B. nach dem Zurückspielen einer Sicherung): das Gerät lädt neu
       geraete.add(g);
     });
     req.raw.on('close', () => geraete.delete(g));

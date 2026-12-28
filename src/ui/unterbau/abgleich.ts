@@ -142,6 +142,7 @@ function wartendWeg(id: string): Befehl | undefined {
 }
 const gesendet = new Set<string>();
 let stand = 0;
+let grundStand = 0;   // Stand, mit dem der Bestand geladen wurde – was bis dahin im Protokoll steht, bringt der Live-Strom nicht mehr
 // Was erst mit seinem Projekt aufs Gerät kommt (das Gebäudemodell, Entscheidung 41 vom 23.12.2026): die hier geöffneten Projekte, je mit dem
 // Stand des Protokolls, mit dem sie geladen wurden – der Server schickt dafür nur, was danach kam.
 const geoeffnet = new Map<string, number>();
@@ -229,12 +230,11 @@ export async function starte(z: Zustand): Promise<void> {
         t2.objectStore('meta').put(z.kennung, 'kennung'); t2.objectStore('meta').put(ich.id, 'benutzer'); });
     }
   }
-  sichtKennung = z.sichtKennung ?? '';
   kennungJetzt = z.kennung;
   allesRechnen();
   setWartendAnzahl(wartend.length);
-  if (stand === 0) await ladeSchnappschuss();
-  verbinde();
+  grundStand = stand;
+  if (stand === 0) await ohneStrom(() => ladeSchnappschuss(z.sichtKennung ?? '')); else { sichtKennung = z.sichtKennung ?? ''; verbinde(); }
   // was sich seit dem letzten Mal einzeln angesammelt hat, kommt in die Pakete – erst, wenn die Seite steht
   if (idb) setTimeout(() => { if (idb) bestandPacken(idb).catch((e) => console.error(e)); }, 5000);
   window.addEventListener('online', () => verbinde());
@@ -249,8 +249,7 @@ async function sichtPruefen(): Promise<void> {
     if (!z.benutzer) { setAbgelaufen(true); return; }
     merkeZustand(z);
     if (z.sichtKennung === sichtKennung) return;
-    sichtKennung = z.sichtKennung ?? '';
-    await ladeSchnappschuss();
+    await ohneStrom(() => ladeSchnappschuss(z.sichtKennung ?? ''));
   } catch (e) { if (!(e instanceof Netzfehler)) console.error(e); }
 }
 
@@ -260,26 +259,35 @@ export function projektOeffnen(projekt: string): Promise<void> {
   gewuenscht = projekt;
   if (geoeffnet.has(projekt)) return Promise.resolve();
   let p = unterwegs.get(projekt);
-  if (!p) { p = holeProjekt(projekt).finally(() => unterwegs.delete(projekt)); unterwegs.set(projekt, p); }
+  if (!p) { p = ohneStrom(() => holeProjekt(projekt)).finally(() => unterwegs.delete(projekt)); unterwegs.set(projekt, p); }
   return p;
 }
+// Der Strom ruht, solange geholt wird: So liegt der Stand des Geholten nie hinter dem, was das Gerät schon gesehen hat – nichts geht verloren,
+// und was der Strom danach noch einmal brächte, lässt der Server über den Stand des Projekts weg. Geholt wird eins nach dem anderen, verbunden
+// erst nach dem letzten (28.12.2026: Beim schnellen Wechsel zwischen zwei Projekten verband sich das Gerät schon nach dem ersten – das zweite
+// bekam keine Änderungen der anderen mehr; und was während des neuen Holens nach geänderten Rechten ankam, ging verloren).
+let holt = 0, reihe: Promise<unknown> = Promise.resolve();
+async function ohneStrom(holen: () => Promise<void>): Promise<void> {
+  holt++; strom?.close(); strom = null;
+  const p = reihe.then(holen); reihe = p.catch(() => undefined);
+  try { await p; } finally { holt--; verbinde(); }
+}
 async function holeProjekt(projekt: string): Promise<void> {
-  // Der Strom ruht, solange geholt wird: So liegt der Stand des Geholten nie hinter dem, was das Gerät schon gesehen hat – nichts geht verloren,
-  // und was der Strom danach noch einmal brächte, lässt der Server über den Stand des Projekts weg.
-  strom?.close(); strom = null;
   try {
     const s = await rufOhneUhr<{ stand: number; objekte: Record<string, Zeile[]> }>(`/api/schnappschuss?projekt=${projekt}`);
     for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) karte(objekt).set(z.id, z);
     geoeffnet.set(projekt, s.stand);
     schreibe((t) => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) zeileMerken(t, objekt, z); merkeGeoeffnet(t); });
     block(() => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) neuRechnen(objekt, z.id); });
+    schonDrin();
   } catch (e) {
     if (e instanceof Serverfehler && e.status === 401) setAbgelaufen(true);
     else if (!(e instanceof Netzfehler)) throw e;
-  } finally { verbinde(); }
+  }
 }
 
-async function ladeSchnappschuss(): Promise<void> {
+/** neu: die Rechte, für die geholt wird – sie gelten erst als bekannt, wenn der Bestand dazu da ist (reißt das Netz ab, wird beim nächsten Verbinden noch einmal geholt). */
+async function ladeSchnappschuss(neu: string): Promise<void> {
   try {
     const s = await rufOhneUhr<{ stand: number; objekte: Record<string, Zeile[]> }>('/api/schnappschuss?teil=grund');
     // die geöffneten Projekte dazu – mit demselben Weg wie beim Öffnen; was sich nicht holen lässt, gilt als nicht mehr geöffnet
@@ -291,11 +299,12 @@ async function ladeSchnappschuss(): Promise<void> {
     schreibe((t) => {
       merkeGeoeffnet(t);
       bestandErsetzen(t, s.stand, s.objekte);
-      t.objectStore('meta').put(sichtKennung, 'sicht');
+      t.objectStore('meta').put(neu, 'sicht');
     });
     for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) karte(objekt).set(z.id, z);
-    stand = s.stand;
+    stand = grundStand = s.stand; sichtKennung = neu;
     allesRechnen();
+    schonDrin();
   } catch (e) {
     if (e instanceof Serverfehler && e.status === 401) setAbgelaufen(true);
     else if (!(e instanceof Netzfehler)) throw e;
@@ -306,15 +315,16 @@ async function ladeSchnappschuss(): Promise<void> {
 /** Kennung der Datenbank beim Start dieser Seite */
 let kennungJetzt = '';
 function verbinde(): void {
-  if (strom && strom.readyState !== EventSource.CLOSED) return;
+  if (holt || strom && strom.readyState !== EventSource.CLOSED) return;
   strom?.close();
   const s = (strom = new EventSource(`/api/strom?seit=${stand}&projekte=${[...geoeffnet].map(([p, st]) => `${p}:${st}`).join(',')}`));
   s.onmessage = (e) => vomServerSammeln(JSON.parse(e.data) as Protokolliert);
   s.addEventListener('aktuell', (e) => {
     // eine andere Datenbank (z. B. eine Sicherung zurückgespielt): nichts Altes zeigen und nichts Wartendes senden – neu starten
-    const k = (JSON.parse((e as MessageEvent<string>).data || '{}') as { kennung?: string }).kennung;
+    const { kennung: k, sicht: neueSicht } = JSON.parse((e as MessageEvent<string>).data || '{}') as { kennung?: string; sicht?: string };
     if (k && k !== kennungJetzt) { s.close(); location.reload(); return; }
     setLage('verbunden'); void senden();
+    if (neueSicht && neueSicht !== sichtKennung) void sichtPruefen();   // die Rechte haben sich geändert, während das Gerät nicht zuhörte
     if (gewuenscht && !geoeffnet.has(gewuenscht)) void projektOeffnen(gewuenscht);   // ohne Netz geöffnet: jetzt holen
   });
   s.addEventListener('rechte', () => void sichtPruefen());
@@ -351,7 +361,7 @@ function vomServer(b: Protokolliert, schreiben?: ((t: IDBTransaction) => void)[]
   if (z) k.set(z.id, z);
   stand = b.seq;
   const eigen = wartendWeg(b.id);
-  if (eigen) { gesendet.delete(b.id); setWartendAnzahl(wartend.length); }
+  if (eigen) { gesendet.delete(b.id); angenommen.delete(b.id); setWartendAnzahl(wartend.length); }
   const abgeleitet = eigen ? zielFertig(b.id) : null;
   const sq = stand;
   const f = (t: IDBTransaction) => {
@@ -503,8 +513,20 @@ export function beimServer(objektId: string): Promise<void> {
   })));
 }
 
-/** Der Server hat eine Änderung abgelehnt: im Gerät zurücknehmen */
-function abgelehnt(id: string): void {
+/** Eigene Befehle, die der Server angenommen hat und die im geladenen Bestand schon stecken: Der Strom bringt sie nicht mehr, also sind sie hier
+ *  erledigt – sonst blieben sie „unterwegs“ und verdeckten, was andere danach ändern (28.12.2026). */
+const angenommen = new Map<string, number>();   // Kennung → Nummer im Protokoll
+function schonDrin(): void {
+  for (const w of [...wartend]) {
+    const seq = angenommen.get(w.id), m = modelle.get(w.objekt); if (seq === undefined) continue;
+    const projekt = m?.jeProjekt ? String(karte(w.objekt).get(w.objektId)?.werte[m.projektFeld!] ?? w.werte?.[m.projektFeld!] ?? '') : '';
+    if (seq <= Math.max(grundStand, geoeffnet.get(projekt) ?? 0)) ausDerReihe(w.id);
+  }
+  setWartendAnzahl(wartend.length);
+}
+/** Ein Befehl wartet nicht mehr – abgelehnt oder schon im Bestand: Das Gerät zeigt, was ohne ihn gilt. */
+function ausDerReihe(id: string): void {
+  gesendet.delete(id); angenommen.delete(id);
   const w = wartendWeg(id);
   if (!w) return;
   const abgeleitet = zielFertig(id);
@@ -527,20 +549,20 @@ async function senden(): Promise<void> {
       if (!paket.length) break;
       const r = await rufOhneUhr<{ ergebnis: { id: string; seq?: number; fehler?: string }[] }>('/api/befehle', { befehle: paket });
       if (strom?.readyState === EventSource.OPEN) setLage('verbunden');
-      const gemeldet = new Set<string>();
+      const gemeldet = new Set<string>(), da = new Set(wartend.map((w) => w.id));   // da: der Strom kann schneller gewesen sein als die Antwort
       for (const e of r.ergebnis) {
-        if (!e.fehler) { gesendet.add(e.id); continue; }
+        if (!e.fehler) { if (da.has(e.id)) { gesendet.add(e.id); if (e.seq) angenommen.set(e.id, e.seq); } continue; }
         const v = paket.find((w) => w.id === e.id)?.vorgang ?? e.id;
-        abgelehnt(e.id);
+        ausDerReihe(e.id);
         if (!gemeldet.has(v)) { gemeldet.add(v); hinweis(`Nicht gespeichert: ${e.fehler}`, { art: 'fehler' }); }
       }
-      setWartendAnzahl(wartend.length);
+      schonDrin();
     }
   } catch (e) {
     if (e instanceof Serverfehler && e.status === 401) setAbgelaufen(true);
     // lehnt der Server das ganze Paket grundsätzlich ab (4xx, z. B. „nur ansehen“), hilft Wiederholen nicht: zurücknehmen, einmal Bescheid sagen
     else if (e instanceof Serverfehler && e.status >= 400 && e.status < 500) {
-      for (const w of wartend.filter((x) => !gesendet.has(x.id))) abgelehnt(w.id);
+      for (const w of wartend.filter((x) => !gesendet.has(x.id))) ausDerReihe(w.id);
       setWartendAnzahl(wartend.length); hinweis(`Nicht gespeichert: ${e.message}`, { art: 'fehler' });
       return;
     }
