@@ -15,6 +15,9 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'start-schneller', zeit: '2026-12-28T19:45', titel: 'Bauportal startet schneller', text: 'Je mehr Projekte auf dem Gerät liegen, desto deutlicher: Mit 150 Projekten und 450 LVs steht die Startseite jetzt nach gut zwei statt acht Sekunden. Der allererste Start nach dem Update dauert noch einmal so lang wie bisher.' },
+  { id: 'version-gueltig-zurueck', zeit: '2026-12-28T19:45', titel: '„Als gültig markieren“ lässt sich zurücknehmen', text: 'Rückgängig macht wieder die Version gültig, die es vorher war. Bisher kam nur die Meldung, dass immer eine gültig sein muss.' },
+  { id: 'personal-frist-wieder-offen', zeit: '2026-12-28T19:45', app: 'personal', ansicht: 'fristen', titel: 'Wiederkehrende Fristen: nichts doppelt', text: 'Nimmst du „Erledigt“ zurück, verschwindet auch die Folgefrist wieder, solange niemand sie geändert hat. Und eine Frist am Monatsende bleibt im Monat: Auf den 31.08. folgt in sechs Monaten der 28.02., nicht der 03.03.' },
   { id: 'anmeldeseite-still', zeit: '2026-12-28T19:15', titel: 'Anmeldeseite ohne Fehlermeldung', text: 'Vor dem Anmelden stand unten rot „Konnte nicht geladen werden: Bitte anmelden“. Die Meldung ist weg, sie hatte nichts zu bedeuten.' },
   { id: 'ablegen-neuer-ordner', zeit: '2026-12-28T19:15', titel: 'Neuer Ordner beim Ablegen', text: '„＋ Neuer Ordner …“ im Ablegen-Fenster geht jetzt auch in einem vorgeschlagenen Ordner, den es noch nicht gibt („wird angelegt“): Er entsteht gleich mit. Vorher meldete der Dateiserver, er verweigere den Zugriff.' },
   { id: 'gm-geschosse-genau', zeit: '2026-12-28T19:15', app: 'gebaeudemodell', titel: 'Gebäudemodell: Geschosse und Decken folgen genauer', text: 'Eine Aufstockung auf einem Flachdach legt keine doppelten Decken mehr an, geschätzte Höhen und Flächen verschwinden, sobald ein Geschoss nicht mehr zum Haus zählt, und „Wand, übrige“ am Raum lässt sich wieder speichern.' },

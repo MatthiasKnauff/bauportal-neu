@@ -3,6 +3,7 @@
 // Warte-Hinweis (rufOhneUhr): was gerade geschieht, zeigt der Stand oben („Wird gespeichert …“, „Ohne Verbindung“).
 // Was andere ändern, kommt über den Live-Strom und wird in derselben Reihenfolge angewendet wie auf dem Server.
 import { batch, createEffect, createRoot, createSignal, untrack } from 'solid-js';
+import { bestandErsetzen, bestandLesen, bestandPacken, standMerken, wart, zeileMerken } from './bestand';
 import { ABLAGE_DB } from './speicher';
 import { createStore, produce, reconcile } from 'solid-js/store';
 import { anwenden, gegenbefehle, type Befehl, type Protokolliert, type Vorlage, type Zeile } from '../../kern/befehl';
@@ -153,7 +154,6 @@ const zurueck: Schritt[] = [];
 const vor: Schritt[] = [];
 
 // ---------- Speicher im Gerät ----------
-const wart = <T>(r: IDBRequest<T>) => new Promise<T>((ok, nein) => { r.onsuccess = () => ok(r.result); r.onerror = () => nein(r.error); });
 function oeffneIdb(): Promise<IDBDatabase | null> {
   return new Promise((ok) => {
     try {
@@ -213,15 +213,15 @@ export async function starte(z: Zustand): Promise<void> {
   idb = await oeffneIdb();
   if (idb) {
     const t = idb.transaction(['zeilen', 'meta', 'wartend'], 'readonly');
-    const [kennung, benutzer, st, sk, pj, zeilen, schlange] = await Promise.all([
-      wart(t.objectStore('meta').get('kennung')), wart(t.objectStore('meta').get('benutzer')), wart(t.objectStore('meta').get('stand')), wart(t.objectStore('meta').get('sicht')), wart(t.objectStore('meta').get('projekte')),
-      wart(t.objectStore('zeilen').getAll()), wart(t.objectStore('wartend').getAll()),
+    const [kennung, benutzer, sk, pj, bestand, schlange] = await Promise.all([
+      wart(t.objectStore('meta').get('kennung')), wart(t.objectStore('meta').get('benutzer')), wart(t.objectStore('meta').get('sicht')), wart(t.objectStore('meta').get('projekte')),
+      bestandLesen(t), wart(t.objectStore('wartend').getAll()),
     ]);
     if (kennung === z.kennung && benutzer === ich.id) {
       // Sieht der Benutzer inzwischen anderes (Rolle, Rechte, Projekte), wird der Bestand neu geholt.
-      stand = sk === z.sichtKennung ? (st ?? 0) : 0;
+      stand = sk === z.sichtKennung ? bestand.stand : 0;
       if (stand) for (const [p, s] of Object.entries((pj ?? {}) as Record<string, number>)) geoeffnet.set(p, s);
-      if (stand) for (const e of zeilen as (Zeile & { objekt: string })[]) karte(e.objekt).set(e.id, { id: e.id, geloescht: e.geloescht, werte: e.werte, ...(e.herkunft ? { herkunft: e.herkunft } : {}), ...(e.beleg ? { beleg: e.beleg } : {}) });
+      if (stand) for (const l of [...bestand.pakete, bestand.einzelne]) for (const { objekt, ...e } of l) karte(objekt).set(e.id, e);
       for (const e of schlange as { nr: number; befehl: Befehl }[]) { wartendDazu(e.befehl); nrVon.set(e.befehl.id, e.nr); }
     } else {
       // anderes Bauportal oder anderer Benutzer: nichts Altes zeigen
@@ -235,6 +235,8 @@ export async function starte(z: Zustand): Promise<void> {
   setWartendAnzahl(wartend.length);
   if (stand === 0) await ladeSchnappschuss();
   verbinde();
+  // was sich seit dem letzten Mal einzeln angesammelt hat, kommt in die Pakete – erst, wenn die Seite steht
+  if (idb) setTimeout(() => { if (idb) bestandPacken(idb).catch((e) => console.error(e)); }, 5000);
   window.addEventListener('online', () => verbinde());
   // Handy: im Hintergrund schläft der Live-Strom – zurück im Vordergrund gleich neu verbinden (nicht erst nach der Wartezeit des Browsers)
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && strom?.readyState !== EventSource.OPEN) { strom?.close(); strom = null; verbinde(); } });
@@ -269,7 +271,7 @@ async function holeProjekt(projekt: string): Promise<void> {
     const s = await rufOhneUhr<{ stand: number; objekte: Record<string, Zeile[]> }>(`/api/schnappschuss?projekt=${projekt}`);
     for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) karte(objekt).set(z.id, z);
     geoeffnet.set(projekt, s.stand);
-    schreibe((t) => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) t.objectStore('zeilen').put({ objekt, ...z }); merkeGeoeffnet(t); });
+    schreibe((t) => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) zeileMerken(t, objekt, z); merkeGeoeffnet(t); });
     block(() => { for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) neuRechnen(objekt, z.id); });
   } catch (e) {
     if (e instanceof Serverfehler && e.status === 401) setAbgelaufen(true);
@@ -288,15 +290,10 @@ async function ladeSchnappschuss(): Promise<void> {
     bestaetigt.clear();
     schreibe((t) => {
       merkeGeoeffnet(t);
-      t.objectStore('zeilen').clear();
-      for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) {
-        karte(objekt).set(z.id, z);
-        t.objectStore('zeilen').put({ objekt, ...z });
-      }
-      t.objectStore('meta').put(s.stand, 'stand');
+      bestandErsetzen(t, s.stand, s.objekte);
       t.objectStore('meta').put(sichtKennung, 'sicht');
     });
-    if (!idb) for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) karte(objekt).set(z.id, z);
+    for (const [objekt, zeilen] of Object.entries(s.objekte)) for (const z of zeilen) karte(objekt).set(z.id, z);
     stand = s.stand;
     allesRechnen();
   } catch (e) {
@@ -358,8 +355,8 @@ function vomServer(b: Protokolliert, schreiben?: ((t: IDBTransaction) => void)[]
   const abgeleitet = eigen ? zielFertig(b.id) : null;
   const sq = stand;
   const f = (t: IDBTransaction) => {
-    if (z) t.objectStore('zeilen').put({ objekt: b.objekt, ...z });
-    t.objectStore('meta').put(sq, 'stand');
+    if (z) zeileMerken(t, b.objekt, z);
+    standMerken(t, sq);
     if (eigen) loescheWartend(t, b.id);
   };
   if (schreiben) schreiben.push(f); else schreibe(f);
