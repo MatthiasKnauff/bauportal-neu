@@ -37,6 +37,19 @@ test('.xlsx: Formeln mit, geteilte Formeln auf die Zelle verschoben', async () =
   assert.equal(zelleBei(z, 3, 3)?.formel, 'E3*1.19');
 });
 
+test('beschädigte und geschützte Excel-Dateien: eine Meldung, die sagt, was zu tun ist (28.12.2026)', async () => {
+  const enc = (t: string) => new TextEncoder().encode(t), mit = (zelle: string) => zip([['xl/worksheets/sheet1.xml', enc(`<worksheet><sheetData><row r="1">${zelle}</row></sheetData></worksheet>`)]]);
+  const heil = mit('<c r="A1"><v>1</v></c>');
+  assert.equal((await tabelleLesen('a.xlsx', heil)).kopf[0], '1');
+  await assert.rejects(tabelleLesen('a.xlsx', mit('<c r="A1"><v>1</v>')), /beschädigt/);
+  await assert.rejects(tabelleLesen('a.xlsx', mit('<c r="ZZZZZ1"><v>1</v></c>')), /beschädigt/, 'eine Spalte, die es in Excel nicht gibt, hielt den Browser an');
+  await assert.rejects(tabelleLesen('a.xlsx', enc('Hallo')), /kein Office-Dokument/);
+  // eine geschützte .xlsx liegt in derselben Hülle wie eine alte .xls, statt „Workbook“ steht darin „EncryptedPackage“
+  const b = xlsBauen({ A1: 'x' }), utf16 = (t: string) => Buffer.from(t, 'utf16le'), wo = Buffer.from(b).indexOf(utf16('Workbook'));
+  b.set(utf16('EncryptedPackage'), wo); b[wo + 0x40] = 34;
+  await assert.rejects(tabelleLesen('a.xlsx', b), /Kennwort geschützt/);
+});
+
 test('Einzelbeträge aus Formeln nur aus Zahlen', () => {
   assert.deepEqual(einzelbetraege('1296+12568,5-200'), [1296, 12568.5, -200]);
   assert.deepEqual(einzelbetraege('1500'), [1500]);

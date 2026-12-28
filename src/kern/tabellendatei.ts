@@ -1,7 +1,7 @@
 // Tabellen aus Dateien lesen – CSV (Semikolon, Komma oder Tab; UTF-8 oder Windows-1252), Excel (.xlsx, erstes Blatt) und Listen (Word, Text) –
 // ohne Zusatzbibliothek: Excel ist ein ZIP mit XML darin; entpackt wird mit dem eingebauten DecompressionStream.
 // Läuft im Browser und in Node gleich. Ergebnis: Kopfzeile und Zeilen als Text.
-import { istXls, xlsZellen } from './xlsdatei';
+import { DateiFehler, istXls, officeLesen, xlsZellen } from './xlsdatei';
 import { istAufzaehlung, listeAlsTabelle, textAbsaetze, wordAbsaetze } from './listendatei';
 import { kind, kinder, xmlLesen, type XmlKnoten } from './xml';
 
@@ -40,7 +40,7 @@ export async function zipLesen(b: Uint8Array): Promise<Map<string, () => Promise
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
   let ende = -1;
   for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { ende = i; break; }
-  if (ende < 0) throw new Error('Die Datei ist kein Office-Dokument (.xlsx, .docx).');
+  if (ende < 0) throw new DateiFehler('Die Datei ist kein Office-Dokument (.xlsx, .docx).');
   const anzahl = dv.getUint16(ende + 10, true);
   let p = dv.getUint32(ende + 16, true);
   const aus = new Map<string, () => Promise<Uint8Array>>();
@@ -64,6 +64,8 @@ export async function zipLesen(b: Uint8Array): Promise<Map<string, () => Promise
 
 /** Spalte aus einem Zellbezug: „C12“ → 2. */
 const spalte = (ref: string) => { let n = 0; for (const c of ref.replace(/\d+$/, '')) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1; };
+/** So groß ist ein Blatt in Excel höchstens – was darüber liegt, gibt es nicht (beschädigte Datei). */
+const ZEILEN_MAX = 1048576, SPALTEN_MAX = 16384;
 
 /** Eine Zelle mit Wert und Formel (ohne „=“ davor, null ohne Formel) – Zeile und Spalte ab 1 wie in Excel. */
 export interface Zelle { wert: string | number | boolean | null; formel: string | null }
@@ -99,6 +101,7 @@ export async function xlsxZellen(b: Uint8Array): Promise<Zellen> {
     let sp = 0;
     for (const c of kinder(r, 'c')) {
       sp = c.attr.r ? spalte(c.attr.r) + 1 : sp + 1;
+      if (!(zeileNr >= 1 && zeileNr <= ZEILEN_MAX && sp >= 1 && sp <= SPALTEN_MAX)) throw new Error(`Zelle ${c.attr.r ?? ''} gibt es nicht`);
       const v = zellText(kind(c, 'v')).trim(), typ = c.attr.t, fk = kind(c, 'f');
       const wert = typ === 's' ? geteilt[Number(v)] ?? '' : typ === 'inlineStr' ? zellText(kind(c, 'is')) : typ === 'str' || typ === 'e' ? v : typ === 'b' ? v === '1'
         : v === '' ? null : Number.isFinite(Number(v)) ? Number(v) : v;
@@ -115,7 +118,7 @@ export async function xlsxZellen(b: Uint8Array): Promise<Zellen> {
 }
 
 /** Erstes Blatt einer Excel-Datei mit Werten und Formeln – neu (.xlsx/.xlsm) oder alt (.xls), nach dem Inhalt erkannt. */
-export const excelZellen = async (b: Uint8Array): Promise<Zellen> => (istXls(b) ? xlsZellen(b) : xlsxZellen(b));
+export const excelZellen = (b: Uint8Array): Promise<Zellen> => officeLesen('Excel', () => (istXls(b) ? xlsZellen(b) : xlsxZellen(b)));
 
 /** Erstes Blatt einer Excel-Datei als Zeilen (Text der Werte). */
 export async function xlsxLesen(b: Uint8Array): Promise<string[][]> {

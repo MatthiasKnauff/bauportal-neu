@@ -41,7 +41,7 @@ export function baudatenImportRouten(app: FastifyInstance, e: { db: Db; register
       zeilen = ausLv(lvZeilen(pos).map((z) => ({ ebene: z.ebene, titel: z.titel, oz: z.oz, werte: w.get(z.id) ?? {} })));
       const lv = (await e.db.query('select nummer, name from o_lv where id = $1', [b.lv])).rows[0] as { nummer?: string; name?: string } | undefined;
       quelle = `LV ${nummerUndName(lv)}`;
-      stand ||= new Date().toISOString().slice(0, 7);
+      stand ||= heuteIso().slice(0, 7);
     } else {
       const daten = Buffer.from(String(b.inhalt ?? ''), 'base64');
       if (!daten.length || daten.length > GRENZE) throw new Ablehnung('Die Datei fehlt oder ist größer als 200 MB');

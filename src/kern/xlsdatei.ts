@@ -5,12 +5,19 @@
 import { spaltenName, type Zellen } from './tabellendatei';
 
 const ENDE = 0xfffffffe;
-export class XlsFehler extends Error {}
+/** Eine Datei passt nicht oder ist beschädigt – die Meldung sagt, was zu tun ist. */
+export class DateiFehler extends Error {}
+/** Eine Office-Datei lesen: Was dabei an einer beschädigten Datei scheitert, wird zu einer Meldung, mit der man etwas anfangen kann. */
+export async function officeLesen<T>(programm: 'Excel' | 'Word', lesen: () => T | Promise<T>): Promise<T> {
+  try { return await lesen(); }
+  catch (e) { throw e instanceof DateiFehler ? e : new DateiFehler(`Die ${programm}-Datei ist beschädigt. Öffne sie in ${programm}, speichere sie neu und versuche es noch einmal.`, { cause: e }); }
+}
+const GESCHUETZT = 'Die Excel-Datei ist mit einem Kennwort geschützt. Speichere sie in Excel ohne Kennwort und versuche es noch einmal.';
 export const istXls = (b: Uint8Array) => b.length > 8 && b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0;
 
 /** Den Datenstrom „Workbook“ aus der OLE2-Verbunddatei holen (FAT, Mini-FAT für kleine Ströme). */
 function arbeitsmappe(b: Uint8Array): Uint8Array {
-  if (!istXls(b)) throw new XlsFehler('Das ist keine Excel-Datei im alten Format (.xls).');
+  if (!istXls(b)) throw new DateiFehler('Das ist keine Excel-Datei im alten Format (.xls).');
   const dv = new DataView(b.buffer, b.byteOffset, b.byteLength), u32 = (o: number) => dv.getUint32(o, true);
   const sg = 1 << dv.getUint16(0x1e, true), msg = 1 << dv.getUint16(0x20, true);
   const nFat = u32(0x2c), dir1 = u32(0x30), grenze = u32(0x38), mfat1 = u32(0x3c), difat1 = u32(0x44), nDifat = u32(0x48);
@@ -36,7 +43,7 @@ function arbeitsmappe(b: Uint8Array): Uint8Array {
     eintraege.push({ name: new TextDecoder('utf-16le').decode(verz.subarray(o, o + Math.max(0, ln - 2))), start: vd.getUint32(o + 0x74, true), groesse: vd.getUint32(o + 0x78, true) });
   }
   const wb = eintraege.find((e) => e.name === 'Workbook' || e.name === 'Book');
-  if (!wb) throw new XlsFehler('In der Datei steht keine Arbeitsmappe.');
+  if (!wb) throw new DateiFehler(eintraege.some((e) => e.name === 'EncryptedPackage') ? GESCHUETZT : 'In der Datei steht keine Arbeitsmappe.');   // auch eine geschützte .xlsx liegt in einer solchen Hülle
   if (wb.groesse >= grenze) return kette(wb.start, fat, sektor).subarray(0, wb.groesse);
   const mf = kette(mfat1, fat, sektor), mfd = new DataView(mf.buffer, mf.byteOffset, mf.byteLength), mfat: number[] = [];
   for (let i = 0; i + 4 <= mf.length; i += 4) mfat.push(mfd.getUint32(i, true));
@@ -83,6 +90,7 @@ function textTabelle(teile: Uint8Array[]): string[] {
       while (rest) {
         if (o >= teile[ti]!.length) { ti++; o = 0; breit = teile[ti]![o++]! & 1; }
         const k = Math.min(rest, Math.floor((teile[ti]!.length - o) / (breit ? 2 : 1)));
+        if (!k) throw new DateiFehler('halbes Zeichen');   // gibt es nur in beschädigten Dateien
         const b = roh(k * (breit ? 2 : 1)); s += breit ? utf16(b) : latin(b); rest -= k;
       }
       roh(rt * 4 + sz);
@@ -149,13 +157,14 @@ function formel(r: Uint8Array, zr: number, zs: number, relativ = false): string 
 /** Erstes Tabellenblatt einer .xls mit Werten und Formeln (Schlüssel „Zeile,Spalte“ ab 1, wie bei .xlsx). */
 export function xlsZellen(b: Uint8Array): Zellen {
   const w = arbeitsmappe(b), alle = [...saetze(w)];
-  if (!alle.length || alle[0]!.typ !== 0x0809 || dvVon(alle[0]!.d).getUint16(0, true) !== 0x0600) throw new XlsFehler('Diese Excel-Datei ist älter als Excel 97 – bitte in Excel öffnen und als .xlsx speichern.');
+  if (!alle.length || alle[0]!.typ !== 0x0809 || dvVon(alle[0]!.d).getUint16(0, true) !== 0x0600) throw new DateiFehler('Diese Excel-Datei ist älter als Excel 97 – bitte in Excel öffnen und als .xlsx speichern.');
+  if (alle.some((s) => s.typ === 0x002f)) throw new DateiFehler(GESCHUETZT);   // FILEPASS
   let blatt: number | null = null, tt: string[] = [];
   alle.forEach((s, i) => {
     if (s.typ === 0x0085 && blatt === null && s.d.length >= 6 && s.d[5] === 0) blatt = dvVon(s.d).getUint32(0, true);   // BOUNDSHEET: erstes Tabellenblatt
     else if (s.typ === 0x00fc) { const teile = [s.d]; for (let j = i + 1; j < alle.length && alle[j]!.typ === 0x003c; j++) teile.push(alle[j]!.d); tt = textTabelle(teile); }
   });
-  if (blatt === null) throw new XlsFehler('In der Datei steht kein Tabellenblatt.');
+  if (blatt === null) throw new DateiFehler('In der Datei steht kein Tabellenblatt.');
   const aus: Zellen = new Map(), geteilt: { r1: number; r2: number; c1: number; c2: number; f: Uint8Array }[] = [], offen: { k: string; zr: number; zs: number; r0: number; c0: number }[] = [];
   let letzte: string | null = null;
   for (const { typ, d, o } of saetze(w, blatt)) {

@@ -3,6 +3,7 @@
 // Eintrag davor. Durchgestrichen heißt erledigt. Ergebnis: Spalten Gruppe · Eintrag · Notiz · Erledigt („x“), wie eine Tabelle aus Excel.
 // Reine Textfunktion bis auf das Entpacken: läuft im Browser und in Node gleich.
 import { zipLesen, type Tabelle } from './tabellendatei';
+import { DateiFehler, officeLesen } from './xlsdatei';
 import { kinder, xmlLesen, type XmlKnoten } from './xml';
 
 export interface Absatz { text: string; liste: boolean; durch: boolean }
@@ -13,9 +14,10 @@ const alle = (k: XmlKnoten, name: string): XmlKnoten[] => k.kinder.flatMap((c) =
 const an = (k: XmlKnoten | undefined) => !!k && !['0', 'false', 'off'].includes(k.attr.val ?? '');
 
 /** Absätze eines Word-Dokuments: Text, ob in einer Aufzählung (numPr), ob (überwiegend) durchgestrichen. */
-export async function wordAbsaetze(b: Uint8Array): Promise<Absatz[]> {
+export const wordAbsaetze = (b: Uint8Array): Promise<Absatz[]> => officeLesen('Word', () => absaetzeAus(b));
+async function absaetzeAus(b: Uint8Array): Promise<Absatz[]> {
   const datei = (await zipLesen(b)).get('word/document.xml');
-  if (!datei) throw new Error('Die Datei ist kein Word-Dokument (.docx).');
+  if (!datei) throw new DateiFehler('Die Datei ist kein Word-Dokument (.docx).');
   const doc = xmlLesen(new TextDecoder().decode(await datei()));
   return alle(doc, 'p').map((p) => {
     const pPr = p.kinder.find((c) => c.name === 'pPr');
