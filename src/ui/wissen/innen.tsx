@@ -23,7 +23,7 @@ import { Schichten } from './neubau';
 import { KERNDAEMMUNG } from '../../module/gebaeudewissen/wand';
 import { kernWahl } from './kern';
 import type { WissenRechnung } from './rechnung';
-import { positiveZahl } from '../../kern/modell';
+import { naechsterName, positiveZahl } from '../../kern/modell';
 
 const lies = (t: string): number => positiveZahl(t) ?? 0;
 const ENTSCHEIDUNG = { zustand: 'ziel', stufe: 'B', methode: 'entscheidung', quelle: 'Entscheidung' } as const;
@@ -107,7 +107,7 @@ function RaeumeAnlegen({ w, wohnung, zone, onZu }: { w: WissenRechnung; wohnung:
   // weiß niemand, ob das Dachgeschoss ausgebaut ist, bekommt es keine Räume: Sie stünden sonst in einem Geschoss, das es vielleicht nicht gibt
   const einzeln = wohnung || !!zone, dachOffen = () => !w.dachOben() && ueberErde().some((x) => x.werte.name === 'Dachgeschoss'), alle = () => { const l = ueberErde().filter((x) => einzeln || !dachOffen() || x.werte.name !== 'Dachgeschoss'); return l.length ? l : geschosse(); };   // eine Wohnung liegt in einem Geschoss, ein Haus in allen
   const einheiten = Number(g().einheiten) || 0, wohnflaeche = Number(g().wohnflaeche) || 0;
-  const [name, setName] = createSignal(`Wohnung ${zonen().length + 1}`), [geschoss, setGeschoss] = createSignal(alle()[0]?.id ?? ''), [flaeche, setFlaeche] = createSignal(!wohnung && !zone && wohnflaeche ? zahlBis(wohnflaeche, 1) : wohnung && einheiten && wohnflaeche ? zahlBis(wohnflaeche / einheiten, 0) : ''), [zimmer, setZimmer] = createSignal('');
+  const [name, setName] = createSignal(naechsterName('Wohnung', zonen().map((z) => z.werte.name))), [geschoss, setGeschoss] = createSignal(alle()[0]?.id ?? ''), [flaeche, setFlaeche] = createSignal(!wohnung && !zone && wohnflaeche ? zahlBis(wohnflaeche, 1) : wohnung && einheiten && wohnflaeche ? zahlBis(wohnflaeche / einheiten, 0) : ''), [zimmer, setZimmer] = createSignal('');
   const vorschlag = createMemo(() => { const m = lies(flaeche()), n = lies(zimmer()), orte = einzeln ? alle().filter((x) => x.id === geschoss()) : alle(); return m && n && orte.length ? raeumeVorschlag(m, n, orte.map((x) => ({ id: x.id, anteil: Number(x.werte.flaeche) || 1 }))).map((r) => ({ ...r, wert: zahlBis(r.flaeche, 1) })) : []; });
   // von Hand geänderte Zeilen – ein neuer Vorschlag (andere Fläche, andere Zahl der Zimmer) beginnt von vorn
   const [eigen, setEigen] = createSignal<{ zu: unknown; zeilen: { name: string; geschoss: string; flaeche: number; wert: string }[] } | null>(null), zeilen = () => (eigen()?.zu === vorschlag() ? eigen()!.zeilen : vorschlag()), setZeilen = (l: ReturnType<typeof zeilen>) => setEigen({ zu: vorschlag(), zeilen: l });

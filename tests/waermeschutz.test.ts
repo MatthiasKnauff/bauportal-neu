@@ -24,6 +24,7 @@ test('Wärmeschutz: Höchstwerte nach Anlage 7 und anderen Maßstäben, fünf St
   assert.equal(fassung('', '2026-08-01', '2026-12-03').kurz, 'GModG');
   assert.match(fassung('', '', '2026-12-03').text, /heute/);
   assert.deepEqual(neuesBauteil([{ werte: { kurz: 'AW 1' } }], 'wand'), { typ: 'wand', kurz: 'AW 2', massnahme: '1a' });
+  assert.equal(neuesBauteil([{ werte: { kurz: 'AW 2' } }], 'wand').kurz, 'AW 3', 'AW 1 ist gelöscht: AW 2 gibt es nur einmal');
   assert.equal(neuesBauteil([], 'steildach', true).massnahme, '', 'Neubau: keine Maßnahme');
   assert.equal(typVonArt('dach'), 'steildach');
 });

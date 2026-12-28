@@ -19,7 +19,7 @@ import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { neueKennung } from './unterbau/api';
 import { heuteIso, datumText } from '../kern/datum';
 import type { Anpassung, Mitte } from './baukasten/anpassung';
-import { artTitelVon, type ObjektModell } from '../kern/modell';
+import { artTitelVon, naechsteLaufnummer, naechsterName, type ObjektModell } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
 import { alsFensterOeffnen, loesche } from './baukasten/detailkarte';
 import { appOeffnen, springeZu } from './sprung';
@@ -216,7 +216,7 @@ function rechnungAnlegen(au: Zeile, art: 'abschlag' | 'schluss', zeiten: Record<
   const l = rechnungenVon(au.id).filter((r) => r.werte.status !== 'storniert');
   if (l.some((r) => r.werte.status === 'entwurf')) { hinweis('Es gibt schon einen Entwurf – erst stellen oder löschen.', { art: 'fehler' }); return; }
   if (l.some((r) => r.werte.art === 'schluss')) { hinweis('Die Schlussrechnung ist gestellt – danach keine weitere Rechnung.', { art: 'fehler' }); return; }
-  const n = l.filter((r) => r.werte.art === 'abschlag').length + 1, id = neueKennung();
+  const n = naechsteLaufnummer(l.filter((r) => r.werte.art === 'abschlag').map((r) => r.werte.titel), 1), id = neueKennung();
   const werte = { projekt: au.werte.projekt as string, auftrag: au.id, art, titel: art === 'schluss' ? 'Schlussrechnung' : `${n}. Abschlagsrechnung`, status: 'entwurf', datum: heuteIso(),
     empfaenger: auftraggeberVon(au) || null, text: RE_TEXT.replace('{ziel}', String(einstellung().zahlungsziel || 14)), anteil: null, nr: '' };
   ausfuehren({ objekt: 'honorar_rechnung', art: 'anlegen', objektId: id, werte: { ...werte, ...betraege(standFuer(au, { id, werte }, zeiten)) } }, `${werte.titel} anlegen`);
@@ -457,13 +457,13 @@ function versionAnlegen(z: Zeile, n: string, nettoHier?: () => number) {
     netto: rund2(netto(a)), stand: JSON.stringify({ ...Object.fromEntries(VERSION_FELDER.map((f) => [f, a.werte[f] ?? null])), name: a.werte.name ?? null }), auftraggeber: a.werte.auftraggeber ?? null, gruppe } }));
 }
 /** „Neue Version“ im Schritt Angebot (wie bisher): der jetzige Stand als „Angebot n“. */
-function neueVersion(z: Zeile) { const n = `Angebot ${versionsGruppen(z).length + 1}`; ausfuehrenMehrere(versionAnlegen(z, n), `Version „${n}“ gespeichert`); }
+function neueVersion(z: Zeile) { const n = naechsterName('Angebot', versionsGruppen(z).map((v) => v.name)); ausfuehrenMehrere(versionAnlegen(z, n), `Version „${n}“ gespeichert`); }
 function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
   const je = () => versionenJe(p.z.werte.projekt);
   const liste = () => versionsGruppen(p.z, je());
   const andere = () => versionsGruppen(p.z, je() === 'projekt' ? 'auftrag' : 'projekt').length;
   const [name, setName] = createSignal('');
-  const vorschlag = () => `Angebot ${liste().length + 1}`;
+  const vorschlag = () => naechsterName('Angebot', liste().map((v) => v.name));
   const neu = (n: string) => versionAnlegen(p.z, n, p.netto);
   const speichern = () => { const n = name().trim() || vorschlag(); ausfuehrenMehrere(neu(n), `Version „${n}“ gespeichert`); setName(''); };
   const setzeAlle = (v: VGruppe, werte: Record<string, string | boolean>) => v.glieder.map((x) => ({ objekt: 'honorar_version', art: 'aendern' as const, objektId: x.id, werte }));

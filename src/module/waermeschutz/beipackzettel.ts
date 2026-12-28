@@ -4,7 +4,7 @@
 // was den Nachweis betrifft: Art, Maßnahme nach Anlage 7, Fläche, U-Wert von Fenstern und Türen. Mehrere Nachweise eines Projekts sind
 // Versionen (einer gilt). Gerechnet wird in physik.ts, geprüft in regeln.ts.
 import type { Beipackzettel } from '../../kern/modul';
-import type { ObjektModell } from '../../kern/modell';
+import { naechsterName, type ObjektModell } from '../../kern/modell';
 import { OHNE_GAST, PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { ANLAGE7, SOLL, TYPEN, massnahmen } from './regeln';
 
@@ -43,8 +43,8 @@ export const wsNachweis: ObjektModell = {
 
 /** Neues Bauteil (wie bisher): Kürzel nach der Art fortlaufend (AW 1, AW 2 …), Maßnahme die erste der Art – beim Neubau keine. */
 export function neuesBauteil(vorhandene: { werte: Record<string, unknown> }[], typ = 'wand', neubau = false): Record<string, string> {
-  const k = TYPEN.find((t) => t.wert === typ)?.kurz ?? 'B', n = vorhandene.filter((b) => String(b.werte.kurz ?? '').startsWith(`${k} `)).length + 1;
-  return { typ, kurz: `${k} ${n}`, massnahme: neubau ? '' : massnahmen(typ)[0]?.nr ?? '' };
+  const k = TYPEN.find((t) => t.wert === typ)?.kurz ?? 'B';
+  return { typ, kurz: naechsterName(k, vorhandene.map((b) => String(b.werte.kurz ?? '')).filter((x) => x.startsWith(`${k} `))), massnahme: neubau ? '' : massnahmen(typ)[0]?.nr ?? '' };
 }
 
 /** Ein Bauteil der Hülle im Nachweis. Schichten: am Aufbau (Gebäudemodell); Fenster und Türen: U aus dem Datenblatt. */

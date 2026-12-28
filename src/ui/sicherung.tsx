@@ -150,7 +150,7 @@ function AufOnedrive() {
       <Show when={kennwort()}>
         <FormularDialog titel="Kennwort zum Verschlüsseln" onZu={() => setKennwort(false)} vor={<><p class="hinweis-kasten">Bitte das Kennwort zusätzlich sicher aufbewahren (z. B. im Tresor der Büroleitung): Ohne es lassen sich die Sicherungen auf OneDrive nicht mehr lesen.
             Ein neues Kennwort gilt ab der nächsten Sicherung – die älteren bleiben mit dem alten verschlüsselt.</p></>} knopf="Speichern" pfad="/api/sicherung/onedrive/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort (mindestens 12 Zeichen)', typ: 'password', auto: 'new-password' }]}
-            onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void ruf<Onedrive>('/api/sicherung/onedrive').then(mutate); }} />
+            onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void ruf<Onedrive>('/api/sicherung/onedrive').then(mutate, fehlerMelden); }} />
       </Show>
     </Kartenrahmen>
   );

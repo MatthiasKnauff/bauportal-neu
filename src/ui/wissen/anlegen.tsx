@@ -16,7 +16,7 @@ import { Flaechenprogramm, programmEingabe } from './neubau';
 import { HAUSMASS } from '../../module/gebaeudewissen/hausmass';
 import { NAME } from '../../module/gebaeudewissen/namen';
 import type { WissenRechnung } from './rechnung';
-import { positiveZahl } from '../../kern/modell';
+import { naechsterName, positiveZahl } from '../../kern/modell';
 
 const ARTEN = gebaeudemodell.objekte.find((m) => m.name === 'gebaeude')!.felder.find((f) => f.name === 'nutzung')!.optionen!.filter((o) => o.wert);
 const QUELLE = { stufe: 'B', methode: 'angabe', quelle: 'Angabe im Bauportal' } as const;
@@ -51,7 +51,7 @@ export function Anlegen({ w, projekt, version, onFertig, onNeubau }: { w: Wissen
     if (neubau()) {
       const werte: Record<string, Wert> = { nutzung: art(), geschosszahl: Math.round(positiveZahl(geschosse())!), ...programm.werte() }, da = gebaeude();
       if (da) { const neu = unterscheidet(da.werte, werte); if (Object.keys(neu).length) ausfuehren({ objekt: 'gebaeude', art: 'aendern', objektId: da.id, werte: neu }, 'Flächenprogramm ändern'); }
-      else { const id = neueKennung(); ausfuehren({ objekt: 'gebaeude', art: 'anlegen', objektId: id, werte: { projekt, version, name: w.gebaeudeDa().length ? `Gebäude ${w.gebaeudeDa().length + 1}` : 'Gebäude', ...werte } }, 'Neubau anlegen'); w.gebaeudeWaehlen(id); }
+      else { const id = neueKennung(); ausfuehren({ objekt: 'gebaeude', art: 'anlegen', objektId: id, werte: { projekt, version, name: w.gebaeudeDa().length ? naechsterName('Gebäude', w.gebaeudeDa().map((g) => g.werte.name)) : 'Gebäude', ...werte } }, 'Neubau anlegen'); w.gebaeudeWaehlen(id); }
       onFertig(); return;
     }
     const j = positiveZahl(jahr()), n = Math.round(positiveZahl(geschosse())!), f = positiveZahl(mitWohn() ? wohn() : grund()), gem = planNeu() ? null : volle(), fl = flaeche(); // die Zahl der Planung ist keine über den Bestand
@@ -67,7 +67,7 @@ export function Anlegen({ w, projekt, version, onFertig, onNeubau }: { w: Wissen
       if (baujahr() !== String(alter)) setze('baujahr', alter, { ...QUELLE, titel: 'Baujahr setzen', einheit: '' });
     } else {
       const id = neueKennung(), vorhanden = w.belegIm(projekt, QUELLE), beleg = vorhanden ?? neueKennung(), zus = { projekt, version };
-      const befehle: Vorlage[] = [{ objekt: 'gebaeude', art: 'anlegen', objektId: id, werte: { ...zus, name: w.gebaeudeDa().length ? `Gebäude ${w.gebaeudeDa().length + 1}` : 'Gebäude', ...werte } }, ...(vorhanden ? [] : [{ objekt: 'beleg', art: 'anlegen' as const, objektId: beleg, werte: { projekt, ...QUELLE } }]),
+      const befehle: Vorlage[] = [{ objekt: 'gebaeude', art: 'anlegen', objektId: id, werte: { ...zus, name: w.gebaeudeDa().length ? naechsterName('Gebäude', w.gebaeudeDa().map((g) => g.werte.name)) : 'Gebäude', ...werte } }, ...(vorhanden ? [] : [{ objekt: 'beleg', art: 'anlegen' as const, objektId: beleg, werte: { projekt, ...QUELLE } }]),
         { objekt: 'angabe', art: 'anlegen', objektId: neueKennung(), werte: { ...zus, gebaeude: id, eigenschaft: 'baujahr', zustand: 'bestand', beleg, ...(typeof alter === 'number' ? { zahl: alter } : { wort: alter }) } }];
       ausfuehrenMehrere(befehle, 'Gebäude anlegen'); w.gebaeudeWaehlen(id);
     }

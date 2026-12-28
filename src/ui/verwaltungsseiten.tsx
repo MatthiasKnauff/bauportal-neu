@@ -66,7 +66,7 @@ export function ProjektAktionen(p: { projekt: Zeile }) {
 interface TunnelStand { an: boolean; endpunkt?: string; handshake?: number; jetzt?: number; dateiserver?: string; erreichbar?: boolean }
 function VpnTunnel() {
   const [t, setT] = createSignal<TunnelStand | null>(null);
-  void ruf<TunnelStand>('/api/ablage/tunnel').then(setT);
+  void ruf<TunnelStand>('/api/ablage/tunnel').then(setT, fehlerMelden);
   const vor = (s: TunnelStand) => (s.handshake ? Math.max(0, Math.round(((s.jetzt ?? 0) - s.handshake) / 60)) : null);
   // Maßstab ist der Dateiserver: antwortet er, steht der Tunnel. Die letzte Aushandlung schreibt der Tunnel nur alle paar Sekunden –
   // gleich nach dem Start steht dort noch keine, obwohl die Verbindung schon läuft (08.12.2026).
@@ -94,7 +94,7 @@ export function AblageVerbindung() {
   const [lage, setLage] = createSignal<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean } | null>(null);
   const pz = pruefzeile();
   const [kennwort, setKennwort] = createSignal(false);
-  const holeLage = () => ruf<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean }>('/api/ablage/zustand').then(setLage);
+  const holeLage = () => ruf<{ eingerichtet: boolean; kennwortGesetzt: boolean; nurLesen: boolean }>('/api/ablage/zustand').then(setLage, fehlerMelden);
   void holeLage();
   const pruefen = () => pz.pruefen('Verbindung wird geprüft …', async () => { const r = await ruf<{ ordner: number; dateien: number }>('/api/ablage/pruefen', {}); return `Verbindung steht. In der Freigabe liegen ${r.ordner} Ordner und ${r.dateien} Dateien.`; });
   return (

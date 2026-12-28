@@ -111,12 +111,14 @@ create or replace function bp_ich() returns uuid language sql stable as $f$
 -- Rolle des handelnden Benutzers (Objekt „rolle“); gesperrte und gelöschte Benutzer haben keine.
 drop function if exists bp_rolle();
 -- „Ansicht als Rolle“ (Admin, nur ansehen, 14.12.2026): der Server setzt bp.rolle_als für die Anfrage – dann gilt diese Rolle
-create function bp_rolle() returns uuid language sql stable security definer set search_path = public as $f$
-  select coalesce(nullif(current_setting('bp.rolle_als', true), '')::uuid, (select rolle from o_benutzer where id = bp_ich() and not gesperrt and not geloescht)) $f$;
+-- plpgsql, nicht sql: Eine sql-Funktion plant die Datenbank bei jedem Aufruf aus bp_darf neu; so bleibt der Plan je Verbindung stehen und eine
+-- Rechtefrage ist fünf- bis zehnmal so schnell (29.12.2026; gefragt wird bei jeder Zeile und bei jedem Verbinden eines Geräts)
+create function bp_rolle() returns uuid language plpgsql stable security definer set search_path = public as $f$
+begin return coalesce(nullif(current_setting('bp.rolle_als', true), '')::uuid, (select rolle from o_benutzer where id = bp_ich() and not gesperrt and not geloescht)); end $f$;
 
 -- Alle Projekte sieht, wessen Rolle es so eingestellt hat (wie bisher „Alle Projekte sehen“) – Administrator:innen immer.
-create or replace function bp_alle_projekte() returns boolean language sql stable security definer set search_path = public as $f$
-  select coalesce((select r.alle_projekte or r.id = '${ADMIN_ROLLE}' from o_rolle r where r.id = bp_rolle() and not r.geloescht), false) $f$;
+create or replace function bp_alle_projekte() returns boolean language plpgsql stable security definer set search_path = public as $f$
+begin return coalesce((select r.alle_projekte or r.id = '${ADMIN_ROLLE}' from o_rolle r where r.id = bp_rolle() and not r.geloescht), false); end $f$;
 
 -- Die eine Stelle, die entscheidet: Darf der Benutzer das? p = Projekt, zu dem das Objekt gehört (oder null).
 create or replace function bp_darf(obj text, art text, p uuid) returns boolean language sql stable security definer set search_path = public as $f$

@@ -24,6 +24,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { FeldEingabe } from './baukasten/feld';
 import { ziehenAmFenster } from './unterbau/ziehen';
+import { naechsterName } from '../kern/modell';
 
 export interface StartApp { id: string; name: string; beschreibung: string; zeichen?: string; kacheln?: { ansicht: string; titel: string; beschreibung: string; zeichen: string }[] }
 interface Stueck { id: string; titel: string; projekt?: string; zeichen?: string; app: string; ansicht?: string; text?: string; widget?: (p: { onApp: (modul: string, ansicht?: string) => void }) => JSX.Element }
@@ -93,7 +94,7 @@ export function Startseite(p: { name: string; apps: StartApp[]; projekt?: string
   const titelVon = (i: string) => ordnerVon(i)?.titel ?? stueck(i)?.titel ?? '';
   const hinein = (app: string, ziel: string) => ordnerSetzen(inOrdner(ordner(), app, ziel), `„${titelVon(app)}“ in den Ordner „${ordner().find((o) => o.id === ziel)?.titel ?? ''}“`);
   const neuerOrdner = (app: string, el: HTMLElement) => {
-    const id = Math.random().toString(36).slice(2, 8), titel = `Ordner ${ordner().length + 1}`;
+    const id = Math.random().toString(36).slice(2, 8), titel = naechsterName('Ordner', ordner().map((o) => o.titel));
     ordnerSetzen([...inOrdner(ordner(), app, null), { id, titel, apps: [app] }], `Neuer Ordner mit „${titelVon(app)}“`);
     setOffen({ id: `o:${id}`, el });
   };

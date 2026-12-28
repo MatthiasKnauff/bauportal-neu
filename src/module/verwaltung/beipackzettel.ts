@@ -280,7 +280,7 @@ export const NACHRICHT_STAENDE = [{ wert: 'wartet', titel: 'wartet' }, { wert: '
 export const nachricht: ObjektModell = {
   name: 'nachricht',
   titel: 'Nachricht',
-  titelMehrzahl: 'Postausgang',
+  titelMehrzahl: 'Nachrichten',
   anzeigeFeld: 'betreff',
   sortierFeld: 'faellig',
   // löschen wie schreiben: wer eine Sache löscht, löscht ihre wartende Erinnerung mit (server/erinnerung.ts)

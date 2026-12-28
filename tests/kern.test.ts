@@ -4829,9 +4829,10 @@ test('Personen mit Teams (05.12.2026): Personen, Teams, Ausnahmen – die eine S
 });
 
 test('LV-Nummern je Projekt eindeutig („1“ = „01“), leer angelegt die nächste freie (wie bisher, 15.11.2026)', async () => {
-  const { naechsteLaufnummer, ohneNullen } = await import('../src/kern/modell');
+  const { naechsteLaufnummer, naechsterName, ohneNullen } = await import('../src/kern/modell');
   assert.equal(naechsteLaufnummer(['01', '3', 'A', null]), '04');
   assert.equal(naechsteLaufnummer([]), '01');
+  assert.deepEqual([naechsterName('Anbau', ['Anbau']), naechsterName('Anbau', ['Anbau 2', 'Garage']), naechsterName('Anbau', ['Anbau 3']), naechsterName('', ['3', '2026-12-28'])], ['Anbau 2', 'Anbau 3', 'Anbau 4', '4']);
   assert.equal(ohneNullen(' 007a '), '7A');
   assert.equal(ohneNullen('0'), '0');
   const { db, weg } = await frischeDb();

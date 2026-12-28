@@ -23,7 +23,7 @@ import { Teiltafel } from './neubau';
 import { Teilzeichen, istNeu, teilAngelegt, teilZeigen, zuTeil } from './teile';
 import { Huelltafel } from './huelle';
 import type { WissenRechnung } from './rechnung';
-import { positiveZahl } from '../../kern/modell';
+import { naechsterName, positiveZahl } from '../../kern/modell';
 
 const lies = (t: string): number => positiveZahl(t) ?? 0;
 const kosten = (e: Durchstich | null, id: string) => (e?.bauteile ?? []).filter((b) => istAnbauElement(b.element) && anbauLesen(b.element).teil === id).reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0);
@@ -123,7 +123,7 @@ function AufstockungFenster({ w, da, plan, onZu }: { w: WissenRechnung; da: Zeil
 const DAECHER: [string, string][] = [['nichts', 'Flachdach'], ['kalt', 'geneigtes Dach, unbeheizter Dachraum']];
 function AnbauFenster({ w, da, onZu }: { w: WissenRechnung; da: Zeile | null; onZu: () => void }) {
   const g = w.gebaeude()!, vor = programmLesen(da?.werte.programm);
-  const [name, setName] = createSignal(String(da?.werte.name ?? '') || (w.anbauten().length ? `Anbau ${w.anbauten().length + 1}` : 'Anbau')), [geschosse, setGeschosse] = createSignal(String(Number(da?.werte.geschosszahl) || 1)), [dach, setDach] = createSignal(String(da?.werte.dach_oben ?? '') || 'nichts');
+  const [name, setName] = createSignal(String(da?.werte.name ?? '') || (w.anbauten().length ? naechsterName('Anbau', w.anbauten().map((x) => x.werte.name)) : 'Anbau')), [geschosse, setGeschosse] = createSignal(String(Number(da?.werte.geschosszahl) || 1)), [dach, setDach] = createSignal(String(da?.werte.dach_oben ?? '') || 'nichts');
   const [zeilen, setZeilen] = createSignal<Raumzeile[]>(vor.length ? alsZeilen(vor) : [{ was: 'Wohnzimmer', flaeche: '' }]), programm = () => alsProgramm(zeilen());
   const ok = () => {
     if (!programm().length || !lies(geschosse())) { hinweis('Bitte mindestens einen Raum mit seiner Fläche und die Zahl der Geschosse nennen.', { art: 'fehler' }); return; }

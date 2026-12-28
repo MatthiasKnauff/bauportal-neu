@@ -2,7 +2,7 @@
 // und je Element „Das Element hat …“ in der Karte. Die Rechnung steht in module/ava/fensterzubehoer.ts.
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import type { Werte } from '../kern/modell';
+import { naechsterName, type Werte } from '../kern/modell';
 import { ZUBEHOER_VORLAGEN, ausfuehrungText, wirksam, zubehoerDerListe, zubehoerDesFensters, type Ausfuehrung, type Variante, type ZubehoerArt } from '../module/ava/fensterzubehoer';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { gebaeudedaten } from './lvquelle';
@@ -113,7 +113,7 @@ export function ZubehoerDialog(p: { liste: string; zu: () => void }): JSX.Elemen
                   </div>
                 </Show>
               </div>)}</For>
-            <button type="button" class="knopf klein still" onClick={() => aendern((l) => { l[i()]!.ausf.push({ name: `Ausführung ${l[i()]!.ausf.length + 1}`, frei: '' }); })}>＋ weitere Ausführung</button>
+            <button type="button" class="knopf klein still" onClick={() => aendern((l) => { l[i()]!.ausf.push({ name: naechsterName('Ausführung', l[i()]!.ausf.map((x) => x.name)), frei: '' }); })}>＋ weitere Ausführung</button>
           </div>)}</For>
       </div>
       <div class="reihe zb-dazu">

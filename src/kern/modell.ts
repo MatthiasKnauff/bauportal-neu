@@ -374,6 +374,13 @@ export const ohneNullen = (n: unknown): string => { const t = String(n ?? '').tr
 export const naechsteLaufnummer = (nummern: unknown[], stellen = 2): string =>
   String(Math.max(0, ...nummern.map((n) => Number(/^\s*(\d+)/.exec(String(n ?? ''))?.[1] ?? 0))) + 1).padStart(stellen, '0');
 
+/** Der nächste Name einer Reihe: „Anbau 3“, „AW 2“ (ohne Wort: nur die Zahl) – Anzahl + 1, aber nie ein Name, den es schon gibt: Ist der erste
+ *  gelöscht oder storniert, geht es nach der höchsten Zahl weiter (29.12.2026). */
+export function naechsterName(wort: string, namen: unknown[]): string {
+  const vorn = wort ? `${wort} ` : '', zahlen = namen.map((n) => String(n ?? '').trim()).filter((n) => n.startsWith(vorn)).map((n) => n.slice(vorn.length)).filter((n) => /^\d+$/.test(n)).map(Number);
+  return `${vorn}${Math.max(namen.length, ...zahlen) + 1}`;
+}
+
 /** Werte für eine Kopie (Duplizieren, „Erneut bearbeiten“): ohne eindeutige Felder und ohne die, die nicht mitkopiert werden –
  *  für sie gilt dann die Vorgabe für Neues bzw. die nächste freie Nummer. */
 export function kopieWerte(m: ObjektModell, werte: Werte): Werte {

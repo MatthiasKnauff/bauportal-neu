@@ -23,7 +23,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht
 import { nachtragAnlegen } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { zahlLesen } from '../kern/modell';
+import { naechsterName, zahlLesen } from '../kern/modell';
 import { istText } from '../kern/lvarten';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { spaltenZiehbar } from './baukasten/spalten';
@@ -279,7 +279,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const [neuNr, setNeuNr] = createSignal(''), [neuOrt, setNeuOrt] = createSignal('');
   const [raumbuch, setRaumbuch] = createSignal(false);
   // wie bisher: die neue Zeile steht in der Tabelle – Nr. / Text ab Werk die laufende Nummer, „ergibt“ und Balken zeigen schon beim Tippen, was kommt
-  const lfd = () => String(alle().length + 1);
+  const lfd = () => naechsterName('', alle().map((x) => x.werte.datum));
   const vorschau = createMemo(() => (neu().trim() ? zeileAus(neu(), stand()) : null));
   const dazu = (): boolean => {
     const t = neu().trim(); if (!t) return false;

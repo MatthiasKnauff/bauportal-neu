@@ -15,6 +15,7 @@ import { designAus, meineDarstellungSetzen, meineWahl, schriftenNeu } from './un
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import type { Zeile } from '../kern/befehl';
 import { fokus } from './baukasten/fokus';
+import { naechsterName } from '../kern/modell';
 
 const STANDARD_HELL: Record<string, string> = { akzent: '#1d4ed8', grund: '#f6f6f3', flaeche: '#fff', still: '#f1f1ed', text: '#1c1c1a' };
 
@@ -71,7 +72,7 @@ export function Darstellungsseite() {
   const uebernehmen = async () => {
     let d;
     try { d = themeLesen(css()); } catch (e) { fehlerMelden(e); return; }
-    const n = name().trim() || `Design ${designs().length + 1}`;
+    const n = name().trim() || naechsterName('Design', designs().map((x) => x.werte.name));
     setLaeuft(true);
     try {
       const f = schriften(d);
