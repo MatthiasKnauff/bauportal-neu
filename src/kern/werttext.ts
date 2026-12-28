@@ -100,20 +100,20 @@ export const projektTitel = (w: { nummer?: unknown; name?: unknown } | null | un
 /** Die Projektnummer für Platzhalter (Ordner „{projekt} 2. Ausschreibung“, Vergabenummer …) – ohne den Schalter leer. */
 export const projektNummer = (w: { nummer?: unknown } | null | undefined): string => (mitNummer ? textVon(w?.nummer) : '');
 /** ganze Euro mit Tausenderpunkt: „12.500 €“ */
-export const euro0 = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${Math.round(n).toLocaleString('de-DE')} €`);
+export const euro0 = (n: number | null | undefined, leer = '–'): string => (n == null || !Number.isFinite(n) ? leer : `${rundAuf(n, 0).toLocaleString('de-DE')} €`);
 /** Prozent mit höchstens einer Nachkommastelle („12,5 %“) – Baukosten und Honorar */
-export const prozentText = (v: number): string => `${v.toLocaleString('de-DE', { maximumFractionDigits: 1 })} %`;
+export const prozentText = (v: number): string => `${zahlBis(v, 1)} %`;
 /** „1 Position“, „3 Positionen“ */
 export const anzahlText = (n: number, eins: string, viele: string): string => `${n} ${n === 1 ? eins : viele}`;
 /** Zahl mit genau so vielen Nachkommastellen: zahlFest(3, 2) = „3,00“ */
-export const zahlFest = (n: number, stellen = 0): string => n.toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
+export const zahlFest = (n: number, stellen = 0): string => rundAuf(n, stellen).toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 /** Zahl mit höchstens so vielen Nachkommastellen: zahlBis(3, 2) = „3“ */
-export const zahlBis = (n: number, stellen: number): string => n.toLocaleString('de-DE', { maximumFractionDigits: stellen });
+export const zahlBis = (n: number, stellen: number): string => rundAuf(n, stellen).toLocaleString('de-DE', { maximumFractionDigits: stellen });
 /** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */
 /** Betrag, wie man ihn hier schreibt: 1.234,50 – immer zwei Stellen, ohne Währung. */
-export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : n.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : zahlFest(n, 2));
 /** Menge als Text, bis drei Nachkommastellen; leer bleibt leer */
-export const mengeText = (n: unknown): string => (n == null || n === '' ? '' : Number(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
+export const mengeText = (n: unknown): string => (n == null || n === '' ? '' : zahlBis(Number(n), 3));
 /** Zahl aus einem Wert – null, wenn leer oder keine Zahl */
 export const zahlOderNull = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
 /** Betrag mit Cent und €: „1.234,50 €“ – ohne Betrag „leer“ (ab Werk „–“). Einmal hier statt je Datei (Prüfung 07.12.2026). */

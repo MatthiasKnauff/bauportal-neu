@@ -6,6 +6,7 @@
 // Neu geschrieben; gespeichert wird in „folgt auf“ der Leistung (dieselbe Schreibweise, die der Terminplan liest).
 import { For, Show, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
+import { mengeText } from '../kern/werttext';
 import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ausfuehren } from './unterbau/abgleich';
@@ -98,7 +99,7 @@ export function KatalogNetz(p: Mitte) {
       </div>
       <div class="kn-kiste" role="button" tabindex="0" onClick={() => p.onWahl(q.z.id)} onKeyDown={(e) => { if (e.key === 'Enter') p.onWahl(q.z.id); }}>
         <b>{name(q.z)}</b>
-        <small>{[q.z.werte.gewerk, art(q.z), `${Number(q.z.werte.dauer ?? 0)} AT`].filter(Boolean).join(' · ')}</small>
+        <small>{[q.z.werte.gewerk, art(q.z), `${mengeText(q.z.werte.dauer ?? 0)} AT`].filter(Boolean).join(' · ')}</small>
         <Show when={schreibenDarf()}><button type="button" class="kn-weg" aria-label="Abhängigkeit lösen" title="Abhängigkeit lösen" onClick={(e) => { e.stopPropagation(); loesen(q.ziel, q.id); }}>✕</button></Show>
       </div>
     </div>

@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'nachverfolgen-firma', zeit: '2026-12-28T22:10', app: 'ava', ansicht: 'nachverfolgen', titel: 'Nachverfolgen: Firma und Telefon immer zu sehen', text: 'Auf einem Laptop fehlte die Spalte „Bieter:in · Telefon“, weil die übrigen Spalten den ganzen Platz nahmen. Jetzt teilen sich alle Spalten den Platz.' },
+  { id: 'felder-grundform', zeit: '2026-12-28T22:10', titel: 'Eingabefelder überall in derselben Form', text: 'Einige Suchfelder und die Ordnernamen unter Verwaltung → Ablage sahen anders aus als alle übrigen Felder. Im Bauzeitenplan unter „Abhängigkeiten“ ist das Suchfeld wieder ganz lesbar, und in Listen steht kein „-0,00“ mehr.' },
   { id: 'tastatur-fenster', zeit: '2026-12-28T21:50', titel: 'Fenster mit der Tastatur bedienen', text: 'Mit Tab bleibst du jetzt im geöffneten Fenster: Nach dem letzten Knopf kommt wieder das erste Feld. Vorher landete man unbemerkt in der verdeckten Seite dahinter. Nach dem Schließen geht es dort weiter, wo du warst.' },
   { id: 'dunkel-lesbar', zeit: '2026-12-28T21:50', titel: 'Dunkle Darstellung besser lesbar', text: 'Mehrere Stellen hatten auch im Dunkeln helle Flächen oder dunkle Schrift, zum Beispiel die Nachverfolgung im LV-Bereich und die Kennzeichen unter „Zu tun“. Sie folgen jetzt dem gewählten Design.' },
   { id: 'leere-listen-texte', zeit: '2026-12-28T21:10', titel: 'Kleinigkeiten: Links in Mails und leere Listen', text: 'Ein Datei-Link in einer Mail gilt genau bis zu dem Tag, der in der Mail steht, auch wenn sie kurz nach Mitternacht hinausging. Und in leeren Listen steht jetzt „Noch keine freien Tage“ statt „Noch keine Freie Tage“.' },

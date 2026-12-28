@@ -22,6 +22,9 @@ html, body, #app { height: 100%; margin: 0; }
 body { background: var(--grund); }
 #app { display: flex; flex-direction: column; }
 button, input, textarea { font: inherit; color: inherit; }
+/* Grundform jedes Textfelds (28.12.2026: Felder ohne eigene Klasse standen im Aussehen des Browsers da) – ohne Gewicht: jede eigene Regel geht vor */
+:where(input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file]), textarea) { padding: calc(4 * var(--px)) calc(8 * var(--px)); border: 1px solid var(--rand-stark);
+  border-radius: calc(calc(8 * var(--px)) * var(--rund-bedien)); background: var(--flaeche); box-sizing: border-box; }
 h1 { font-size: calc(24 * var(--px)); margin: 0; } h2 { font-size: calc(18 * var(--px)); margin: 0; } h3 { font-size: calc(15 * var(--px)); margin: calc(18 * var(--px)) 0 calc(8 * var(--px)); }
 .still-text { color: var(--text-still); margin: 0; line-height: 1.45; }
 
@@ -1705,12 +1708,13 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .seitenliste-abschnitt.abgesetzt > h3 { background: none; }
 /* Leistungskatalog → Abhängigkeiten: Vorgänger | Leistung | Nachfolger */
 .kn { display: flex; flex-direction: column; gap: calc(12 * var(--px)); padding: calc(12 * var(--px)) calc(16 * var(--px)); height: 100%; overflow: hidden; }   /* jede Spalte rollt für sich (02.12.2026) */
-.kn-spalten { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: calc(14 * var(--px)); align-items: stretch; flex: 1; min-height: 0; }
-.kn-suche { display: flex; flex-direction: column; gap: calc(2 * var(--px)); margin-bottom: calc(4 * var(--px)); }
+.kn-spalten { display: grid; grid-template-columns: minmax(calc(180 * var(--px)), 0.8fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr); gap: calc(14 * var(--px)); align-items: stretch; flex: 1; min-height: 0; }
+.kn-suche { display: grid; gap: calc(2 * var(--px)); margin-bottom: calc(4 * var(--px)); }
 .kn-suche > :first-child { width: 100%; box-sizing: border-box; } .kn-suche .zaehler { font-size: .75em; color: var(--text-still); }
 .kn-seite { display: flex; flex-direction: column; gap: calc(6 * var(--px)); min-height: 0; overflow-y: auto; padding-right: calc(4 * var(--px)); border-radius: calc(calc(10 * var(--px)) * var(--rund)); }
 .kn-seite > *, .kn-mittelspalte > * { flex: none; }
 .kn-seite > h3 { position: sticky; top: 0; z-index: 1; background: var(--flaeche); padding-bottom: calc(4 * var(--px)); }
+.kn-mitte { overflow-wrap: break-word; hyphens: auto; }
 .kn-seite h3, .kn-mitte h3 { margin: 0 0 calc(4 * var(--px)); font-size: calc(13 * var(--px)); }
 .kn-mitte { border: 2px solid var(--akzent); background: var(--akzent-hell); border-radius: calc(calc(10 * var(--px)) * var(--rund)); padding: calc(12 * var(--px)) calc(14 * var(--px)); display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
 .kn-feld { display: flex; flex-wrap: wrap; align-items: center; gap: calc(4 * var(--px)); } .kn-feld input { width: calc(70 * var(--px)); margin: 0 calc(4 * var(--px)); }
@@ -3325,6 +3329,7 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 /* Bieter:innen einzeilig (06.12.2026): Name · Telefon in einer Zeile, Name links neben dem Aufklapp-Pfeil */
 .vr-name > .vr-firma { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .preisspiegel.versand.vr-fest { table-layout: fixed; width: 100%; } .preisspiegel.versand td { vertical-align: middle; }
+.vr-kompakt .vr-name > .vr-firma { white-space: normal; } .vr-firma a { white-space: nowrap; }   /* Nachverfolgen: die Zeile ist ohnehin so hoch wie die Auswahl „Stand“ – die Telefonnummer bricht um statt zu verschwinden */
 .vr-kurz { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .vr-kopfzeile { display: flex; align-items: center; justify-content: space-between; gap: calc(10 * var(--px)); }
 /* Fensterbau (06.12.2026): Ansicht von innen, Felder anklickbar, Pfosten ziehbar */

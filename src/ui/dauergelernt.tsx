@@ -2,6 +2,7 @@
 // Leistung, nur zum Übernehmen (nie automatisch), mit „Nicht mehr vorschlagen“. Gezählt wird je Projekt die gültige Version des Plans.
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
+import { mengeText } from '../kern/werttext';
 import { dauerGelernt, richtdauerVorschlag, vorgaengerGelernt, vorgaengerVorschlag } from '../module/bauzeitenplan/lernen';
 import { ausfuehren, lebende } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
@@ -33,7 +34,7 @@ export function DauerGelernt(p: { vorlage: Zeile }): JSX.Element {
     <Show when={v()}>
       <div class="hinweis-kasten">
         <b>Aus den Plänen gelernt:</b> in {v()!.plaene} Plänen im Mittel {Math.abs(pct())} % {pct() > 0 ? 'länger' : 'kürzer'} als vorgeschlagen
-        – Richtdauer {String(p.vorlage.werte.dauer ?? '')} → <b>{v()!.dauer} AT</b>.
+        – Richtdauer {mengeText(p.vorlage.werte.dauer)} → <b>{mengeText(v()!.dauer)} AT</b>.
         <Show when={schreiben()}><div class="knopfreihe">
           <button type="button" class="knopf klein haupt" onClick={() => ausfuehren({ objekt: 'leistungsvorlage', art: 'aendern', objektId: p.vorlage.id, werte: { dauer: v()!.dauer, gelernt_aus: [String(p.vorlage.werte.gelernt_aus ?? '').trim(), ...v()!.aus].filter(Boolean).join(' ') } }, 'Richtdauer aus den Plänen')}>Übernehmen</button>
           <button type="button" class="knopf klein" onClick={() => ausfuehren({ objekt: 'leistungsvorlage', art: 'aendern', objektId: p.vorlage.id, werte: { nicht_lernen: true } }, 'Nicht mehr vorschlagen')}>Nicht mehr vorschlagen</button>

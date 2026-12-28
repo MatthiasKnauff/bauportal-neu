@@ -1,7 +1,7 @@
 // Bieter:innen eines LV (wie im bisherigen Bauportal, ava-versand.js): je Firma eine kompakte Zeile – Klick auf ▸ klappt darunter
 // die Einzelheiten auf: Ansprechperson und E-Mail-Adresse, Anrede, Stand mit „zugesagt bis“ bzw. Grund, Telefonnotizen (höchstens 10)
 // mit „📞 angerufen“ und nächstem Anruf. Ein Baustein für „Versand & Rücklauf“ (ein LV) und „Nachverfolgen“ (alle LVs).
-import { For, Show, createSignal, type JSX } from 'solid-js';
+import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { RUECKMELDUNGEN } from '../module/ava/beipackzettel';
@@ -78,9 +78,11 @@ export function bieterEntfernen(e: MouseEvent, angebot: Zeile | Zeile[], bitteNi
 
 /** Spaltenbreiten ab Werk (die Tabelle ist fest eingeteilt, damit jede Firma einzeilig bleibt und nichts waagerecht rollt) */
 // Nachverfolgen ebenso fest (12.12.2026: ohne feste Breiten verteilte der Browser die Spalten bei jedem Wechsel des Stands neu – „Stand“ sprang,
-// „zuletzt“ brach nach jedem Buchstaben um); dort nimmt die Bieter:in den übrigen Platz
-const BREITE: Record<string, string> = { bieter: '34%', an: '24%', stand: '9.5rem', zuletzt: '6rem', senden: '6rem', angeschrieben: '6.5rem', nachfassen: '9rem', eingang: '7rem',
-  projekt: '7.5rem', lv: '8rem', abgabe: '6rem', fragen: '7rem', tun: '12.5rem' };
+// „zuletzt“ brach nach jedem Buchstaben um); dort teilen sich die Spalten den Platz nach Anteilen (28.12.2026: „die Bieter:in nimmt den Rest“ hieß
+// auf einem Laptop neben der Karte rechts – kein Rest, die Firma war weg)
+const BREITE: Record<string, string> = { bieter: '34%', an: '24%', stand: '9.5rem', zuletzt: '6rem', senden: '6rem', angeschrieben: '6.5rem', nachfassen: '9rem', eingang: '7rem', fragen: '7rem' };
+const ANTEIL: Record<string, number> = { bieter: 27, an: 20, stand: 20, zuletzt: 12, angeschrieben: 13, nachfassen: 22, eingang: 15, projekt: 14, lv: 15, abgabe: 11, fragen: 11, tun: 19 };
+const ANTEIL_SONST = 14;
 
 /** angeklickte Bieter:in (Angebot) – rechts steht dann ihre Adresskarte (Versand & Rücklauf, Nachverfolgen; 12.12.2026) */
 export const [vrGewaehlt, setVrGewaehlt] = createSignal<string | null>(null);
@@ -112,7 +114,7 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
     { name: 'angeschrieben', titel: 'ange­schrieben', zelle: (a) => <>{datum(a.werte.angeschrieben)}</> },
     // änderbar, auch „abgegeben“ lässt sich zurücknehmen (Wunsch 04.12.2026) – die Rückmeldung gilt dann wieder, der Eingang ist weg
     { name: 'stand', titel: 'Stand', zelle: (a) => { const st = ruecklaufVon(a); return <><Show when={schreiben()} fallback={<b class={`vr-${st}`}>{STAND_RUECKLAUF[st]}</b>}>
-      <Auswahlliste titel={`Rückmeldung ${name(a.werte.bieter)}`} wert={st === 'abgegeben' ? 'abgegeben' : String(a.werte.rueckmeldung || 'offen')} optionen={[...RUECKMELDUNGEN, { wert: 'abgegeben', titel: 'Angebot abgegeben' }]}
+      <Auswahlliste titel={`Rückmeldung ${name(a.werte.bieter)}`} wert={st === 'abgegeben' ? 'abgegeben' : String(a.werte.rueckmeldung || 'offen')} optionen={[...RUECKMELDUNGEN, { wert: 'abgegeben', titel: STAND_RUECKLAUF.abgegeben }]}
         onWert={(w) => (w === 'abgegeben' ? aendern(a, { eingang: heute() }, 'Angebot eingegangen') : aendern(a, { rueckmeldung: w, eingang: null }, st === 'abgegeben' ? 'Abgabe zurückgenommen' : 'Rückmeldung'))} /></Show>
       <Show when={st === 'will_abgeben' && a.werte.zusage_bis}><small> bis {kurz(a.werte.zusage_bis)}</small></Show></>; } },
     // Bieterfragen (Entscheidung 10.12.2026): keine eigene Seite – sie stehen hier bei der Bieter:in (dazu das To-do je LV); ein Klick öffnet die Frage
@@ -152,7 +154,9 @@ export function BieterTabelle(p: { bieter: Zeile[]; mitLv?: boolean; /** Spalte 
   const sichtbar = () => spw.sichtbare().map((x) => SPALTEN.find((y) => y.name === x.name)!);
   let tab!: HTMLTableElement;
   const nachverfolgen = !!p.mitLv || !!p.onErinnern;
-  const breite = (n: string) => (n === 'bieter' && nachverfolgen ? undefined : BREITE[n]);
+  const anteil = (n: string) => ANTEIL[n] ?? ANTEIL_SONST;
+  const anteile = createMemo(() => sichtbar().reduce((summe, x) => summe + anteil(x.name), 0));
+  const breite = (n: string) => (nachverfolgen ? `${(100 * anteil(n)) / anteile()}%` : BREITE[n]);
   return (
     <div class="ps-rollen">
       <table class="preisspiegel versand vr-fest" classList={{ 'vr-kompakt': nachverfolgen }} ref={tab} style={spw.tabellenStil()}>
