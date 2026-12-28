@@ -3014,7 +3014,8 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-neu td { background: var(--still-hell); }
 /* Mitarbeiter:innen – wer ist wann weg (eine Spalte je Tag, passt ohne waagerechten Rollbalken) */
 .zt-team { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: .82em; }
-.zh-team .zt-team { min-width: calc((214 + 31 * 24) * var(--px)); }   /* am Handy je Tag mindestens 24 px – es rollt im Kasten seitlich; am PC passt der Monat in die Breite (19.12.2026: sonst rollte die Seite) */
+/* am Handy je Tag mindestens 24 px – der Monat rollt in seinem Kasten seitlich (auch unter Personal, 28.12.2026); am PC passt er in die Breite (19.12.2026: sonst rollte die Seite) */
+@media (max-width: 820px) { .zt-monat { overflow-x: auto; flex: none; } .zt-monat > .zt-team { min-width: calc((214 + 31 * 24) * var(--px)); } }
 .zt-team th, .zt-team td { border: 1px solid var(--rand); padding: 2px 0; text-align: center; height: calc(26 * var(--px)); overflow: hidden; white-space: nowrap; }
 .zt-team th { font-weight: 500; color: var(--text-still); }
 .zt-team .zt-tn { width: calc(170 * var(--px)); text-align: left; padding: 0 calc(6 * var(--px)); text-overflow: ellipsis; font-size: 1.1em; color: var(--text); }
@@ -3033,6 +3034,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .zt-legende i { display: inline-block; min-width: calc(20 * var(--px)); height: calc(18 * var(--px)); line-height: calc(18 * var(--px)); text-align: center; font-style: normal; border: 1px solid var(--rand); border-radius: 3px; color: var(--text); }
 .zt-az h4 { margin: calc(8 * var(--px)) 0 calc(4 * var(--px)); } .zt-az td:not(:first-child) { width: 22%; }
 .zt-vorschlag td { color: var(--text-still); font-style: italic; background: color-mix(in srgb, var(--akzent) 5%, var(--flaeche)); } .zt-knoepfe { white-space: nowrap; }
+@media (max-width: 820px) { .zt-antraege tr { display: flex; flex-wrap: wrap; align-items: center; border-bottom: 1px solid var(--rand); padding: calc(6 * var(--px)) 0; } .zt-antraege td { flex: 1 1 calc(150 * var(--px)); border: 0; } .zt-antraege .zt-knoepfe { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: calc(8 * var(--px)); align-items: center; justify-content: flex-end; } }   /* am Handy die Knöpfe unter dem Antrag statt neben dem Bildrand */
 /* Zeitstrahl (wie bisher): zwei Bahnen, Blöcke in Projektfarbe, Quelle als Streifen */
 .zs { display: flex; flex-direction: column; gap: calc(4 * var(--px)); user-select: none; }
 .zs-stunden { position: relative; height: calc(14 * var(--px)); margin-left: calc(78 * var(--px)); }
@@ -3768,7 +3770,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .bt-kacheln .bt-kachel .anzahl { color: var(--f); } .bt-kacheln .bt-kachel .anzahl.null { color: color-mix(in srgb, var(--f) 35%, var(--flaeche)); }
 .bt-kacheln .bt-anwesend { --f: #2e7d32; } .bt-kacheln .bt-notiz { --f: #7c3aed; } .bt-kacheln .bt-fotos { --f: #c77700; }
 .bt-kacheln .bt-mangel { --f: #c62828; } .bt-kacheln .bt-aufgabe { --f: #1d4ed8; } .bt-kacheln .bt-weisung { --f: #0e7490; }
-.zh-team { overflow-x: auto; }   /* Monat mit einer Spalte je Tag: am Handy seitlich rollen (Ausnahme wie die Bieterspalten) */
 
 /* Feld als Schieber (Stellschraube regler) */
 .feld-regler { display: flex; align-items: center; gap: calc(8 * var(--px)); min-height: calc(36 * var(--px)); }

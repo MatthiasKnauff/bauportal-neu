@@ -409,7 +409,7 @@ export function Antraege() {
     <div class="zt-seite">
       <h3>Offen</h3>
       <Show when={offen().length} fallback={<p class="still-text">{liste.loading ? 'Wird geladen …' : 'Keine offenen Anträge.'}</p>}>
-        <table class="kos-zeilen" aria-label="Offene Anträge"><tbody><For each={offen()}>{(a) => <tr>
+        <table class="kos-zeilen zt-antraege" aria-label="Offene Anträge"><tbody><For each={offen()}>{(a) => <tr>
           <td><b>{a.name}</b><div><Zeitraum a={a} /></div><div class="still-text klein-text">{[a.vertretung && `Vertretung: ${a.vertretung}`, a.notiz].filter(Boolean).join(' · ')}</div></td>
           <td class="klein-text">Resturlaub {a.rest.toLocaleString('de-DE')} Tage{a.beantragt ? `, davon ${a.beantragt.toLocaleString('de-DE')} beantragt` : ''}
             <Show when={a.auchWeg.length}><div class="warn-text">auch weg: {a.auchWeg.map((x) => `${x.name} ${datumKurz(x.von)}–${datumKurz(x.bis)}${x.status === 'offen' ? ' (beantragt)' : ''}`).join(', ')}</div></Show></td>
@@ -469,7 +469,7 @@ export function Team(p: { eintragen?: boolean }) {
     <div class="zt-seite">
       <Monatsleiste />
       <Show when={d()} fallback={<p class="still-text">Wird geladen …</p>}>
-        <table class="zt-team" aria-label="Wer ist wann weg?">
+        <div class="zt-monat"><table class="zt-team" aria-label="Wer ist wann weg?">
           <thead><tr><th class="zt-tn" />
             <For each={T()}>{(t) => <th classList={{ frei: frei(t) }} title={feiertag(t, kalender()) || undefined}>{Number(t.slice(8))}</th>}</For>
             <Show when={d()!.alles}><th class="zt-tr" title="Resturlaub im Jahr">Rest</th></Show></tr></thead>
@@ -484,7 +484,7 @@ export function Team(p: { eintragen?: boolean }) {
                 onClick={klick && !darfZiehen(x) ? () => abwesenheitOeffnen(x.id, t, () => void refetch()) : undefined}>{k?.[0] ?? ''}</td>; }}</For>
             <Show when={d()!.alles}><td class="zt-tr">{x.rest != null ? n(x.rest) : ''}</td></Show>
           </tr>}</For></tbody>
-        </table>
+        </table></div>
         <AbwesenheitFenster />
         <Show when={p.eintragen}><EintragenFenster ich={ich().id} arten={ABW.filter(([w]) => d()!.alles || ANTRAG_ARTEN.includes(w) || ['krank', 'kind_krank', 'berufsschule'].includes(w)).map(([wert, titel]) => ({ wert, titel }))} /></Show>
         <p class="zt-legende"><For each={Object.entries(TEAM_ART).filter(([k]) => !d()!.alles || k !== 'weg')}>{([k, [z, t]]) => <span><i class={`abw-${k}`}>{z}</i>{t}</span>}</For><span><i class="frei" />Wochenende / Feiertag</span></p>
@@ -666,7 +666,7 @@ export function ZeitenHandy() {
     <Show when={handyReiter() === 'woche'}><WocheHandy /></Show>
     <Show when={handyReiter() === 'monat'}><MonatHandy /></Show>
     {/* wie bisher auch am Handy (15.12.2026): wer ist wann weg – derselbe Baustein wie am Rechner, zum Ansehen */}
-    <Show when={handyReiter() === 'team'}><div class="zh-team"><Team /></div></Show>
+    <Show when={handyReiter() === 'team'}><Team /></Show>
   </div>;
 }
 const zumTag = (t: string) => { setTag(t); setHandyReiter('tag'); };
