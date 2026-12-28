@@ -321,13 +321,13 @@ function verbinde(): void {
   s.onmessage = (e) => vomServerSammeln(JSON.parse(e.data) as Protokolliert);
   s.addEventListener('aktuell', (e) => {
     // eine andere Datenbank (z. B. eine Sicherung zurückgespielt): nichts Altes zeigen und nichts Wartendes senden – neu starten
-    const { kennung: k, sicht: neueSicht } = JSON.parse((e as MessageEvent<string>).data || '{}') as { kennung?: string; sicht?: string };
+    const { kennung: k } = JSON.parse((e as MessageEvent<string>).data || '{}') as { kennung?: string };
     if (k && k !== kennungJetzt) { s.close(); location.reload(); return; }
     setLage('verbunden'); void senden();
-    if (neueSicht && neueSicht !== sichtKennung) void sichtPruefen();   // die Rechte haben sich geändert, während das Gerät nicht zuhörte
     if (gewuenscht && !geoeffnet.has(gewuenscht)) void projektOeffnen(gewuenscht);   // ohne Netz geöffnet: jetzt holen
   });
   s.addEventListener('rechte', () => void sichtPruefen());
+  s.addEventListener('sicht', (e) => { if ((JSON.parse((e as MessageEvent<string>).data) as { sicht: string }).sicht !== sichtKennung) void sichtPruefen(); });   // die Rechte haben sich geändert, während das Gerät nicht zuhörte
   s.onerror = () => {
     setLage('getrennt');
     if (s.readyState === EventSource.CLOSED) {

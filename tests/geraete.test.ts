@@ -63,7 +63,8 @@ async function lauf(code: string, saat: number): Promise<string[]> {
         await weg(); if (!gilt()) return;
         while (!g.netz) { this.onerror?.(); await schlaf(40); if (!gilt()) return; }
         for (const b of protokoll) if (b.seq > this.seit) this.liefere(b);
-        this.dann(() => { this.readyState = 1; this.hoerer.aktuell?.({ data: JSON.stringify({ kennung: 'db', sicht: rechte }) }); });
+        this.dann(() => { this.readyState = 1; this.hoerer.aktuell?.({ data: JSON.stringify({ kennung: 'db' }) }); });
+        const jetzt = rechte; this.dann(() => this.hoerer.sicht?.({ data: JSON.stringify({ sicht: jetzt }) }));
         stroeme.add(this);
       }
       private dann(f: () => void): void { const v = this.versuch, ms = zufall() * 15; this.kette = this.kette.then(() => schlaf(ms)).then(() => { if (this.readyState !== 2 && g.netz && v === this.versuch) f(); }); }

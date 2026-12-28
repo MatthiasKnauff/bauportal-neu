@@ -576,11 +576,13 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
       // Erst alles nachliefern, was dem Gerät fehlt, dann hängt es am Live-Strom.
       g.pos = await stand(db);
       await nachliefern(g, seit);
-      // sicht: woran das Gerät merkt, dass sich seine Rechte geändert haben, während es nicht verbunden war (28.12.2026) – „rechte“ geht nur an verbundene
-      r.write(`event: aktuell\ndata: ${JSON.stringify({ kennung: dbKennung, sicht: (await anm.meineRechte(db, register, wer)).sichtKennung })}\n\n`);   // eine andere Kennung (z. B. nach dem Zurückspielen einer Sicherung): das Gerät lädt neu
+      r.write(`event: aktuell\ndata: ${JSON.stringify({ kennung: dbKennung })}\n\n`);   // eine andere Kennung (z. B. nach dem Zurückspielen einer Sicherung): das Gerät lädt neu
       geraete.add(g);
     });
     req.raw.on('close', () => geraete.delete(g));
+    // Woran das Gerät merkt, dass sich seine Rechte geändert haben, während es nicht verbunden war (28.12.2026) – „rechte“ geht nur an verbundene. Erst, wenn es
+    // am Strom hängt, und außerhalb der Reihe: Was sich ab jetzt ändert, kommt als „rechte“, und niemand wartet, bis alle nachgesehen sind.
+    r.write(`event: sicht\ndata: ${JSON.stringify({ sicht: (await anm.meineRechte(db, register, wer)).sichtKennung })}\n\n`);
   });
 
   // Wer gerade angemeldet ist (ein offener Live-Strom) – nur die Kennungen, z. B. „gerade angemeldet“ beim Einladen zum Skizzieren
