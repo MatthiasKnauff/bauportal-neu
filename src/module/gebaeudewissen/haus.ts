@@ -303,6 +303,8 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
     fenster: bibliothek?.fenster && jahr ? [...vorwissenFenster(h, huelle, jahr), ...vorwissenBestand(huelle, bibliothek.fenster, 'verglasung', 'bestand')] : [],
   };
 }
+/** Die zuletzt gerechneten Annahmen eines Neubaus, mit dem, woraus sie folgen. */
+let zuletztNeu: { gleich: string; h: Haeufigkeiten; annahmen: Annahmen[] } | undefined;
 /** Die Annahmen, die aus den Bibliotheken für dieses Gebäude gerade folgen – je Bibliothek und Inhalt eine Gruppe mit ihrem Beleg. Der Server
  *  führt sie als gespeicherte Aussagen am Gebäude nach (Entscheidung 38); gerechnet wird nur mit dem, was gespeichert ist.
  *  `eigen`: die Aussagen, die jemand gesagt hat (eigeneZeilen); `bibliothek`: die Bestandsaufbauten der Bauzeit aus dem Katalog. */
@@ -310,11 +312,13 @@ export function annahmenAus(g: Werte, huelle: string, eigen: { id: string; werte
   // ist die Gestalt des Hauses offen, folgt für jeden möglichen Fall etwas – was in mehreren dasselbe ist, steht einmal da
   const je = new Map<string, Annahmen>();
   if (istNeubau(g)) {
+    // für alle Fälle eines Hauses sind sie dieselben: Wer die Fälle nacheinander rechnet (hausAus), bekommt sie ab dem zweiten, wie sie dastehen – solange Haus und Gesagtes gleich sind
+    const gleich = JSON.stringify([huelle, g, eigen.map((z) => z.werte)]); if (zuletztNeu?.gleich === gleich && zuletztNeu.h === h) return zuletztNeu.annahmen;
     const faelle = faelleAus(g, eigen, false, h).flatMap((f) => { const l = grundlagen(g, eigen, h, undefined, f.wahl); return l ? [l] : []; });
     // wie die Teile gebaut werden können, steht einmal da – über alle Fälle (mit und ohne Keller, geneigtes und flaches Dach)
     const wege = new Map(faelle.flatMap((l) => neubauAnnahmen(huelle, passende(neuteile(koerperAus(l, g, h)), entschiedenAus(eigen)))).map((x) => [x.id, x]));
     for (const x of [...faelle.flatMap((l) => gruppiert(neuFlaechen(l, huelle, h), h)), ...gruppiert([...wege.values()], h)]) je.set(x.kennung, x);
-    return [...je.values()];
+    zuletztNeu = { gleich, h, annahmen: [...je.values()] }; return zuletztNeu.annahmen;
   }
   for (const f of faelleAus(g, eigen, !!bibliothek?.unten, h)) { const l = grundlagen(g, eigen, h, undefined, f.wahl); for (const x of l ? gruppiert(Object.values(annahmenJeTeil(l, huelle, bibliothek, h)).flat(), h) : []) je.set(x.kennung, x); }
   return [...je.values()];
@@ -368,8 +372,8 @@ export interface Aufgestockt { id: string; name: string; beleg: string | null; /
 
 /** Die gespeicherten Zeilen zu Annahmen, mit ihrem Beleg – was noch nicht gespeichert ist, fehlt (Kennung der Gruppe in `fehlend`). */
 function gespeicherte(gruppen: Annahmen[], zeilen: { id: string; werte: Werte }[], eigen: { id: string; werte: Werte }[], belege: Map<string, BelegDaten>) {
-  const kennung = new Map(gruppen.map((x) => [gruppe(x), x.kennung])), da = new Map<string, Aussage>(), fehlend = new Set<string>();
-  for (const x of aussagenAusZeilen(zeilen.filter((z) => !eigen.includes(z)), belege)) da.set(`${belege.get(x.beleg!)!.kennung}\u0002${annahmeSchluessel(x)}`, x);
+  const kennung = new Map(gruppen.map((x) => [gruppe(x), x.kennung])), da = new Map<string, Aussage>(), fehlend = new Set<string>(), gesagt = new Set(eigen);
+  for (const x of aussagenAusZeilen(zeilen.filter((z) => !gesagt.has(z)), belege)) da.set(`${belege.get(x.beleg!)!.kennung}\u0002${annahmeSchluessel(x)}`, x);
   return { fehlend, zeilen: (annahmen: Aussage[]): Aussage[] => annahmen.flatMap((x) => {
     const k = kennung.get(gruppe(x))!, zeile = da.get(`${k}\u0002${annahmeSchluessel(x)}`);
     if (!zeile) fehlend.add(k);
