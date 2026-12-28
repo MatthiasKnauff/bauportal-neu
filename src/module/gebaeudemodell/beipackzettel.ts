@@ -55,7 +55,7 @@ export const gebaeude: ObjektModell = {
       { wert: 'neubau', titel: 'Neubau' }, { wert: 'anbau', titel: 'Anbau' }, { wert: 'aufstockung', titel: 'Aufstockung' }, { wert: 'umbau', titel: 'Umbau / Umnutzung' },
       { wert: 'wohnungssanierung', titel: 'Wohnungssanierung' }, { wert: 'kernsanierung', titel: 'Kernsanierung' }, { wert: 'energetisch', titel: 'Energetische Sanierung' },
       { wert: 'instandsetzung', titel: 'Instandsetzung' }, { wert: 'innenausbau', titel: 'Innenausbau' }, { wert: 'abbruch', titel: 'Abbruch / Rückbau' },
-      { wert: 'dachausbau', titel: 'Dachgeschossausbau' }, { wert: 'aussenanlagen', titel: 'Außenanlagen' },
+      { wert: 'dachausbau', titel: 'Dachgeschossausbau' },
     ] },
     { name: 'wohnflaeche', titel: 'Wohn-/Nutzfläche in m²', art: 'zahl', gruppe: 'Größe' },
     { name: 'einheiten', titel: 'Einheiten (Wohnungen, Mieteinheiten)', art: 'zahl', gruppe: 'Größe' },

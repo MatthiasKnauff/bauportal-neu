@@ -36,7 +36,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
       const unter = (h: string) => Object.entries(c.kg2).filter(([k]) => k[0] === h).sort().map(([k, v]) => z(k, v));
       const weitere = (vor: boolean) => Object.entries(c.kg1).filter(([k]) => k !== '300' && k !== '400' && k !== '700' && (vor ? k < '300' : k > '400')).sort().map(([k, v]) => z(k, v));
       return [{ spalten: [{ titel: 'KG' }, { titel: 'Bezeichnung' }, { titel: 'Betrag', rechts: true }], zeilen: [
-        ...weitere(true), z('300', c.kg300), ...unter('3'), z('400', c.kg400), ...unter('4'), ...weitere(false),
+        ...weitere(true), z('300', c.kg300), ...unter('3'), z('400', c.kg400), ...unter('4'), ...weitere(false), ...(c.ohneKg ? [{ zellen: ['', 'ohne Kostengruppe', euro0(c.ohneKg)] }] : []),
         { zellen: ['', `Unvorhergesehenes (${zahlBis(s.risiko, 2)} %)`, euro0(c.risiko)] }, z('700', c.nk), { zellen: ['', 'Summe netto', euro0(c.total)] }] }];
     },
   },

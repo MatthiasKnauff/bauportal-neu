@@ -140,7 +140,8 @@ await a.getByText(/Raumbuch: Vorschläge für 2 Räume übernommen/).waitFor();
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 const boeden = a.locator(Z, { hasText: 'Böden: ' }), waende = a.locator(Z, { hasText: 'Wände: ' }), decken = a.locator(Z, { hasText: 'Decken: ' });
 await decken.waitFor({ timeout: 10000 });
-ok(await boeden.count() === 1 && /23,32/.test(await boeden.innerText()) && /EG\.01, EG\.02/.test(await boeden.innerText()), 'Raumbuch: eine Zeile Böden für beide Räume – ' + (await boeden.innerText()).replace(/\s+/g, ' '));
+const bodenRaeume = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte.bauteil.filter((x) => !x.geloescht && /^Böden: /.test(x.werte.name)).map((x) => x.werte.abmessung);   // die Spalte Abmessung ist ab Werk ausgeblendet
+ok(await boeden.count() === 1 && /23,32/.test(await boeden.innerText()) && bodenRaeume.join() === 'EG.01, EG.02', 'Raumbuch: eine Zeile Böden für beide Räume – ' + (await boeden.innerText()).replace(/\s+/g, ' '));
 ok(/7[23],\d/.test(await waende.innerText()) && /23,32/.test(await decken.innerText()), 'Wände Umfang × Höhe, Decken wie Böden – ' + (await waende.innerText()).replace(/\s+/g, ' '));
 await a.getByRole('toolbar', { name: 'Menüleiste' }).getByRole('button', { name: 'Zurück' }).click();
 await decken.waitFor({ state: 'detached', timeout: 10000 });

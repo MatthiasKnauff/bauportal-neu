@@ -41,9 +41,9 @@ await a.getByText('„haus.ifc“ ist ins Gebäudemodell übernommen.').waitFor(
 await a.getByRole('tab', { name: 'Bauteile', exact: true }).click();
 await a.locator(Z, { hasText: 'Außenwand Nord' }).waitFor();
 { const o = (await (await a.request.get('http://localhost:8000/api/schnappschuss')).json()).objekte, b = (o.bauteil ?? []).filter((x) => !x.geloescht && x.werte.kennung);
-  ok(b.length === 6 && o.beleg.some((x) => x.werte.quelle === 'haus.ifc' && x.werte.stufe === 'B') && o.angabe.filter((x) => !x.geloescht).length > 20, '6 Bauteile im Modell, ihre Werte als Aussagen mit dem Beleg der Datei (B) – ' + b.length); }   // die Tabelle zeichnet nur die sichtbaren Zeilen
+  ok(b.length === 6 && o.beleg.some((x) => x.werte.quelle === 'haus.ifc' && x.werte.stufe === 'B') && o.angabe.filter((x) => !x.geloescht).length > 20 && b.find((x) => /Außenwand Nord/.test(x.werte.name))?.werte.lage === 'aussen', '6 Bauteile im Modell, die Außenwand liegt außen, ihre Werte als Aussagen mit dem Beleg der Datei (B) – ' + b.length); }   // die Tabelle zeichnet nur die sichtbaren Zeilen
 const nord = (await a.locator(Z, { hasText: 'Außenwand Nord' }).innerText()).replace(/\t/g, ' | ');
-ok(nord.includes('Außenwand') && nord.includes('EG') && nord.includes('außen') && nord.includes('22') && nord.includes('Mauerwerk 36,5'), 'Bauteil mit Art, Geschoss, Lage, Menge, Aufbau – ' + nord);
+ok(nord.includes('Außenwand') && nord.includes('EG') && nord.includes('22 m²') && nord.includes('Mauerwerk 36,5'), 'Zeile mit Bezeichnung, Geschoss, Menge samt Einheit und Aufbau – ' + nord);
 await a.locator(Z, { hasText: 'Außenwand Nord' }).click();
 ok(await a.locator('.karte .belegstufe').count() >= 5 && await a.locator('.karte .belegstufe').first().textContent() === 'B', 'Karte: Belegstufe B an den Werten aus dem Plan');
 await a.screenshot({ path: '/tmp/pruef/ifc-2.png' });

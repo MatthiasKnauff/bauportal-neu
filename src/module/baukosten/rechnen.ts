@@ -105,13 +105,13 @@ export interface Genauigkeit {
 export interface Ergebnis {
   zeilen: Kostenzeile[]; kg300: number; kg400: number; extra: number; bauwerk: number; risiko: number; nk: number; total: number; mwst: number; brutto: number;
   be: number;   // Baustelleneinrichtung als Zuschlag (in kg300 enthalten) – 0, wenn das Modell sie als Bauteil hat
-  kg2: Record<string, number>; kg1: Record<string, number>; genau: Genauigkeit | null;
+  kg2: Record<string, number>; kg1: Record<string, number>; /** Zeilen ohne Kostengruppe (in extra enthalten) – sie stehen in der Ansicht DIN 276 als eigene Zeile, sonst ergäben die Zeilen nicht die Summe */ ohneKg: number; genau: Genauigkeit | null;
 }
 
 /** Summen (netto) mit Zuschlägen, Kostengruppen 2. Ebene (300/400) und 1. Ebene, Genauigkeit. Zeilen der KG 700 (z. B. aus einer
  *  Excel-Liste) sind die Baunebenkosten selbst – die Prozent gelten nur ohne sie; ein fester Betrag gilt immer. */
 export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
-  let k3 = 0, k4 = 0, k7 = 0, extra = 0;
+  let k3 = 0, k4 = 0, k7 = 0, extra = 0, ohneKg = 0;
   const kg2: Record<string, number> = {}, kg1: Record<string, number> = {};
   for (const z of zeilen) {
     const k = z.kg;
@@ -119,7 +119,7 @@ export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
     else if (k[0] === '7') k7 += z.betrag;
     else extra += z.betrag;
     const h = /^\d/.test(k) ? `${k[0]}00` : '';
-    if (h) kg1[h] = rund2((kg1[h] ?? 0) + z.betrag);
+    if (h) kg1[h] = rund2((kg1[h] ?? 0) + z.betrag); else ohneKg += z.betrag;
   }
   // Baustelleneinrichtung als Zuschlag, solange keine Zeile der KG 391 da ist – gehört zur KG 390 (DIN 276); nicht bei einer Excel-Kostenliste (die hat ihre eigenen Beträge)
   const be = k3 + k4 > 0 && !zeilen.some((z) => z.kg.startsWith('391') || z.art === 'excel') ? Math.max(e.be_min, (k3 + k4) * e.be / 100) : 0;
@@ -128,7 +128,7 @@ export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
   const nk = e.nk_fest != null ? e.nk_fest : zeilen.some((z) => z.kg[0] === '7') ? k7 : (bau + extra + risiko) * e.nk / 100;
   const total = bau + extra + risiko + nk;
   return { zeilen, kg300: rund2(k3), kg400: rund2(k4), extra: rund2(extra), bauwerk: rund2(bau), risiko: rund2(risiko), nk: rund2(nk), total: rund2(total),
-    mwst: rund2(total * e.mwst / 100), brutto: rund2(total * (1 + e.mwst / 100)), kg2, kg1, genau: genau(zeilen, e.stufe, bau + extra), be: rund2(be) };
+    mwst: rund2(total * e.mwst / 100), brutto: rund2(total * (1 + e.mwst / 100)), kg2, kg1, ohneKg: rund2(ohneKg), genau: genau(zeilen, e.stufe, bau + extra), be: rund2(be) };
 }
 
 /** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 %), dazu der

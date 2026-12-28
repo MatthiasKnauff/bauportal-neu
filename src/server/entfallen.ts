@@ -82,3 +82,13 @@ export async function eigenesGebaeudeEntfallen(c: Pick<Verbindung, 'query'>): Pr
   for (const t of teile) if (!t.geloescht) await c.query("update o_gebaeude set notiz = concat_ws(E'\\n', nullif(notiz, ''), $2::text) where id = $1", [t.gebaeude, `${String(t.name ?? 'Gebäudeteil')}: war bis 27.12.2026 als „eigenes neues Gebäude“ eingetragen. Diese Art gibt es nicht mehr – ein eigenes Gebäude steht in der Liste „Gebäude“.`]);
   await c.query("update o_gebaeudeteil set lage = '' where lage = 'neu'");
 }
+
+/** Umstellung 28.12.2026 (Entscheidung von Matthias): „Außenanlagen“ ist keine Maßnahme am Gebäude mehr – der Assistent rechnet dazu nichts, Zufahrt und Zaun stehen als Leistungen
+ *  unter „Maßnahmen“. Die übrigen Maßnahmen des Gebäudes bleiben; dass die eine dabei war, sagt seine Notiz. */
+export async function aussenanlagenEntfallen(c: Pick<Verbindung, 'query'>): Promise<void> {
+  const hat = "'aussenanlagen' = any(string_to_array(massnahme, ','))";
+  if (!(await c.query(`select 1 from o_gebaeude where ${hat} limit 1`)).rows.length) return;
+  await c.query("select set_config('bp.system', 'an', true)");   // Umstellung durch das Programm selbst
+  await c.query(`update o_gebaeude set massnahme = array_to_string(array_remove(string_to_array(massnahme, ','), 'aussenanlagen'), ','), notiz = concat_ws(E'\n', nullif(notiz, ''), $1::text) where ${hat}`,
+    ['War bis 28.12.2026 auch mit der Maßnahme „Außenanlagen“ eingetragen. Diese Wahl gibt es am Gebäude nicht mehr – Zufahrt, Zaun und Ähnliches stehen als Leistungen unter „Maßnahmen“.']);
+}

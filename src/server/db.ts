@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { Modulregister } from '../kern/modul';
 import type { Feld, ObjektModell } from '../kern/modell';
 import { ADMIN_ROLLE, ROLLEN, rolleId } from '../kern/rechte';
-import { antwortfelderEntfallen, eigenesGebaeudeEntfallen } from './entfallen';
+import { antwortfelderEntfallen, aussenanlagenEntfallen, eigenesGebaeudeEntfallen } from './entfallen';
 
 pg.types.setTypeParser(20, Number);     // bigint  -> Zahl (Protokollnummern)
 pg.types.setTypeParser(1700, Number);   // numeric -> Zahl
@@ -474,6 +474,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         update o_zeitplan set _stand = _stand - 'assistent' where _stand ? 'assistent'; end if; end $$`);
     await antwortfelderEntfallen(c);
     await eigenesGebaeudeEntfallen(c);
+    await aussenanlagenEntfallen(c);
     // Objekte, die es nicht mehr gibt (ENTFALLENE_OBJEKTE): Ihre Tabellen gehen und mit ihnen ihre Einträge im Protokoll – niemand könnte sie mehr lesen
     await c.query(`drop table if exists ${ENTFALLENE_OBJEKTE.map(tabelle).join(', ')}`);
     await c.query('delete from kern_befehl where objekt = any($1)', [ENTFALLENE_OBJEKTE]);
@@ -511,7 +512,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       grant usage on sequence kern_befehl_seq_seq to bp_nutzer;
       -- Die Kataloge zum Nachschlagen darf jede angemeldete Person lesen (so geben die Nachschlage-Adressen sie auch heraus). Regeln, die im
       -- Namen der Person laufen, rechnen damit – z. B. führt der Server die Bauteile aus dem Gebäudewissen mit Vorlagen und Positionen nach.
-      grant select on kern_nachschlag to bp_nutzer;
+      grant select on kern_nachschlag, kern_katalog to bp_nutzer;   -- Kataloge und ihre Fassung
     `);
     await c.query('commit');
   } catch (e) {

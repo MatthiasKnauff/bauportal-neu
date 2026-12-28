@@ -5819,6 +5819,51 @@ test('Kostengruppen, die erst nach dem Gebäude eingespielt werden (27.12.2026):
   } finally { await weg(); }
 });
 
+test('Leistung von Hand (28.12.2026): Sie bekommt die Kostengruppe ihrer Position und folgt ihr – von Hand gesetzt oder geleert bleibt sie; Außenanlagen erst mit der Positionsdatenbank nach DIN 276:2018', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { leitung } = await leute(db);
+    const [p, v, m, b, zaun, maler, eigen] = Array.from({ length: 7 }, () => randomUUID()) as [string, string, string, string, string, string, string], z = { projekt: p, version: v };
+    await tun(db, leitung, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Zufahrt' } }); await tun(db, leitung, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Entwurf' } });
+    await tun(db, leitung, { objekt: 'beleg', art: 'anlegen', objektId: b, werte: { projekt: p, quelle: 'Ortstermin', methode: 'gemessen', stufe: 'A' } });
+    await tun(db, leitung, { objekt: 'massnahme', art: 'anlegen', objektId: m, werte: { ...z, name: 'Zaun und Anstrich' } });
+    const kg: Record<string, string> = {}; for (const nummer of ['345', '531', '541']) await tun(db, leitung, { objekt: 'kostengruppe', art: 'anlegen', objektId: kg[nummer] = randomUUID(), werte: { nummer, name: `KG ${nummer}` } });
+    const katalog = async (version: number, zaunKg: string) => { await db.query("delete from kern_nachschlag where name = 'position'");
+      for (const [i, w] of [{ code: 'Z1', kg: zaunKg }, { code: 'M1', kg: '345' }].entries()) await db.query("insert into kern_nachschlag (name, schluessel, reihe, pfad, werte, such) values ('position', $1, $2, '{}', $3, to_tsvector(''))", [w.code, i, JSON.stringify(w)]);
+      await db.query("insert into kern_katalog (id, version, stand) values ('positionen', $1, '2026-12') on conflict (id) do update set version = excluded.version, eingespielt = clock_timestamp()", [version]); };
+    const gruppe = async (id: string) => (await db.query('select kostengruppe from o_leistung where id = $1', [id])).rows[0].kostengruppe as string | null;
+    const anlegen = async (id: string, name: string, code: string) => { const a = randomUUID(); await tun(db, leitung, { objekt: 'aufbau', art: 'anlegen', objektId: a, werte: { ...z, name, art: 'sonstiges', einheit: 'm', teile: JSON.stringify([[code, 1]]) } });
+      await tun(db, leitung, { objekt: 'leistung', art: 'anlegen', objektId: id, werte: { ...z, name, massnahme: m } });
+      await tun(db, leitung, { objekt: 'beziehung', art: 'anlegen', objektId: randomUUID(), werte: { ...z, art: 'hat_aufbau', von: id, von_art: 'leistung', nach: a, nach_art: 'aufbau', beleg: b } }); };
+    await katalog(11, '531'); await anlegen(zaun, 'Zaun', 'Z1'); await anlegen(maler, 'Anstrich', 'M1'); await anlegen(eigen, 'Anstrich 2', 'M1');
+    assert.deepEqual([await gruppe(zaun), await gruppe(maler), await gruppe(eigen)], [null, kg['345'], kg['345']], 'der Zaun wartet auf den Katalog mit den heutigen Nummern');
+    await tun(db, leitung, { objekt: 'leistung', art: 'aendern', objektId: eigen, werte: { kostengruppe: null } });
+    await db.query("insert into kern_meta (schluessel, wert) values ('modelle.ohne_assistent', 'ja') on conflict do nothing");
+    await tun(db, leitung, { objekt: 'angabe', art: 'anlegen', objektId: randomUUID(), werte: { ...z, traeger: zaun, traeger_art: 'leistung', eigenschaft: 'menge', zahl: 45, zustand: 'ziel', beleg: b } });
+    await katalog(12, '541');
+    await modelleNachrechnen(db, register, { programm: 'v1', nachBefehlen: () => undefined, fehler: (_v, grund) => { throw grund; } });
+    assert.deepEqual([await gruppe(zaun), await gruppe(maler), await gruppe(eigen)], [kg['541'], kg['345'], null], 'nach dem Einspielen von selbst; die geleerte bleibt leer');
+    await tun(db, leitung, { objekt: 'leistung', art: 'aendern', objektId: zaun, werte: { kostengruppe: kg['531']! } });
+    await katalog(13, '541'); await modelleNachrechnen(db, register, { programm: 'v1', nachBefehlen: () => undefined, fehler: (_v, grund) => { throw grund; } });
+    assert.equal(await gruppe(zaun), kg['531'], 'von Hand gesetzt bleibt');
+  } finally { await weg(); }
+});
+
+test('Umstellung (28.12.2026): „Außenanlagen“ ist keine Maßnahme am Gebäude mehr – die übrigen bleiben, die Notiz sagt es', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db), [p, v, g, h] = Array.from({ length: 4 }, () => randomUUID()) as [string, string, string, string];
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Hof' } }); await tun(db, admin, { objekt: 'version', art: 'anlegen', objektId: v, werte: { projekt: p, bereich: 'gebaeudemodell', name: 'Entwurf' } });
+    for (const [id, name] of [[g, 'Haus'], [h, 'Scheune']] as const) await tun(db, admin, { objekt: 'gebaeude', art: 'anlegen', objektId: id, werte: { projekt: p, version: v, name, massnahme: 'umbau', notiz: 'mit Garten' } });
+    await assert.rejects(tun(db, admin, { objekt: 'gebaeude', art: 'aendern', objektId: g, werte: { massnahme: 'aussenanlagen' } }));
+    await db.query(`begin; select set_config('bp.system', 'an', true); update o_gebaeude set massnahme = 'umbau,aussenanlagen' where id = '${g}'; commit`);
+    await schemaAnlegen(db, register); await schemaAnlegen(db, register);   // beim nächsten Start geschieht nichts mehr
+    const zeilen = (await db.query('select name, massnahme, notiz from o_gebaeude order by name')).rows;
+    assert.deepEqual(zeilen.map((x) => [x.name, x.massnahme]), [['Haus', 'umbau'], ['Scheune', 'umbau']]);
+    assert.match(zeilen[0].notiz, /^mit Garten\nWar bis 28\.12\.2026 auch mit der Maßnahme „Außenanlagen“ eingetragen\.[^\n]*$/); assert.equal(zeilen[1].notiz, 'mit Garten');
+  } finally { await weg(); }
+});
+
 test('Umgebung der Baustelle (Zensus 2022, 26.12.2026): Der Server holt den Auszug der Gitterzelle ans Projekt – einmal je Anschrift; die Annahme zur Heizung folgt ihm, die bisherige bleibt daneben stehen; ein neuer Katalog frischt die Auszüge auf', async () => {
   const { umgebungHolen, umgebungenAuffrischen } = await import('../src/server/zensus');
   const { umgebungLesen } = await import('../src/kern/zensus');

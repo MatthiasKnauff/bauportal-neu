@@ -405,12 +405,13 @@ function Din(p: Mitte) {
           <Zeile kg="300" wert={c().kg300} haupt /><For each={unter('3')}>{([k, v]) => <Zeile kg={k} wert={v} />}</For>
           <Zeile kg="400" wert={c().kg400} haupt /><For each={unter('4')}>{([k, v]) => <Zeile kg={k} wert={v} />}</For>
           <For each={weitere(false)}>{([k, v]) => <Zeile kg={k} wert={v} haupt />}</For>
+          <Show when={c().ohneKg}><tr class="kos-gruppe"><td /><td>ohne Kostengruppe</td><td class="z">{euro0(c().ohneKg)}</td></tr></Show>
           <tr><td /><td>Unvorhergesehenes ({d.e().risiko.toLocaleString('de-DE')} %)</td><td class="z">{euro0(c().risiko)}</td></tr>
           <Zeile kg="700" wert={c().nk} haupt />
           <tr class="summe"><td /><td>Summe netto</td><td class="z">{euro0(c().total)}</td></tr>
         </tbody>
       </table>
-      <p class="still-text klein-text">Nur Anzeige – die Kostengruppen entstehen aus den Bauteilen (Kostengruppe am Bauteil im Gebäudemodell).</p>
+      <p class="still-text klein-text">Nur Anzeige – die Kostengruppen entstehen aus den Bauteilen und Leistungen (Kostengruppe an ihrer Karte im Gebäudemodell).</p>
     </div>
   );
 }
@@ -550,7 +551,7 @@ export function BaukostenHandy() {
         </Show>
         <Show when={handyBereich() === 'din'}>
           <div class="mv-liste"><For each={[...Object.entries(c().kg1).filter(([k]) => k !== '300' && k !== '400' && k !== '700'), ['300', c().kg300], ['400', c().kg400], ['700', c().nk]].sort((x, y) => String(x[0]).localeCompare(String(y[0]))) as [string, number][]}>{([k, v]) =>
-            <div class="mv-karte"><span class="mv-zeile"><span>{k} {kgName(k)}</span>{euro0(v)}</span></div>}</For></div>
+            <div class="mv-karte"><span class="mv-zeile"><span>{k} {kgName(k)}</span>{euro0(v)}</span></div>}</For><Show when={c().ohneKg}><div class="mv-karte"><span class="mv-zeile"><span>ohne Kostengruppe</span>{euro0(c().ohneKg)}</span></div></Show></div>
         </Show>
         <Show when={handyBereich() === 'bauteile'}>
           <div class="mv-liste"><For each={c().zeilen} fallback={<p class="still-text">Noch keine Bauteile.</p>}>{(z) =>

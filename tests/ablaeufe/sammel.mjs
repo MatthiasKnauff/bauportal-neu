@@ -137,8 +137,8 @@ ok(await a.locator('.karte').getByLabel('Gewerk').inputValue() === '', 'ein Rüc
 // Tabelle: Spalte am Kopf mit der Maus verschieben
 const koepfe = async () => (await a.locator('.platz-mitte thead tr').first().locator('th').allInnerTexts()).map((x) => x.split('\n')[0].trim()).filter(Boolean);
 const k0 = await koepfe();
-await a.keyboard.press('Escape'); await a.locator('.platz-mitte thead th', { hasText: /^Lage/ }).dragTo(a.locator('.platz-mitte thead th', { hasText: new RegExp('^' + k0[0]) }), { targetPosition: { x: 5, y: 10 } });
+await a.keyboard.press('Escape'); await a.locator('.platz-mitte thead th', { hasText: /^Menge/ }).dragTo(a.locator('.platz-mitte thead th', { hasText: new RegExp('^' + k0[0]) }), { targetPosition: { x: 5, y: 10 } });
 const k1 = await koepfe();
-ok(k1.indexOf('Lage') < k0.indexOf('Lage'), 'Tabelle: Lage am Kopf nach vorn gezogen – ' + k1.join(' | '));
+ok(k1.indexOf('Menge') < k0.indexOf('Menge'), 'Tabelle: Menge am Kopf nach vorn gezogen – ' + k1.join(' | '));
 ok(!fehler.length, 'keine Fehler ' + fehler.join(' | '));
 await br.close();

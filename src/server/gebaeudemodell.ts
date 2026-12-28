@@ -268,8 +268,24 @@ export const kostengruppenArbeit = (version: unknown): Nacharbeit => ({ schluess
   const kg = await kostengruppen(c);
   const ohne = kg.size ? (await c.query(`select x.id, x.art, x.lage, x.tragend from o_bauteil x where x.version = any($1) and not x.geloescht and x.kostengruppe is null
     and not exists (select 1 from kern_befehl k where k.objekt = 'bauteil' and k.objekt_id = x.id and k.werte ? 'kostengruppe' and (k.art = 'aendern' or k.werte ->> 'kostengruppe' is not null)) order by x.id`, [versionen])).rows as (Werte & { id: string })[] : [];
-  return ohne.flatMap((x): Befehl[] => { const id = kg.get(kostengruppeNummer(x.art, x.lage, x.tragend) ?? ''); return id ? [{ id: randomUUID(), objekt: 'bauteil', art: 'aendern', objektId: x.id, werte: { kostengruppe: id } } as Befehl] : []; });
+  return [...ohne.flatMap((x): Befehl[] => { const id = kg.get(kostengruppeNummer(x.art, x.lage, x.tragend) ?? ''); return id ? [{ id: randomUUID(), objekt: 'bauteil', art: 'aendern', objektId: x.id, werte: { kostengruppe: id } } as Befehl] : []; }),
+    ...await leistungsgruppen(c, versionen, kg)];
 } });
+/** Ab dieser Fassung stehen die Außenanlagen der Positionsdatenbank nach DIN 276:2018-12 (davor ein Zaun unter 531, heute „Wege“). */
+const POSITIONEN_DIN_2018 = 12;
+/** Eine Leistung von Hand hat die Kostengruppe ihrer Position (oder Vorlage) aus dem Katalog und folgt ihr, wenn sie eine andere bekommt – bis jemand
+ *  die Kostengruppe selbst setzt oder leert (28.12.2026; vorher stand ihr Betrag „ohne Kostengruppe“). */
+async function leistungsgruppen(c: Pick<PoolClient, 'query'>, versionen: string[], kg: Map<string, string>): Promise<Befehl[]> {
+  if (!kg.size) return [];
+  const zeilen = (await c.query(`select l.id, l.kostengruppe, a.vorlage, a.teile from o_leistung l join o_aufbau a on a.id = l.aufbau where l.version = any($1) and not l.geloescht and coalesce(l.kennung, '') = ''
+    and (l._stand->'kostengruppe'->>'herkunft' = 'katalog' or (l.kostengruppe is null and not exists (select 1 from kern_befehl k where k.objekt = 'leistung' and k.objekt_id = l.id and k.art = 'aendern' and k.werte ? 'kostengruppe'))) order by l.id`, [versionen])).rows as { id: string; kostengruppe: string | null; vorlage: string | null; teile: string | null }[];
+  if (!zeilen.length) return [];
+  const codes = zeilen.map((z) => { const teile = teileLesen(z.teile); return z.vorlage ? `bauteilvorlage ${z.vorlage}` : teile.length === 1 ? `position ${teile[0]![0]}` : ''; });
+  const nummern = new Map((await c.query("select name || ' ' || (werte->>'code') as code, werte->>'kg' as kg from kern_nachschlag where name in ('position', 'bauteilvorlage') and name || ' ' || (werte->>'code') = any($1)", [codes])).rows.map((r) => [r.code as string, String(r.kg ?? '')]));
+  const neu = Number((await c.query("select version from kern_katalog where id = 'positionen'")).rows[0]?.version ?? 0) >= POSITIONEN_DIN_2018;
+  return zeilen.flatMap((z, i): Befehl[] => { const nr = nummern.get(codes[i]!) ?? '', id = (neu || !nr.startsWith('5') ? kg.get(nr) : undefined) ?? null;
+    return id === (z.kostengruppe ?? null) ? [] : [{ id: randomUUID(), objekt: 'leistung', art: 'aendern', objektId: z.id, werte: { kostengruppe: id }, herkunft: 'katalog' } as Befehl]; });
+}
 /** Der Rückbau der Bauteile, die entfallen, und was sich an denen ändert, die bleiben – einmal, am Ende des Vorgangs, wenn an einem solchen Bauteil oder an seinen Schichten etwas anders ist. */
 export const abbruchArbeit = (version: unknown): Nacharbeit => ({ schluessel: 'abbruch', gegenstand: [String(version)], tun: async (c, versionen) => (await Promise.all(versionen.flatMap((v) => [abbruchNachfuehren(c, v), wechselNachfuehren(c, v)]))).flat() });
 export function gebaeudemodellRegelnAnmelden(): void {
@@ -364,6 +380,9 @@ export function gebaeudemodellRegelnAnmelden(): void {
       return raumbuchNachfuehren(c, werte.version ?? vorher?.version);
     },
   });
+  // … eine Leistung von Hand, wenn sie ihre Position bekommt oder wechselt
+  regelAnmelden('leistung', 'kostengruppe', { amEnde: (_b, vorher, werte) => { const v = werte?.version ?? vorher?.version;
+    return v && werte && 'aufbau' in werte && werte.aufbau && !istGefuehrt(werte.kennung ?? vorher?.kennung) ? kostengruppenArbeit(v) : null; } });
   regelAnmelden('bauteil', 'kostengruppe', {
     async vor(c, b, vorher, werte) {
       if (!werte || (b.art !== 'anlegen' && b.art !== 'aendern') || 'kostengruppe' in ((b.werte ?? {}) as object)) return;   // vom Absender gesetzt
