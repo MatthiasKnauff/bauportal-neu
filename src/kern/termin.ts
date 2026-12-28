@@ -22,16 +22,18 @@ const ZEITZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/Berlin',
 
 const bytes = (s: string) => new TextEncoder().encode(s).length;
 const text = (s: string | undefined) => String(s ?? '').replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r/g, '').replace(/\n/g, '\\n');
-/** Zeilen über 75 Byte falten (RFC 5545), nie mitten in einem UTF-8-Zeichen. */
-function falten(zeile: string): string {
-  const teile: string[] = []; let rest = zeile;
-  while (bytes(rest) > 74) {
-    let n = 74; while (bytes(rest.slice(0, n)) > 74) n--;
-    teile.push(rest.slice(0, n)); rest = rest.slice(n);
+/** Zeilen über 75 Byte falten (RFC 5545, ebenso vCard), nie mitten in einem Zeichen – auch nicht in einem Emoji. */
+export function falten(zeile: string): string {
+  const teile = ['']; let lang = 0;
+  for (const z of zeile) {
+    const n = bytes(z);
+    if (lang + n > 74) { teile.push(''); lang = 0; }
+    teile[teile.length - 1] += z; lang += n;
   }
-  teile.push(rest);
   return teile.join('\r\n ');
 }
+/** Name als Parameter (CN): Komma, Strichpunkt und Doppelpunkt stehen in Anführungszeichen – Schrägstriche wie im Text gelten dort nicht. */
+const parameter = (n: string) => { const t = n.replace(/["\r\n]+/g, ' ').trim(); return /[,;:]/.test(t) ? `"${t}"` : t; };
 const kompakt = (d: string) => d.replace(/-/g, '');
 const zeitstempel = (d: Date) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
 /** Ein Tag weiter (JJJJ-MM-TT). */
@@ -54,8 +56,8 @@ export function terminEinladung(t: Termin): string {
     ...(ganztags ? [] : ZEITZONE),   // ganztags ohne Zeitzone (Outlook im Web lehnt sonst den Import ab)
     'BEGIN:VEVENT', `UID:${t.uid}`, 'SEQUENCE:0', `DTSTAMP:${zeitstempel(t.jetzt ?? new Date())}`, ...zeit,
     `SUMMARY:${text(t.titel)}`, `DESCRIPTION:${text(t.text)}`, ...(t.ort ? [`LOCATION:${text(t.ort)}`] : []),
-    `ORGANIZER;CN=${text(t.von.name)}:mailto:${t.von.adresse}`,
-    `ATTENDEE;CN=${text(t.an.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${t.an.adresse}`,
+    `ORGANIZER;CN=${parameter(t.von.name)}:mailto:${t.von.adresse}`,
+    `ATTENDEE;CN=${parameter(t.an.name)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:${t.an.adresse}`,
     'STATUS:CONFIRMED', ganztags ? 'TRANSP:TRANSPARENT' : 'TRANSP:OPAQUE', ...(ganztags ? ['X-MICROSOFT-CDO-ALLDAYEVENT:TRUE'] : []),
     ...(ganztags ? [] : ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${text(t.titel)}`, 'TRIGGER:-PT15M', 'END:VALARM']),
     'END:VEVENT', 'END:VCALENDAR'];

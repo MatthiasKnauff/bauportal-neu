@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'erechnung-nachlass', zeit: '2026-12-28T22:45', app: 'ava', titel: 'E-Rechnungen der Firmen: Nachlass und Preise je 100', text: 'Zieht eine Firma den Nachlass von der ganzen Rechnung ab, steht er beim Einlesen jetzt mit da. Preise „je 100 Stück“ werden auf ein Stück umgerechnet. In den eigenen E-Rechnungen stehen Beträge und Prozente in deutscher Schreibweise.' },
   { id: 'ki-namen', zeit: '2026-12-28T22:40', titel: 'KI: Baustelle und weitere Ansprechpersonen bleiben im Haus', text: 'Bevor ein Text an eine KI außerhalb des Büros geht, werden Namen und Anschriften durch Nummern ersetzt. Das gilt jetzt auch für die Anschrift der Baustelle, für weitere Ansprechpersonen eines Kontakts, für „Müllers“ und für andere Schreibweisen wie Mueller oder Wieprechtstr.' },
   { id: 'xrechnung-pflicht', zeit: '2026-12-28T22:40', app: 'honorar', titel: 'E-Rechnung: vollständig nach der amtlichen Prüfung', text: 'Fehlen Anschrift oder E-Mail-Adresse der Empfänger:in, sagt das Bauportal es vorher. Ohne sie lehnen Behörden die Datei ab. Auch mit Steuernummer statt USt-IdNr. ist die Datei jetzt gültig.' },
   { id: 'mail-nur-html', zeit: '2026-12-28T22:40', titel: 'Mails: Umlaute in der Vorschau', text: 'Mails aus einem IMAP-Postfach, die es nur gestaltet gibt, zeigten in der Vorschau teils „Gr&uuml;&szlig;e“. Jetzt steht dort „Grüße“.' },

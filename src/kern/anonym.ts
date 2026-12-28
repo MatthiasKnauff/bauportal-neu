@@ -6,7 +6,7 @@
 export interface Ersetzt { text: string; karte: Map<string, string> }   // karte: Nummer -> Klartext
 
 const MUSTER = [
-  /[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,                               // E-Mail
+  /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,                               // E-Mail
   /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,4})?\b/g,   // IBAN
   /(?<![\w/])(?:\+\d{2}|0)[\d ()/–-]{6,}\d/g,                     // Telefon
 ];

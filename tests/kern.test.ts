@@ -2248,6 +2248,9 @@ test('E-Rechnung: CII aus dem PDF-Anhang (ZUGFeRD) und UBL; OZ aus der Bezeichnu
     + '<cac:InvoiceLine><cbc:InvoicedQuantity unitCode="HUR">3</cbc:InvoicedQuantity><cbc:LineExtensionAmount>150</cbc:LineExtensionAmount><cac:Item><cbc:Name>Regie</cbc:Name></cac:Item><cac:Price><cbc:PriceAmount>50</cbc:PriceAmount></cac:Price></cac:InvoiceLine></Invoice>';
   const u = e.eRechnungLesen((await e.eRechnungXml(new TextEncoder().encode(ubl)))!)!;
   assert.deepEqual([u.nummer, u.firma, u.netto, u.zeilen[0]!.einheit, u.zeilen[0]!.oz], ['R-1', 'Kunz', 150, 'h', '']);
+  // Preis je 100 Stück und Nachlass auf die ganze Rechnung (28.12.2026)
+  const n = e.eRechnungLesen(ubl.replace('</cbc:PriceAmount>', '</cbc:PriceAmount><cbc:BaseQuantity>100</cbc:BaseQuantity>').replace('<cac:InvoiceLine>', '<cac:AllowanceCharge><cbc:ChargeIndicator>false</cbc:ChargeIndicator><cbc:AllowanceChargeReason>Nachlass 3 %</cbc:AllowanceChargeReason><cbc:Amount>4.5</cbc:Amount></cac:AllowanceCharge><cac:AllowanceCharge><cbc:ChargeIndicator>true</cbc:ChargeIndicator><cbc:Amount>10</cbc:Amount></cac:AllowanceCharge><cac:InvoiceLine>'))!;
+  assert.deepEqual([n.zeilen[0]!.ep, n.netto, n.abzuege], [0.5, 150, [{ text: 'Nachlass 3 %', betrag: -4.5 }, { text: 'Zuschlag', betrag: 10 }]]);
 });
 
 test('Dokument erkennen: Art nach Merkmalen, Projekt, Firma (nicht das eigene Büro), Nummer, Datum, Betrag netto', async () => {

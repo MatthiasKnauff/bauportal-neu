@@ -17,39 +17,45 @@ export interface ERechnung {
   /** Leistungsstand netto: Summe der Positionen (ohne Abzüge der Firma) */ netto: number;
   ust: number | null; brutto: number | null; zahlbetrag: number | null;
   zeilen: ERechnungZeile[];
-  /** Zeilen mit negativem Betrag: Abzüge der Firma (Einbehalt, frühere Abschläge) – keine Positionen */ abzuege: { text: string; betrag: number }[];
+  /** Zeilen mit negativem Betrag (Einbehalt, frühere Abschläge), Nachlass und Zuschlag auf die ganze Rechnung – keine Positionen */ abzuege: { text: string; betrag: number }[];
 }
 
 const text = (k: XmlKnoten | undefined, ...pfad: string[]) => (kind(k, ...pfad)?.text ?? '').trim();
 const zahl = (t: string) => (t.trim() === '' || !Number.isFinite(Number(t)) ? null : Number(t));
 const datum = (t: string) => (/^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6)}` : /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : '');
 
-function zeile(name: string, menge: XmlKnoten | undefined, ep: string, gp: string): ERechnungZeile {
-  const n = name.replace(/\s+/g, ' ').trim(), m = OZ_TEXT.exec(n);
-  return { oz: m ? m[1]! : '', kurztext: m ? m[2]!.trim() : n, menge: zahl(menge?.text ?? ''), einheit: EINHEIT[(menge?.attr.unitCode ?? '').toUpperCase()] ?? menge?.attr.unitCode ?? '', ep: zahl(ep), gp: zahl(gp) };
+/** je: Menge, für die der Preis gilt („je 100 Stück“) – leer: für eine */
+function zeile(name: string, menge: XmlKnoten | undefined, preis: string, je: string, gp: string): ERechnungZeile {
+  const n = name.replace(/\s+/g, ' ').trim(), m = OZ_TEXT.exec(n), p = zahl(preis), b = zahl(je);
+  return { oz: m ? m[1]! : '', kurztext: m ? m[2]!.trim() : n, menge: zahl(menge?.text ?? ''), einheit: EINHEIT[(menge?.attr.unitCode ?? '').toUpperCase()] ?? menge?.attr.unitCode ?? '', ep: p != null && b ? p / b : p, gp: zahl(gp) };
 }
+/** Nachlass oder Zuschlag auf die ganze Rechnung (nicht je Zeile): in der Datei immer positiv, ob er dazukommt, sagt das Kennzeichen. */
+const aufAlles = (grund: string, dazu: string, betrag: string) => ({ text: grund || (dazu === 'true' ? 'Zuschlag' : 'Nachlass'), betrag: (zahl(betrag) ?? 0) * (dazu === 'true' ? 1 : -1) });
 
 /** Eine E-Rechnung aus ihrem XML; null, wenn es keine ist. */
 export function eRechnungLesen(xml: string): ERechnung | null {
   const w = xmlLesen(xml);
-  let kopf: Omit<ERechnung, 'netto' | 'zeilen' | 'abzuege'>, z: ERechnungZeile[];
+  let kopf: Omit<ERechnung, 'netto' | 'zeilen' | 'abzuege'>, z: ERechnungZeile[], alles: ERechnung['abzuege'];
   if (w.name === 'CrossIndustryInvoice') {
     const tr = kind(w, 'SupplyChainTradeTransaction'), s = kind(tr, 'ApplicableHeaderTradeSettlement', 'SpecifiedTradeSettlementHeaderMonetarySummation');
     z = kinder(tr, 'IncludedSupplyChainTradeLineItem').map((li) => zeile(text(li, 'SpecifiedTradeProduct', 'Name'), kind(li, 'SpecifiedLineTradeDelivery', 'BilledQuantity'),
-      text(li, 'SpecifiedLineTradeAgreement', 'NetPriceProductTradePrice', 'ChargeAmount'), text(li, 'SpecifiedLineTradeSettlement', 'SpecifiedTradeSettlementLineMonetarySummation', 'LineTotalAmount')));
+      text(li, 'SpecifiedLineTradeAgreement', 'NetPriceProductTradePrice', 'ChargeAmount'),
+      text(li, 'SpecifiedLineTradeAgreement', 'NetPriceProductTradePrice', 'BasisQuantity'), text(li, 'SpecifiedLineTradeSettlement', 'SpecifiedTradeSettlementLineMonetarySummation', 'LineTotalAmount')));
+    alles = kinder(kind(tr, 'ApplicableHeaderTradeSettlement'), 'SpecifiedTradeAllowanceCharge').map((a) => aufAlles(text(a, 'Reason'), text(a, 'ChargeIndicator', 'Indicator'), text(a, 'ActualAmount')));
     kopf = { nummer: text(w, 'ExchangedDocument', 'ID'), datum: datum(text(w, 'ExchangedDocument', 'IssueDateTime', 'DateTimeString')),
       firma: text(tr, 'ApplicableHeaderTradeAgreement', 'SellerTradeParty', 'Name'),
       ust: zahl(text(s, 'TaxTotalAmount')), brutto: zahl(text(s, 'GrandTotalAmount')), zahlbetrag: zahl(text(s, 'DuePayableAmount')) };
   } else if (w.name === 'Invoice' || w.name === 'CreditNote') {
     const s = kind(w, 'LegalMonetaryTotal');
     z = w.kinder.filter((k) => k.name === 'InvoiceLine' || k.name === 'CreditNoteLine').map((li) => zeile(text(li, 'Item', 'Name'), kind(li, 'InvoicedQuantity') ?? kind(li, 'CreditedQuantity'),
-      text(li, 'Price', 'PriceAmount'), text(li, 'LineExtensionAmount')));
+      text(li, 'Price', 'PriceAmount'), text(li, 'Price', 'BaseQuantity'), text(li, 'LineExtensionAmount')));
+    alles = kinder(w, 'AllowanceCharge').map((a) => aufAlles(text(a, 'AllowanceChargeReason'), text(a, 'ChargeIndicator'), text(a, 'Amount')));
     kopf = { nummer: text(w, 'ID'), datum: datum(text(w, 'IssueDate')),
       firma: text(w, 'AccountingSupplierParty', 'Party', 'PartyLegalEntity', 'RegistrationName') || text(w, 'AccountingSupplierParty', 'Party', 'PartyName', 'Name'),
       ust: zahl(text(w, 'TaxTotal', 'TaxAmount')), brutto: zahl(text(s, 'TaxInclusiveAmount')), zahlbetrag: zahl(text(s, 'PayableAmount')) };
   } else return null;
   const zeilen = z.filter((x) => (x.gp ?? 0) >= 0);
-  return { ...kopf, zeilen, abzuege: z.filter((x) => (x.gp ?? 0) < 0).map((x) => ({ text: x.kurztext, betrag: x.gp! })),
+  return { ...kopf, zeilen, abzuege: [...z.filter((x) => (x.gp ?? 0) < 0).map((x) => ({ text: x.kurztext, betrag: x.gp! })), ...alles.filter((x) => x.betrag)],
     netto: rund2(zeilen.reduce((a, x) => a + (x.gp ?? 0), 0)) };
 }
 

@@ -1,10 +1,9 @@
 // Visitenkarte (vCard 3.0) aus einem Kontakt und seinen weiteren Kontaktwegen – „Ins Handy“: das iPhone und Android öffnen sie
 // als neuen Kontakt zum Speichern. Mehrere Kontakte ergeben eine Datei mit mehreren Karten. Reine Umwandlung, ohne Datenbank.
 import type { Werte } from './modell';
+import { falten } from './termin';
 
 const esc = (t: unknown) => String(t ?? '').replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/[;,]/g, (z) => `\\${z}`);
-/** Zeilen über 75 Zeichen umbrechen (Folgezeile beginnt mit Leerzeichen), wie es vCard verlangt. */
-const falten = (z: string) => { const aus: string[] = []; let r = z; while (r.length > 75) { aus.push(r.slice(0, 75)); r = ' ' + r.slice(75); } aus.push(r); return aus.join('\r\n'); };
 
 export function vcard(k: Werte, wege: Werte[] = []): string {
   const firma = k.art !== 'bauherr' || k.ist_firma === true;   // Bauherr:in ohne Firma ist eine Person

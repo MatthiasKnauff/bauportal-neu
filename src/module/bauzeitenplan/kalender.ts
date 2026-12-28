@@ -33,6 +33,8 @@ export function feiertage(j: number, land: string): Map<number, string> {
   f.set(tagVon(j, 1, 1), 'Neujahr');
   if (in_('BW', 'BY', 'ST')) f.set(tagVon(j, 1, 6), 'Heilige Drei Könige');
   if ((in_('BE') && j >= 2019) || (in_('MV') && j >= 2023)) f.set(tagVon(j, 3, 8), 'Internationaler Frauentag');
+  if (in_('BE') && j === 2025) f.set(tagVon(j, 5, 8), 'Tag der Befreiung');   // einmalig (Berlin, GVBl. 2024 S. 460), ebenso 2028
+  if (in_('BE') && j === 2028) f.set(tagVon(j, 6, 17), '75 Jahre Volksaufstand');
   f.set(o - 2, 'Karfreitag');
   if (in_('BB')) f.set(o, 'Ostersonntag');
   f.set(o + 1, 'Ostermontag');

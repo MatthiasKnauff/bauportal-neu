@@ -33,7 +33,9 @@ export function zip(dateien: [string, Uint8Array][]): Uint8Array<ArrayBuffer> {
   return aus;
 }
 
-const xml = (t: string) => xmlText(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '');
+const xml = (t: string) => xmlText(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '');
+/** Mehr Zeichen nimmt Excel in einer Zelle nicht an – die ganze Datei gälte sonst als beschädigt. */
+const ZELLE_MAX = 32767;
 const spalte = (i: number): string => (i >= 26 ? spalte(Math.floor(i / 26) - 1) : '') + String.fromCharCode(65 + (i % 26));
 /** Excel zählt Tage seit dem 30.12.1899. */
 const serie = (d: Date) => Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(1899, 11, 30)) / 86400000);
@@ -49,7 +51,7 @@ export function xlsxSchreiben(zeilen: Zelle[][], blatt = 'Tabelle1'): Uint8Array
     if (typeof w === 'number' && Number.isFinite(w)) return `<c r="${ref}"${stil}><v>${w}</v></c>`;
     if (w instanceof Date) return `<c r="${ref}" s="2"><v>${serie(w)}</v></c>`;
     if (typeof w === 'boolean') return `<c r="${ref}" t="b"${stil}><v>${w ? 1 : 0}</v></c>`;
-    return `<c r="${ref}" t="inlineStr"${stil}><is><t xml:space="preserve">${xml(String(w))}</t></is></c>`;
+    return `<c r="${ref}" t="inlineStr"${stil}><is><t xml:space="preserve">${xml(String(w).slice(0, ZELLE_MAX))}</t></is></c>`;
   }).join('')}</row>`).join('');
   const sp = spalte(Math.max(0, (zeilen[0]?.length ?? 1) - 1)), anzahl = Math.max(1, zeilen.length), letzte = `${sp}${anzahl}`;
   const name = blatt.slice(0, 31).replace(/[\\/?*[\]:]/g, ' ');

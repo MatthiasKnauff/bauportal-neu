@@ -4,7 +4,7 @@
 // Läuft im Browser und in den Tests gleich. Fehlt etwas, das die XRechnung verlangt, sagt fehlt(), was – erzeugt wird dann nichts.
 import type { Stand } from './druck';
 import { abzugVon } from './rechnen';
-import { rund2 } from '../../kern/werttext';
+import { euro, mengeText, prozentText, rund2 } from '../../kern/werttext';
 import { xmlText as esc } from '../../kern/xml';
 import { datumText } from '../../kern/datum';
 
@@ -55,11 +55,11 @@ const cent = (x: number) => Math.round((x ?? 0) * 100);
 /** Die Zeilen der Rechnung in Cent – ihre Summe ist der Rechnungsbetrag netto. */
 export function zeilenVon(s: Stand): { text: string; cent: number }[] {
   const z: { text: string; cent: number }[] = [];
-  if (s.zeilen.length) for (const x of s.zeilen) z.push({ text: `${x.key.replace('lph', 'LPh ')} ${x.name} (${x.erbracht} % von ${(x.honorar ?? 0).toFixed(2)} €)`, cent: cent(x.betrag) });
-  else z.push({ text: s.art === 'pauschal' ? `Pauschalhonorar, erbracht ${s.anteil ?? 0} %` : 'Leistungen nach Aufwand', cent: cent(s.lph) });
-  if (s.umbau) z.push({ text: `Umbauzuschlag ${s.umbau_p} %`, cent: cent(s.umbau) });
-  for (const x of s.zusatz ?? []) if (!x.ohne) z.push({ text: x.einheit ? `${x.text} (${x.menge} ${x.einheit} × ${x.ep.toFixed(2)} €)` : x.text, cent: cent(x.betrag) });
-  if (s.nk) z.push({ text: s.nk_art === 'pauschal' ? `Nebenkosten ${s.nk_p} %` : 'Nebenkosten nach Aufwand', cent: cent(s.nk) });
+  if (s.zeilen.length) for (const x of s.zeilen) z.push({ text: `${x.key.replace('lph', 'LPh ')} ${x.name} (${prozentText(x.erbracht)} von ${euro(x.honorar ?? 0)})`, cent: cent(x.betrag) });
+  else z.push({ text: s.art === 'pauschal' ? `Pauschalhonorar, erbracht ${prozentText(s.anteil ?? 0)}` : 'Leistungen nach Aufwand', cent: cent(s.lph) });
+  if (s.umbau) z.push({ text: `Umbauzuschlag ${prozentText(s.umbau_p)}`, cent: cent(s.umbau) });
+  for (const x of s.zusatz ?? []) if (!x.ohne) z.push({ text: x.einheit ? `${x.text} (${mengeText(x.menge)} ${x.einheit} × ${euro(x.ep)})` : x.text, cent: cent(x.betrag) });
+  if (s.nk) z.push({ text: s.nk_art === 'pauschal' ? `Nebenkosten ${prozentText(s.nk_p)}` : 'Nebenkosten nach Aufwand', cent: cent(s.nk) });
   for (const f of s.fremd) z.push({ text: f.text, cent: cent(f.betrag) });
   // abgezogen: die Zahlungen auf die Rechnungen davor (17.12.2026) – Stände von vorher: die Rechnungen selbst
   for (const f of s.frueher) z.push({ text: `abzüglich ${f.zahlung != null ? 'Zahlung auf ' : ''}${f.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${f.nr}${f.zahlung == null ? ` vom ${datumText(f.datum)}${f.zahlung === null ? ' (offen)' : ''}` : ''}`, cent: -cent(abzugVon(f)) });

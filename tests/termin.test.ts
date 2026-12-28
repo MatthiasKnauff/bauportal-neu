@@ -27,3 +27,10 @@ test('Anhang „termin“ als Text und zurück', () => {
   assert.equal(anhangText(a), 'termin|bericht_eintrag|x1');
   assert.deepEqual(anhaengeVon({ anhaenge: anhangText(a) }), [a]);
 });
+
+test('Einladung: Name mit Komma in Anführungszeichen, lange Zeilen nie mitten in einem Zeichen', () => {
+  const t = terminEinladung({ ...grund, datum: '2026-12-31', titel: 'x' + '🏠ä'.repeat(60), von: { name: 'GK3, Büro "Essen": Post', adresse: 'post@buero.de' } });
+  assert.match(t.replace(/\r\n /g, ''), /ORGANIZER;CN="GK3, Büro  ?Essen ?: Post":mailto:post@buero\.de/);
+  for (const z of t.split('\r\n')) { assert.ok(Buffer.byteLength(z) <= 75, z); assert.ok(!Buffer.from(z).toString().includes('\ufffd')); }
+  assert.ok(t.replace(/\r\n /g, '').includes('🏠ä'.repeat(60)));
+});
