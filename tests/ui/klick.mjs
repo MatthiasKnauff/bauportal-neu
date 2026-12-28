@@ -27,7 +27,11 @@ const browser = await chromium.launch();
 const seite = await (await browser.newContext({ viewport: { width: 1400, height: 880 } })).newPage();
 const fehler = [];
 seite.on('pageerror', (e) => fehler.push(e.message));
+// auf der Anmeldeseite fragt nichts nach Daten, die es erst nach dem Anmelden gibt (28.12.2026: dort stand „Konnte nicht geladen werden: Bitte anmelden“)
+const abgewiesen = []; seite.on('response', (r) => { if (r.status() === 401) abgewiesen.push(r.url()); });
 await seite.goto(BASIS);
+await seite.waitForLoadState('networkidle');
+if (abgewiesen.length) throw new Error(`Anmeldeseite: abgewiesene Anfragen ${abgewiesen.join(', ')}`);
 await seite.getByLabel('Anmeldename').fill('pipeline');
 await seite.getByLabel('Kennwort').fill(KENNWORT);
 await seite.getByRole('button', { name: 'Anmelden' }).click();

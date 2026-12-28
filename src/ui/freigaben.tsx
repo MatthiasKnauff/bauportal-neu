@@ -7,7 +7,7 @@ import { OPTIONEN_AB_WERK, neuerSchluessel, type Freigabeoptionen, type Planquel
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { ausfuehren, lebende, sicht, verweisname } from './unterbau/abgleich';
-import { darf, neueKennung, ruf } from './unterbau/api';
+import { darf, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { BUERO_ID, PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
@@ -28,7 +28,7 @@ export const freigeben = (a: FreigebenAuftrag) => setAuftrag(a);
 /** Wo das Partnerportal läuft: der eigene Server (Verwaltung → Partnerportal) oder hier im Bauportal. */
 // Wohin die Links zeigen: auf den eigenen Server nur, wenn das Bauportal wirklich dorthin abgleicht (Adresse UND Schlüssel im Stack) –
 // sonst kennt der eigene Server die Freigabe nicht („Link gilt nicht“, 06.12.2026). Das sagt der Server; ohne Abgleich das Bauportal selbst.
-const [abgleichAdresse] = vomServer(() => String(sicht.partnerportal?.[PARTNERPORTAL_ID]?.werte.adresse ?? ''),
+const [abgleichAdresse] = vomServer(() => (zustand()?.benutzer ? String(sicht.partnerportal?.[PARTNERPORTAL_ID]?.werte.adresse ?? '') : undefined),
   () => ruf<{ adresse: string | null }>('/api/partner/abgleich').then((x) => x.adresse), null as string | null);
 export const partnerAdresse = () => (abgleichAdresse() ?? '').replace(/\/+$/, '') || location.origin;
 export const partnerLink = (schluessel: string) => `${partnerAdresse()}/partner/${schluessel}`;

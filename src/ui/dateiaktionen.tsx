@@ -9,14 +9,14 @@ import type { Menuepunkt } from './baukasten/kontextmenue';
 import type { AuswahlBefehl } from './baukasten/auswahl';
 import { OrdnerBaum, ordnerInhalt } from './dateien';
 import { lebende, schrittExtern, sicht } from './unterbau/abgleich';
-import { darf, ruf } from './unterbau/api';
+import { darf, ruf, zustand } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektTitel } from '../kern/werttext';
 import { vomServer } from './unterbau/vomserver';
 import { FeldEingabe } from './baukasten/feld';
 
 type Schritt = { art: string; projekt: string; pfade?: string[]; ziel?: string; zielProjekt?: string; name?: string };
-const [lage] = vomServer(() => true, () => ruf<{ nurLesen: boolean }>('/api/ablage/zustand'), { nurLesen: true });
+const [lage] = vomServer(() => zustand()?.benutzer?.id, () => ruf<{ nurLesen: boolean }>('/api/ablage/zustand'), { nurLesen: true });
 /** Ändern geht nicht: Testserver (liest nur) oder ohne Recht – mit dem Grund als Hinweis */
 export const nurLesen = () => (lage()?.nurLesen ? 'Der Testserver darf den Dateiserver nur lesen – Dateien ändern geht auf dem Produktivserver' : !darf('dokument', 'schreiben') ? 'Dateien ändern darf, wer Dokumente schreiben darf' : '');
 export const imPapierkorb = (pf: string) => pf === PAPIERKORB || pf.startsWith(`${PAPIERKORB}/`);
