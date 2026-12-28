@@ -2,7 +2,7 @@
 // Abgleich mit den Zeiten, Abschlagsrechnung und Rechnungsnummer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abrechnung, anrechenbar, auftragAus, aufrunden, phasenLesen, rechne, reNummer, satzText, tafel, zahl } from '../src/module/honorar/rechnen';
+import { abrechnung, anrechenbar, auftragAus, aufrunden, phasenLesen, rechne, naechsteReNummer, reNummer, satzText, tafel, zahl } from '../src/module/honorar/rechnen';
 
 test('Honorartafel § 35: Tafelwerte, Zwischenwerte linear, außerhalb frei', () => {
   assert.deepEqual(tafel(500000, 3), [62900, 78449]);
@@ -53,6 +53,13 @@ test('Rechnungsnummer nach dem Muster des Büros', () => {
   assert.equal(reNummer('{jahr}-{lfd:03}', 2026, 7), '2026-007');
   assert.equal(reNummer('HR{jahr2}/{lfd}', 2026, 7), 'HR26/7');
   assert.equal(reNummer('', 2026, 12), '2026-012');
+  // die nächste freie: nach der höchsten, nicht nach der Anzahl
+  assert.equal(naechsteReNummer('', 2027, []), '2027-001');
+  assert.equal(naechsteReNummer('', 2027, ['2027-001', '2027-003']), '2027-004');
+  assert.equal(naechsteReNummer('HR{jahr2}/{lfd}', 2027, ['HR27/9', 'HR27/10', 'von Hand']), 'HR27/11');
+  assert.equal(naechsteReNummer('{lfd:02}.{jahr}', 2027, ['07.2027']), '08.2027');
+  assert.equal(naechsteReNummer('', 2027, ['alt 1', 'alt 2']), '2027-003');
+  assert.equal(naechsteReNummer('Rechnung {jahr}', 2027, ['Rechnung 2027']), 'Rechnung 2027');
 });
 
 test('Alles offen: Angebot nachfassen, Bindefrist, Vertrag fehlt, Honorarrechnung überfällig', async () => {

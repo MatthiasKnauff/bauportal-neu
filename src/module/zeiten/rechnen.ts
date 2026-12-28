@@ -198,15 +198,15 @@ export function tage(von: string, bis: string): string[] {
 
 export interface Konto { saldo: number; urlaubAnspruch: number; urlaubGenommen: number; urlaubGeplant: number; urlaubRest: number; krank: number; offen: string[] }
 /** Zeitkonto bis heute (wie bisher): Startwert + je bestätigtem oder abwesendem Tag Ist − Soll (offene Tage zählen erst nach dem Bestätigen);
- *  Urlaub im Jahr: genommen (bis heute) und geplant (danach), Rest mit dem Übertrag aus dem Vorjahr; offene Arbeitstage der letzten 31 Tage
+ *  Urlaub im Jahr (`jahr`, sonst das laufende): genommen (bis heute) und geplant (danach), Rest mit dem Übertrag aus dem Vorjahr – der gehört nur zum laufenden Jahr; offene Arbeitstage der letzten 31 Tage
  *  (ab „ab“, sonst ab dem ersten erfassten Tag). */
-export function konto(p: Person, kal: Kalender, T: Partial<Tag>[], heute: string, mitArbeit: Set<string> = new Set()): Konto {
+export function konto(p: Person, kal: Kalender, T: Partial<Tag>[], heute: string, mitArbeit: Set<string> = new Set(), jahr = heute.slice(0, 4)): Konto {
   let saldo = Math.round(p.saldo_start * 60);
   for (const r of T) {
     if (!r.tag || r.tag > heute || (p.ab && r.tag < p.ab)) continue;
     if (r.bestaetigt || r.abw) saldo += istAusTag(p, kal, r) - sollMitAbw(sollMin(p, r.tag, kal), String(r.abw ?? ''));
   }
-  const jahr = heute.slice(0, 4), u = (r: Partial<Tag>) => (r.abw === 'urlaub_halb' ? 0.5 : WIRKUNG[String(r.abw)] === 'urlaub' ? 1 : 0);
+  const uebertrag = jahr === heute.slice(0, 4) ? p.uebertrag : 0, u = (r: Partial<Tag>) => (r.abw === 'urlaub_halb' ? 0.5 : WIRKUNG[String(r.abw)] === 'urlaub' ? 1 : 0);
   const imJahr = T.filter((r) => r.tag?.startsWith(jahr) && r.abw && sollMin(p, r.tag, kal));
   const genommen = imJahr.filter((r) => r.tag! <= heute).reduce((s, r) => s + u(r), 0), geplant = imJahr.filter((r) => r.tag! > heute).reduce((s, r) => s + u(r), 0);
   const fertig = new Set(T.filter((r) => r.bestaetigt || r.abw).map((r) => r.tag!));
@@ -214,7 +214,7 @@ export function konto(p: Person, kal: Kalender, T: Partial<Tag>[], heute: string
   // ohne „ab“: ab dem ersten Tag, an dem die Zeiterfassung etwas gesehen hat (wie bisher) – vorher ist nichts offen
   const beginn = p.ab || [...T.map((r) => r.tag ?? ''), ...mitArbeit].filter(Boolean).sort()[0] || '';
   const offen = p.aus || !beginn ? [] : tage(beginn > von ? beginn : von, gestern).filter((t) => !fertig.has(t) && (sollMin(p, t, kal) > 0 || mitArbeit.has(t))).reverse();
-  return { saldo, urlaubAnspruch: p.urlaub + p.uebertrag, urlaubGenommen: genommen, urlaubGeplant: geplant, urlaubRest: p.urlaub + p.uebertrag - genommen - geplant,
+  return { saldo, urlaubAnspruch: p.urlaub + uebertrag, urlaubGenommen: genommen, urlaubGeplant: geplant, urlaubRest: p.urlaub + uebertrag - genommen - geplant,
     krank: imJahr.filter((r) => r.abw === 'krank').length, offen };
 }
 

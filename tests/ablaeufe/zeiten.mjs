@@ -65,7 +65,7 @@ await M.getByRole('button', { name: 'Beantragen …' }).click();
 ok(/beantragt/.test(await zelle(22).innerText()) && /Meine Anträge/.test(await M.innerText()), 'beantragt: im Kalender und unter „Meine Anträge“');
 // Büroleitung entscheidet
 await a.locator('.platz-links').getByText('Urlaubsanträge', { exact: true }).click(); await a.waitForTimeout(500);
-ok(/Resturlaub 30 Tage, davon 3 beantragt/.test(await M.innerText()) && /Vertretung: Kollegin/.test(await M.innerText()), 'Urlaubsanträge: Resturlaub, beantragt, Vertretung');
+ok(/Resturlaub \d{4}: 30 Tage, davon 3 beantragt/.test(await M.innerText()) && /Vertretung: Kollegin/.test(await M.innerText()), 'Urlaubsanträge: Resturlaub, beantragt, Vertretung');
 await M.getByRole('button', { name: 'Genehmigen' }).click(); await a.waitForTimeout(800);
 ok(/Entschieden/.test(await M.innerText()) && /genehmigt/.test(await M.innerText()), 'genehmigt');
 await a.locator('.platz-links').getByText('Monat & Urlaub', { exact: true }).click(); await a.waitForTimeout(500);

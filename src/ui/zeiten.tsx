@@ -52,8 +52,8 @@ const zeitenAm = (t: string) => [...lebendeMit('zeit_eintrag', 'tag', t)].sort((
 const alsEintrag = (z: Zeile): Eintrag => ({ id: z.id, von: String(z.werte.von ?? ''), bis: String(z.werte.bis ?? ''), projekt: String(z.werte.projekt ?? ''), art: String(z.werte.art ?? 'sonst'), notiz: String(z.werte.notiz ?? ''), quelle: String(z.werte.quelle ?? 'hand') });
 const alsTag = (z: Zeile | undefined, t: string): Partial<Tag> => (z ? { tag: t, kommen: String(z.werte.kommen ?? ''), gehen: String(z.werte.gehen ?? ''), pause: z.werte.pause == null || z.werte.pause === '' ? null : Number(z.werte.pause), pausen: pausenLesen(z.werte.pausen), abw: String(z.werte.abw ?? ''), notiz: String(z.werte.notiz ?? ''), bestaetigt: String(z.werte.bestaetigt ?? '') } : { tag: t });
 /** Zeitkonto bis heute aus allen Tagen (Tag „Zeiten“ und Abwesenheiten). */
-const kontoHeute = (person: Parameters<typeof konto>[0], kal: Parameters<typeof konto>[1]) =>
-  konto(person, kal, lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag))));
+const kontoHeute = (person: Parameters<typeof konto>[0], kal: Parameters<typeof konto>[1], jahr?: string) =>
+  konto(person, kal, lebende('zeit_tag').map((z) => alsTag(z, String(z.werte.tag))), heuteIso(), new Set(lebende('zeit_eintrag').map((z) => String(z.werte.tag))), jahr);
 const rechnung = (t: string) => tagRechnen(person(), kalender(), azBuero(), t, alsTag(tagZeile(t), t), zeitenAm(t).map(alsEintrag));
 
 /** Den Tag eintragen (beim ersten Mal angelegt). */
@@ -393,7 +393,7 @@ function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => vo
 }
 
 /** Büroleitung: offene Anträge entscheiden (wie bisher) – mit Resturlaub und wer sonst weg ist. Die Anträge kommen vom Server. */
-interface Antrag { id: string; name: string; von: string; bis: string; art: string; tage: number; notiz: string; vertretung: string; status: string; antwort: string; rueckzug: boolean; rest: number; beantragt: number; auchWeg: { name: string; von: string; bis: string; status: string }[] }
+interface Antrag { id: string; name: string; von: string; bis: string; art: string; tage: number; notiz: string; vertretung: string; status: string; antwort: string; rueckzug: boolean; rest: number; jahr: string; beantragt: number; auchWeg: { name: string; von: string; bis: string; status: string }[] }
 export function Antraege() {
   const [liste, { refetch }] = vomServer(() => true, () => ruf<{ antraege: Antrag[] }>('/api/zeiten/antraege'), { antraege: [] as Antrag[] });
   const [ablehnen, setAblehnen] = createSignal<{ a: Antrag; aktion: string } | null>(null);
@@ -411,7 +411,7 @@ export function Antraege() {
       <Show when={offen().length} fallback={<p class="still-text">{liste.loading ? 'Wird geladen …' : 'Keine offenen Anträge.'}</p>}>
         <table class="kos-zeilen zt-antraege" aria-label="Offene Anträge"><tbody><For each={offen()}>{(a) => <tr>
           <td><b>{a.name}</b><div><Zeitraum a={a} /></div><div class="still-text klein-text">{[a.vertretung && `Vertretung: ${a.vertretung}`, a.notiz].filter(Boolean).join(' · ')}</div></td>
-          <td class="klein-text">Resturlaub {a.rest.toLocaleString('de-DE')} Tage{a.beantragt ? `, davon ${a.beantragt.toLocaleString('de-DE')} beantragt` : ''}
+          <td class="klein-text">Resturlaub {a.jahr}: {a.rest.toLocaleString('de-DE')} Tage{a.beantragt ? `, davon ${a.beantragt.toLocaleString('de-DE')} beantragt` : ''}
             <Show when={a.auchWeg.length}><div class="warn-text">auch weg: {a.auchWeg.map((x) => `${x.name} ${datumKurz(x.von)}–${datumKurz(x.bis)}${x.status === 'offen' ? ' (beantragt)' : ''}`).join(', ')}</div></Show></td>
           <td class="z zt-knoepfe"><Show when={a.rueckzug} fallback={<>
             <button type="button" class="knopf klein" onClick={() => { setGrund(''); setAblehnen({ a, aktion: 'ablehnen' }); }}>Ablehnen …</button>
@@ -524,7 +524,7 @@ function Monat(p: Mitte) {
     if (e.shiftKey && anker()) for (const x of tage(anker() < t ? anker() : t, anker() < t ? t : anker())) s.add(x); else if (s.has(t)) s.delete(t); else s.add(t);
     setAnker(t); setWahl(s);
   };
-  const k = createMemo(() => kontoHeute(person(), kalender()));
+  const k = createMemo(() => kontoHeute(person(), kalender(), tag().slice(0, 4)));
   const pflicht = () => einst()?.antrag_pflicht !== false && ANTRAG_ARTEN.includes(art());
   const [antrag, setAntrag] = createSignal<{ von: string; bis: string } | null>(null);
   const meine = createMemo(() => lebende('zeit_antrag').filter((a) => a.werte.status === 'offen' || String(a.werte.bis) >= heuteIso() || a.werte.rueckzug)
@@ -565,7 +565,7 @@ function Monat(p: Mitte) {
         <section class="kos-karte"><h3>Zeitkonto</h3>
           <table class="kos-summen"><tbody>
             <tr><td>Saldo bis heute</td><td class="z"><b classList={{ gut: k().saldo > 0, gefahr: k().saldo < 0 }}>{dauer(k().saldo, true)} h</b></td></tr>
-            <tr><td>Urlaub {heuteIso().slice(0, 4)}</td><td class="z">{k().urlaubAnspruch.toLocaleString('de-DE')} Tage</td></tr>
+            <tr><td>Urlaub {tag().slice(0, 4)}</td><td class="z">{k().urlaubAnspruch.toLocaleString('de-DE')} Tage</td></tr>
             <tr><td>genommen</td><td class="z">{k().urlaubGenommen.toLocaleString('de-DE')}</td></tr>
             <tr><td>geplant</td><td class="z">{k().urlaubGeplant.toLocaleString('de-DE')}</td></tr>
             <tr class="summe"><td>übrig</td><td class="z">{k().urlaubRest.toLocaleString('de-DE')}</td></tr>
@@ -712,7 +712,7 @@ function WocheHandy() {
 function MonatHandy() {
   const erster = () => `${tag().slice(0, 7)}-01`;
   const T = createMemo(() => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; return tage(erster(), new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)).map(rechnung); });
-  const k = createMemo(() => kontoHeute(person(), kalender()));
+  const k = createMemo(() => kontoHeute(person(), kalender(), tag().slice(0, 4)));
   const monat = (n: number) => { const [j, m] = tag().slice(0, 7).split('-').map(Number) as [number, number]; setTag(new Date(Date.UTC(j, m - 1 + n, 1)).toISOString().slice(0, 10)); };
   const h = heuteIso();
   const antraege = () => lebende('zeit_antrag').filter((a) => a.werte.benutzer === ich().id && a.werte.status !== 'zurueckgezogen').sort((a, b) => String(b.werte.von).localeCompare(String(a.werte.von))).slice(0, 6);

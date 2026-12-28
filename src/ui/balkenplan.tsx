@@ -19,7 +19,7 @@ import { For, Show, createEffect, createMemo, createSelector, createSignal, on, 
 import { karteImFenster, setKarteImFenster } from './unterbau/kartendialog';
 import type { Vorlage as KernVorlage, Zeile } from '../kern/befehl';
 import { zahlLesen, type Wert } from '../kern/modell';
-import { BUNDESLAENDER, MONATE_KURZ as MONATE, datumLesen, isoAus, tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
+import { BUNDESLAENDER, MONATE_KURZ as MONATE, isoAus, tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { pfeilWege } from '../module/bauzeitenplan/pfeile';
 import { abschnitteLesen, abschnitteSchreiben, type Art, type Termin } from '../module/bauzeitenplan/rechnung';
 import { balkenFarbe, gewerkFarbenAus, gruppenFarbe, naechsterMontag as montag, planAus } from '../module/bauzeitenplan/plan';
@@ -52,7 +52,7 @@ import { SollFesthalten, SollZurueck } from './sollfenster';
 import { sollLesen, vergleichen, type SollZeile } from '../module/bauzeitenplan/soll';
 import { handy as geraetHandy } from './unterbau/geraet';
 import { dateiWaehlen } from './baukasten/dateiwahl';
-import { heuteIso, datumKurz, datumKurzJahr } from '../kern/datum';
+import { heuteIso, datumAusText, datumKurz, datumKurzJahr } from '../kern/datum';
 import { planGrundlage } from './plangrundlage';
 import { fokus } from './baukasten/fokus';
 import { FeldEingabe } from './baukasten/feld';
@@ -418,7 +418,7 @@ export function Balkenplan(p: Mitte) {
       }
       case 'anfang': {
         if (!text) { if (v.werte.anfang_nicht_vor) aendern({ anfang_nicht_vor: null }, 'Anfang'); break; }
-        const d = datumLesen(text);
+        const d = datumAusText(text);
         if (!d) return fehler('Anfang: Datum wie 16.11.2026');
         if (t.gruppe) return fehler('Den Anfang einer Gruppe bestimmen ihre Leistungen');
         if (d !== v.werte.anfang_nicht_vor) aendern({ anfang_nicht_vor: d }, 'Anfang');

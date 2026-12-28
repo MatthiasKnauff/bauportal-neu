@@ -112,7 +112,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       const T = (await e.db.query(`select tag, kommen, gehen, pause, abw, bestaetigt from "o_zeit_tag" where benutzer = $1 and not geloescht and ${sieht ? 'true' : `tag like $2 and abw <> ''`}`, sieht ? [b.id] : [b.id, `${monat}-%`])).rows as Tag[];
       const offen = sieht ? (await e.db.query(`select von, bis from "o_zeit_antrag" where benutzer = $1 and not geloescht and status = 'offen'`, [b.id])).rows as { von: string; bis: string }[] : [];
       const x: Record<string, unknown> = { id: b.id, name: b.name, abw: teamTage(p, l, monat, T, offen, sieht) };
-      if (sieht) { const k = konto(p, l, T.map((t) => ({ ...t, pause: t.pause == null ? null : Number(t.pause) })), heute()); Object.assign(x, { soll_woche: p.soll_woche, urlaub: k.urlaubAnspruch, genommen: k.urlaubGenommen + k.urlaubGeplant, rest: k.urlaubRest, krank: alles ? k.krank : null }); }
+      if (sieht) { const k = konto(p, l, T.map((t) => ({ ...t, pause: t.pause == null ? null : Number(t.pause) })), heute(), undefined, monat.slice(0, 4)); Object.assign(x, { soll_woche: p.soll_woche, urlaub: k.urlaubAnspruch, genommen: k.urlaubGenommen + k.urlaubGeplant, rest: k.urlaubRest, krank: alles ? k.krank : null }); }
       personen.push(x);
     }
     return { alles, personen };
@@ -126,9 +126,9 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
       if (!wer(a.benutzer).includes(req.benutzer!.id)) continue;   // entscheidet jemand anderes (Vorgesetzte:r) oder der eigene Antrag
       const p = await personVon(e.db, a.benutzer);
       const T = (await e.db.query('select tag, kommen, gehen, pause, abw, bestaetigt from "o_zeit_tag" where benutzer = $1 and not geloescht', [a.benutzer])).rows as Partial<Tag>[];
-      const k = konto(p, l, T.map((t) => ({ ...t, pause: t.pause == null ? null : Number(t.pause) })), heute());
-      const beantragt = A.filter((x) => x.benutzer === a.benutzer && x.status === 'offen' && WIRKUNG[x.art] === 'urlaub').reduce((s, x) => s + Number(x.tage || 0), 0);
-      aus.push({ ...a, tage: Number(a.tage || 0), rest: k.urlaubRest, beantragt,
+      const k = konto(p, l, T.map((t) => ({ ...t, pause: t.pause == null ? null : Number(t.pause) })), heute(), undefined, a.von.slice(0, 4));   // Resturlaub des Jahres, um das es geht: Im Dezember kommen die Anträge fürs neue
+      const beantragt = A.filter((x) => x.benutzer === a.benutzer && x.von.slice(0, 4) === a.von.slice(0, 4) && x.status === 'offen' && WIRKUNG[x.art] === 'urlaub').reduce((s, x) => s + Number(x.tage || 0), 0);
+      aus.push({ ...a, tage: Number(a.tage || 0), rest: k.urlaubRest, jahr: a.von.slice(0, 4), beantragt,
         auchWeg: A.filter((x) => x.benutzer !== a.benutzer && ['offen', 'genehmigt'].includes(x.status) && x.von <= a.bis && x.bis >= a.von).map((x) => ({ name: x.name, von: x.von, bis: x.bis, status: x.status })) });
     }
     return { antraege: aus };

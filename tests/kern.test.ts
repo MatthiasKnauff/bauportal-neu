@@ -3818,6 +3818,9 @@ test('Datum: tippen wie man schreibt (27.11.2026, 27.11., +2w, heute), Vorschlä
   assert.equal(datumAusText('27.11.2026', heute), '2026-11-27');
   assert.equal(datumAusText('3.1.27', heute), '2027-01-03');
   assert.equal(datumAusText('24.12.', heute), '2026-12-24');
+  assert.deepEqual(['12.1.', '5.6.', '1.5.'].map((t) => datumAusText(t, heute)), ['2027-01-12', '2026-06-05', '2027-05-01'], 'ohne Jahr: der nächstliegende');
+  assert.equal(datumAusText('28.12.', new Date(2027, 0, 3)), '2026-12-28');
+  assert.equal(datumAusText('29.2.', heute), null);
   assert.equal(datumAusText('+2w', heute), '2026-12-11');
   assert.equal(datumAusText('heute', heute), '2026-11-27');
   assert.equal(datumAusText('2026-02-30', heute), null, 'kein gültiger Tag');

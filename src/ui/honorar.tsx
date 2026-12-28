@@ -6,7 +6,7 @@ import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, anrechenbar, gezahlt, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, reNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
+import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, anrechenbar, gezahlt, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, naechsteReNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
@@ -312,10 +312,11 @@ function RechnungKnoepfe(p: { r: Zeile }) {
   const stellen = () => {
     const n = neu(); if (!n) return;
     const jahr = Number(String(p.r.werte.datum || heuteIso()).slice(0, 4));
-    const lfd = lebende('honorar_rechnung').filter((x) => x.werte.nr && String(x.werte.datum ?? '').startsWith(String(jahr)) && x.werte.status !== 'entwurf').length + 1;
+    const muster = String(einstellung().re_muster || '{jahr}-{lfd:03}'), jeJahr = muster.includes('{jahr');   // ohne Jahr in der Nummer zählt sie über alle Jahre weiter
+    const vergeben = Object.values(sicht.honorar_rechnung ?? {}).filter((x) => x.id !== p.r.id && x.werte.nr && (!jeJahr || String(x.werte.datum ?? '').startsWith(String(jahr)))).map((x) => String(x.werte.nr));
     // beim Stellen festhalten, welche Fachplaner-Rechnungen hier weiterberechnet sind (ein Schritt, ein Rückgängig)
     const a = au()!, { F, R } = fremdVon(a.id), neuFremd = fremdZeilen(F, R, new Set()).filter((x) => x.neu).map((x) => x.id);
-    ausfuehrenMehrere([{ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte: { status: 'gestellt', nr: String(p.r.werte.nr || reNummer(String(einstellung().re_muster ?? ''), jahr, lfd)), datum: String(p.r.werte.datum || heuteIso()), ...betraege(n) } },
+    ausfuehrenMehrere([{ objekt: 'honorar_rechnung', art: 'aendern', objektId: p.r.id, werte: { status: 'gestellt', nr: String(p.r.werte.nr || naechsteReNummer(muster, jahr, vergeben)), datum: String(p.r.werte.datum || heuteIso()), ...betraege(n) } },
       ...neuFremd.map((id) => ({ objekt: 'honorar_fremd_re', art: 'aendern' as const, objektId: id, werte: { re: p.r.id } }))], `${String(p.r.werte.titel)} stellen`);
   };
   // Storno und „zum Entwurf“: die Fachplaner-Rechnungen sind wieder frei für die nächste Rechnung

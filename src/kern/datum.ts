@@ -32,9 +32,15 @@ export function datumPlus(iso: string, o: { tage?: number; wochen?: number; mona
   return isoVon(new Date(j, m - 1, t + (o.tage ?? 0) + 7 * (o.wochen ?? 0)));
 }
 
-/** Text → JJJJ-MM-TT; '' bleibt leer; null: kein Datum. */
 /** ISO-Datum (auch mit Uhrzeit) plus n Tage → ISO-Datum */
 export const plusTage = (iso: string, n: number): string => datumPlus(iso.slice(0, 10), { tage: n });
+/** Tag und Monat ohne Jahr: das Datum, das heute am nächsten liegt – „12.1.“ meint Ende Dezember den kommenden Januar, „28.12.“ Anfang Januar den
+ *  vergangenen Dezember (28.12.2026, vorher immer das laufende Jahr). null: diesen Tag gibt es nicht. */
+export function naechstesJahr(monat: number, tag: number, heute: Date = new Date()): string | null {
+  const j = heute.getFullYear(), fern = (iso: string) => Math.abs(Date.parse(`${iso}T12:00:00Z`) - Date.parse(`${isoVon(heute)}T12:00:00Z`));
+  return [j, j - 1, j + 1].map((x) => gueltig(x, monat, tag)).filter((x): x is string => !!x).sort((a, b) => fern(a) - fern(b))[0] ?? null;
+}
+/** Text → JJJJ-MM-TT; '' bleibt leer; null: kein Datum. */
 export function datumAusText(roh: string, heute: Date = new Date()): string | null {
   const t = roh.trim().toLowerCase();
   if (!t) return '';
@@ -46,7 +52,7 @@ export function datumAusText(roh: string, heute: Date = new Date()): string | nu
   r = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t);
   if (r) return gueltig(Number(r[1]), Number(r[2]), Number(r[3]));
   r = /^(\d{1,2})\.(\d{1,2})\.?(\d{2}|\d{4})?$/.exec(t);
-  if (r) { const j = !r[3] ? heute.getFullYear() : r[3].length === 2 ? 2000 + Number(r[3]) : Number(r[3]); return gueltig(j, Number(r[2]), Number(r[1])); }
+  if (r) return r[3] ? gueltig(r[3].length === 2 ? 2000 + Number(r[3]) : Number(r[3]), Number(r[2]), Number(r[1])) : naechstesJahr(Number(r[2]), Number(r[1]), heute);
   return null;
 }
 

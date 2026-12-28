@@ -64,6 +64,9 @@ test('Zeitkonto: nur bestätigte oder abwesende Tage, Ausgleich senkt den Saldo,
   assert.equal(k.saldo, 120 + 60 - 480);
   assert.deepEqual([k.urlaubGenommen, k.urlaubGeplant, k.urlaubRest, k.krank], [1, 1.5, 27.5, 1]);
   assert.deepEqual(k.offen, ['2026-12-02', '2026-11-25', '2026-11-24', '2026-11-23', '2026-11-20']);
+  // Urlaub fürs nächste Jahr, im Dezember geplant: voller Anspruch, ohne den Rest aus dem Vorjahr
+  const naechstes = konto({ ...P, uebertrag: 3 }, NW, [{ tag: '2026-12-21', abw: 'urlaub' }, { tag: '2027-01-04', abw: 'urlaub' }], '2026-12-28', undefined, '2027');
+  assert.deepEqual([naechstes.urlaubAnspruch, naechstes.urlaubGenommen, naechstes.urlaubGeplant, naechstes.urlaubRest], [30, 0, 1, 29]);
   assert.deepEqual(konto(P, NW, [], '2026-12-03').offen, [], 'noch nichts erfasst: nichts offen');
   assert.deepEqual(konto(P, NW, [], '2026-12-03', new Set(['2026-12-01'])).offen, ['2026-12-02', '2026-12-01'], 'ab dem ersten erfassten Tag');
 });

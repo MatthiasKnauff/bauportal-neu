@@ -86,6 +86,7 @@ test('Posteingang: Vorschlag wie bisher – antworten in zwei Tagen, Termin eine
   assert.equal(vorschlag({ ...m('Fallrohr', 'Können Sie uns sagen, wo es hinkommt?'), zeit: '2026-12-19T23:20:00.000Z' }, 'Nachricht')?.faellig, '2026-12-22');
   assert.equal(vorschlag(m('Lieferschein Beton', 'anbei der Lieferschein.'), 'Nachricht'), null, 'ohne Frage kein Vorschlag');
   assert.equal(vorschlag(m('Einladung Baubesprechung am 10.12.', ''), 'Termin')?.faellig, '2026-12-09');
+  assert.equal(vorschlag({ ...m('Einladung Baubesprechung am 12.1.', ''), zeit: '2026-12-29T09:00:00Z' }, 'Termin')?.faellig, '2027-01-11', 'über den Jahreswechsel');
   assert.equal(vorschlag(m('Termin 3.11.', ''), 'Termin'), null, 'vergangener Termin');
   assert.equal(vorschlag(m('Bedenkenanzeige Abdichtung'), 'Behinderung')?.faellig, '2026-12-02');
   assert.equal(vorschlag(m('Mängelmeldung Treppe'), 'Mangel')?.faellig, '2026-12-05');

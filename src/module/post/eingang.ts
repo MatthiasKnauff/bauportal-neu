@@ -2,7 +2,7 @@
 // Projekte zuordnen (Projektnummer, Absender und Beteiligte als Firmen des Projekts, Stichworte, Firmennamen im Text, gelernte Absender),
 // eigene Kopien und reine CC-Mails ausblenden (außer man wird persönlich angesprochen), Prüfpflichten mit Frist als Aufgabe vorschlagen
 // und wann der nächste Abruf fällig ist. Gespeichert wird nur die Übersicht (Absender, Betreff, Zeit, kurze Vorschau, Anhangnamen).
-import { datumPlus, datumText as de, heuteBerlin, plusTage, tagVonZeit } from '../../kern/datum';
+import { datumAusText, datumPlus, datumText as de, heuteBerlin, plusTage, tagVonZeit } from '../../kern/datum';
 import { ohneUmlaute } from '../../kern/werttext';
 
 export interface RohMail {
@@ -228,9 +228,8 @@ export function vorschlag(m: { betreff: string; vorschau: string; von: string; v
   if (art === 'Termin') {
     const d = /\b(\d{1,2})\.(\d{1,2})\.(\d{2,4})?/.exec(`${m.betreff} ${m.vorschau}`);
     if (!d) return null;
-    let j = d[3] ? Number(d[3]) : Number(t0.slice(0, 4)); if (j < 100) j += 2000;
-    const tag = `${j}-${d[2]!.padStart(2, '0')}-${d[1]!.padStart(2, '0')}`;
-    if (Number.isNaN(Date.parse(`${tag}T12:00:00Z`)) || tag < t0) return null;
+    const tag = datumAusText(d[0], new Date(`${t0}T12:00:00`));   // ohne Jahr: der nächste – eine Mail Ende Dezember mit „am 12.1.“ meint den kommenden Januar
+    if (!tag || tag < t0) return null;
     const vorher = plusTage(tag, -1);
     return mit(`Termin: ${m.betreff}`, vorher < t0 ? t0 : vorher);
   }

@@ -217,6 +217,16 @@ export function reNummer(muster: string, jahr: number, lfd: number): string {
     return b ? w.padStart(Number(b), '0') : w;
   }).slice(0, 40);
 }
+/** Die nächste Rechnungsnummer im Jahr: höchste vergebene Laufnummer nach dem Muster + 1 – auch über Entwürfe, die ihre Nummer behalten haben, stornierte und
+ *  gelöschte (28.12.2026, vorher „Anzahl + 1“: Eine zurückgeholte Rechnung und die nächste bekamen dieselbe Nummer). Passt keine zum Muster, zählt die Anzahl. */
+export function naechsteReNummer(muster: string, jahr: number, vergeben: string[]): string {
+  const weg = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), M = muster || '{jahr}-{lfd:03}', da = new Set(vergeben);
+  const rx = new RegExp(`^${M.split(/(\{lfd(?::0?\d)?\})/).map((t, i) => (i % 2 ? '(\\d+)' : weg(reNummer(t || ' ', jahr, 0).slice(t ? 0 : 1)))).join('')}$`);
+  const laufend = vergeben.map((n) => rx.exec(n)?.[1]).filter((x) => x !== undefined).map(Number);
+  let lfd = (laufend.length ? Math.max(...laufend) : vergeben.length) + 1;
+  while (/\{lfd/.test(M) && da.has(reNummer(M, jahr, lfd))) lfd++;
+  return reNummer(M, jahr, lfd);
+}
 
 // Fachplaner über unser Büro (Fremdleistungen, wie bisher): ihre Rechnungen an uns laufen eingegangen → geprüft → freigegeben → bezahlt
 // (oder abgelehnt). Freigegebene und bezahlte mit „weiterberechnen“ gehen in unsere nächste Rechnung – durchgereicht oder mit Zuschlag;
