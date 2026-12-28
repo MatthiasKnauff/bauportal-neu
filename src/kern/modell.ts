@@ -19,6 +19,8 @@ export interface Feld {
   pflicht?: boolean;
   optionen?: { wert: string; titel: string; zeichen?: string; beschreibung?: string; wenn?: Record<string, string[]> }[];   // bei art = auswahl (eine) und mehrfach (mehrere, gespeichert als „a,b“ in der Reihenfolge der Optionen); zeichen/beschreibung für „kacheln“;
   // wenn: Option steht nur zur Wahl, wenn ein anderes Feld einen dieser Werte hat (z. B. Maßnahmen je Bauteilart)
+  /** Datum, das der Server beim Anhaken dieses Hakens setzt und beim Wegnehmen leert (server/erinnerung.ts) – Rückgängig bringt das frühere zurück. */
+  stempelVon?: string;
   kacheln?: boolean;       // bei art = auswahl: als Kacheln mit Zeichen und Beschreibung wählen (wie bisher die Gebäudeart im Assistenten)
   wenn?: Record<string, string[]>;   // Feld gilt nur, wenn ein anderes Feld (auswahl, mehrfach) einen dieser Werte hat – „eigen“ steht für eigene Werte (s. eigeneWerte)
   /** In der Karte nur, wenn ein anderes Feld einen dieser Werte hat (leere Liste: nie) – als Spalte der Tabelle bleibt das Feld immer.

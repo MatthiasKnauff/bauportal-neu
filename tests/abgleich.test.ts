@@ -2,7 +2,7 @@
 // Schichten aus dem Gebäudewissen nachführt.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abgleich } from '../src/kern/abgleich';
+import { abgleich, entstanden } from '../src/kern/abgleich';
 
 test('Abgleich geführter Zeilen: angelegt wird, was fehlt; geändert nur, was noch so dasteht, wie es geschrieben wurde – von Hand Geändertes bleibt', () => {
   const soll = [{ kennung: 'gw:w0:bestand', werte: { name: 'Außenwand EG', menge: 23, zustand: 'bestand' } }, { kennung: 'gw:w0:ziel', werte: { name: 'Außenwand EG: Dämmung', menge: 23, zustand: '' } }];
@@ -18,4 +18,9 @@ test('Abgleich geführter Zeilen: angelegt wird, was fehlt; geändert nur, was n
 test('Abgleich geführter Zeilen: ohne Angabe wird jedes Feld geführt (Raumbuch); Zahlen aus der Datenbank zählen als gleich', () => {
   const r = abgleich([{ kennung: 'a', werte: { name: 'Böden', menge: 12.5, notiz: null } }], [{ id: '1', werte: { kennung: 'a', name: 'Boden', menge: '12.5', notiz: '' } }]);
   assert.deepEqual(r.aendern, [{ id: '1', werte: { name: 'Böden' } }]);
+});
+
+test('Abgleich geführter Zeilen: jede Kennung einmal – steht sie zweimal da (gelöscht, neu angelegt, zurückgeholt), bleibt die ältere', () => {
+  const r = abgleich([{ kennung: 'a', werte: { menge: 2 } }], [{ id: 'neu', werte: { kennung: 'a', menge: 2 }, seit: 90 }, { id: 'alt', werte: { kennung: 'a', menge: 1 }, seit: entstanden({ menge: { seq: 40 }, name: { seq: 12 } }) }]);
+  assert.deepEqual([r.anlegen, r.aendern, r.loeschen, [...r.ids]], [[], [{ id: 'alt', werte: { menge: 2 } }], ['neu'], [['a', 'alt']]]);
 });

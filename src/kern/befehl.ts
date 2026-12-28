@@ -2,7 +2,7 @@
 // Der Server schreibt jeden Befehl ins Protokoll; die Oberfläche wendet dieselben
 // Befehle auf ihren lokalen Datenbestand an. Rückgängig ist ein Gegenbefehl.
 
-import type { Werte } from './modell';
+import type { Feld, Werte } from './modell';
 
 export type BefehlArt = 'anlegen' | 'aendern' | 'loeschen' | 'wiederherstellen';
 export const BEFEHL_ARTEN: BefehlArt[] = ['anlegen', 'aendern', 'loeschen', 'wiederherstellen'];
@@ -92,7 +92,7 @@ export function anwenden(z: Zeile | undefined, b: Pick<Befehl, 'art' | 'objektId
  *  stand: seiner Herkunft und seinem Beleg – je Gruppe gleicher Kennzeichnung ein Befehl (vorher kam er als „von Hand“ zurück: Was geschätzt
  *  oder belegt war, galt nach dem Rückgängig als eingegeben). */
 export const gegenVorgang = (v: string): string => (v.startsWith('r:') ? v.slice(2) : 'r:' + v);
-export function gegenbefehle(vorher: Zeile | undefined, b: Vorlage): Vorlage[] {
+export function gegenbefehle(vorher: Zeile | undefined, b: Vorlage, felder: Pick<Feld, 'name' | 'stempelVon'>[] = []): Vorlage[] {
   // Was zusammen galt, wird auch zusammen zurückgenommen – als eigener Vorgang, nicht als der des Schritts selbst
   const kopf = { objekt: b.objekt, objektId: b.objektId, ...(b.vorgang ? { vorgang: gegenVorgang(b.vorgang) } : {}) };
   switch (b.art) {
@@ -104,7 +104,9 @@ export function gegenbefehle(vorher: Zeile | undefined, b: Vorlage): Vorlage[] {
       return [{ ...kopf, art: 'loeschen' }];
     case 'aendern': {
       const gruppen = new Map<string, Vorlage>();
-      for (const k of Object.keys(b.werte ?? {})) {
+      // was der Server zu einem Haken mitgeführt hat (erledigt am …), gehört dazu
+      const mit = felder.filter((f) => f.stempelVon && f.stempelVon in (b.werte ?? {}) && !(f.name in b.werte!) && vorher?.werte[f.name]).map((f) => f.name);
+      for (const k of [...Object.keys(b.werte ?? {}), ...mit]) {
         const herkunft = vorher?.herkunft?.[k], beleg = vorher?.beleg?.[k], schluessel = `${herkunft ?? ''}|${beleg ?? ''}`;
         const g = gruppen.get(schluessel) ?? { ...kopf, art: 'aendern' as const, werte: {}, ...(herkunft ? { herkunft } : {}), ...(beleg ? { beleg } : {}) };
         g.werte![k] = vorher?.werte[k] ?? null;

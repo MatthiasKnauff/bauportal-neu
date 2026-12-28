@@ -4,7 +4,7 @@
 // Dazu der Generator: Die Bauteile, Aufbauten und Schichten des Gebäudemodells folgen den Angaben zum Gebäude (unten).
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { abgleich, type Vorhanden } from '../kern/abgleich';
+import { abgleich, entstanden, type Vorhanden } from '../kern/abgleich';
 import type { Befehl } from '../kern/befehl';
 import type { ObjektModell, Werte } from '../kern/modell';
 import { aufbauSchicht as SCHICHT, bauteil as BAUTEIL } from '../module/gebaeudemodell/beipackzettel';
@@ -57,7 +57,7 @@ export async function nachbarn(c: Pick<Verbindung, 'query'>, version: string): P
 type Zeile = Record<string, unknown>;
 /** Eine Zeile der Datenbank für den Abgleich: geführt ist ein Feld, solange es so dasteht, wie der Generator es geschrieben hat – oder noch nie
  *  jemand etwas hineingeschrieben hat (ein Feld, das es erst seit einem neueren Stand des Programms gibt). */
-const vorhanden = (z: Zeile): Vorhanden => ({ id: String(z.id), werte: z as Werte, gefuehrt: (feld) => { const st = (z._stand as Record<string, { herkunft?: string }>)[feld]; return !st || st.herkunft === GENERATOR; } });
+const vorhanden = (z: Zeile): Vorhanden => ({ id: String(z.id), werte: z as Werte, seit: entstanden(z._stand), gefuehrt: (feld) => { const st = (z._stand as Record<string, { herkunft?: string }>)[feld]; return !st || st.herkunft === GENERATOR; } });
 
 /** Was die Rechnung aus den Katalogen braucht, aus der Datenbank – gelesen mit denselben Funktionen wie in der Ansicht (haus.ts). Die
  *  Positionen kommen aus der Positionsdatenbank (Katalog „position“), aus der auch die Kostenberechnung die Preise der Aufbauten nimmt.
@@ -417,6 +417,8 @@ export function gebaeudewissenRegelnAnmelden(): void {
   regelAnmelden('beleg', 'wissen', { amEnde: (b) => (b.art === 'aendern' && ('umfang' in (b.werte ?? {}) || 'stufe' in (b.werte ?? {})) ? { schluessel: `gebaeudewissen:beleg:${b.objektId}`, tun: async (c) => {
     const versionen = (await c.query('select distinct version from o_angabe where beleg = $1 and not geloescht and version is not null', [b.objektId])).rows as { version: string }[];
     const aus: Befehl[] = []; for (const v of versionen) aus.push(...await bauteileNachfuehren(c, v.version)); return aus; } } : null) });
+  // … und wenn jemand eine geführte Zeile zurückholt, die es inzwischen neu gibt: Der Abgleich lässt die ältere stehen (28.12.2026)
+  for (const objekt of ['geschoss', 'aufbau', 'bauteil', 'leistung']) regelAnmelden(objekt, 'zurueckgeholt', { amEnde: (b, vorher) => (b.art === 'wiederherstellen' && String(vorher?.kennung ?? '').startsWith(GW) ? nachfuehren(vorher!.version) : null) });
   // ein Umriss muss ein geschlossenes Vieleck sein – an der Wohnung wie am Geschoss
   for (const objekt of ['zone', 'geschoss']) regelAnmelden(objekt, 'umriss', {
     async vor(_c, b, _vorher, werte) {

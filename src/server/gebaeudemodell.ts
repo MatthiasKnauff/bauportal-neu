@@ -18,7 +18,7 @@ import { teileLesen, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { anbauFlaeche } from '../module/gebaeudewissen/anbau';
 import { reiheFehlend } from '../module/gebaeudewissen/gebaeudeteile';
 import { eintraege } from './modelllesen';
-import { ABBRUCH, WECHSEL, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
+import { ABBRUCH, GW, WECHSEL, istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { VORLAGE_FASSADE, bauteilwechsel, neueAussendaemmung, wechselHerstellen, wechselKg, wechselRueckbau } from '../module/gebaeudewissen/bauteilwechsel';
 import { HOEHE, LEIBUNG, LEIBUNG_JE_M2, leibungVon, SOCKEL, sockelLagen, VORLAGE_SOCKEL } from '../module/gebaeudewissen/sockel';
 import { BANK_HOEHE, bankFuer, GERUEST } from '../module/gebaeudewissen/haus';
@@ -27,7 +27,7 @@ import { befundAn, befundeJeTraeger, schadstoffregelnAus } from '../module/gebae
 import { VORLAGEN_RUECKBAU_RAUM, inFolge, raumleistungen, schichtEigenschaftLesen, schichtwahlen, type Leistungsschicht } from '../module/gebaeudewissen/raumvergleich';
 import { GIBT_ES, aussagenAusZeilen, belegeAusZeilen, geltung, schwaechster, type Stufe } from '../module/gebaeudewissen/aussagen';
 import { beziehungenAlsAussagen } from '../module/gebaeudewissen/darstellung';
-import { abgleich } from '../kern/abgleich';
+import { abgleich, entstanden } from '../kern/abgleich';
 import { raumTeile } from '../module/gebaeudewissen/raumansicht';
 import type { Eintrag } from './uebernahme';
 import { rund2 } from '../kern/werttext';
@@ -81,7 +81,7 @@ export async function raumbuchNachfuehren(c: Pick<PoolClient, 'query'>, version:
   const raeume = zeilen.map((z) => ({ id: z.id, werte: z as Werte, teile: raumTeile(gesagt, z.id), beleg: belegeJeFeld(z), wahl: schichtwahlen(schichtAussagen, z.id) }));
   const ids = [...new Set(raeume.flatMap((r) => RAUMFLAECHEN.flatMap((t) => [r.werte[t.teil], r.teile[t.teil]?.bestand, r.teile[t.teil]?.ziel]).filter(Boolean) as string[]))];
   const namen = new Map<string, string>(ids.length ? (await c.query('select id, name from o_aufbau where id = any($1)', [ids])).rows.map((z: Werte) => [String(z.id), String(z.name ?? '')]) : []);
-  const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z }));
+  const vorhanden = (await c.query("select * from o_bauteil where version = $1 and not geloescht and kennung like $2", [version, RAUMBUCH + '%'])).rows.map((z: Werte) => ({ id: String(z.id), werte: z, seit: entstanden(z._stand) }));
   const kopf = { objekt: 'bauteil', herkunft: 'raumbuch' };
   const soll = raumbuchBauteile(raeume, (id) => namen.get(id) || 'ohne Namen');
   const { anlegen, aendern, loeschen, ids: daIds } = abgleich(soll, vorhanden);
@@ -111,7 +111,7 @@ interface SollLeistung { kennung: string; werte: Werte; beleg: string | null; kg
 /** Leistungen mit ihren Aufbauten nachführen (Kennung mit `praefix`). `vorher`: Aufbauten, die sie brauchen; `nachher`: Aufbauten, die niemand mehr braucht. */
 async function leistungenNachfuehren(c: Pick<PoolClient, 'query'>, version: string, projekt: string | null, praefix: string, soll: SollLeistung[]): Promise<{ vorher: Befehl[]; leistungen: Befehl[]; nachher: Befehl[] }> {
   type Z = Werte & { id: string };
-  const lies = async (tab: string) => (await c.query(`select * from ${tab} where version = $1 and not geloescht and kennung like $2`, [version, praefix + '%'])).rows as Z[], alsZeile = (z: Z) => ({ id: String(z.id), werte: z as Werte });
+  const lies = async (tab: string) => (await c.query(`select * from ${tab} where version = $1 and not geloescht and kennung like $2`, [version, praefix + '%'])).rows as Z[], alsZeile = (z: Z) => ({ id: String(z.id), werte: z as Werte, seit: entstanden(z._stand) });
   const istLeistungen = await lies('o_leistung');
   if (!soll.length && !istLeistungen.length) return { vorher: [], leistungen: [], nachher: [] };
   const istAufbauten = await lies('o_aufbau'), istSchichten = istAufbauten.length ? (await c.query('select * from o_aufbau_schicht where aufbau = any($1) and not geloescht', [istAufbauten.map((a) => a.id)])).rows as Z[] : [];
@@ -381,6 +381,9 @@ export function gebaeudemodellRegelnAnmelden(): void {
       return raumbuchNachfuehren(c, werte.version ?? vorher?.version);
     },
   });
+  // … und wenn jemand eine Zeile zurückholt, die das Raumbuch oder der Abbruch führt und die es inzwischen neu gibt: Der Abgleich lässt die ältere stehen
+  for (const objekt of ['aufbau', 'bauteil', 'leistung']) for (const [name, arbeit] of [['raumbuch', raumbuchArbeit], ['abbruch', abbruchArbeit]] as const) regelAnmelden(objekt, `zurueckgeholt_${name}`, { amEnde: (b, vorher) =>
+    (b.art === 'wiederherstellen' && vorher?.version && istGefuehrt(vorher.kennung) && !String(vorher.kennung).startsWith(GW) ? arbeit(vorher.version) : null) });
   // … eine Leistung von Hand, wenn sie ihre Position bekommt oder wechselt
   regelAnmelden('leistung', 'kostengruppe', { amEnde: (_b, vorher, werte) => { const v = werte?.version ?? vorher?.version;
     return v && werte && 'aufbau' in werte && werte.aufbau && !istGefuehrt(werte.kennung ?? vorher?.kennung) ? kostengruppenArbeit(v) : null; } });

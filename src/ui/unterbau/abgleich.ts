@@ -432,7 +432,7 @@ export function ausfuehrenMehrere(vs: Vorlage[], titel: string, wieEingetragen =
   const gegen: Vorlage[] = [];
   // als ein Block: wer zusieht (z. B. der Balkenplan), sieht erst den fertigen Stand, keine halben Zwischenstände
   const neu: Befehl[] = [];
-  block(() => { for (const v of vs) { gegen.push(...gegenbefehle(sicht[v.objekt]?.[v.objektId], v)); eigenAnwenden(v, neu); } });
+  block(() => { for (const v of vs) { gegen.push(...gegenbefehle(sicht[v.objekt]?.[v.objektId], v, modelle.get(v.objekt)?.felder)); eigenAnwenden(v, neu); } });
   gegen.reverse();   // zurück in umgekehrter Folge (vorher unshift je Befehl – bei tausenden Befehlen ebenfalls quadratisch)
   schrittFertig(neu);
   zurueck.push({ gegen, wieder: vs, titel });
@@ -473,7 +473,7 @@ export function schrittExtern(titel: string, extern: NonNullable<Schritt['extern
 const zuruecknehmen = (s: Schritt) => {
   if (s.extern) { void s.extern.zurueck().catch(fehlerMelden); return; }
   const neu: Befehl[] = [], wieder: Vorlage[] = [];
-  block(() => { for (const g of s.gegen) { wieder.push(...gegenbefehle(sicht[g.objekt]?.[g.objektId], g)); eigenAnwenden(g, neu); } });
+  block(() => { for (const g of s.gegen) { wieder.push(...gegenbefehle(sicht[g.objekt]?.[g.objektId], g, modelle.get(g.objekt)?.felder)); eigenAnwenden(g, neu); } });
   s.wieder = wieder.reverse();
   schrittFertig(neu);
 };

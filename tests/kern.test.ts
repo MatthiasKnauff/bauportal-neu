@@ -172,6 +172,13 @@ test('Summe der Menge je Einheit, Sammelfilter aus dem Modell', () => {
   assert.ok(['lage', 'zustand', 'kostengruppe', 'einheit'].every((x) => f.includes(x)) && !f.includes('art') && !f.includes('projekt') && !f.includes('version') && !f.includes('name'));
 });
 
+test('Rückgängig: „doch nicht erledigt“ zurückgenommen – das frühere Datum kommt mit', () => {
+  const z: Zeile = { id: 'x', geloescht: false, werte: { erledigt: true, erledigt_am: '2025-11-01' } }, felder = [{ name: 'erledigt' }, { name: 'erledigt_am', stempelVon: 'erledigt' }];
+  const v = { objekt: 'aufgabe', art: 'aendern' as const, objektId: 'x', werte: { erledigt: false } };
+  assert.deepEqual(gegenbefehle(z, v, felder).map((g) => g.werte), [{ erledigt: true, erledigt_am: '2025-11-01' }]);
+  assert.deepEqual(gegenbefehle({ ...z, werte: { erledigt: false, erledigt_am: '' } }, { ...v, werte: { erledigt: true } }, felder).map((g) => g.werte), [{ erledigt: false }]);
+});
+
 test('Befehle: anwenden und Gegenbefehl heben sich auf', () => {
   const id = randomUUID();
   let z: Zeile | undefined = anwenden(undefined, { art: 'anlegen', objektId: id, werte: { name: 'A', ort: 'Essen' } });

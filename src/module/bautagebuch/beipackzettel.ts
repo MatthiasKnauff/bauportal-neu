@@ -92,7 +92,7 @@ export const berichtEintrag: ObjektModell = {
       gruppe: 'Erledigung', wenn: { art: MIT_FRIST }, optionen: UHRZEITEN },
     { name: 'erledigt', titel: 'Erledigt', art: 'ja_nein', inListe: true, breite: 100, gruppe: 'Erledigung', wenn: { art: MIT_ERLEDIGT } },
     // vorbelegt beim Abhaken (Regel in server/erinnerung.ts), von Hand änderbar (Entscheidung 06.12.2026)
-    { name: 'erledigt_am', titel: 'Erledigt am', art: 'datum', breite: 110, kartenBreite: 2, gruppe: 'Erledigung', wenn: { erledigt: ['true'] } },
+    { name: 'erledigt_am', titel: 'Erledigt am', art: 'datum', stempelVon: 'erledigt', breite: 110, kartenBreite: 2, gruppe: 'Erledigung', wenn: { erledigt: ['true'] } },
     { name: 'erinnern', titel: 'Erinnerung zur Frist an', art: 'verweis', ziel: 'benutzer', verborgen: true },   // wer die Frist gesetzt hat (server/erinnerung.ts)
     { name: 'reihe', titel: 'Reihenfolge im Bericht', art: 'zahl', verborgen: true },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
