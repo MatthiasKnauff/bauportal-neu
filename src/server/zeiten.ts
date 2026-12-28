@@ -12,7 +12,7 @@ import { SYSTEM, darf, type Absender, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
 import { projektTitel } from '../kern/werttext';
-import { heuteBerlin } from '../kern/datum';
+import { heuteBerlin, minuteBerlin } from '../kern/datum';
 
 interface Antrag { id: string; benutzer: string; von: string; bis: string; art: string; tage: string; notiz: string; vertretung: string; status: string; antwort: string; entschieden_von: string; entschieden: string; rueckzug: boolean; name: string }
 const land = async (db: Db) => String((await db.query('select bundesland from "o_buero" where id = $1', [BUERO_ID])).rows[0]?.bundesland || 'NW');
@@ -298,10 +298,4 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     e.nachBefehlen();
     return { ok: true };
   });
-}
-
-/** Minute in Berliner Zeit „JJJJ-MM-TT HH:MM“ (die Zeiten des Büros sind Ortszeit). */
-export function minuteBerlin(d: Date): string {
-  const t = Object.fromEntries(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
-  return `${t.year}-${t.month}-${t.day} ${t.hour}:${t.minute}`;
 }

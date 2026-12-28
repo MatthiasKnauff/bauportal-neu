@@ -87,6 +87,7 @@ export interface Feld {
   ohneWenn?: { feld: string; beginnt: string | string[] };
   verborgen?: boolean;     // führt das Programm selbst (z. B. die Reihenfolge) – steht in keiner Karte
   nurMit?: string;         // Feld gilt nur, wenn es das im Büro gibt (Merkmal, z. B. „ki_extern“: eine externe KI ist eingerichtet) – sonst steht es nirgends
+  minute?: boolean;        // bei art = text: vom Programm gesetzte Minute in Ortszeit („JJJJ-MM-TT HH:MM“, minuteBerlin) – gezeigt und gedruckt als „28.12.2026 · 19:12“
   geld?: boolean;          // bei art = zahl: außerhalb der Eingabe und im Ausdruck mit Tausenderpunkten und zwei Nachkommastellen (z. B. anrechenbare Kosten 850.000,00)
   regler?: { min: number; max: number; schritt?: number; links?: string; rechts?: string; einheit?: string };   // bei art = zahl: als Schieber (z. B. Honorarsatz Basis … oben)
   einheit?: string;        // bei art = zahl: Feld mit der Einheit dieser Menge – die Tabelle zeigt dann unten die Summe der gezeigten Zeilen

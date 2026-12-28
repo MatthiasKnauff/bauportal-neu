@@ -5,6 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
+import { minuteBerlin } from '../kern/datum';
 import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
@@ -55,7 +56,7 @@ export function liveRouten(app: FastifyInstance, e: { db: Db; register: Modulreg
     for (const s of SITZUNGEN.values()) if (s.von === req.benutzer!.id) await beenden(s, 'beendet');   // höchstens eine je Person
     const id = randomUUID();
     await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
-      art: 'live', kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von: req.benutzer!.id, zeit: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      art: 'live', kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von: req.benutzer!.id, zeit: minuteBerlin(new Date()),
       app: String(b.app ?? '').slice(0, 80), projekt: String(b.projekt ?? '').slice(0, 160), kontext: String(b.kontext ?? '').slice(0, 8000), bild: false, gelesen: true,
     } });
     e.nachBefehlen();

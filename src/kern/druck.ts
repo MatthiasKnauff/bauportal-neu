@@ -10,10 +10,10 @@ import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { ansichtImDruck, bezuege, elementGattung, istHinweis, istZuschlag, lvMenge, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
-import { geld, mitProjektnummer, jsonAus, anschriftText, rund2 } from './werttext';
+import { geld, mitProjektnummer, jsonAus, anschriftText, rund2, vergleich } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
-import { datumText } from './datum';
+import { datumText, minuteText } from './datum';
 
 /** Jeder Block kann nurMit haben: die Kennung eines Listenblocks – der Block steht nur da, wenn diese Liste Einträge hat (z. B. das Blatt
  *  „Mängelliste“ hinter der Abnahme nur mit Mängeln, 15.12.2026). */
@@ -108,6 +108,9 @@ export interface DruckTabelle { titel?: string; /** die letzten n Zeilen bleiben
     /** je Zelle eine Abweichung in % (Baustein kern/abweichung.ts) – unter dem Wert als kleiner Balken mit Zahl */ abweichung?: (number | null)[] }[] }
 /** Zeilen einer berechneten Tabelle in zwei Teile: der Rest und die letzten „zusammen“, die als eigener Block nicht umbrechen. */
 const teileZusammen = (t: DruckTabelle): DruckTabelle['zeilen'][] => (t.zusammen && t.zeilen.length > t.zusammen ? [t.zeilen.slice(0, -t.zusammen), t.zeilen.slice(-t.zusammen)] : [t.zeilen]);
+/** Eine Titelzeile läuft über die leeren Zellen rechts von ihr – sonst machte ihr Text die Spalte breit, in der er steht (28.12.2026). */
+const zellenVon = (z: DruckTabelle['zeilen'][number]): string[] => (z.art === 'titel' ? z.zellen.slice(0, z.zellen.findLastIndex((c) => c !== '') + 1) : z.zellen);
+const spanne = (z: DruckTabelle['zeilen'][number], i: number, l: string[]): string => (z.art === 'titel' && i === l.length - 1 && z.zellen.length > l.length ? ` colspan="${z.zellen.length - i}"` : '');
 /** Einträge eines Objekts, deren Feld (oder „id“) den Wert hat. */
 /** Ein Eintrag für eine berechnete Quelle – mit Herkunft und Beleg je Feld (wie auf dem Gerät), wo eine Quelle danach fragt. */
 export type Geholt = { id: string; werte: Werte; herkunft?: Record<string, string>; beleg?: Record<string, string> };
@@ -430,11 +433,18 @@ export function feldtext(f: Feld, w: Wert | undefined, verweis: (ziel: string, i
   if (f.art === 'mehrfach') return f.optionen!.filter((o) => String(w).split(',').includes(o.wert)).map((o) => o.titel).join(', ');
   if (f.art === 'ja_nein') return w ? 'Ja' : '';
   if (f.art === 'datum') { const t = String(w); return t ? datumText(t) : ''; }
+  if (f.minute) return minuteText(w);
   if (f.art === 'zeitpunkt') { const d = new Date(String(w)); return String(w) && !Number.isNaN(d.getTime()) ? d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' ·') : ''; }
   if (f.art === 'verweis') return verweis(f.ziel!, String(w));
   if (typeof w === 'number') return f.geld ? w.toLocaleString('de', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : w.toLocaleString('de', { maximumFractionDigits: 3, useGrouping: f.name !== 'nummer' });
   return String(w);
 }
+/** Womit eine Spalte sortiert wird: Zahlen, Daten und Uhrzeiten nach ihrem Wert – „28.12.2026“ stünde als Text hinter „01.01.2027“,
+ *  „1.200“ vor „99“ –, alles andere so, wie es angezeigt wird. Leeres steht vorn. */
+export const sortierwert = (f: Feld, w: Wert | undefined, verweis: (ziel: string, id: string) => string): string | number =>
+  (typeof w === 'number' ? w : f.art === 'datum' || f.art === 'zeitpunkt' || f.minute ? String(w ?? '') : feldtext(f, w, verweis));
+export const nachSortierwert = (a: string | number, b: string | number): number =>
+  (typeof a === 'number' ? (typeof b === 'number' ? a - b : 1) : typeof b === 'number' ? -1 : vergleich.compare(a, b));
 
 
 const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
@@ -594,7 +604,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .angaben dt { flex: 0 0 40mm; font-size: .78em; font-weight: 700; text-transform: uppercase; color: #333; padding-top: .3mm; }
   .angaben dd { margin: 0; flex: 1; white-space: pre-wrap; }
   .angaben .paar > span { flex: 1; display: flex; gap: 3mm; } .angaben .paar dt { flex: 0 0 27mm; }
-  .absatz.mit-naechstem { break-after: avoid; }
+  .absatz.mit-naechstem, .absatz:has(+ .unterschriften) { break-after: avoid; }   /* die Linien zum Unterschreiben stehen nie ohne den Satz davor auf einem Blatt */
   .absatz.strich p { border-left: .7mm solid #bbb; padding: .5mm 0 .5mm 3mm; margin: 4mm 0; }
   .umbruch { break-after: page; height: 0; }
   .summenkasten { border: .25mm solid #111; padding: 1.5mm 3mm 2mm; margin: 6mm 0; break-inside: avoid; }
@@ -651,7 +661,7 @@ export const CSS = (schrift: number) => `${KARTE_CSS}
   .berechnet td.zweizeilig > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .berechnet tr.lang td { white-space: pre-line; font-size: .9em; color: #333; padding-top: 0; }
   .berechnet tr.hinweis td { font-style: italic; color: #444; }
-  .berechnet tr.titel td { font-weight: 700; padding-top: 2mm; }
+  .berechnet tr.titel td { font-weight: 700; padding-top: 2mm; } .berechnet tr.titel { break-after: avoid; }
 `;
 
 /** Der Inhalt der Seite – in der Vorschau genau wie im PDF. marken: Werte aus den Daten anklickbar kennzeichnen (Vorschau). */
@@ -754,7 +764,7 @@ export function druckInhalt(a: Ausdruck, m: ObjektModell, d: Druckdaten, e: Eins
         if (mitGruppen(t)) for (const g of t.gruppen!) { for (let j = 0; j < g.spalten; j++) k[i + j] = g.titel ? `in-gruppe${j === 0 ? ' gruppe-anfang' : ''}` : t.spalten[i + j]?.zweizeilig ? '' : 'in-gruppe'; i += g.spalten; }
         gk.set(t, k); return k; };
       return huelle(b.id, `berechnet${T.length ? '' : ' leer'}`, `<h2>${sicher(e[`${b.id}.titel`] || b.titel)}</h2>${T.map((t) => `${t.titel ? `<h3>${sicher(t.titel)}</h3>` : ''}<table class="${[t.fliesstext ? 'fliess' : '', t.eng ? 'eng' : '', mitGruppen(t) ? 'mit-gruppen' : '', (t.gruppen?.filter((g) => g.titel).length ?? 0) > 8 ? 'viele sehr-viele' : (t.gruppen?.filter((g) => g.titel).length ?? 0) > 4 ? 'viele' : ''].filter(Boolean).join(' ')}">${t.spalten.some((x) => x.breite) && !mitGruppen(t) ? `<colgroup>${t.spalten.map((x) => `<col${x.breite ? ` style="width:${x.breite}%"` : ''}>`).join('')}</colgroup>` : ''}${t.spalten.some((x) => x.titel) ? `<thead>${t.gruppen ? `<tr class="gruppen">${t.gruppen.map((g) => `<th colspan="${g.spalten}"${g.titel ? ' class="gruppe-anfang"' : ''}>${sicher(g.titel)}</th>`).join('')}</tr>` : ''}<tr>${t.spalten.map((x, i) => `<th class="${[x.rechts ? 'rechts' : '', gruppenKlasse(t)[i] ?? ''].filter(Boolean).join(' ')}">${sicher(x.titel)}</th>`).join('')}</tr></thead>` : ''}<tbody>${
-        teileZusammen(t).map((teil, k) => `${k ? '</tbody><tbody class="zusammen-bleiben">' : ''}${teil.map((z) => `<tr class="${z.art ?? ''}">${z.zellen.map((c, i) => `<td class="${[t.spalten[i]?.rechts ? 'rechts' : '', t.spalten[i]?.zweizeilig ? 'zweizeilig' : '', gruppenKlasse(t)[i] ?? ''].filter(Boolean).join(' ')}">${t.spalten[i]?.zweizeilig && z.art !== 'lang' ? `<span>${sicher(c)}</span>` : sicher(c)}${z.abweichung?.[i] != null ? `<br>${abweichungHtml(z.abweichung[i]!)}` : ''}</td>`).join('')}</tr>`).join('')}`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
+        teileZusammen(t).map((teil, k) => `${k ? '</tbody><tbody class="zusammen-bleiben">' : ''}${teil.map((z) => `<tr class="${z.art ?? ''}">${zellenVon(z).map((c, i, l) => `<td${spanne(z, i, l)} class="${[t.spalten[i]?.rechts ? 'rechts' : '', t.spalten[i]?.zweizeilig && z.art !== 'titel' ? 'zweizeilig' : '', gruppenKlasse(t)[i] ?? ''].filter(Boolean).join(' ')}">${t.spalten[i]?.zweizeilig && z.art !== 'lang' && z.art !== 'titel' ? `<span>${sicher(c)}</span>` : sicher(c)}${z.abweichung?.[i] != null ? `<br>${abweichungHtml(z.abweichung[i]!)}` : ''}</td>`).join('')}</tr>`).join('')}`).join('')}</tbody></table>`).join('') || '<p>–</p>'}`);
     }
     if (b.art === 'karte') {
       const mm = kartenFlaeche(a, e, d, b.id);

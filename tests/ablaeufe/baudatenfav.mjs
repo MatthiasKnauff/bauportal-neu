@@ -35,8 +35,10 @@ const spalte = await kopf.evaluate((th) => [...th.parentElement.children].indexO
 const preise = async () => (await a.locator(Z).evaluateAll((l, i) => l.slice(0, 6).map((tr) => tr.children[i]?.textContent?.trim() ?? ''), spalte)).map((t) => (t && t !== '–' ? Number(t.replace(/[.\s€]/g, '').replace(',', '.')) : NaN));
 await kopf.click(); await a.waitForTimeout(1500);
 let p = await preise(); ok(p.every((x, i) => i === 0 || Number.isNaN(x) || Number.isNaN(p[i - 1]) || x >= p[i - 1]) && p.some((x) => !Number.isNaN(x)), `Sortiert nach „${titel}“ aufsteigend: ${p.join(' ')}`);
+ok(await kopf.getAttribute('aria-sort') === 'ascending', 'Pfeil am Spaltenkopf: aufsteigend');
 await kopf.click(); await a.waitForTimeout(1500);
 p = await preise(); ok(p.every((x, i) => i === 0 || Number.isNaN(x) || Number.isNaN(p[i - 1]) || x <= p[i - 1]) && p[0] > 1000, `absteigend: ${p.join(' ')}`);
+ok(await kopf.getAttribute('aria-sort') === 'descending', 'Pfeil am Spaltenkopf: absteigend');
 await a.screenshot({ path: '/tmp/pruef/baudatenfav.png' });
 // Spaltenfilter mit Zahlenbereich (wie bisher „Preis von – bis“): „100 – 200“ in der Filterzeile unter EP
 // (die Haken-Spalte vorn reicht über beide Kopfzeilen – in der Filterzeile eine Zelle weniger)

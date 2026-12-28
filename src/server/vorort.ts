@@ -14,7 +14,7 @@ import { SYSTEM, type Db } from './db';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { lageZu } from './orte';
 import { abstand, wetterFuer } from './wetter';
-import { minuteBerlin } from './zeiten';
+import { minuteBerlin } from '../kern/datum';
 import { projektTitel, anschriftText } from '../kern/werttext';
 
 const TOLERANZ = 60;   // Minuten vor bzw. nach der Arbeitszeit zählen Fahrten noch mit

@@ -8,6 +8,7 @@ import type { Befehl, Vorlage, Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { AUS_LISTE, LISTENBELEG, ORT_UND_MASS, bauteilAusEintrag, ortImModell } from '../module/ava/listenmodell';
 import type { Gattung } from '../module/ava/tueren';
+import { heuteBerlin } from '../kern/datum';
 import { gebaeudemodell } from '../module/gebaeudemodell/beipackzettel';
 import { alsAussagen } from '../module/gebaeudewissen/eingabe';
 import type { Nachlauf } from './nachlauf';
@@ -35,7 +36,7 @@ export async function listeNachfuehren(c: Pick<PoolClient, 'query'>, liste: stri
   if (soll.length) {
     if (!version) { version = neu.version = randomUUID(); befehle.push({ objekt: 'version', art: 'anlegen', objektId: version, werte: { projekt, bereich: 'gebaeudemodell', name: 'Startversion', gueltig: true } }); }
     const da = (await lies('select * from o_beleg where projekt = $1 and kennung = $2 and not geloescht limit 1', [kopf.projekt, LISTENBELEG + liste]))[0], beleg = da?.id ?? randomUUID(), quelle = String(kopf.name || 'Fenster- & Türliste');
-    if (!da) befehle.push({ objekt: 'beleg', art: 'anlegen', objektId: beleg, werte: { projekt, quelle, methode: 'entscheidung', stufe: 'B', datum: new Date().toISOString().slice(0, 10), kennung: LISTENBELEG + liste } });
+    if (!da) befehle.push({ objekt: 'beleg', art: 'anlegen', objektId: beleg, werte: { projekt, quelle, methode: 'entscheidung', stufe: 'B', datum: heuteBerlin(), kennung: LISTENBELEG + liste } });
     else if (da.quelle !== quelle) befehle.push({ objekt: 'beleg', art: 'aendern', objektId: beleg, werte: { quelle } });
     const ids = [...eigene.values()].map((b) => b.id), nach = (l: Z[], feld: string) => { const m = new Map<string, Zeile[]>(); for (const z of l) { const k = String(z[feld]); (m.get(k) ?? m.set(k, []).get(k)!).push(alsZeile(z)); } return m; };
     const angaben = nach(ids.length ? await lies("select * from o_angabe where traeger = any($1) and not geloescht", [ids]) : [], 'traeger'), beziehungen = nach(ids.length ? await lies('select * from o_beziehung where von = any($1) and not geloescht', [ids]) : [], 'von');

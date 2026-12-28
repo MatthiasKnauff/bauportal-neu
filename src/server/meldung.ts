@@ -9,6 +9,7 @@ import { SYSTEM, alsBenutzer, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
+import { minuteBerlin } from '../kern/datum';
 import { Ablehnung, befehlAusfuehren, regelAnmelden } from './protokoll';
 
 const JPEG = 'data:image/jpeg;base64,';
@@ -31,7 +32,7 @@ export function meldungRouten(app: FastifyInstance, e: { db: Db; register: Modul
     }
     const id = randomUUID();
     await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
-      art, kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von: req.benutzer!.id, zeit: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      art, kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von: req.benutzer!.id, zeit: minuteBerlin(new Date()),
       app: String(b.app ?? '').slice(0, 80), projekt: String(b.projekt ?? '').slice(0, 160), kontext: String(b.kontext ?? '').slice(0, 8000), bild: !!bild, gelesen: false,
     } });
     if (bild) await e.db.query('insert into kern_meldung_bild (id, bild) values ($1, $2)', [id, bild]);

@@ -350,7 +350,7 @@ export const meldung: ObjektModell = {
     { name: 'helfer', titel: 'Geholfen hat', art: 'verweis', ziel: 'benutzer', gruppe: 'Antwort', wenn: { art: ['live'] } },
     { name: 'verlauf', titel: 'Chat der Live-Hilfe', art: 'langtext', gruppe: 'Antwort', wenn: { art: ['live'] } },
     { name: 'von', titel: 'Von', art: 'verweis', ziel: 'benutzer', inListe: true, breite: 160, gruppe: 'Herkunft' },
-    { name: 'zeit', titel: 'Gemeldet am', art: 'text', inListe: true, breite: 150, gruppe: 'Herkunft' },
+    { name: 'zeit', titel: 'Gemeldet am', art: 'text', minute: true, inListe: true, breite: 150, gruppe: 'Herkunft' },
     { name: 'app', titel: 'App', art: 'text', inListe: true, breite: 140, gruppe: 'Herkunft' },
     { name: 'projekt', titel: 'Projekt', art: 'text', spalte: true, breite: 180, gruppe: 'Herkunft' },
     { name: 'kontext', titel: 'Automatisch mitgeschickt', art: 'langtext', gruppe: 'Herkunft' },

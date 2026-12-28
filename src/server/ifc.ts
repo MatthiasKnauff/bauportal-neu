@@ -25,6 +25,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import type { Benutzer } from './anmeldung';
 import type { Geloescht } from '../kern/antworten';
+import { heuteBerlin } from '../kern/datum';
 import { planAblegen } from './ifcausgabe';
 import { netzDa, netzRechnen, netzSpeichern } from './netz';
 import { katalogPositionen } from './modelllesen';
@@ -172,7 +173,7 @@ export async function planen(db: Db, register: Modulregister, wer: Benutzer, pro
     const da = belege.find((b) => b.kennung === IFC_BELEG + wie.pruefsumme), beleg = da?.id ?? randomUUID();
     const loestAb = da ? ((da.loest_ab as string | null) ?? null) : wie.loestAb && belege.some((b) => b.id === wie.loestAb) ? wie.loestAb : null;
     if (!da) liste.push({ id: randomUUID(), herkunft: 'ifc', objekt: 'beleg', art: 'anlegen', objektId: beleg, gesehen: 0,
-      werte: { projekt, quelle: wie.name || 'IFC-Datei', methode: 'plan', stufe: 'B', datum: new Date().toISOString().slice(0, 10), kennung: IFC_BELEG + wie.pruefsumme, umfang: wie.umfang, ...(loestAb ? { loest_ab: loestAb } : {}) } } as Befehl);
+      werte: { projekt, quelle: wie.name || 'IFC-Datei', methode: 'plan', stufe: 'B', datum: heuteBerlin(), kennung: IFC_BELEG + wie.pruefsumme, umfang: wie.umfang, ...(loestAb ? { loest_ab: loestAb } : {}) } } as Befehl);
     else if (da.umfang !== wie.umfang) liste.push({ id: randomUUID(), herkunft: 'ifc', objekt: 'beleg', art: 'aendern', objektId: beleg, gesehen: 0, werte: { umfang: wie.umfang } } as Befehl);
     const staende = [...(da ? [beleg] : []), ...kette(belege, loestAb)];   // was diese Datei in ihren Ständen schon gesagt hat – der neueste zuerst
     const gesagtA = staende.length ? (await c.query('select * from o_angabe where version = $1 and beleg = any($2) and not geloescht', [version, staende])).rows as Zeile[] : [];

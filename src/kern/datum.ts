@@ -10,6 +10,13 @@ export const heuteIso = (): string => isoVon(new Date());
 export const heuteBerlin = (): string => tagBerlin(new Date());
 /** Der Tag eines Zeitpunkts hier (JJJJ-MM-TT) – nicht der in UTC: kurz nach Mitternacht wäre das noch gestern. */
 export function tagBerlin(zeit: Date | string): string { return new Date(zeit).toLocaleDateString('sv', { timeZone: 'Europe/Berlin' }); }
+/** Minute in Berliner Zeit „JJJJ-MM-TT HH:MM“ (die Zeiten des Büros sind Ortszeit) – nie über toISOString: Das ist Weltzeit, eine oder zwei Stunden zurück. */
+export function minuteBerlin(d: Date): string {
+  const t = Object.fromEntries(new Intl.DateTimeFormat('de-DE', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map((x) => [x.type, x.value]));
+  return `${t.year}-${t.month}-${t.day} ${t.hour}:${t.minute}`;
+}
+/** Eine gespeicherte Minute zum Lesen: „28.12.2026 · 19:12“ */
+export const minuteText = (minute: unknown): string => { const s = String(minute ?? ''), u = /^\d{4}-\d{2}-\d{2}[ T](\d{2}:\d{2})/.exec(s); return u ? `${datumText(s)} · ${u[1]}` : datumText(s); };
 /** Kalendertag eines gespeicherten Zeitpunkts: mit Zonenangabe (…Z, +01:00) der Tag in Berlin – nach Mitternacht sonst der Vortag aus UTC;
  *  ein reines Datum oder eine Ortszeit ohne Zone bleibt, wie es ist (20.12.2026). */
 export const tagVonZeit = (zeit: string): string => (/(?:[zZ]|[+-]\d\d:?\d\d)$/.test(zeit) ? tagBerlin(zeit) : zeit.slice(0, 10));

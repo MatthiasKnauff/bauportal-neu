@@ -8,7 +8,7 @@ import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './unterbau/herunterladen';
 import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
-import { heuteIso, MONATE, datumKurz } from '../kern/datum';
+import { heuteIso, MONATE, datumKurz, minuteBerlin, minuteText } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { ABW, ARTEN, RICHTUNG, TEAM_ART, WIRKUNG, feiertag, pausenLesen, artFuerProjekt, arbeitszeitLesen, dauer, hm, kalenderVon, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
@@ -165,7 +165,7 @@ const karten = createMemo((): Karte[] => {   // Projekte ohne Tätigkeit (art ''
 function tagBestaetigen(t: string, x: { kommen: string; gehen: string; kommenVorgabe: string; gehenVorgabe: string; pause: number | null; abw: string }) {
   const kommen = x.kommen || x.kommenVorgabe, gehen = x.gehen || x.gehenVorgabe;
   if ((!kommen || !gehen) && !x.abw) { hinweis('Ohne Kommen und Gehen lässt sich der Tag nicht bestätigen.', { art: 'fehler' }); return; }
-  tagSetzen(t, { kommen, gehen, pause: x.pause, bestaetigt: new Date().toISOString().slice(0, 16).replace('T', ' ') }, `${tagname(t)} bestätigt`);
+  tagSetzen(t, { kommen, gehen, pause: x.pause, bestaetigt: minuteBerlin(new Date()) }, `${tagname(t)} bestätigt`);
 }
 /** Was der Strahl eines Tages zeigt. */
 function strahlTag(t: string, vorschlaege: Vorschlag[]): StrahlTag {
@@ -311,7 +311,7 @@ function MeinTag(_: Mitte) {
         <Show when={!fest()}><button type="button" class="knopf" disabled={!!entwurf()} onClick={neueZeit}>＋ Zeit</button></Show>
         <span class="zt-luecke" />
         <Show when={fest()} fallback={<button type="button" class="knopf haupt" onClick={bestaetigen}>Tag bestätigen</button>}>
-          <span class="still-text">Bestätigt am {String(tagZeile(tag())?.werte.bestaetigt ?? '').replace(/^(\d{4})-(\d\d)-(\d\d)/, '$3.$2.$1')}</span>
+          <span class="still-text">Bestätigt am {minuteText(tagZeile(tag())?.werte.bestaetigt)}</span>
           <button type="button" class="knopf" onClick={() => tagSetzen(tag(), { bestaetigt: '' }, 'Tag wieder geöffnet')}>Noch einmal bearbeiten</button>
         </Show>
       </div>

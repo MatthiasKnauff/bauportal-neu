@@ -311,7 +311,7 @@ export function VorgangSchriftverkehr(p: { z: Zeile }): JSX.Element {
       <fieldset class="vg-schrift"><legend>Schriftverkehr</legend>
         <For each={eingegangen()}>{(m) => (
           <div class="vg-mail"><button type="button" class="verweis-knopf" title="Die Mail öffnen" onClick={() => mailOeffnen(m)}>📨 {String(m.werte.betreff ?? '(ohne Betreff)')}</button>
-            <small class="still-text"> von {String(m.werte.von_name || m.werte.von || '')} · eingegangen {datumText(String(m.werte.zeit ?? '').slice(0, 10))}</small></div>)}</For>
+            <small class="still-text"> von {String(m.werte.von_name || m.werte.von || '')} · eingegangen {datumText(tagVonZeit(String(m.werte.zeit ?? '')))}</small></div>)}</For>
         <For each={mails()}>{(n) => (
           <div class="vg-mail">
             <button type="button" class="verweis-knopf" title="Die Mail im Fenster öffnen" onClick={() => karteOeffnen({ objekt: 'nachricht', id: n.id, titel: `Mail · ${String(n.werte.betreff ?? '')}`.slice(0, 120) })}>
@@ -357,7 +357,7 @@ export function verlaufZeilen(im: (pr: unknown) => boolean, online: OnlineEingan
         betreff: n.werte.betreff ?? '', von: '', stand: modell('nachricht').felder.find((f) => f.name === 'stand')?.optionen?.find((o) => o.wert === n.werte.stand)?.titel ?? '' } })),
     // die Mails des Projekts (Wunsch 15.12.2026): mit Absender, Stichwörtern und ob erledigt
     ...lebende('eingang').filter((m) => m.werte.projekt && im(m.werte.projekt)).map((m) => ({ ...m, projekt: m.werte.projekt, quelle: 'eingang' as const, ruege: false, meins: false,
-      werte: { datum: String(m.werte.zeit ?? '').slice(0, 10) || null, art: 'Mail', mit: String(m.werte.von_name || m.werte.von || ''), betreff: String(m.werte.betreff ?? ''),
+      werte: { datum: tagVonZeit(String(m.werte.zeit ?? '')) || null, art: 'Mail', mit: String(m.werte.von_name || m.werte.von || ''), betreff: String(m.werte.betreff ?? ''),
         von: '', stand: m.werte.erledigt === true ? 'erledigt' : m.werte.gelesen === true ? 'gelesen' : 'neu', stichworte: String(m.werte.stichworte ?? '') } })),
     // Abnahmen vor Ort (wie bisher im Verlauf): mit Firma, Arbeiten und Stand
     ...lebende('abnahme').filter((x) => im(x.werte.projekt)).map((x) => ({ ...x, projekt: x.werte.projekt, quelle: 'abnahme' as const, ruege: false, meins: false,

@@ -25,7 +25,7 @@ export const zeitTag: ObjektModell = {
     { name: 'abw', titel: 'Abwesenheit', art: 'auswahl', optionen: [{ wert: '', titel: '–' }, ...ABW.map(([wert, titel]) => ({ wert, titel }))] },
     { name: 'vertretung', titel: 'Vertretung', art: 'text' },   // bei jeder Abwesenheit gefragt, vorgeschlagen die Standardvertretung (07.12.2026)
     { name: 'notiz', titel: 'Notiz', art: 'text' },
-    { name: 'bestaetigt', titel: 'Bestätigt am', art: 'text' },
+    { name: 'bestaetigt', titel: 'Bestätigt am', art: 'text', minute: true },
     { name: 'verworfen', titel: 'Verworfene Vorschläge', art: 'text', verborgen: true },   // [[von, bis], …] in Minuten
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
@@ -65,7 +65,7 @@ export const zeitAntrag: ObjektModell = {
     { name: 'beantragt', titel: 'Beantragt am', art: 'datum' },   // für den Hinweis „noch keine Antwort“ (wie bisher)
     { name: 'antwort', titel: 'Antwort', art: 'text' },
     { name: 'entschieden_von', titel: 'Entschieden von', art: 'text' },
-    { name: 'entschieden', titel: 'Entschieden am', art: 'text' },
+    { name: 'entschieden', titel: 'Entschieden am', art: 'text', minute: true },
     { name: 'rueckzug', titel: 'Zurückziehen erbeten', art: 'ja_nein' },
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],

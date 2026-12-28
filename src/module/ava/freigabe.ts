@@ -10,6 +10,7 @@ import { istHinweis } from '../../kern/lvarten';
 import { wirksam } from '../../kern/erben';
 import { lv as lvModell } from './beipackzettel';
 import { geld as eur, rund2 } from '../../kern/werttext';
+import { datumText } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
 /** Was zur Abrechnung eines LV gehört. */
@@ -80,7 +81,7 @@ export function freigabeTabellen(d: Abrechnung, r: E, mengen: E[]): { zahlbetrag
     const M = [...eigen].sort((x, y) => String(pos.get(String(x.werte.position))?.werte.oz ?? '').localeCompare(String(pos.get(String(y.werte.position))?.werte.oz ?? ''), 'de', { numeric: true }) || String(x.werte.datum ?? '').localeCompare(String(y.werte.datum ?? '')));
     if (M.length) massen = [{ spalten: [{ titel: 'OZ' }, { titel: 'Datum' }, { titel: 'Ort / Bauteil' }, { titel: 'Rechenweg' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }],
       zeilen: M.map((z) => { const q = pos.get(String(z.werte.position)); const bt = beitrag(z);
-        return { zellen: [String(q?.werte.oz ?? ''), String(z.werte.datum ?? ''), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? '') + anteilText(z), bt == null ? '?' : `${bt >= 0 && String(z.werte.rechenweg ?? '').trim().startsWith('+') ? '+' : ''}${zt(bt)}`, String(q?.werte.einheit ?? '')] }; }) }];
+        return { zellen: [String(q?.werte.oz ?? ''), datumText(z.werte.datum), String(z.werte.ort ?? ''), String(z.werte.rechenweg ?? '') + anteilText(z), bt == null ? '?' : `${bt >= 0 && String(z.werte.rechenweg ?? '').trim().startsWith('+') ? '+' : ''}${zt(bt)}`, String(q?.werte.einheit ?? '')] }; }) }];
   } else {
     const Z = d.zeilen.filter((z) => z.werte.rechnung === r.id);
     if (Z.length) pruefblatt = [{ spalten: [{ titel: 'Pos.' }, { titel: r.werte.art === 'stundenlohn' ? 'Stundenlohnarbeiten' : 'Leistung' }, { titel: 'Menge', rechts: true }, { titel: 'EH' }, { titel: 'EP €', rechts: true }, { titel: 'Betrag €', rechts: true }],
