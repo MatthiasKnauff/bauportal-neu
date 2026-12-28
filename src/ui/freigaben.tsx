@@ -11,7 +11,7 @@ import { darf, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { BUERO_ID, PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
-import { datumText as datum, heuteIso } from '../kern/datum';
+import { datumPlus, datumText as datum, heuteIso } from '../kern/datum';
 import { vomServer } from './unterbau/vomserver';
 
 export type FreigebenAuftrag = { projekt: string; inhalt: 'vergabe'; titel: string; lv: string; lvTitel: string }
@@ -33,7 +33,7 @@ const [abgleichAdresse] = vomServer(() => (zustand()?.benutzer ? String(sicht.pa
 export const partnerAdresse = () => (abgleichAdresse() ?? '').replace(/\/+$/, '') || location.origin;
 export const partnerLink = (schluessel: string) => `${partnerAdresse()}/partner/${schluessel}`;
 
-const plus = (monate: number) => { const d = new Date(); d.setMonth(d.getMonth() + monate); return d.toLocaleDateString('sv'); };
+const plus = (monate: number) => datumPlus(heuteIso(), { monate });
 
 /** Einen Link per Mail schicken – über den einen Mail-Dialog (zentrale Versandstelle). */
 export const freigabeSenden = (f: { werte: Record<string, Wert> }, titel: string, projekt: string, freie: string[] = []) => mailSchreiben({ titel: `${titel} senden`, projekt, ids: f.werte.kontakt ? [String(f.werte.kontakt)] : [], freie,

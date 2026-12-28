@@ -1,7 +1,7 @@
 // Erinnerung zur Frist der Bautagebuch-Einträge (module/bautagebuch/erinnerung.ts): Wer eine Frist setzt, wird daran erinnert.
 // Die Erinnerung ist eine Nachricht im Postausgang (Art „Erinnerung“, fällig am Tag der Frist) – die zentrale Versandstelle bündelt
 // und verschickt sie. Ändert sich die Frist oder wird der Eintrag erledigt bzw. gelöscht, ändert sich die wartende Erinnerung mit.
-import { datumText, heuteBerlin, plusTage } from '../kern/datum';
+import { datumPlus, datumText, heuteBerlin, plusTage } from '../kern/datum';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
@@ -125,15 +125,18 @@ export function erinnerungsregelnAnmelden(): void {
   // Vor Ort (wie bisher): war ich an einer Baustelle und fehlt der Tagesbericht des Tages oder ist er noch nicht fertig (nicht als PDF
   // erstellt), erinnert mich das Bauportal am Ende meiner Arbeitszeit – über die zentrale Stelle, gebündelt wie alles. Ist der Bericht
   // fertig, fällt die wartende Erinnerung weg; wird er wieder gelöscht, kommt sie zurück.
-  // Personal (wie bisher): eine wiederkehrende Frist erledigt → die nächste gleich anlegen (fällig + Intervall)
+  // Personal (wie bisher): eine wiederkehrende Frist erledigt → die nächste gleich anlegen (fällig + Intervall); doch nicht erledigt (Haken heraus,
+  // Rückgängig) → die nächste geht wieder, solange niemand etwas an ihr geändert hat
   regelAnmelden('personal_frist', 'wiederholen', {
-    async nach(_c, b, vorher, werte) {
-      if (b.art !== 'aendern' || werte?.erledigt !== true || vorher?.erledigt === true) return [];
+    async nach(c, b, vorher, werte) {
+      if (b.art !== 'aendern' || typeof werte?.erledigt !== 'boolean' || werte.erledigt === (vorher?.erledigt === true)) return [];
       const e = { ...(vorher as Werte | undefined), ...werte } as Werte, n = Math.round(Number(e.intervall) || 0);
       if (n <= 0 || !e.bis) return [];
-      const d = new Date(`${String(e.bis).slice(0, 10)}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + n);
-      return [{ id: randomUUID(), objekt: 'personal_frist', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen,
-        werte: { benutzer: e.benutzer ?? null, titel: e.titel ?? '', bis: d.toISOString().slice(0, 10), intervall: n, vorab: e.vorab ?? 30, erledigt: false, notiz: e.notiz ?? '' } }];
+      const naechste: Werte = { benutzer: e.benutzer ?? null, titel: e.titel ?? '', bis: datumPlus(String(e.bis).slice(0, 10), { monate: n }), intervall: n, vorab: e.vorab ?? 30, erledigt: false, notiz: e.notiz ?? '' };
+      if (werte.erledigt) return [{ id: randomUUID(), objekt: 'personal_frist', art: 'anlegen', objektId: randomUUID(), gesehen: b.gesehen, werte: naechste }];
+      const da = await c.query('select id from o_personal_frist where not geloescht and id <> $1 and benutzer is not distinct from $2 and titel = $3 and bis = $4 and intervall = $5 and vorab = $6 and not erledigt and notiz = $7 limit 1',
+        [b.objektId, naechste.benutzer, naechste.titel, naechste.bis, naechste.intervall, naechste.vorab, naechste.notiz]);
+      return da.rows.map((z): Befehl => ({ id: randomUUID(), objekt: 'personal_frist', art: 'loeschen', objektId: z.id, gesehen: b.gesehen }));
     },
   });
   regelAnmelden('vorort_besuch', 'erinnerung', {

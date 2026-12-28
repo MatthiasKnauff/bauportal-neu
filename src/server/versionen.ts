@@ -8,9 +8,6 @@ import { tabelle, type Absender, type Db } from './db';
 import { Ablehnung, einmal, regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { alsBenutzer } from './db';
 
-// Folgebefehle des Kerns („die anderen sind nicht mehr gültig“) dürfen, was ein Benutzer direkt nicht darf.
-const folgebefehle = new Set<string>();
-
 export function versionsregelnAnmelden(register: Modulregister): void {
   regelAnmelden('version', 'versionen', {
     async vor(c, b, vorher, werte) {
@@ -21,7 +18,6 @@ export function versionsregelnAnmelden(register: Modulregister): void {
         werte!.gueltig = !da.rowCount;
       } else if (b.art === 'aendern') {
         if (werte && ('projekt' in werte || 'bereich' in werte)) throw new Ablehnung('Projekt und Bereich einer Version lassen sich nicht ändern');
-        if (werte?.gueltig === false && vorher!.gueltig && !folgebefehle.delete(b.id)) throw new Ablehnung('Bitte stattdessen eine andere Version gültig machen – eine ist immer gültig');
       } else if (b.art === 'loeschen' && vorher!.gueltig) {
         // Die letzte Version darf gehen – das Projekt hat den Bereich dann nicht mehr; sonst bleibt immer eine gültig.
         const andere = await c.query('select 1 from o_version where projekt = $1 and bereich = $2 and id <> $3 and not geloescht limit 1', [vorher!.projekt, vorher!.bereich, b.objektId]);
@@ -36,12 +32,14 @@ export function versionsregelnAnmelden(register: Modulregister): void {
       // Wird eine Version gültig, sind es die anderen desselben Projekts und Bereichs nicht mehr.
       if (b.art !== 'aendern' || werte?.gueltig !== true || vorher!.gueltig) return [];
       const andere = await c.query('select id from o_version where projekt = $1 and bereich = $2 and gueltig and id <> $3', [vorher!.projekt, vorher!.bereich, b.objektId]);
-      return andere.rows.map((z): Befehl => {
-        const id = randomUUID();
-        folgebefehle.add(id);
-        return { id, objekt: 'version', art: 'aendern', objektId: z.id, werte: { gueltig: false }, gesehen: b.gesehen };
-      });
+      return andere.rows.map((z): Befehl => ({ id: randomUUID(), objekt: 'version', art: 'aendern', objektId: z.id, werte: { gueltig: false }, gesehen: b.gesehen }));
     },
+    // Eine ist immer gültig – geprüft am fertigen Stand: Zurücknehmen heißt, dass die eine es nicht mehr ist und die andere wieder (28.12.2026)
+    amEnde: (b, vorher, werte) => (b.art !== 'aendern' || werte?.gueltig !== false || !vorher!.gueltig ? null : { schluessel: `version:gueltig:${vorher!.projekt}:${vorher!.bereich}`, tun: async (c) => {
+      const da = await c.query('select bool_or(gueltig) as eine from o_version where projekt = $1 and bereich = $2 and not geloescht', [vorher!.projekt, vorher!.bereich]);
+      if (da.rows[0].eine === false) throw new Ablehnung('Bitte stattdessen eine andere Version gültig machen – eine ist immer gültig');
+      return [];
+    } }),
   });
   // Objekte, die zu einer Version gehören: die Version muss es geben und zum selben Projekt und Bereich gehören.
   for (const m of register.alleModelle.filter((x) => x.versionsBereich)) {

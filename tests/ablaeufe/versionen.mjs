@@ -66,6 +66,12 @@ const m = await wahl(); await a.waitForFunction(() => { const s = [...document.q
 await a.screenshot({ path: '/tmp/pruef/v-2.png' });
 await a.keyboard.press('Escape');
 ok(true, 'gültig markieren: genau eine Version trägt den Stern');
+// Rückgängig und wieder vor: Die Startversion gilt wieder, dann erneut die neue
+for (const [taste, name] of [['Control+z', 'Startversion'], ['Control+y', 'Bauherrengespräch']]) {
+  await a.keyboard.press(taste); await a.waitForTimeout(700); await a.getByText('Alles gespeichert').waitFor(); await wahl();
+  ok(await a.waitForFunction((n) => { const s = [...document.querySelectorAll('.auswahlliste-fenster [role=option]')].filter((o) => o.textContent.includes('★')); return s.length === 1 && s[0].textContent.includes(n); }, name, { timeout: 5000 }).then(() => true, () => false), `${taste}: gültig ist „${name}“`);
+  await a.keyboard.press('Escape');
+}
 await a.screenshot({ path: '/tmp/pruef/v-1.png' });
 await neueVersion('Test 3', 'Leer');
 ok(await a.locator(P).count() === 0, 'leere Version: keine Leistungen');

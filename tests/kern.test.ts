@@ -417,6 +417,20 @@ test('Projekte: sichtbar nur für Mitglieder und für Rollen, die alle Projekte 
   } finally { await weg(); }
 });
 
+test('Personal: eine wiederkehrende Frist erledigt legt die nächste an – am Monatsende bleibt sie im Monat, und Rückgängig nimmt sie wieder weg', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin, leitung } = await leute(db), id = randomUUID();
+    const da = async () => (await db.query('select id, bis, erledigt from o_personal_frist where not geloescht order by bis')).rows.map((x) => [x.bis, x.erledigt]);
+    const erledigt = (ja: boolean) => tun(db, admin, { objekt: 'personal_frist', objektId: id, werte: { erledigt: ja } });
+    await tun(db, admin, { objekt: 'personal_frist', art: 'anlegen', objektId: id, werte: { benutzer: leitung.id, titel: 'Unterweisung', bis: '2026-08-31', intervall: 6, vorab: 30, erledigt: false } });
+    await erledigt(true); assert.deepEqual(await da(), [['2026-08-31', true], ['2027-02-28', false]]);
+    await erledigt(false); assert.deepEqual(await da(), [['2026-08-31', false]], 'zurückgenommen: nur noch die eine');
+    await erledigt(true); await tun(db, admin, { objekt: 'personal_frist', objektId: (await db.query("select id from o_personal_frist where bis = '2027-02-28' and not geloescht")).rows[0].id, werte: { notiz: 'Termin steht' } });
+    await erledigt(false); assert.deepEqual(await da(), [['2026-08-31', false], ['2027-02-28', false]], 'was jemand daran eingetragen hat, bleibt');
+  } finally { await weg(); }
+});
+
 test('Versionen: erste ist gültig, genau eine gültig, Kopie im Projekt und in ein anderes Projekt', async () => {
   const { db, weg } = await frischeDb();
   try {
@@ -444,6 +458,11 @@ test('Versionen: erste ist gültig, genau eine gültig, Kopie im Projekt und in 
     assert.deepEqual(await gueltig(), ['Test 2']);
     assert.ok((await befehleSeit(db, leitung, 0)).some((b) => b.objekt === 'version' && b.objektId === vA && b.werte?.gueltig === false));
     await assert.rejects(tun(db, leitung, { objekt: 'version', art: 'loeschen', objektId: vB }), /gültige Version/);
+    // Rückgängig: beide Änderungen in einem Vorgang – am Ende ist wieder genau eine gültig, gleich in welcher Folge sie ankommen
+    await alleTun(db, leitung, [{ objekt: 'version', objektId: vB, werte: { gueltig: false } }, { objekt: 'version', objektId: vA, werte: { gueltig: true } }]);
+    assert.deepEqual(await gueltig(), ['Startversion']);
+    await alleTun(db, leitung, [{ objekt: 'version', objektId: vA, werte: { gueltig: false } }, { objekt: 'version', objektId: vB, werte: { gueltig: true } }]);
+    assert.deepEqual(await gueltig(), ['Test 2']);
 
     // Kopie im selben Projekt und in ein anderes Projekt
     const vC = randomUUID(), vD = randomUUID(), vorgangC = randomUUID();

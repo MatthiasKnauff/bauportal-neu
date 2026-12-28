@@ -49,7 +49,7 @@ import { LvDokument, lvDokumente } from './lvdokument';
 import { KORB_QUELLEN, KorbKnopf, baudatenKnoepfe, korbStellschrauben } from './korb';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, untrack, type JSX } from 'solid-js';
 import type { Ansicht, Beipackzettel } from '../kern/modul';
-import type { Zeile } from '../kern/befehl';
+import { einVorgang, type Zeile } from '../kern/befehl';
 import { ausfuehren, ausfuehrenMehrere, gemerkt, sicht, lebende, lebendeMit, rueckgaengig, verlauf, verweisname } from './unterbau/abgleich';
 import { ausdrucke, darf, darfBereich, ich, istAdmin, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { bauherrVon, gewaehlteVersion, projektId, waehleVersion, gewaehltesProjekt } from './projekt';
@@ -941,7 +941,9 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
     get titel() { return bereich!.titel; }, kennung: p.modul.id, get versionen() { return versionen(); }, get aktiv() { return aktiv()?.id ?? null; },
     wege: bereich.wege, get darfAendern() { return darf('version', 'schreiben'); }, vorlagen,
     onWahl: (id) => waehleVersion(projekt()!.id, bereich!.bereich, id), onNeu: neu,
-    onGueltig: (id) => ausfuehren({ objekt: 'version', art: 'aendern', objektId: id, werte: { gueltig: true } }, 'Version gültig machen'),
+    // die bisherige und die neue in einem Vorgang – so nimmt Rückgängig beides zurück
+    onGueltig: (id) => ausfuehrenMehrere(einVorgang([...versionen().filter((v) => v.werte.gueltig && v.id !== id).map((v) => ({ id: v.id, gueltig: false })), { id, gueltig: true }]
+      .map((v) => ({ objekt: 'version', art: 'aendern' as const, objektId: v.id, werte: { gueltig: v.gueltig } })), neueKennung), 'Version gültig machen'),
     onUmbenennen: (id, name) => ausfuehren({ objekt: 'version', art: 'aendern', objektId: id, werte: { name } }, 'Version umbenennen'),
     verlauf: zustand()!.module.flatMap((z) => z.objekte).filter((o) => o.versionsBereich === bereich.bereich).map((o) => ({ objekt: o.name, feld: 'version' })),
     // mit der Version gehen ihre Einträge (Leistungen, Bauteile …) – sonst blieben sie verwaist liegen
