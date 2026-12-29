@@ -109,10 +109,10 @@ export function datenVon(projekt: () => string, version: () => string) {
       ...ansaetze().filter((x) => !da.has(String(x.werte.schluessel))).map((x) => ({ objekt: 'kostenansatz', art: 'loeschen' as const, objektId: x.id }))], 'Bauteile aus dem Gebäudemodell übernehmen');
   };
   /** Preis einer Kostenzeile von Hand; leer nimmt wieder den aus der Positionsdatenbank. */
-  const preis = (z: Kostenzeile, w: Wert) => {
+  const preis = (z: Kostenzeile, w: Wert, herkunft?: string) => {
     const da = ansaetze().find((x) => x.werte.schluessel === z.schluessel), titel = `Preis „${z.name}“`;
-    if (!da) { if (w != null) ausfuehren({ objekt: 'kostenansatz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), schluessel: z.schluessel, ep: w } }, titel); return; }
-    ausfuehren(w == null ? { objekt: 'kostenansatz', art: 'loeschen', objektId: da.id } : { objekt: 'kostenansatz', art: 'aendern', objektId: da.id, werte: { ep: w } }, titel);
+    if (!da) { if (w != null) ausfuehren({ objekt: 'kostenansatz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), schluessel: z.schluessel, ep: w }, herkunft }, titel); return; }
+    ausfuehren(w == null ? { objekt: 'kostenansatz', art: 'loeschen', objektId: da.id } : { objekt: 'kostenansatz', art: 'aendern', objektId: da.id, werte: { ep: w }, herkunft }, titel);
   };
   /** Das Bauteil oder die Leistung des Gebäudemodells hinter einer Kostenzeile – keines: ein Betrag einer Excel-Liste oder eine Zeile aus der Übernahme. */
   const baustein = (z: Kostenzeile): { objekt: 'bauteil' | 'leistung'; zeile: Zeile } | null => { for (const objekt of ['bauteil', 'leistung'] as const) { const x = sicht[objekt]?.[z.schluessel]; if (x && !x.geloescht) return { objekt, zeile: x }; } return null; };
@@ -257,7 +257,7 @@ function Uebersicht(p: Mitte) {
           <p class="still-text klein-text">{d.excel() ? `${d.ergebnis().zeilen.length} Beträge aus „${d.excel()!.datei}“` : `${d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell`}{flaeche() ? ` · ${flaeche().toLocaleString('de-DE', { maximumFractionDigits: 2 })} m² Räume · ${Math.round(d.ergebnis().bauwerk / flaeche()).toLocaleString('de-DE')} €/m² Bauwerk` : ''}</p></section>
         <section class="kos-karte"><h3>Genauigkeit</h3><Genauigkeit d={d} /><Fertigstellung d={d} /></section>
       </div>
-      <Show when={!d.excel()}><KostenPruefung projekt={d.projekt()} ergebnis={d.ergebnis()} stufe={STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? ''} schreiben={d.schreiben()} preis={d.preis} menge={d.menge} mengeAenderbar={d.mengeAenderbar} /></Show>
+      <Show when={!d.excel()}><KostenPruefung projekt={d.projekt()} ergebnis={d.ergebnis()} stufe={STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? ''} schreiben={d.schreiben()} preis={(x, w) => d.preis(x, w, 'ki')} menge={d.menge} mengeAenderbar={d.mengeAenderbar} /></Show>
     </div>
   );
 }
@@ -317,7 +317,7 @@ function Bauteile(p: Mitte) {
                 <td>{z.einheit}</td>
                 <td class="z"><FeldEingabe feld={fa('ep')} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.handEp ? z.ep : null}
                   erbe={{ wert: z.epModell, von: z.art === 'excel' ? 'Excel-Liste' : 'Positionsdatenbank' }} onWert={(w) => d.preis(z, w)} /></td>
-                <td class="z still-text">{z.epVon != null && z.epBis != null ? `${Math.round(z.epVon)}–${Math.round(z.epBis)}` : '–'}</td>
+                <td class="z still-text" title={z.kiEp ? 'Diesen Preis hat die KI vorgeschlagen. Er zählt in der Genauigkeit so unsicher wie ein Preis ohne Spanne (15 %), bis ihn jemand selbst einträgt.' : undefined}>{z.kiEp ? 'von der KI' : z.epVon != null && z.epBis != null ? `${Math.round(z.epVon)}–${Math.round(z.epBis)}` : '–'}</td>
                 <td class="z">{z.ep == null ? <span class="still-text">offen</span> : euro0(z.betrag)}</td>
               </tr>}</For>
             </>}</For>

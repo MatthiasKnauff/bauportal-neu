@@ -144,7 +144,7 @@ p: wie sicher (0 bis 1). Passt keine Position sicher (andere Leistung, Regie, Ma
 };
 const RAHMEN_JSON = 'Du arbeitest in der Software eines Architekturbüros. Antworte ausschließlich mit gültigem JSON, ohne Einleitung und ohne Codeblock.';
 const RAHMEN = 'Du arbeitest in der Software eines Architekturbüros. Antworte auf Deutsch und gib ausschließlich den fertigen Text zurück – ohne Einleitung, ohne Erklärung, ohne Anführungszeichen, ohne Formatierungszeichen.';
-/** So viele Zeichen gehen höchstens mit einer Aufgabe hinaus (bis 29.12.2026: 20.000 – große Kostenberechnungen wurden damit abgelehnt oder vorher still gekürzt). */
+/** So viele Zeichen gehen höchstens mit einer Aufgabe hinaus (bis 29.12.2026: 20.000 – große Kostenberechnungen wurden damit abgelehnt oder vorher still gekürzt; sie gehen seither in Teilen hinaus). */
 const GRENZE = 60000;
 
 interface Anbindung { id: string; name: string; art: string; adresse: string; modell: string; aktiv: boolean; preis_ein: number | null; preis_aus: number | null; preis_suche: number | null; deckel: number | null; aufgeladen: number | null; aufgeladen_am: string | null }

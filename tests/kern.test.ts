@@ -1024,6 +1024,18 @@ test('KI: nach außen nur ohne Namen, im Büro unverändert, Protokoll ohne Inha
     await db.query("delete from kern_ki_ausgang where ersetzt = 3");
     await assert.rejects(kiText(db, als(gast, 'gast'), buero, 'glaetten', text), /gibt es nicht/, 'Gäste sehen keine Anbindung');
     await assert.rejects(kiText(db, als(mit, 'mitarbeiter'), buero, 'dichten', text), Ablehnung);
+    // Netzsuche: ein Name geht gar nicht hinaus, auch nicht als Nummer; ohne Namen kommt die Antwort mit ihren Quellen
+    const vorNetz = gesehen.length;
+    await assert.rejects(kiText(db, als(mit, 'mitarbeiter'), aussen, 'netz', 'Was baut Schmitz?'), /enthält Namen/);
+    assert.equal(gesehen.length, vorNetz, 'nichts ging hinaus');
+    assert.deepEqual((await kiText(db, als(mit, 'mitarbeiter'), aussen, 'netz', 'Was kostet WDVS je m²?')).quellen, [], 'Quellen gehören zur Antwort');
+    // „Keine externe KI“ gilt, sobald eines der Projekte im Gespräch sie ausschließt
+    const [frei, zu] = [randomUUID(), randomUUID()];
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: frei, werte: { name: 'Umbau Süd' } });
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: zu, werte: { name: 'Umbau West', ki_extern_aus: true } });
+    await assert.rejects(kiText(db, als(admin, 'admin'), aussen, 'gespraech', '{}', [frei, zu]), /externe KI abgeschaltet/);
+    await kiText(db, als(admin, 'admin'), buero, 'gespraech', '{}', [frei, zu]);
+    await db.query("delete from kern_ki_ausgang where aufgabe in ('netz', 'gespraech')");
     const p = (await db.query('select anbindung, aufgabe, extern, ersetzt, tokens_ein, fehler from kern_ki_ausgang order by id')).rows;
     assert.deepEqual(p, [{ anbindung: 'Büro-KI', aufgabe: 'ausformulieren', extern: false, ersetzt: 0, tokens_ein: 30, fehler: null }, { anbindung: 'Claude', aufgabe: 'glaetten', extern: true, ersetzt: 2, tokens_ein: 30, fehler: null }]);
     assert.ok(!JSON.stringify((await db.query('select * from kern_ki_ausgang')).rows).includes('betoniert'), 'im Protokoll steht, dass etwas hinausging – nicht was');
