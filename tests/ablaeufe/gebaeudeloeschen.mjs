@@ -58,6 +58,11 @@ const zahl = (s) => Object.fromEntries(Object.entries(s).map(([k, ids]) => [k, i
 gleich(zahl(wieder), zahl(beide)); gleich([wieder.gebaeude, wieder.geschoss], [beide.gebaeude, beide.geschoss]);
 await a.waitForTimeout(1500); gleich(zahl(await da()), zahl(beide));
 
+// 3) dasselbe über den Papierkorb (29.12.2026): ein Schritt, ein Vorgang – dieselben Geschosse kommen wieder, keines entsteht neu daneben
+await loeschen(assistentHaus); await wartenAuf((s) => s.gebaeude.length === 1);
+await a.goto(B + '/?app=verwaltung&ansicht=papierkorb'); await a.locator('.pk-eintrag').first().getByRole('button', { name: 'Wiederherstellen' }).click();
+const ausKorb = await wartenAuf((s) => JSON.stringify(zahl(s)) === JSON.stringify(zahl(beide))); await a.waitForTimeout(1500);
+gleich(zahl(await da()), zahl(beide)); gleich([ausKorb.gebaeude, ausKorb.geschoss], [beide.gebaeude, beide.geschoss]);
 
 assert.deepEqual(fehler, []);
 await browser.close();

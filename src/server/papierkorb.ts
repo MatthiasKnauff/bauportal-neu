@@ -66,7 +66,11 @@ export function papierkorbRouten(app: FastifyInstance, e: { db: Db; register: Mo
 
   app.get('/api/papierkorb', { preHandler: e.nurAngemeldet }, async (req): Promise<{ alle: boolean; tage: number; schritte: PapierkorbSchritt[] }> => {
     const wer = req.benutzer!, alle = !!wer.admin;
-    const zeilen = (await e.db.query(`select seq, zeit, benutzer_id, benutzer_name, objekt, objekt_id from kern_befehl where art = 'loeschen'${alle ? '' : ' and benutzer_id = $1'} order by seq desc limit 5000`, alle ? [] : [wer.id])).rows as
+    // die jüngsten Schritte, bis 5.000 Einträge zusammen sind – jeder Schritt ganz: Sonst käme ein großes LV beim Wiederherstellen nur zum Teil zurück
+    const zeilen = (await e.db.query(`with schritt as (select benutzer_id, zeit, max(seq) as letzter, count(*) as n from kern_befehl where art = 'loeschen'${alle ? '' : ' and benutzer_id = $1'} group by benutzer_id, zeit),
+        gezeigt as (select benutzer_id, zeit from (select *, sum(n) over (order by letzter desc) - n as davor from schritt) s where davor < 5000)
+      select b.seq, b.zeit, b.benutzer_id, b.benutzer_name, b.objekt, b.objekt_id from kern_befehl b join gezeigt g on g.zeit = b.zeit and g.benutzer_id is not distinct from b.benutzer_id
+      where b.art = 'loeschen' order by b.seq desc`, alle ? [] : [wer.id])).rows as
       { seq: string; zeit: Date; benutzer_id: string; benutzer_name: string; objekt: string; objekt_id: string }[];
     // je Eintrag nur das letzte Löschen; ob er noch gelöscht ist und wie er heißt, liest die Datenbank als die Person (Rechte)
     const gesehen = new Set<string>(), letzte = zeilen.filter((z) => { const k = `${z.objekt}|${z.objekt_id}`; if (gesehen.has(k)) return false; gesehen.add(k); return !!e.register.modell(z.objekt); });

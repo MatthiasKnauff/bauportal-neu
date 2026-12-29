@@ -4856,6 +4856,24 @@ test('Papierkorb: nach 30 Tagen endgültig gelöscht, einstellbar, 0 = nie, nur 
   } finally { await weg(); }
 });
 
+test('Papierkorb: ein großer Schritt steht vollständig da – sonst käme ein LV mit seinen Preisen nur zum Teil zurück (29.12.2026)', async () => {
+  const { db, weg } = await frischeDb();
+  const { papierkorbRouten } = await import('../src/server/papierkorb'), { default: fastify } = await import('fastify'), app = fastify();
+  try {
+    const { admin } = await leute(db);
+    app.decorateRequest('benutzer', null);
+    papierkorbRouten(app, { db, register, nurAngemeldet: async (req) => { (req as unknown as { benutzer: Absender }).benutzer = admin; } });
+    const loeschen = (n: number, name: string) => alsBenutzer(db, admin, async (c) => {
+      const ids = (await c.query("insert into o_kontakt (id, name) select gen_random_uuid(), $2 || ' ' || i from generate_series(1, $1::int) i returning id", [n, name])).rows.map((x) => x.id as string);
+      await c.query('update o_kontakt set geloescht = true where id = any($1)', [ids]);
+      await c.query("insert into kern_befehl (id, benutzer_id, benutzer_name, objekt, art, objekt_id) select gen_random_uuid(), $1, $2, 'kontakt', 'loeschen', k from unnest($3::uuid[]) k", [admin.id, admin.name, ids]);
+    });
+    await loeschen(3, 'Alt'); await loeschen(5100, 'Groß'); await loeschen(2, 'Neu');
+    const r = (await app.inject({ method: 'GET', url: '/api/papierkorb' })).json() as { schritte: { eintraege: unknown[] }[] };
+    assert.deepEqual(r.schritte.map((s) => s.eintraege.length), [2, 5100], 'die jüngsten Schritte, jeder ganz');
+  } finally { await app.close(); await weg(); }
+});
+
 test('Personen mit Teams (05.12.2026): Personen, Teams, Ausnahmen – die eine Stelle, die daraus Personen macht', async () => {
   const k = await import('../src/kern/personen');
   const team = (id: string) => (id === 'tA' ? { leitung: 'u1', mitglieder: 'u2,u3' } : undefined);

@@ -7,7 +7,8 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { PapierkorbSchritt } from '../kern/papierkorb';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehrenMehrere, geaendert, sicht } from './unterbau/abgleich';
-import { modell, ruf, zustand } from './unterbau/api';
+import { modell, neueKennung, ruf, zustand } from './unterbau/api';
+import { einVorgang } from '../kern/befehl';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
 import { projektTitel } from '../kern/werttext';
@@ -27,8 +28,9 @@ export function Papierkorb(): JSX.Element {
     for (const s of daten()?.schritte ?? []) { const a = appVon(s.eintraege[0]!.objekt); if (a) m.set(a.id, { titel: a.name, n: (m.get(a.id)?.n ?? 0) + 1 }); }
     return [...m].sort((x, y) => x[1].titel.localeCompare(y[1].titel, 'de')); });
   const leute = createMemo(() => [...new Set((daten()?.schritte ?? []).map((s) => s.wer))].sort((a, b) => a.localeCompare(b, 'de')));
+  // ein Vorgang: Was zusammengehört, gilt zusammen – sonst rechnete der Server schon über den halben Stand und legte Geschosse neu an, die gleich noch kommen (29.12.2026)
   const zurueck = (s: PapierkorbSchritt) => {
-    ausfuehrenMehrere(s.eintraege.map((e) => ({ objekt: e.objekt, art: 'wiederherstellen' as const, objektId: e.id })), `„${s.eintraege[0]!.name}“ wiederhergestellt`);
+    ausfuehrenMehrere(einVorgang(s.eintraege.map((e) => ({ objekt: e.objekt, art: 'wiederherstellen' as const, objektId: e.id })), neueKennung), `„${s.eintraege[0]!.name}“ wiederhergestellt`);
     hinweis(`„${s.eintraege[0]!.name}“${s.eintraege.length > 1 ? ` mit ${s.eintraege.length - 1} weiteren` : ''} wiederhergestellt – an seiner alten Stelle.`); void refetch();
   };
   // wie bisher „Papierkorb leeren …“ (nur die Administration): was gerade gezeigt wird, endgültig – vorher die Frage
