@@ -46,7 +46,7 @@ export function NachtragOben(p: { nachtrag: Zeile }): JSX.Element {
     const text = [`Nachtrag ${String(p.nachtrag.werte.nummer ?? '')}: ${String(p.nachtrag.werte.name ?? '')}`,
       `Grund: ${NACHTRAGSGRUENDE.find((g) => g.wert === p.nachtrag.werte.grund)?.titel ?? String(p.nachtrag.werte.grund ?? '–')}`, `Begründung der Firma: ${String(p.nachtrag.werte.begruendung ?? '–')}`, '', 'Positionen des Nachtrags:',
       ...pos.map((q) => `${String(q.werte.oz ?? '')}: ${String(q.werte.kurztext ?? '')} | ${z(zahl(q.werte.menge))} ${String(q.werte.einheit ?? '')} | EP ${z(zahl(q.werte.ep))} €`), '', 'Positionen des Auftrags:',
-      ...auftrag.map((q) => `${String(q.werte.oz ?? '')}: ${String(q.werte.kurztext ?? '')} | ${z(zahl(q.werte.menge))} ${String(q.werte.einheit ?? '')} | EP ${z(ep(q))} €`)].join('\n').slice(0, 20000);
+      ...auftrag.map((q) => `${String(q.werte.oz ?? '')}: ${String(q.werte.kurztext ?? '')} | ${z(zahl(q.werte.menge))} ${String(q.werte.einheit ?? '')} | EP ${z(ep(q))} €`)].join('\n');
     const j = await kiFragenJson<{ befunde?: Partial<Befund>[]; vermerk?: string }>('nachtrag_pruefen', text, { projekt: projekt() });
     setKi(j ? { befunde: (j.befunde ?? []).map((b) => ({ oz: String(b.oz ?? ''), art: String(b.art ?? ''), text: String(b.text ?? ''), p: Number(b.p) || 0 })), vermerk: String(j.vermerk ?? '').trim() } : null);
   };

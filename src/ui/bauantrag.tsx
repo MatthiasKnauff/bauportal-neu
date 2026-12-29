@@ -921,7 +921,7 @@ function VonDerBehoerde(p: Mitte): JSX.Element {
     setLiest(true);
     try {
       const g = await vorschlagAus(f); if (!g) return;
-      const text = g.zeilen.map((z) => z.text).join('\n').slice(0, 20000);
+      const text = g.zeilen.map((z) => z.text).join('\n');
       const j = await kiFragenJson<{ art?: string; datum?: string; aktenzeichen?: string; frist?: string; punkte?: { art?: string; text?: string; frist?: string }[] }>('bescheid_lesen', text, { projekt: p.fest().projekt ? String(p.fest().projekt) : undefined });
       if (!j) return;
       const iso = (d: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(d ?? '')) ? String(d) : '');

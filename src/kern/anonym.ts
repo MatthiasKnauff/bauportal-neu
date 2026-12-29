@@ -52,8 +52,10 @@ export function anonymisieren(text: string, namen: Iterable<string>): Ersetzt {
 }
 
 /** Setzt in der Antwort die Nummern wieder zu Klartext – auch wenn die KI die Klammern weggelassen hat. */
-export function klartext(text: string, karte: Map<string, string>): string {
-  return text.replace(/\[{0,2}(\d{12})\]{0,2}/g, (ganz, n: string) => karte.get(n) ?? ganz);
+export function klartext(text: string, karte: Map<string, string>, json = false): string {
+  // in JSON steht der Klartext in einer Zeichenkette – ein Name mit Anführungszeichen („Müller "Bau" GmbH“) machte die Antwort sonst unlesbar
+  const klar = (t: string) => (json ? JSON.stringify(t).slice(1, -1) : t);
+  return text.replace(/\[{0,2}(\d{12})\]{0,2}/g, (ganz, n: string) => { const t = karte.get(n); return t === undefined ? ganz : klar(t); });
 }
 
 /** Hinweis an die KI, damit sie die Nummern stehen lässt. */
