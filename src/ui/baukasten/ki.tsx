@@ -38,9 +38,15 @@ export const kiGewaehlt = (projekt?: string): Zeile | undefined => { const L = k
  *  Ist die KI aus, kommt null – die Stelle macht dann ohne KI weiter. Fehler stehen als Hinweis, nie als Absturz. */
 export async function kiFragen(aufgabe: string, text: string, o: { projekt?: string; anbindung?: string; still?: boolean } = {}): Promise<string | null> {
   if (!kiAn(o.projekt)) return null;
-  const a = o.anbindung ? sicht.ki_anbindung?.[o.anbindung] : kiGewaehlt(o.projekt); if (!a) return null;
-  try { return (await ruf<{ vorschlag: string }>('/api/ki/text', { anbindung: a.id, aufgabe, text, projekt: o.projekt })).vorschlag; }
+  try { return (await kiFrage(aufgabe, text, { projekte: o.projekt ? [o.projekt] : [], anbindung: o.anbindung })).vorschlag; }
   catch (e) { if (!o.still) hinweis((e as Error).message, { art: 'fehler' }); return null; }
+}
+export interface KiAntwort { vorschlag: string; extern: boolean; ersetzt: number; euro: number; quellen?: { url: string; titel: string; stelle: string }[]; vorschlaege?: string }
+/** Dieselbe Frage mit allem, was der KI-Ausgang dazu sagt (Quellen, Kosten); Fehler wirft sie. projekte: alle, aus denen etwas im Text steht. */
+export async function kiFrage(aufgabe: string, text: string, o: { projekte?: string[]; anbindung?: string } = {}): Promise<KiAntwort> {
+  const a = o.anbindung ? sicht.ki_anbindung?.[o.anbindung] : kiGewaehlt(o.projekte?.find(externAus) ?? o.projekte?.[0]);
+  if (!a) throw new Error('Dafür ist keine KI eingeschaltet.');
+  return ruf<KiAntwort>('/api/ki/text', { anbindung: a.id, aufgabe, text, projekte: o.projekte ?? [] });
 }
 /** Gewerk (VOB/C) zu Positionstexten – Vorbelegung für LVs und Angebote aus einer Datei; null ohne KI oder ohne sicheren Treffer (20.12.2026). */
 export async function kiGewerk(kurztexte: string[], projekt?: string): Promise<string | null> {
@@ -123,8 +129,8 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
   const [lage, { refetch }] = vomServer(() => z().id, (anbindung) => ruf<{ schluesselGesetzt: boolean }>('/api/ki/zustand', { anbindung }), undefined as { schluesselGesetzt: boolean } | undefined);
   const [modelle, setModelle] = createSignal<string[] | null>(null);
   // Verbrauch dieses Monats (nur Anbieter außerhalb): neu geholt, wenn sich Preise, Deckel oder Aufladung ändern
-  type Verbrauch = { monat: { ein: number; aus: number; anfragen: number; euro: number; jeTag: number }; deckel: number | null; erreicht: boolean; guthaben: number | null };
-  const [verbrauch, { refetch: verbrauchNeu }] = vomServer(() => (z().werte.art !== 'ollama' ? [z().id, z().werte.preis_ein, z().werte.preis_aus, z().werte.deckel, z().werte.aufgeladen, z().werte.aufgeladen_am].join('|') : false),
+  type Verbrauch = { monat: { ein: number; aus: number; suchen: number; anfragen: number; euro: number; jeTag: number }; deckel: number | null; erreicht: boolean; guthaben: number | null };
+  const [verbrauch, { refetch: verbrauchNeu }] = vomServer(() => (z().werte.art !== 'ollama' ? [z().id, z().werte.preis_ein, z().werte.preis_aus, z().werte.preis_suche, z().werte.deckel, z().werte.aufgeladen, z().werte.aufgeladen_am].join('|') : false),
     () => ruf<Verbrauch>('/api/ki/verbrauch', { anbindung: z().id }), undefined as Verbrauch | undefined);
   const pz = pruefzeile();
   const melde = (tun: () => Promise<string>) => pz.pruefen('Einen Moment …', tun);
@@ -154,6 +160,7 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
           <dl class="angaben">
             <dt>Anfragen</dt><dd>{v().monat.anfragen}</dd>
             <dt>Tokens</dt><dd>{v().monat.ein.toLocaleString('de-DE')} hinein · {v().monat.aus.toLocaleString('de-DE')} heraus</dd>
+            <Show when={v().monat.suchen}><dt>Netzsuchen</dt><dd>{v().monat.suchen}</dd></Show>
             <dt>Kosten</dt><dd>{zahl(z().werte.preis_ein) || zahl(z().werte.preis_aus) ? <>{eur(v().monat.euro)} € · Ø {eur(v().monat.jeTag)} € je Tag</> : <span class="still-text">Preise unten unter „Kosten“ eintragen</span>}</dd>
             <dt>Kostendeckel</dt><dd classList={{ 'gefahr-text': v().erreicht }}>{v().deckel ? `${eur(Number(v().deckel))} € je Monat${v().erreicht ? ' – erreicht, der KI-Ausgang lehnt ab' : ''}` : 'keiner'}</dd>
             <Show when={v().guthaben != null}><dt>Guthaben</dt><dd classList={{ 'gefahr-text': v().guthaben! < 0 }}>{eur(v().guthaben!)} € (seit der Aufladung)</dd></Show>

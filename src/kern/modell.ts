@@ -148,6 +148,8 @@ export interface ObjektModell {
   felder: Feld[];
   /** Wer darf was – Vorgabe ab Werk. Das Büro kann sie in der Verwaltung ändern. Administrator:innen dürfen immer alles. */
   rechte: Record<Rechtart, string[]>;
+  /** Personalsachen und Arbeitszeiten (29.12.2026): Was in den Einträgen steht, liest im KI-Gespräch nur die KI im Büro, nie eine außerhalb. */
+  kiNurBuero?: boolean;
   /** Gehört das Objekt zu einem Projekt? Dann: Name des Feldes mit dem Projekt ("id" beim Projekt selbst). Sichtbar nur für Projektmitglieder. */
   projektFeld?: string;
   /** Die Einträge kommen erst aufs Gerät, wenn ihr Projekt dort geöffnet wird (das Gebäudemodell: Bausteine, Aussagen, Beziehungen, Belege –

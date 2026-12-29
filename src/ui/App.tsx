@@ -47,7 +47,9 @@ import { Verlauf } from './baukasten/verlauf';
 import { WerDarfHier } from './rechte';
 import { NeuImFensterZeigen } from './baukasten/detailkarte';
 import { adresseLesen, offenerEintrag, ortMelden, setKarteSchliessen, verlaufBeobachten, type Ort } from './adresse';
-import { AnsichtZeigen, FENSTER, KarteImFensterZeigen, handyAppVon, karteVon, sichtbar } from './ansichten';
+import { AnsichtZeigen, FENSTER, KarteImFensterZeigen, handyAppVon, karteVon, sichtbar, vorgabeFuer } from './ansichten';
+import { KiGespraech, kiGespraechOeffnen } from './kigespraech';
+import { steuerungSetzen } from './kisteuerung';
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Abfolgeleiste } from './baukasten/abfolgeleiste';
@@ -522,6 +524,8 @@ function Portal() {
       l.scrollIntoView({ block: 'center' }); l.classList.add('treffer-blink'); l.addEventListener('animationend', () => l.classList.remove('treffer-blink'), { once: true });
     });
   };
+  steuerungSetzen({ seiten, onSeite: zurSeite, vorgabe: vorgabeFuer, nurAnsehen: (objekt, z) => !!karteVon(objekt).gesperrtWenn?.(z),
+    ort: () => ({ app: modulId(), seite: modulId() ? ansicht()?.id ?? '' : '', titel: modul() ? [modul()!.modul.name, ansicht()?.titel].filter(Boolean).join(' → ') : 'Startseite', jeProjekt: !!ansicht()?.brauchtProjekt, eintrag: offenerEintrag() }) });
   const springe = (t: Treffer) => springeZu(t.m.name, t.id, { projekt: t.projekt, version: t.version, modul: t.modul.id, ansicht: t.ansicht });
   // Ein Sprung (aus der Suche oder aus einer Karte) öffnet Modul und Ansicht; den Eintrag holt die Ansicht selbst ab
   createEffect(() => { const s = sprung(); if (s) untrack(() => { oeffne(s.modul, s.ansicht); if (!s.objekt) setSprung(null); }); });
@@ -567,13 +571,14 @@ function Portal() {
   return (
     <div class="portal">
       <DokumentAblage module={z().module} modul={modul()?.modul} ansicht={ansicht()} />
-      <Kopfleiste marke="Bauportal" logo={<KopfLogo />} aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} ki={{ an: kiModus(), da: kiDa(), onWechsel: kiModusSetzen }} onEinstellungen={einstellungenOeffnen} onStart={() => { setModulId(''); setAnsichtId(''); }}
+      <Kopfleiste marke="Bauportal" logo={<KopfLogo />} aktuell={modul()?.modul.name} aktuellId={modul()?.modul.id} aktuellZeichen={modul()?.modul.zeichen} rueckgaengig={rg} ki={{ an: kiModus(), da: kiDa(), onWechsel: kiModusSetzen, onGespraech: () => kiGespraechOeffnen(), schalter: !handy() }} onEinstellungen={einstellungenOeffnen} onStart={() => { setModulId(''); setAnsichtId(''); }}
         status={{ text: speicherStand(), art: lage() === 'getrennt' ? 'getrennt' : wartendAnzahl() > 0 ? 'wartet' : 'gut' }}
         projekt={<Show when={projekte().length || darf('projekt', 'schreiben')}><Projektwahl /></Show>}
         onSuche={() => setSuche(true)} hilfe={hilfeMenue} hilfeNeu={neuAnzahl() + antworten() + wartende()}
         apps={appsReihe()} aktuellAnsicht={ansichtId()} appAdresse={(id, ans) => `${location.pathname}${id ? `?app=${encodeURIComponent(id)}${ans ? `&ansicht=${encodeURIComponent(ans)}` : ''}` : ''}`} projektName={projektId() && sicht.projekt?.[projektId()!] ? String(sicht.projekt[projektId()!]!.werte.name ?? '') : ''} onApp={(id, ans) => oeffne(id, ans ?? '')}
         benutzer={ich().name} menueFuss={`${String(sicht.rolle?.[ich().rolle]?.werte.titel ?? '')} · Version ${z().version}`}
         benutzerMenue={[{ titel: 'Mein Konto · Kennwort …', tun: () => oeffne('verwaltung', 'konto') }, { titel: 'Darstellung …', tun: () => oeffne('verwaltung', 'darstellung') },
+          ...(handy() && kiDa() ? [{ titel: kiModus() ? 'KI ausschalten' : 'KI einschalten', tun: () => kiModusSetzen(!kiModus()) }] : []),
           ...(ansichtAlsMoeglich() ? [{ titel: 'Ansicht als …', tun: ansichtAlsOeffnen }] : []), { titel: 'Abmelden', tun: abmelden }]} />
       <main>
         {/* Schlüssel ist der Name der Ansicht: sie bleibt stehen (Auswahl, Suche), auch wenn sich Rechte oder Zustand ändern. */}
@@ -609,6 +614,7 @@ function Portal() {
           : <button classList={{ an: k === 'start' ? !modulId() : modulId() === k }} onClick={() => (k === 'suche' ? setSuche(true) : oeffne(k === 'start' ? '' : k))}><Zeichen name={platzZeichen(k)} groesse={22} />{platzTitel(k)}</button>)}</For>
       </nav>
       <Show when={suche()}><Suche onTreffer={springe} onZu={() => setSuche(false)} seiten={seiten()} onSeite={zurSeite} erledigen={ruegeAusSuche} /></Show>
+      <KiGespraech />
       <LiveTeilen />
       <VorfuehrenLeiste />
       <Show when={vorfuehren()}><VorfuehrenStarten onZu={() => setVorfuehren(false)} /></Show>

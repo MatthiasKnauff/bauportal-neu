@@ -2565,9 +2565,19 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .zutun-kopf { display: flex; align-items: baseline; gap: calc(12 * var(--px)); width: 100%; background: none; border: 0; padding: 0 0 calc(4 * var(--px)); cursor: pointer; color: inherit; font: inherit; text-align: left; }
 .zutun-kopf h2 { margin: 0; font-size: calc(17 * var(--px)); }
 .suche-erledigen { display: inline-block; margin-right: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); border-radius: calc(4 * var(--px)); font-size: .78em; font-weight: 600; background: var(--akzent-hell); color: var(--akzent); }
-/* Bauportal per Text steuern (KI-Zeile in der Suche): Vorschlag mit Erklärung und Ausführen/Verwerfen */
-.steuern-vorschlag { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 * var(--px)); margin-top: calc(4 * var(--px)); padding: calc(8 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(6 * var(--px)); background: var(--flaeche); cursor: default; }
-.steuern-vorschlag > span { flex: 1 1 200px; }
+/* KI-Gespräch (ui/kigespraech.tsx, 29.12.2026): Beiträge untereinander, der eigene rechts; der Vorschlag als Karte mit Verwerfen links und Ja rechts */
+.schwebefenster-inhalt > .kig-liste { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(10 * var(--px)); padding: calc(8 * var(--px)) calc(20 * var(--px)); }
+.kig-liste p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; } .kig-anfang { display: grid; gap: calc(10 * var(--px)); }
+.kig-beitrag { max-width: 100%; } .kig-von-ich { align-self: flex-end; max-width: 85%; padding: calc(8 * var(--px)) calc(12 * var(--px)); border-radius: calc(12 * var(--px)); background: var(--akzent-hell); }
+.kig-von-stand { color: var(--text-still); font-size: calc(13 * var(--px)); } .kig-von-fehler { color: var(--gefahr); }
+.kig-tut { display: flex; align-items: center; justify-content: space-between; gap: calc(8 * var(--px)); }
+.kig-vorschlag { display: grid; gap: calc(8 * var(--px)); margin-top: calc(8 * var(--px)); padding: calc(12 * var(--px)); border: 1px solid var(--akzent); border-radius: calc(8 * var(--px)); background: var(--flaeche); }
+.kig-vorschlag ul, .kig-quellen ul { margin: 0; padding: 0; list-style: none; display: grid; gap: calc(6 * var(--px)); } .kig-vorschlag .angaben { margin: calc(4 * var(--px)) 0 0; } .kig-vorschlag .reihe .luecke { flex: 1; }
+.kig-vorschlag dd { overflow-wrap: anywhere; white-space: pre-wrap; } .kig-alt { color: var(--text-still); text-decoration: line-through; } .kig-weg > span { color: var(--gefahr); }
+.kig-quellen { margin-top: calc(6 * var(--px)); } .kig-quellen a { overflow-wrap: anywhere; } .kig-quellen iframe { width: 100%; height: calc(64 * var(--px)); border: 0; }
+.kig-fuss { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: calc(6 * var(--px)); } .kig-fuss p { margin: 0; }
+.kig-eingabe { display: flex; gap: calc(8 * var(--px)); align-items: stretch; } .kig-eingabe textarea { flex: 1; min-width: 0; resize: none; }
+.kig-lage { flex: 1; min-width: 0; min-height: calc(44 * var(--px)); padding: calc(6 * var(--px)) calc(12 * var(--px)); border: 1px solid var(--rand); border-radius: calc(8 * var(--px)); background: var(--still); color: var(--text); font: inherit; text-align: left; } .kig-lage-hoert { border-color: var(--akzent); }
 /* Wiki: Stand der Prüfung */
 .wiki-pruefung { display: flex; flex-wrap: wrap; align-items: center; gap: calc(10 * var(--px)); }
 .wiki-stand { font-weight: 600; } .wiki-stand.offen { color: var(--warn); } .wiki-stand.gut { color: var(--gut); }

@@ -14,6 +14,7 @@ const benutzer = { name: 'benutzer', titel: 'Für', art: 'verweis' as const, zie
 
 /** Ein Tag einer Person: Kommen, Gehen, Pause (leer: aus den Zeiten bzw. gesetzlich), Abwesenheit, bestätigt. */
 export const zeitTag: ObjektModell = {
+  kiNurBuero: true,
   name: 'zeit_tag', titel: 'Tag', titelMehrzahl: 'Tage', anzeigeFeld: 'tag', sortierFeld: 'tag', eigenFeld: 'benutzer', rechte: eigen,
   felder: [
     benutzer,
@@ -32,6 +33,7 @@ export const zeitTag: ObjektModell = {
 };
 /** Eine Zeit: von–bis, Projekt (leer: ohne Projekt), Tätigkeit (Leistungsphase, Fahrt, Büro …), Notiz, woher. */
 export const zeitEintrag: ObjektModell = {
+  kiNurBuero: true,
   name: 'zeit_eintrag', titel: 'Zeit', titelMehrzahl: 'Zeiten', anzeigeFeld: 'von', sortierFeld: 'von', eigenFeld: 'benutzer', rechte: eigen,
   felder: [
     benutzer,
@@ -52,6 +54,7 @@ export const zeitEintrag: ObjektModell = {
 export const ANTRAG_ARTEN = ['urlaub', 'urlaub_halb', 'frei', 'schule', 'sonderurlaub', 'elternzeit', 'unbezahlt'];   // Krank, Kind krank, Berufsschule direkt
 export const ANTRAG_STATUS = [{ wert: 'offen', titel: 'beantragt' }, { wert: 'genehmigt', titel: 'genehmigt' }, { wert: 'abgelehnt', titel: 'abgelehnt' }, { wert: 'zurueckgezogen', titel: 'zurückgezogen' }];
 export const zeitAntrag: ObjektModell = {
+  kiNurBuero: true,
   name: 'zeit_antrag', titel: 'Urlaubsantrag', titelMehrzahl: 'Urlaubsanträge', anzeigeFeld: 'von', sortierFeld: 'von', eigenFeld: 'benutzer', rechte: eigen,
   felder: [
     benutzer,
@@ -89,12 +92,14 @@ export const vorortEinstellung: ObjektModell = {
 };
 /** Ein Besuch auf der Baustelle (erste und letzte Meldung des Tages) – die Koordinaten selbst werden nie gespeichert. */
 export const vorortBesuch: ObjektModell = {
+  kiNurBuero: true,
   name: 'vorort_besuch', titel: 'Vor Ort', titelMehrzahl: 'Vor Ort', anzeigeFeld: 'tag', sortierFeld: 'tag', eigenFeld: 'benutzer', rechte: eigen,
   felder: [benutzer, { name: 'tag', titel: 'Tag', art: 'datum', pflicht: true }, { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },
     { name: 'von', titel: 'Von', art: 'text' }, { name: 'bis', titel: 'Bis', art: 'text' }, { name: 'bericht', titel: 'Tagesbericht angelegt', art: 'ja_nein' }],
 };
 /** Laufende Zeit (wie bisher): Stoppuhr oder Fahrt – beim Anhalten wird daraus eine Zeit. Bei Fahrten nur der Abstand in km, keine Orte. */
 export const zeitLauf: ObjektModell = {
+  kiNurBuero: true,
   name: 'zeit_lauf', titel: 'Laufende Zeit', titelMehrzahl: 'Laufende Zeiten', anzeigeFeld: 'start', eigenFeld: 'benutzer', rechte: eigen,
   felder: [benutzer, { name: 'start', titel: 'Seit', art: 'text', pflicht: true }, { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt' },
     { name: 'art', titel: 'Tätigkeit', art: 'auswahl', optionen: ARTEN.map(([wert, titel]) => ({ wert, titel })), optionenAus: TAETIGKEITEN }, { name: 'notiz', titel: 'Notiz', art: 'text' },
@@ -102,6 +107,7 @@ export const zeitLauf: ObjektModell = {
 };
 /** Arbeitszeitmodell je Person (wie bisher) – pflegt die Büroleitung. */
 export const zeitPerson: ObjektModell = {
+  kiNurBuero: true,
   name: 'zeit_person', titel: 'Arbeitszeitmodell', titelMehrzahl: 'Arbeitszeitmodelle', anzeigeFeld: 'benutzer',
   rechte: { lesen: ['bueroleitung'], schreiben: ['bueroleitung'], loeschen: ['bueroleitung'] },
   felder: [
