@@ -30,7 +30,7 @@ export async function vorschlagAus(f: File): Promise<Gelesen | null> {
 export async function positionenMitKi(g: Gelesen, projekt?: string): Promise<Vorschlag[] | null> {
   if (!kiAn(projekt)) return null;
   try {
-    const j = await kiFragenJson<{ items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] }>('lv_lesen', g.zeilen.map((z) => z.text).join('\n').slice(0, 20000), { projekt });
+    const j = await kiFragenJson<{ items?: { typ?: string; oz?: string; kurz?: string; lang?: string; menge?: number | null; einheit?: string; ep?: number | null }[] }>('lv_lesen', g.zeilen.map((z) => z.text).join('\n'), { projekt });
     return j && (j.items ?? []).filter((x) => String(x.kurz ?? '').trim()).map((x) => ({ art: x.typ === 'titel' ? 'titel' : 'normal', oz: String(x.oz ?? '').replace(/\.$/, ''), kurztext: String(x.kurz).trim().slice(0, 250),
       langtext: String(x.lang ?? ''), menge: typeof x.menge === 'number' ? x.menge : null, einheit: String(x.einheit ?? ''), ep: typeof x.ep === 'number' ? x.ep : null, gp: null, zeilen: [] }));
   } catch (e) { kiFehlerMelden(e); return null; }

@@ -368,6 +368,7 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
         ueberschrieben jsonb
       );
       alter table kern_ki_ausgang add column if not exists anbindung_id uuid;
+      alter table kern_ki_ausgang add column if not exists suchen int not null default 0;
       create index if not exists kern_ki_ausgang_anbindung on kern_ki_ausgang (anbindung_id, zeit);
       alter table kern_befehl add column if not exists projekt_id uuid;
       alter table kern_befehl add column if not exists herkunft text;

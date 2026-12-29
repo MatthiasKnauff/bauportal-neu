@@ -2173,7 +2173,8 @@ test('Werte aufräumen: ähnliche Gewerke und Stichwörter finden, zusammenführ
 
 test('KI-Kosten: Preise je 1 Mio. Tokens, Kostendeckel, Guthaben', async () => {
   const k = await import('../src/kern/kikosten');
-  assert.equal(k.kosten(2_000_000, 500_000, { preis_ein: 3, preis_aus: '15' }), 13.5);
+  assert.equal(k.kosten({ ein: 2_000_000, aus: 500_000 }, { preis_ein: 3, preis_aus: '15' }), 13.5);
+  assert.equal(k.kosten({ ein: 0, aus: 0, suchen: 3 }, { preis_ein: 3, preis_aus: 15, preis_suche: 10 }), 0.03, 'Netzsuchen kosten je 1.000');
   assert.equal(k.deckelErreicht(13.5, 10), true);
   assert.equal(k.deckelErreicht(9.99, '10'), false);
   assert.equal(k.deckelErreicht(1000, null), false, 'ohne Deckel nie');

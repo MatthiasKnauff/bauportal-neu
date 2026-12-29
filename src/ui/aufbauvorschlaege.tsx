@@ -66,7 +66,7 @@ async function vonKi(projekt: string, aufbauten: Zeile[], vorlagen: Werte[]): Pr
   const gruppen = new Set(aufbauten.map((a) => kostengruppeNummer(a.werte.art, '', '')?.slice(0, 2)).filter((g): g is string => !!g));
   const passend = gruppen.size && aufbauten.every((a) => kostengruppeNummer(a.werte.art, '', '')) ? vorlagen.filter((v) => gruppen.has(z(v.code).slice(0, 2))) : vorlagen;
   const text = ['Aufbauten:', ...aufbauten.map((a, i) => `${i + 1}. ${z(a.werte.name)} | ${art(a)} | ${schichten(a) || 'ohne Schichten'}`), '', 'Vorlagen des Baukastens:',
-    ...passend.map((v) => `${z(v.code)} | ${z(v.name)} | ${z(v.einheit)}`)].join('\n').slice(0, 19000);
+    ...passend.map((v) => `${z(v.code)} | ${z(v.name)} | ${z(v.einheit)}`)].join('\n');
   const j = await kiFragenJson<{ zuordnungen?: { nr?: unknown; code?: unknown; p?: unknown; grund?: unknown }[] }>('vorlagen_zuordnen', text, { projekt });
   if (!j) return [];
   const vs: Vorschlag[] = [];

@@ -24,7 +24,7 @@ export function pruefText(projekt: string, ergebnis: Ergebnis, stufe: string): s
   const vergleich = [bgf ? `BGF gesamt ${z(bgf)} m² → Bauwerkskosten ${z0(ergebnis.bauwerk / bgf)} €/m² BGF` : 'BGF fehlt',
     nhk ? `NHK 2010 (auf heute, mit Baunebenkosten): ${z0(nhk.von)} – ${z0(nhk.bis)} €` : 'NHK: keine Angabe möglich',
     eig && eig.n ? `Eigene Projekte (${eig.n}${eig.gleicheArt ? ', gleiche Gebäudeart' : ''}): Mittel ${z0(eig.mittel)} €/m² BGF${eig.von != null && eig.bis != null ? `, 90 % zwischen ${z0(eig.von)} und ${z0(eig.bis)}` : ''}` : 'Eigene Projekte: keine'];
-  return [`Stufe: ${stufe}`, ...geb, '', 'Kostenberechnung (je Bauteil):', ...zeilen, '', 'Summen (netto):', ...kg, `KG 300 ${z0(ergebnis.kg300)} € · KG 400 ${z0(ergebnis.kg400)} € · Bauwerk ${z0(ergebnis.bauwerk)} €`, '', 'Vergleichswerte:', ...vergleich].join('\n').slice(0, 24000);
+  return [`Stufe: ${stufe}`, ...geb, '', 'Kostenberechnung (je Bauteil):', ...zeilen, '', 'Summen (netto):', ...kg, `KG 300 ${z0(ergebnis.kg300)} € · KG 400 ${z0(ergebnis.kg400)} € · Bauwerk ${z0(ergebnis.bauwerk)} €`, '', 'Vergleichswerte:', ...vergleich].join('\n');
 }
 
 /** Knopf und Befunde – gehört in die Übersicht der Baukosten; „Übernehmen“ setzt den Preis der Zeile bzw. die Menge am Bauteil (mit Beleg, nur wo sie nicht errechnet ist). */
