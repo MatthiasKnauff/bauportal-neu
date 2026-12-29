@@ -1,6 +1,7 @@
 // Modul „Pläne und Dateien“: der Ordner des gewählten Projekts auf dem Dateiserver.
 // Setzt nur fertige Bausteine in den Rahmen: Baum (Ordner) | Tabelle (Inhalt) | Details (Datei).
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
+import { entfernungText } from '../kern/werttext';
 import { kopiere } from './baukasten/zwischenablage';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { alleDateienLaden, type Gelistet } from './alledateien';
@@ -186,7 +187,6 @@ type Info = { gruppen: [string, [string, string][]][]; gps: [number, number] | n
  *  und -Format, Verfasser:in der Office-Datei – dazu „Pfad kopieren“. */
 function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: string }) {
   const [info, { fehler: infoFehler }] = vomServer(() => `${p.projekt}|${p.pfad}|${p.stand}`, () => ruf<Info>(`/api/ablage/info?projekt=${p.projekt}&pfad=${encodeURIComponent(p.pfad)}&stand=${encodeURIComponent(p.stand)}`), { gruppen: [], gps: null } as Info);
-  const km = (m: number) => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
   // der Ordner der Datei mit dem Server davor (Wunsch 08.12.2026): in die Adresszeile des Explorers eingefügt, steht man gleich im Verzeichnis –
   // ohne Dateiname, mit \\ statt / (Freigabe aus Verwaltung → Ablage & Server)
   const kopieren = () => { const frei = String(sicht.ablage?.[ABLAGE_ID]?.werte.freigabe ?? '').replace(/[\\/]+$/, '');
@@ -196,7 +196,7 @@ function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: str
     <Show when={info()} fallback={<p class="still-text klein-text">Lese Angaben aus der Datei …</p>}>{(i) => <>
       <For each={i().gruppen}>{([titel, l]) => <><h4>{titel}</h4><dl class="angaben"><For each={l}>{([k, w]) => <><dt>{k}</dt><dd>{w}</dd></>}</For></dl></>}</For>
       <Show when={i().gps}>{(g) => <><h4>Ort</h4><dl class="angaben"><dt>Koordinaten</dt><dd>{g().map((v) => String(v).replace('.', ',')).join(' · ')}</dd>
-        <Show when={i().naehe}>{(n) => <><dt>Nähe</dt><dd>{n().projekt} ({km(n().meter)}){n().eigenes ? '' : ' – anderes Projekt'}</dd></>}</Show></dl>
+        <Show when={i().naehe}>{(n) => <><dt>Nähe</dt><dd>{n().projekt} ({entfernungText(n().meter)}){n().eigenes ? '' : ' – anderes Projekt'}</dd></>}</Show></dl>
         <a class="knopf klein" href={`https://www.openstreetmap.org/?mlat=${g()[0]}&mlon=${g()[1]}#map=17/${g()[0]}/${g()[1]}`} target="_blank" rel="noopener">In der Karte zeigen ↗</a></>}</Show>
       <Show when={i().fehler || infoFehler()}><p class="still-text klein-text">{i().fehler || infoFehler()}</p></Show>
     </>}</Show>

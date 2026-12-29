@@ -109,6 +109,8 @@ export const anzahlText = (n: number, eins: string, viele: string): string => `$
 export const zahlFest = (n: number, stellen = 0): string => rundAuf(n, stellen).toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 /** Zahl mit höchstens so vielen Nachkommastellen: zahlBis(3, 2) = „3“ */
 export const zahlBis = (n: number, stellen: number): string => rundAuf(n, stellen).toLocaleString('de-DE', { maximumFractionDigits: stellen });
+/** Entfernung aus Metern: „80 m“, „1,2 km“ (auf zehn Meter – genauer ist ein Standort nicht) */
+export const entfernungText = (m: number): string => (m < 995 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${zahlFest(m / 1000, 1)} km`);
 /** Betrag mit Cent: „1.234,50“ – ohne Betrag „leer“ */
 /** Betrag, wie man ihn hier schreibt: 1.234,50 – immer zwei Stellen, ohne Währung. */
 export const geld = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : zahlFest(n, 2));

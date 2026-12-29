@@ -37,7 +37,7 @@ import { bauherrVon, projektId, setProjektId } from './projekt';
 import { heuteIso as heute, datumKurz, datumText } from '../kern/datum';
 import { merkenText as merke, holenText as hole } from './unterbau/speicher';
 import { Knopfreihe } from './baukasten/knopfreihe';
-import { anschriftText } from '../kern/werttext';
+import { anschriftText, entfernungText } from '../kern/werttext';
 
 /** Berichte nach Datum und Nummer – aufsteigend (Ausdruck mehrerer) oder neueste zuerst (Liste, Wahl, Aufschlagen). */
 const folge = (a: Zeile, b: Zeile) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || Number(a.werte.nummer ?? 0) - Number(b.werte.nummer ?? 0);
@@ -54,7 +54,6 @@ const [markiert, setMarkiert] = createSignal<{ von: string; bis: string } | null
 /** Die Abschnitte eines Berichts – Reihenfolge wie im alten Bautagebuch. */
 /** Projekt nach Standort (wie bisher): das nächste aktive Projekt – näher als 600 m wird es gewählt, sonst nur genannt. */
 const NAH_M = 600;
-const entfernung = (m: number) => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1).replace('.', ',')} km`);
 async function projektNachStandort(): Promise<void> {
   if (!navigator.geolocation) { hinweis('Dieses Gerät gibt keinen Standort heraus.', { art: 'fehler' }); return; }
   const pos = await new Promise<GeolocationPosition | null>((ok) => navigator.geolocation.getCurrentPosition(ok, () => ok(null), { enableHighAccuracy: true, timeout: 15000 }));
@@ -63,9 +62,9 @@ async function projektNachStandort(): Promise<void> {
   try { r = await ruf('/api/projekt/naechstes', { lat: pos.coords.latitude, lon: pos.coords.longitude }); } catch (e) { fehlerMelden(e); return; }
   const n = r.projekt;
   if (!n) { hinweis('Kein aktives Projekt mit Anschrift der Baustelle gefunden.'); return; }
-  if (n.meter > NAH_M) { hinweis(`Kein Projekt in der Nähe. Am nächsten: ${n.name} (${entfernung(n.meter)}).`); return; }
-  if (n.id === projektId()) { hinweis(`Du bist bei „${n.name}“ (${entfernung(n.meter)}).`); return; }
-  setProjektId(n.id); hinweis(`Projekt nach Standort gewählt: ${n.name} (${entfernung(n.meter)})`);
+  if (n.meter > NAH_M) { hinweis(`Kein Projekt in der Nähe. Am nächsten: ${n.name} (${entfernungText(n.meter)}).`); return; }
+  if (n.id === projektId()) { hinweis(`Du bist bei „${n.name}“ (${entfernungText(n.meter)}).`); return; }
+  setProjektId(n.id); hinweis(`Projekt nach Standort gewählt: ${n.name} (${entfernungText(n.meter)})`);
 }
 
 const ABSCHNITTE: { id: string; titel: string; zeichen: Zeichenname; art?: string }[] = [
