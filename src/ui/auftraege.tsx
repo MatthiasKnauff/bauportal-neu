@@ -3,7 +3,7 @@
 // abgerechnet (geprüfte Mengen × EP Auftrag). Nachträge stehen als Gliederungspunkt „N1 …“ mit ihren Positionen im Baum.
 // Oben: Nachtrag (Gliederungspunkt, Position), Vertrag (Protokoll, Bauvertrag, Auftragsschreiben, Vergabe aufheben). Rechts die Karte des Auftrags.
 import { Show, createMemo, type JSX } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import { einVorgang, type Zeile } from '../kern/befehl';
 import { standAus, zeilenBis } from '../module/ava/aufmass';
 import { istZuschlag, lvMenge, naechsteOz, zaehlt, zahl } from '../module/ava/rechnung';
 import { angeboteVon, gpMit, lvZahlen, nachtragAnlegen, nachtragStandSetzen, preiseVon } from './avadaten';
@@ -113,9 +113,9 @@ export function Auftraege(m: Mitte): JSX.Element {
     const nr = String(n.werte.nummer ?? '');
     return [{ titel: `Positionen zu ${nr} hinzufügen`, gesperrt: n.werte.stand === 'beauftragt', tun: () => { setLvZeiger(q.id); ntPosition(); } },
       { titel: `Stand ${nr}`, unter: NACHTRAGSSTAENDE.map((s) => ({ titel: s.titel, an: n.werte.stand === s.wert, tun: () => nachtragStandSetzen(n, s.wert) })) },
-      ...(darf('lv_position', 'loeschen') ? [{ titel: `Nachtrag ${nr} löschen`, gefahr: true, gesperrt: n.werte.stand === 'beauftragt', tun: () => ausfuehrenMehrere([
+      ...(darf('lv_position', 'loeschen') ? [{ titel: `Nachtrag ${nr} löschen`, gefahr: true, gesperrt: n.werte.stand === 'beauftragt', tun: () => ausfuehrenMehrere(einVorgang([
         ...lebendeMit('lv_position', 'nachtrag', n.id).map((x) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: x.id })),
-        { objekt: 'nachtrag', art: 'loeschen', objektId: n.id }], `Nachtrag ${nr} löschen`) }] : [])]; };
+        { objekt: 'nachtrag', art: 'loeschen', objektId: n.id }], neueKennung), `Nachtrag ${nr} löschen`) }] : [])]; };
   const menue = (q: Zeile): Menuepunkt[] => { const n = ntDerZeile(q);
     return n && darf('lv_position', 'loeschen') && n.werte.stand !== 'beauftragt' ? [{ titel: 'Diese Nachtragsposition löschen', gefahr: true, tun: () => ausfuehren({ objekt: 'lv_position', art: 'loeschen', objektId: q.id }, 'Nachtragsposition löschen') }] : []; };
   return <><NachtragsangebotFenster /><FreiVergebenFenster m={m} /><LvBaum m={m} spalten={spalten} speicher="bp_spalten_auftraege" mitNachtraegen knoepfe={knoepfe} fuss={fuss()} bezeichnung={bezeichnung} titelMenue={titelMenue} menue={menue}

@@ -2,7 +2,7 @@
 // GAEB-Ausgabe. Ohne eigene Oberfläche, damit Kopf, Preisspiegel, LV, Besprechung, Aufträge und Rechnungen sie nutzen,
 // ohne einander einzubinden (vorher lag das in ava.tsx – Kreise ava ↔ avakopf/preisspiegel/lvbearbeiten/besprechung).
 import { lvStandAus, type LvStand } from '../module/ava/lvstand';
-import type { Vorlage, Zeile } from '../kern/befehl';
+import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { modell, neueKennung } from './unterbau/api';
 import { ausgeschrieben, bedingungenAus, naechsterNachtrag, type Auftragsstand, type Bedingungen, gp, gpVon, istZuschlag, lvEp, lvMenge, nachKennung, nachOz } from '../module/ava/rechnung';
@@ -103,11 +103,11 @@ export const nachtragStandSetzen = (n: Zeile, st: string) => ausfuehren({ objekt
 export function nachtragAnlegen(lv: Zeile, name: string, positionen: Record<string, Wert>[] = [], angaben: Record<string, Wert> = {}): { nr: string; id: string; titel: string; position?: string } {
   const { id, nr, befehl } = nachtragNeu(lv, name), titel = neueKennung(), ids = positionen.map(() => neueKennung());
   const p = lv.werte.projekt ?? null;
-  ausfuehrenMehrere([
+  ausfuehrenMehrere(einVorgang([
     { ...befehl, werte: { ...befehl.werte, ...angaben } },
     { objekt: 'lv_position', art: 'anlegen', objektId: titel, werte: { projekt: p, lv: lv.id, nachtrag: id, oz: nr, art: 'titel', kurztext: name } },
     ...positionen.map((x, i) => ({ objekt: 'lv_position', art: 'anlegen' as const, objektId: ids[i]!, werte: { projekt: p, lv: lv.id, nachtrag: id, oz: `${nr}.${String((i + 1) * 10).padStart(4, '0')}`, art: 'normal', ...x } })),
-  ], `Nachtrag ${nr}`);
+  ], neueKennung), `Nachtrag ${nr}`);
   return { nr, id, titel, position: ids[0] };
 }
 

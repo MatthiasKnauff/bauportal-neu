@@ -1685,6 +1685,10 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* Nummer und E-Mail mit Kopierknopf daneben */
 .feld-mit-knopf { display: flex; gap: calc(4 * var(--px)); align-items: center; min-width: 0; }
 .feld-mit-knopf > input { flex: 1; min-width: 0; }
+/* Datum: der Kalender steht im Feld – daneben nahm er so viel Platz, dass in schmalen Karten vom Datum nur „01.0“ zu lesen war (29.12.2026) */
+.datumsfeld { position: relative; }
+.datumsfeld > input { padding-right: calc(19 * var(--px)); }
+.datumsfeld > .knopf { position: absolute; right: 0; top: 50%; translate: 0 -50%; min-height: calc(26 * var(--px)); padding: 0 calc(3 * var(--px)); display: grid; place-items: center; color: var(--text-still); }
 .feld-kopieren { flex: none; padding-inline: calc(8 * var(--px)); }
 /* Bauzeitenplan: Spaltenkopf wie in jeder Tabelle – verschiebbar, Breite an der Kante */
 .bzp-kopfzellen .bzp-zelle { cursor: grab; }
@@ -1767,7 +1771,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .bsp-zeile { display: flex; justify-content: space-between; align-items: center; gap: calc(8 * var(--px)); flex-wrap: wrap; padding: calc(6 * var(--px)) calc(8 * var(--px)); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--still-hell); font-size: .9em; }
 .bsp-hinweis { background: var(--warn-hell); }
 .re-kopf { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(180 * var(--px)), 1fr)); gap: calc(8 * var(--px)) calc(12 * var(--px)); align-items: end; margin: calc(10 * var(--px)) 0; }
-.re-kopf-zeile { grid-column: 1 / -1; display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.3fr .6fr; gap: calc(8 * var(--px)); align-items: end; }
+.re-kopf-zeile { grid-column: 1 / -1; display: grid; grid-template-columns: 1.2fr minmax(calc(118 * var(--px)), 1.2fr) minmax(calc(118 * var(--px)), 1.2fr) 1.2fr .6fr; gap: calc(8 * var(--px)); align-items: end; }
 @media (max-width: 760px) { .re-kopf-zeile { grid-template-columns: 1fr 1fr; } }
 .re-kopf label { display: flex; flex-direction: column; gap: calc(4 * var(--px)); font-size: calc(13 * var(--px)); color: var(--text-still); }
 .re-summen { margin-bottom: calc(8 * var(--px)); }

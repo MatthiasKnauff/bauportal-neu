@@ -3,7 +3,7 @@
 // Mittel. Unten Summe, Nachlass (% und/oder €), Skonto, Wertung mit Rang und „Vergeben …“. Oben: Bieter:in hinzufügen,
 // Vergabe aufheben (ui/vergabeaufheben), Nicht vergeben. Hinweistexte und Nachträge stehen nicht im Preisspiegel.
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import { einVorgang, type Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { istZuschlag, lvMenge, wertung, zaehlt, zahl } from '../module/ava/rechnung';
 import { angeboteVon, gpMit, name, preiseVon } from './avadaten';
@@ -251,11 +251,11 @@ export function VergabeFenster(p: { lv: Zeile; angebot: Zeile; summe: number; on
     // ruht ein Auftrag an eine andere Firma (Vergabe aufgehoben, Nachträge/Rechnungen geblieben), gehörten die sonst plötzlich zur neuen
     const ruht = ruhenderAuftrag(p.lv);
     if (ruht && ruht.id !== p.angebot.id) { p.onZu(); hinweis(`Zu diesem LV ruht noch der Auftrag an ${name(ruht.werte.bieter)} mit Nachträgen oder Rechnungen – erst unter „Aufträge“ wieder beauftragen oder dessen Nachträge und Rechnungen löschen.`, { art: 'fehler' }); return; }
-    ausfuehrenMehrere([
+    ausfuehrenMehrere(einVorgang([
       ...angeboteVon(p.lv.id).filter((x) => x.werte.beauftragt === true && x.id !== p.angebot.id).map((x) => ({ objekt: 'angebot', art: 'aendern' as const, objektId: x.id, werte: { beauftragt: false } })),
       { objekt: 'angebot', art: 'aendern', objektId: p.angebot.id, werte: { beauftragt: true, auftragsdatum: datum() } },
       { objekt: 'lv', art: 'aendern', objektId: p.lv.id, werte: { status: 'vergeben', ...(ruht ? { auftrag_ruht: null } : {}) } },
-    ], `Vergeben an ${bieter}`);
+    ], neueKennung), `Vergeben an ${bieter}`);
     p.onZu();
     hinweis(`Vergeben an ${bieter} – ${eur(summe)} € netto. Bauvertrag oder Auftragsschreiben unter „Aufträge“.`);
   };

@@ -1,7 +1,7 @@
 // Fenster- & Türliste (AVA): aus dem Gebäudemodell füllen, ins LV übernehmen und das LV auf dem Stand der Liste halten.
 // Die Rechnung (Gruppen, gleiche Ausführung, Systembeschreibung) steht in module/ava/tueren.ts, das Speisen des LV in lvquelle.tsx.
 import { For, Show, createMemo, createSignal } from 'solid-js';
-import type { Vorlage, Zeile } from '../kern/befehl';
+import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import type { Auswahl } from './baukasten/auswahl';
@@ -212,7 +212,7 @@ const leereVorlage = (g: Gattung) =>
 const listeLoeschen = (projekt: string) => {
   const id = gewaehlteListe(projekt); if (!id) return;
   const l = sicht.tuerliste![id]!, zeilen = tuerenVon(id);
-  ausfuehrenMehrere([...zeilen.map((z) => ({ objekt: 'tuer', art: 'loeschen' as const, objektId: z.id, werte: {} })), { objekt: 'tuerliste', art: 'loeschen', objektId: id, werte: {} }],
+  ausfuehrenMehrere(einVorgang([...zeilen.map((z) => ({ objekt: 'tuer', art: 'loeschen' as const, objektId: z.id, werte: {} })), { objekt: 'tuerliste', art: 'loeschen', objektId: id, werte: {} }], neueKennung),
     `Liste „${String(l.werte.name)}“ löschen`);
   hinweis(`„${String(l.werte.name)}“ mit ${zeilen.length} ${zeilen.length === 1 ? 'Zeile' : 'Zeilen'} gelöscht – Rückgängig holt sie zurück. Positionen im LV bleiben.`);
 };

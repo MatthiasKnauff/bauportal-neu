@@ -5,10 +5,10 @@
 // Prognose und To-dos, die Nachtragspositionen stehen nicht in der Ausschreibung. „Wieder beauftragen“ holt alles zurück. Mit Rechnungen
 // will das Fenster den Namen der Firma.
 import { Show, createSignal, type JSX } from 'solid-js';
-import type { Vorlage, Zeile } from '../kern/befehl';
+import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
 import { ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
-import { darf } from './unterbau/api';
+import { darf, neueKennung } from './unterbau/api';
 import { jsonAus } from '../kern/werttext';
 import { hinweis } from './unterbau/meldungen';
 import { Eintippen } from './baukasten/eintippen';
@@ -38,13 +38,13 @@ export function vergabeAufheben(lv: Zeile): void {
   const a = beauftragt(lv.id); if (!a) return;
   const h = haengtDaran(lv.id);
   if (h.rechnungen || h.nachtraege) { setOffen(lv.id); return; }
-  ausfuehrenMehrere(befehle(lv, a, false, h.leer), `Vergabe an ${name(a.werte.bieter)} aufheben`);
+  ausfuehrenMehrere(einVorgang(befehle(lv, a, false, h.leer), neueKennung), `Vergabe an ${name(a.werte.bieter)} aufheben`);
   hinweis(`Die Beauftragung von ${name(a.werte.bieter)} ist aufgehoben – das LV steht wieder in der Ausschreibung, die Angebote sind wieder änderbar.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
 }
 /** Den ruhenden Auftrag wieder herstellen: Auftrag, Nachträge und Rechnungen zählen wieder. */
 export function wiederBeauftragen(lv: Zeile): void {
   const a = ruhenderAuftrag(lv); if (!a) return;
-  ausfuehrenMehrere([{ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { beauftragt: true } }, { objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'vergeben', auftrag_ruht: null } }], `Wieder beauftragen: ${name(a.werte.bieter)}`);
+  ausfuehrenMehrere(einVorgang([{ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { beauftragt: true } }, { objekt: 'lv', art: 'aendern', objektId: lv.id, werte: { status: 'vergeben', auftrag_ruht: null } }], neueKennung), `Wieder beauftragen: ${name(a.werte.bieter)}`);
   hinweis(`${name(a.werte.bieter)} ist wieder beauftragt – Nachträge und Rechnungen zählen wieder.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
 }
 /** Der Hinweis über Aufträge, Aufmaßprüfung und Rechnungen, solange der Auftrag ruht – mit „Wieder beauftragen“. */
@@ -61,7 +61,7 @@ function Fenster(p: { lv: string }) {
   const [passt, setPasst] = createSignal(false);
   const zu = () => setOffen(null);
   const los = () => { const l = lv(), x = a(); zu(); if (!l || !x) return;
-    ausfuehrenMehrere(befehle(l, x, true, h().leer), `Beauftragung von ${wer()} aufheben`);
+    ausfuehrenMehrere(einVorgang(befehle(l, x, true, h().leer), neueKennung), `Beauftragung von ${wer()} aufheben`);
     hinweis(`Die Beauftragung von ${wer()} ist aufgehoben – das LV steht wieder in der Ausschreibung. Nachträge und Rechnungen ruhen; „Wieder beauftragen“ unter „Aufträge“ holt alles zurück.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
   const n = () => h().rechnungen;
   return (

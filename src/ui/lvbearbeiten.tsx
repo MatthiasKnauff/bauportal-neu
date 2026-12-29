@@ -18,7 +18,7 @@ import { passt, suchworte } from '../module/ava/suche';
 import { avaSuchtext } from './avasuche';
 import { rechenweg } from '../kern/rechenweg';
 import { For, Show, createEffect, createMemo, createRoot, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
-import type { Vorlage, Zeile } from '../kern/befehl';
+import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import type { Wert, Werte } from '../kern/modell';
 import { ebeneAendern, elternTitel, ozSchluessel, gaebPruefung, gliederungEinfuegen, lvZeilen, mitUnterzeilen, maskeBeispiel, maskeLesen, maskePruefen, maskeSchreiben, positionEinfuegen, positionsOzAendern, ozZerlegen, hinweisEinfuegen, hinweiseUmstellen, einfuegeStelle, nummerieren, verschieben, type LvZeile, type OzMaske } from '../module/ava/lvbaum';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -186,8 +186,8 @@ function zeilenLoeschen(ids: string[], danach?: () => void): void {
     // der Gliederungspunkt eines Nachtrags nimmt den Nachtrag mit (Fehler 11.12.2026: der Nachtrag blieb ohne Zeile zurück – unsichtbar,
     // nicht zu löschen, und „Vergabe aufheben“ scheiterte an ihm)
     const nachtraege = [...new Set([...alle].map((id) => sicht.lv_position?.[id]).filter((q) => q?.werte.art === 'titel' && q.werte.nachtrag).map((q) => String(q!.werte.nachtrag)))].filter((n) => sicht.nachtrag?.[n] && !sicht.nachtrag[n]!.geloescht);
-    ausfuehrenMehrere([...[...alle].map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })), ...nachtraege.map((id) => ({ objekt: 'nachtrag', art: 'loeschen' as const, objektId: id })),
-      ...(behalten ? dateien.map((d) => ({ objekt: 'dokument', art: 'aendern' as const, objektId: d.id, werte: { bezug: null, bezug_objekt: null } })) : [])], `${was} löschen`);
+    ausfuehrenMehrere(einVorgang([...[...alle].map((id) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: id })), ...nachtraege.map((id) => ({ objekt: 'nachtrag', art: 'loeschen' as const, objektId: id })),
+      ...(behalten ? dateien.map((d) => ({ objekt: 'dokument', art: 'aendern' as const, objektId: d.id, werte: { bezug: null, bezug_objekt: null } })) : [])], neueKennung), `${was} löschen`);
     if (!behalten) imVerzeichnisLoeschen(dateien);
     hinweis(`${was} gelöscht.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
     danach?.();
@@ -555,7 +555,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     const nurKopie = kopie || gesperrt(), a = ablageVon(ids);
     const befehle = ablageNach(a, ziel, null, true);
     if (!nurKopie) { const alle = new Set(ids); for (const z of zeilen()) if (z.eltern && alle.has(z.eltern)) alle.add(z.id); befehle.push(...[...alle].map((x) => ({ objekt: 'lv_position', art: 'loeschen' as const, objektId: x }))); }
-    ausfuehrenMehrere(befehle, `${a.length === 1 ? 'Zeile' : `${a.length} Zeilen`} ${nurKopie ? 'kopiert' : 'verschoben'} nach ${name}`);
+    ausfuehrenMehrere(einVorgang(befehle, neueKennung), `${a.length === 1 ? 'Zeile' : `${a.length} Zeilen`} ${nurKopie ? 'kopiert' : 'verschoben'} nach ${name}`);
     hinweis(`${a.length === 1 ? 'Zeile' : `${a.length} Zeilen`} ${nurKopie ? 'kopiert' : 'verschoben'} nach ${name}${!kopie && gesperrt() ? ' (aus einem beauftragten LV nur kopiert)' : ''}.`);
   };
   /** Die Zeilen (mit allem unter ihren Titeln) als Ablage – zum Kopieren über die Zwischenablage oder beim Ziehen mit Strg. */

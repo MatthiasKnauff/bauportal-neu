@@ -5,7 +5,7 @@ import { Haken } from './baukasten/haken';
 import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import { einVorgang, type Zeile } from '../kern/befehl';
 import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, abrechnungsstand, anrechenbar, gezahlt, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, naechsteReNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
@@ -497,7 +497,7 @@ function VersionenAmAuftrag(p: { z: Zeile; netto: () => number }) {
               <button type="button" class="knopf klein" classList={{ haupt: v.gilt }} aria-pressed={v.gilt} disabled={!schreiben()} title={v.gilt ? 'gilt nicht mehr' : 'Diese Version gilt (z. B. beauftragt)'} onClick={() => gilt(v, !v.gilt)}>{v.gilt ? '✓ gilt' : 'gilt'}</button>
               <button type="button" class="knopf klein" disabled={!meins(v)} title={meins(v) ? 'Angebot dieses Auftrags aus der Version' : 'Diesen Auftrag gab es in der Version noch nicht'} onClick={() => druckOeffnen('honorar.angebot_version', meins(v)!.id)}>PDF</button>
               <button type="button" class="knopf klein" disabled={!schreiben()} title="Diesen Stand zurückholen – der jetzige wird vorher als Version gesichert" onClick={() => laden(v)}>Laden</button>
-              <button type="button" class="knopf klein gefahr" disabled={!schreiben()} title="Version löschen" aria-label="Version löschen" onClick={() => ausfuehrenMehrere(v.glieder.map((g) => ({ objekt: 'honorar_version', art: 'loeschen' as const, objektId: g.id })), `Version „${v.name}“ gelöscht`)}>Löschen</button>
+              <button type="button" class="knopf klein gefahr" disabled={!schreiben()} title="Version löschen" aria-label="Version löschen" onClick={() => ausfuehrenMehrere(einVorgang(v.glieder.map((g) => ({ objekt: 'honorar_version', art: 'loeschen' as const, objektId: g.id })), neueKennung), `Version „${v.name}“ gelöscht`)}>Löschen</button>
             </td>
           </tr>)}</For></tbody></table>
       </Show>
@@ -519,9 +519,9 @@ function Ueberschlag(p: { z: Zeile }) {
   const projekte = () => lebende('projekt').filter((x) => x.werte.status !== 'archiviert').sort(nachNummer);
   const uebernehmen = (projekt: string) => {
     const id = neueKennung(), w = p.z.werte;
-    ausfuehrenMehrere([{ objekt: 'honorar_auftrag', art: 'anlegen', objektId: id, werte: { projekt, name: String(w.wofuer ?? 'Auftrag'), status: 'angebot', art: 'hoai', datum: heuteIso(), kosten: a().kosten, zone: String(a().zone), satz: a().satz, umbau: a().umbau,
+    ausfuehrenMehrere(einVorgang([{ objekt: 'honorar_auftrag', art: 'anlegen', objektId: id, werte: { projekt, name: String(w.wofuer ?? 'Auftrag'), status: 'angebot', art: 'hoai', datum: heuteIso(), kosten: a().kosten, zone: String(a().zone), satz: a().satz, umbau: a().umbau,
       nk_art: 'pauschal', nk_p: a().nk_p, einheit: 15, lph: JSON.stringify(a().lph), kosten_info: 'aus dem Überschlag', notiz: String(w.notiz ?? '') } },
-      { objekt: 'honorar_ueberschlag', art: 'loeschen', objektId: p.z.id }], 'Überschlag in ein Projekt übernehmen');
+      { objekt: 'honorar_ueberschlag', art: 'loeschen', objektId: p.z.id }], neueKennung), 'Überschlag in ein Projekt übernehmen');
     hinweis('Als Auftrag (Angebot) im Projekt angelegt – unter Aufträge.');
   };
   return (

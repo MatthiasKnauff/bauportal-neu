@@ -2,7 +2,7 @@
 // Soll braucht eine Begründung, das bisherige bleibt (nicht mehr gültig) im Verlauf. Zurücknehmen braucht immer eine Begründung –
 // danach hat der Plan kein Soll. Beides ist ein Schritt, Strg+Z nimmt ihn zurück.
 import { createSignal } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import { einVorgang, type Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { sollStand, type SollZeile } from '../module/bauzeitenplan/soll';
 import { ausfuehrenMehrere } from './unterbau/abgleich';
@@ -18,10 +18,10 @@ export function SollFesthalten(p: { bisher?: Zeile; zusammenhang: Record<string,
   const [grund, setGrund] = createSignal('');
   const fest = () => {
     if (p.bisher && !grund().trim()) { hinweis('Bitte begründen, warum das Soll neu festgehalten wird.', { art: 'fehler' }); return; }
-    ausfuehrenMehrere([
+    ausfuehrenMehrere(einVorgang([
       ...(p.bisher ? [{ objekt: 'soll', art: 'aendern' as const, objektId: p.bisher.id, werte: { gilt: false } }] : []),
       { objekt: 'soll', art: 'anlegen' as const, objektId: neueKennung(), werte: { ...p.zusammenhang, name: name().trim() || `Soll ${heute()}`, begruendung: grund().trim(), gilt: true, stand: sollStand(p.ist()) } },
-    ], p.bisher ? 'Soll neu festhalten' : 'Soll festhalten');
+    ], neueKennung), p.bisher ? 'Soll neu festhalten' : 'Soll festhalten');
     hinweis(`Soll „${name().trim() || `Soll ${heute()}`}“ festgehalten.`);
     p.onZu();
   };

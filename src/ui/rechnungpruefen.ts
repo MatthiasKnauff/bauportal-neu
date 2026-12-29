@@ -3,7 +3,7 @@
 // Betrag), Abschließen (Aufmaß und Betrag stehen fest) und Zurücknehmen (nur die letzte geprüfte ihrer Kette).
 import type { Wert } from '../kern/modell';
 import { createMemo, createSignal } from 'solid-js';
-import type { Vorlage, Zeile } from '../kern/befehl';
+import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
 import { aktuelleRechnung, geprueft as istGeprueft, ketteVon, nachAufmass, neueGesperrt, reihe, standAus, vorige, zeilenBis } from '../module/ava/aufmass';
 import { RECHNUNGSARTEN } from '../module/ava/beipackzettel';
@@ -44,13 +44,13 @@ export function abschliessen(r: Zeile): void {
   const laufend = nachAufmass(r) && ketteVon(r) !== null ? lebende('aufmass').filter((z) => z.werte.lv === lvId && !z.werte.rechnung) : [];
   const b: Vorlage[] = [...laufend.map((z) => ({ objekt: 'aufmass', art: 'aendern' as const, objektId: z.id, werte: { rechnung: r.id } })),
     { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { status: 'geprueft', geprueft: betrag, geprueft_am: heute() } }];
-  ausfuehrenMehrere(b, `Prüfung ${String(r.werte.nummer ?? '')} abgeschlossen`);
+  ausfuehrenMehrere(einVorgang(b, neueKennung), `Prüfung ${String(r.werte.nummer ?? '')} abgeschlossen`);
   hinweis(`Geprüft: Leistungsstand netto ${betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € – ${nachAufmass(r) ? 'das Aufmaß steht fest' : 'der Betrag steht fest'}.`);
 }
 export function zuruecknehmen(r: Zeile): void {
   const fest = nachAufmass(r) && ketteVon(r) !== null ? lebendeMit('aufmass', 'rechnung', r.id) : [];
-  ausfuehrenMehrere([...fest.map((z) => ({ objekt: 'aufmass', art: 'aendern' as const, objektId: z.id, werte: { rechnung: null } })),
-    { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { status: 'offen', geprueft_am: null } }], `Prüfung ${String(r.werte.nummer ?? '')} zurückgenommen`);
+  ausfuehrenMehrere(einVorgang([...fest.map((z) => ({ objekt: 'aufmass', art: 'aendern' as const, objektId: z.id, werte: { rechnung: null } })),
+    { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { status: 'offen', geprueft_am: null } }], neueKennung), `Prüfung ${String(r.werte.nummer ?? '')} zurückgenommen`);
 }
 
 /** Alles, was Aufmaßprüfung und Karte gemeinsam brauchen – für ein LV (reaktiv). */

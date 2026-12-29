@@ -947,11 +947,11 @@ function ProjektAnsicht(p: { modul: Beipackzettel; ansicht: Ansicht }) {
     onUmbenennen: (id, name) => ausfuehren({ objekt: 'version', art: 'aendern', objektId: id, werte: { name } }, 'Version umbenennen'),
     verlauf: zustand()!.module.flatMap((z) => z.objekte).filter((o) => o.versionsBereich === bereich.bereich).map((o) => ({ objekt: o.name, feld: 'version' })),
     // mit der Version gehen ihre Einträge (Leistungen, Bauteile …) – sonst blieben sie verwaist liegen
-    onLoeschen: (id) => ausfuehrenMehrere([
+    onLoeschen: (id) => ausfuehrenMehrere(einVorgang([
       ...zustand()!.module.flatMap((z) => z.objekte).filter((o) => o.versionsBereich === bereich!.bereich)
         .flatMap((o) => lebende(o.name).filter((x) => x.werte.version === id).map((x) => ({ objekt: o.name, art: 'loeschen' as const, objektId: x.id }))),
       { objekt: 'version', art: 'loeschen', objektId: id },
-    ], 'Version löschen'),
+    ], neueKennung), 'Version löschen'),
   }) : null;
   // Leere Seite wie im bisherigen Bauportal: großer Titel, ein Satz, ein Knopf
   const leerAnlegen = () => (

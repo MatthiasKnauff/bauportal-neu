@@ -5,7 +5,7 @@ import { Haken } from './baukasten/haken';
 import { dateienVomRechner } from './baukasten/dateienziehen';
 import { nachreichenAus } from '../module/post/quellen';
 import { For, Index, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
-import type { Zeile } from '../kern/befehl';
+import { einVorgang, type Zeile } from '../kern/befehl';
 import { gilt, type Feld, type Wert } from '../kern/modell';
 import { BERECHNUNGEN, kennzahlen, modelldaten } from '../module/bauantrag/berechnungen';
 import { ANTRAG_FELDER, AUSDRUCK_VORLAGEN, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
@@ -980,10 +980,10 @@ function Einreichen(p: Mitte): JSX.Element {
     // Stand festhalten: was der Antrag in diesem Moment sagt (auch Projekt, Adressen, Büro) – gilt, solange er eingereicht ist
     const festgehalten: Festgehalten = { felder: Object.fromEntries(ANTRAG_FELDER.map((x) => [`${x.ziel}.${x.feld}`, d.lebend(x.ziel, x.feld) ?? null])),
       werte: antragswerte(d, bv().filter((b) => b.stand === 'da').map((b) => b.schluessel)) };
-    ausfuehrenMehrere([
+    ausfuehrenMehrere(einVorgang([
       { objekt: 'einreichung', art: 'anlegen', objektId: neueKennung(), werte: { projekt: p.fest().projekt ?? null, version: p.fest().version ?? null, ...w(), von: ich().id, stand_json: JSON.stringify(festgehalten) } },
       { objekt: 'bauantrag', art: 'aendern', objektId: a.id, werte: { stand: 'eingereicht', eingereicht_am: w().datum ?? null, ...(txt(w().aktenzeichen) ? { aktenzeichen: txt(w().aktenzeichen) } : {}) } },
-    ], 'Antrag einreichen');
+    ], neueKennung), 'Antrag einreichen');
     setW({ ...w(), notiz: '' });
   };
   return (
