@@ -284,7 +284,7 @@ export function RechnungLeiter(p: { rechnung: Zeile; nurAnzeigen?: boolean }): J
   const vorschlag = createMemo(() => {
     const w = p.rechnung.werte, abnahme = String(w.abnahme || bed().abnahme || '');
     if (w.art !== 'schluss' || (w.strafe != null && w.strafe !== '') || !abnahme) return null;
-    return strafeVorschlag(bed(), rund2(leistungJetzt(p.rechnung) * (1 - bed().nachlass / 100)), abnahme);
+    return strafeVorschlag(bed(), rund2(leistungJetzt(p.rechnung) * (1 - bed().nachlass / 100) - (bed().nachlassEur ?? 0)), abnahme);
   });
   // Abzüge auf die andere Seite der Umsatzsteuer ziehen (wie bisher, 15.12.2026): eigene des Auftrags (gilt für alle seine Rechnungen) oder nur dieser Rechnung
   let tabelle!: HTMLTableElement;
