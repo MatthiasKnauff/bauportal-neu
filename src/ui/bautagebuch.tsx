@@ -616,7 +616,7 @@ export function Berichtsseite(p: Mitte) {
     <div class="bt-seite" ref={(el) => { el.addEventListener('focusin', pruefen, true); el.addEventListener('click', pruefen, true); }}>
       <Show when={handy()}><BtReiter hier="berichte" /></Show>
       <Show when={frage()}>{(f) => (
-        <Dialog titel="Bericht nicht von heute" onAbbrechen={() => setFrage(null)} knoepfe={<>
+        <Dialog titel="Bericht nicht von heute" breite={600} onAbbrechen={() => setFrage(null)} knoepfe={<>
           <button class="knopf" onClick={() => setFrage(null)}>Abbrechen</button>
           <button class="knopf" onClick={() => f().weiter()}>Bericht vom {datumText(bericht()?.werte.datum)} ändern</button>
           <button class="knopf haupt" onClick={() => { setFrage(null); heuteHolen(() => undefined); }}>Bericht für heute</button></>}>

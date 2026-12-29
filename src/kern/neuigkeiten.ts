@@ -15,6 +15,8 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'abbrechen-fragt', zeit: '2026-12-29T03:05', titel: '„Abbrechen“ fragt, bevor Geschriebenes weg ist', text: 'Wer in einem Fenster schon etwas eingetragen hat und auf „Abbrechen“ oder Esc drückt, wird jetzt überall gefragt. Rund 40 Fenster taten das bisher nicht, auch das für eine Mail.' },
+  { id: 'kopieren-meldet', zeit: '2026-12-29T03:00', titel: 'Kopieren und Klicks: Es steht immer da, wenn etwas nicht ging', text: 'Jeder „Kopieren“-Knopf sagt, ob es geklappt hat. Lehnt der Server einen Klick ab oder fehlt eine Datei, steht der Grund jetzt unten im Bild. Vorher passierte manchmal einfach nichts.' },
   { id: 'datum-im-feld', zeit: '2026-12-29T02:40', app: 'verwaltung', titel: 'Datum ganz zu lesen', text: 'Der Kalender steht jetzt im Datumsfeld statt daneben. In schmalen Karten, zum Beispiel an einer Rechnung, war vom Datum nur der Anfang zu sehen.' },
   { id: 'loeschen-ein-eintrag', zeit: '2026-12-29T02:35', app: 'ava', titel: 'Gelöschtes kommt im Ganzen zurück', text: 'Werden eine Version, mehrere LV-Zeilen, eine Fenster- oder Türliste oder ein Nachtrag gelöscht, steht das im Papierkorb als ein Eintrag und kommt mit allem zurück. Vergabe und Rechnungsprüfung gelten jetzt ganz oder gar nicht, auch wenn dabei die Verbindung abreißt.' },
   { id: 'projekt-loeschen-ganz', zeit: '2026-12-29T02:20', app: 'verwaltung', titel: 'Projekt löschen: ein Schritt, ganz zurück', text: 'Wird ein ganzes Projekt gelöscht, steht es im Papierkorb als ein Eintrag mit seinem Namen und kommt mit allem zurück. Vorher standen seine Teile einzeln da. Das Gebäudemodell geht jetzt immer mit, auch wenn das Projekt auf diesem Gerät nie geöffnet war.' },

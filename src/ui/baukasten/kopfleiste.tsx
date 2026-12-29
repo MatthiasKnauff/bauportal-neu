@@ -50,7 +50,7 @@ export function Kopfleiste(p: {
         <button class="kopf-rund kopf-undo" aria-haspopup="dialog" aria-label={`Rückgängig – ${zahl()} ${zahl() === 1 ? 'Schritt' : 'Schritte'}`} title="Rückgängig" onClick={() => setSchritte(true)}>↶<Show when={zahl()}><i>{zahl()}</i></Show></button>
       </Show>
       <Show when={schritte() && rg()}>{(r) => (
-        <Dialog titel="Rückgängig" onAbbrechen={() => setSchritte(false)} knoepfe={<>
+        <Dialog titel="Rückgängig" breite={540} onAbbrechen={() => setSchritte(false)} knoepfe={<>
           {/* Dialoge schließen nur über Knöpfe – blieben Schritte übrig, gab es keinen Weg hinaus (15.12.2026) */}
           <button type="button" class="knopf" onClick={() => setSchritte(false)}>Schließen</button>
           <button type="button" class="knopf" disabled={!r().vor()} onClick={() => r().onVor()}>↷ Wiederholen</button>

@@ -352,7 +352,7 @@ export function GewerkeFirmen(p: Mitte) {
         </Dialog>
       )}</Show>
       <Show when={frage()}>{(f) => (
-        <Dialog titel="Firmen in den Plan" onAbbrechen={() => setFrage(null)}
+        <Dialog titel="Firmen in den Plan" breite={600} onAbbrechen={() => setFrage(null)}
           knoepfe={<><button class="knopf" onClick={() => setFrage(null)}>Abbrechen</button>
             <button class="knopf" disabled={!f().leer.length} onClick={() => { ausfuehrenMehrere(f().leer, 'Firmen in den Plan (nur leere)'); setFrage(null); }}>Nur leere ausfüllen ({f().leer.length})</button>
             <button class="knopf haupt" onClick={() => { ausfuehrenMehrere(f().alle, 'Firmen in den Plan (überall)'); setFrage(null); }}>Überall eintragen ({f().alle.length})</button></>}>

@@ -63,7 +63,7 @@ function MehrereFenster(p: { ids: string[] }) {
   const archivieren = () => { zu(); ausfuehrenMehrere(je().map((x): Vorlage => ({ objekt: 'lv', art: 'aendern', objektId: x.id, werte: { archiviert: true } })), `${je().length} LVs archiviert`);
     hinweis(`${je().length} LVs im Archiv.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); };
   return (
-    <Dialog titel={`${je().length} Leistungsverzeichnisse löschen`} onAbbrechen={zu}
+    <Dialog titel={`${je().length} Leistungsverzeichnisse löschen`} breite={600} onAbbrechen={zu}
       knoepfe={<><button type="button" class="knopf" onClick={zu}>Abbrechen</button><button type="button" class="knopf" onClick={archivieren}>Archivieren statt löschen</button>
         <button type="button" class="knopf gefahr" disabled={!!mitKette() && !passt()} onClick={loeschen}>{je().length} LVs löschen</button></>}>
       <ul class="lv-mehrere">

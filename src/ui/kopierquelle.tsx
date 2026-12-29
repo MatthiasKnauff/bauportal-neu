@@ -301,7 +301,7 @@ export function KorbNachUebernehmen(): JSX.Element {
   return (
     <Show when={korbFrage()}>{(ids) => { const alle = () => ids().length >= korb().length;
         const zu = () => setKorbFrage(null);
-        return <Dialog titel="Korb" onAbbrechen={zu} knoepfe={<>
+        return <Dialog titel="Korb" breite={600} onAbbrechen={zu} knoepfe={<>
           <button type="button" class="knopf" onClick={zu}>Korb behalten</button>
           <Show when={!alle()}><button type="button" class="knopf" onClick={() => { korbLeeren(); zu(); }}>Ganzen Korb leeren</button></Show>
           <button type="button" class="knopf haupt" onClick={() => { if (alle()) korbLeeren(); else ausKorb(ids(), 'Übernommene aus dem Korb genommen'); zu(); }}>{alle() ? 'Korb leeren' : 'Übernommene herausnehmen'}</button></>}>
