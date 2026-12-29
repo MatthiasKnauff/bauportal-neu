@@ -45,7 +45,7 @@ function Fenster(p: { name: string; l: AufmassLesung; lv: Zeile; rechnung: Zeile
     p.zu();
   };
   return (
-    <Dialog titel={`Aufmaß einlesen – ${p.name}`} gross onAbbrechen={p.zu} geaendert={() => true}
+    <Dialog titel={`Aufmaß einlesen – ${p.name}`} gross onAbbrechen={p.zu} geaendert={() => aus().size > 0}
       knoepfe={<><button class="knopf" onClick={p.zu}>Abbrechen</button>
         <button class="knopf haupt" disabled={!befehle().length} onClick={uebernehmen}>Übernehmen ({befehle().length})</button></>}>
       <div class="einlesen">

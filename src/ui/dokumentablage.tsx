@@ -234,7 +234,7 @@ function Ablegen(p: { o: Offen; arten: Art[]; rollen: Ablagerolle[]; vor: Art; r
   const sichtbar = () => !ohneRueckfrage() || (!!g() && !!fehlt());
   const wurzelName = () => String(sicht.projekt?.[projekt()]?.werte.name ?? 'Projektordner');
   return (<Show when={sichtbar()}>
-    <Dialog titel={`Ablegen – ${p.o.datei.name}${p.rest ? ` (noch ${p.rest})` : ''}`} gross onAbbrechen={weiter} geaendert={() => true}
+    <Dialog titel={`Ablegen – ${p.o.datei.name}${p.rest ? ` (noch ${p.rest})` : ''}`} gross onAbbrechen={weiter} geaendert={() => vonHand().size > 0 || name() !== null || eigenerOrdner() !== (p.o.woher.ordner ?? null)}
       knoepfe={<><button class="knopf" onClick={weiter}>Abbrechen</button>
         <button class="knopf haupt" disabled={!g() || !!fehlt() || laeuft()} title={fehlt()} onClick={() => void ablegen()}>Ablegen</button></>}>
       <Show when={!p.o.stand().fehler} fallback={<p class="feld-fehler">Die Datei ließ sich nicht lesen: {p.o.stand().fehler}</p>}>

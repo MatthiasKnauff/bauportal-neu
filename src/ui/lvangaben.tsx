@@ -88,7 +88,7 @@ export function LvAngabenFenster(): JSX.Element {
     const fertig = () => { setFrage(null); const w = f.weiter; if (!w) return; if (!f.lvs.some((l) => fehltAmLv(sicht.lv?.[l.id] ?? l).length)) w(); else setTrotzdem({ lvs: lvs(), weiter: w }); };
     return <Dialog titel="Angaben fürs Deckblatt" unter={f.lvs.length > 1 ? `${f.lvs.length} LVs` : `LV ${nummerUndName(f.lvs[0]!.werte)}`} breit onAbbrechen={() => setFrage(null)}
       knoepfe={<><span class="lva-stand"><b>{da()}</b> von {gesamt()} Angaben da{zahl(imBlick()) ? ` · fehlt noch: ${zahl(imBlick())}` : ''}</span><span class="luecke" />
-        <button type="button" class="knopf" data-abbrechen onClick={() => setFrage(null)}>Schließen</button>
+        <button type="button" class="knopf" onClick={() => setFrage(null)}>Schließen</button>
         <button type="button" class="knopf haupt" onClick={fertig}>{f.weiter ? 'Fertig – weiter zum Versand' : 'Fertig'}</button></>}>
       <p class="still-text klein-text">Eingetragenes gilt sofort. Ein roter Punkt heißt: fehlt noch auf dem Deckblatt.</p>
       <Show when={f.lvs.length > 1}>

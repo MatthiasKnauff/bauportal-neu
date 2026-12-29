@@ -34,7 +34,7 @@ export function LvAusDateiFenster(): JSX.Element {
 
 function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; onZu: () => void }): JSX.Element {
   type Eintrag = Vorschlag & { an: boolean };
-  const [liste, setListe] = createSignal<Eintrag[]>(p.g.vorschlag.map((v) => ({ ...v, an: true })));
+  const gelesen: Eintrag[] = p.g.vorschlag.map((v) => ({ ...v, an: true })), [liste, setListe] = createSignal(gelesen);
   const [markiert, setMarkiert] = createSignal<number | null>(null);
   const [mengen, setMengen] = createSignal(true), [preise, setPreise] = createSignal(p.g.vorschlag.some((v) => v.ep !== null));
   const [ablegen, setAblegen] = createSignal(!p.liegtSchon && darf('dokument', 'schreiben'));
@@ -71,7 +71,7 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
     p.onZu();
   };
   return (
-    <Dialog titel={`LV aus dem Dokument – ${p.datei.name}`} gross onAbbrechen={p.onZu} geaendert={() => true}
+    <Dialog titel={`LV aus dem Dokument – ${p.datei.name}`} gross onAbbrechen={p.onZu} geaendert={() => liste() !== gelesen}
       knoepfe={<>
         <button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
         {/* statt des eigenen Knopfs „Dokument ablegen“ (Wunsch 09.12.2026): die Datei nur beim LV ablegen, ohne etwas zu übernehmen */}

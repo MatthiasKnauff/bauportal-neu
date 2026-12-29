@@ -69,6 +69,7 @@ function EinlesenFenster(p: { name: string; t: Tabelle; e: Einlesung }) {
     return [{ werte, falsch, vorhanden, aktion: (vorhanden ? 'ergaenzen' : 'neu') as Aktion }];
   }));
   if (p.e.abgewaehlt) setAus(new Set(untrack(zeilen).flatMap((z, i) => (p.e.abgewaehlt!(z.werte) ? [i] : []))));
+  const anfang = untrack(() => [zuordnung(), aktion(), aus()]);   // so stand es nach dem Lesen – erst was jemand daran ändert, wird beim Abbrechen gefragt
   const aktionVon = (i: number) => aktion()[i] ?? zeilen()[i]!.aktion;
   const zaehl = createMemo(() => {
     const z = { neu: 0, ergaenzen: 0, ueberspringen: 0 };
@@ -97,7 +98,7 @@ function EinlesenFenster(p: { name: string; t: Tabelle; e: Einlesung }) {
   const fehlt = () => !!p.e.braucht && !p.e.braucht.felder.some((n) => zuordnung().includes(n));
   const optionen = [{ wert: '', titel: '– nicht einlesen –' }, ...p.e.felder.map((f) => ({ wert: f.name, titel: f.gruppe ? `${f.gruppe}: ${f.titel}` : f.titel }))];
   return (
-    <Dialog titel={`${p.e.titel ?? p.e.modell.titelMehrzahl} einlesen – ${p.name}`} gross onAbbrechen={() => setOffen(null)} geaendert={() => true}
+    <Dialog titel={`${p.e.titel ?? p.e.modell.titelMehrzahl} einlesen – ${p.name}`} gross onAbbrechen={() => setOffen(null)} geaendert={() => [zuordnung(), aktion(), aus()].some((x, i) => x !== anfang[i])}
       knoepfe={<><button class="knopf" onClick={() => setOffen(null)}>Abbrechen</button><button class="knopf haupt" disabled={!anzahl() || fehlt()} onClick={einlesen}>{p.e.vorhanden ? `Einlesen (${zaehl().neu} neu${zaehl().ergaenzen ? `, ${zaehl().ergaenzen} ergänzen` : ''})` : `Einlesen (${anzahl()})`}</button></>}>
       <div class="einlesen">
         <h3>Spalten zuordnen</h3>

@@ -47,7 +47,8 @@ export function NachtragsangebotFenster(): JSX.Element {
 
 function Fenster(p: { lv: Zeile; datei: string; posten: Posten[]; onZu: () => void }): JSX.Element {
   const [liste, setListe] = createSignal(p.posten);
-  const [name, setName] = createSignal(`Nachtragsangebot ${p.datei.replace(/\.[^.]+$/, '')}`);
+  const benannt = `Nachtragsangebot ${p.datei.replace(/\.[^.]+$/, '')}`, [name, setName] = createSignal(benannt);
+  const angefangen = () => liste() !== p.posten || name() !== benannt;
   const gewaehlt = () => liste().filter((x) => x.an);
   const summe = () => gewaehlt().reduce((s, x) => s + (x.ep == null ? 0 : gp(x.menge ?? 0, x.ep)), 0);
   const umschalten = (i: number) => setListe((l) => l.map((x, k) => (k === i ? { ...x, an: !x.an } : x)));
@@ -58,7 +59,7 @@ function Fenster(p: { lv: Zeile; datei: string; posten: Posten[]; onZu: () => vo
     setLvZeiger(n.titel); p.onZu();
   };
   return (
-    <Dialog titel={`Nachtragsangebot – ${p.datei}`} onAbbrechen={p.onZu} geaendert={() => true}
+    <Dialog titel={`Nachtragsangebot – ${p.datei}`} onAbbrechen={p.onZu} geaendert={angefangen}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
         <button type="button" class="knopf haupt" disabled={!gewaehlt().length} onClick={uebernehmen}>Als Nachtrag übernehmen ({gewaehlt().length})</button></>}>
       <FeldEingabe sofort feld={{ name: 'name', titel: 'Bezeichnung des Nachtrags', art: 'text' }} wert={name()} onWert={(w) => setName(String(w ?? ''))} />

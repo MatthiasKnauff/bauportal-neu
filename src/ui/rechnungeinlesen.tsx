@@ -117,7 +117,7 @@ function Fenster(p: { projekt: string; lv: string | null; onZu: () => void }) {
     if (original() && x.datei) dokumenteAblegen([x.datei], { zu: { objekt: 'rechnung', id: e.rechnung, titel: 'Rechnung', art: art() === 'schluss' ? 'schlussrechnung' : 'rechnung' }, direkt: true });
   };
   return (
-    <Dialog titel="Rechnung einlesen" gross onAbbrechen={p.onZu} geaendert={() => !!q()}
+    <Dialog titel="Rechnung einlesen" gross onAbbrechen={p.onZu} geaendert={() => !!q() && !doppelt()}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button>
         <button type="button" class="knopf haupt" disabled={!!fehlt()} title={fehlt() || undefined} onClick={einlesen}>Einlesen</button></>}>
       <div class="einlesen formular">

@@ -78,7 +78,7 @@ export function DuplizierenFenster(p: {
   const setzePaar = (i: number, x: Partial<Paar>) => setPaare(paare().map((q, k) => (k === i ? { ...q, ...x } : q)));
   const los = () => { const n = Math.max(1, Math.min(50, anzahl())), r = rechne(n, p.neu); p.onFertig(r.befehle, r.tops, `${titel} ${n}× duplizieren`); };
   return (
-    <Dialog titel="Duplizieren" breit onAbbrechen={p.onZu} geaendert={() => true}
+    <Dialog titel="Duplizieren" breit onAbbrechen={p.onZu}
       knoepfe={<><button class="knopf" onClick={p.onZu}>Abbrechen</button><button class="knopf haupt" onClick={los}>Duplizieren</button></>}>
       <div class="dup">
         <p>{titel} duplizieren ({zeilen.length} {zeilen.length === 1 ? 'Leistung' : 'Leistungen'}).</p>
