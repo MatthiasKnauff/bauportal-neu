@@ -13,6 +13,8 @@ import { holen, holen as aus, merken } from '../unterbau/speicher';
 import { geld as eur } from '../../kern/werttext';
 import { pruefzeile } from './pruefzeile';
 import { FeldEingabe } from './feld';
+import { datumText } from '../../kern/datum';
+import type { Netzfund } from '../../kern/preisrecherche';
 
 /** Eingeschaltete Anbindungen, die der Benutzer sehen darf – die KI im Büro zuerst. Mit Projekt: ohne externe, wenn das Projekt sie
  *  ausschließt („Keine externe KI“, Vorgabe der Bauherrschaft – der KI-Ausgang lehnt sie dann ohnehin ab). */
@@ -61,6 +63,19 @@ export async function kiFragenJson<T>(aufgabe: string, text: string, o: { projek
   const t = await kiFragen(aufgabe, text, o); if (t == null) return null;
   try { return JSON.parse(t.replace(/^```(?:json)?\s*|```\s*$/g, '').trim()) as T; }
   catch { if (!o.still) hinweis('Die Antwort der KI war nicht lesbar – bitte noch einmal versuchen.', { art: 'fehler' }); return null; }
+}
+
+/** Die KI, die für diese Person im Internet suchen kann: die gewählte, wenn sie außerhalb des Büros läuft, sonst die erste von dort – die im Büro kann es nicht. */
+export const kiFuersNetz = (projekt?: string): Zeile | undefined => { const da = kiAnbindungen(projekt).filter((z) => z.werte.art !== 'ollama'); return da.find((z) => z.id === kiGewaehlt(projekt)?.id) ?? da[0]; };
+/** Fundstellen einer Netzsuche mit Datum – überall, wo eine Antwort aus dem Internet steht. */
+export function Netzquellen(p: { netz: Netzfund }): JSX.Element {
+  return (
+    <div class="netzquellen klein-text">
+      <span class="still-text">Aus dem Internet, {datumText(p.netz.am)}:</span>
+      <ul><For each={p.netz.quellen.filter((q) => /^https?:\/\//.test(q.url))}>{(q) => <li><a href={q.url} target="_blank" rel="noopener noreferrer" title={q.stelle || q.url}>{q.titel || q.url}</a></li>}</For></ul>
+      <Show when={p.netz.vorschlaege}>{(h) => <iframe title="Suchvorschläge von Google" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc={`<base target="_blank">${h()}`} />}</Show>
+    </div>
+  );
 }
 
 interface Auftrag { titel: string; text: string; projekt?: string /* Projekt des Eintrags (Keine externe KI) */; aufgaben?: string[] /* Stellschraube „ki“ des Felds: nur diese Aufgaben */; onUebernehmen: (text: string) => void }

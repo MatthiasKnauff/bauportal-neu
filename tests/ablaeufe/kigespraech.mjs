@@ -122,7 +122,7 @@ await a.route('**/api/ki/text', (r) => { const b = JSON.parse(r.request().postDa
     : { vorschlag: JSON.stringify(runde++ ? { antwort: 'Zwischen 120 und 180 Euro je m².' } : { antwort: '', nachsehen: [{ art: 'netz', frage: 'Preis WDVS 16 cm je m²' }] }), extern: true, ersetzt: 0, euro: 0.01 } }); });
 const netzKi = randomUUID(); await bef({ objekt: 'ki_anbindung', art: 'anlegen', objektId: netzKi, werte: { name: 'Netz-KI', art: 'claude', modell: 'test', aktiv: true } }); await a.waitForTimeout(400);
 await sagen('Was kostet ein WDVS');
-ok(await letzte().locator('.kig-quellen a').count() === 1 && await letzte().locator('.kig-quellen a').getAttribute('href') === 'https://example.org/wdvs', 'nur echte Links als Quelle');
+ok(await letzte().locator('.netzquellen a').count() === 1 && await letzte().locator('.netzquellen a').getAttribute('href') === 'https://example.org/wdvs', 'nur echte Links als Quelle');
 ok(/Aus dem Internet, \d\d\.\d\d\.\d{4}/.test(await letzte().innerText()), 'mit Datum');
 ok(await letzte().locator('iframe[sandbox]').getAttribute('sandbox') === 'allow-popups allow-popups-to-escape-sandbox', 'Suchvorschläge eingesperrt');
 ok(/0,04/.test(await d.locator('.kig-fuss').innerText()), 'Kosten des Gesprächs');

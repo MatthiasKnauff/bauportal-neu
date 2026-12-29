@@ -6,6 +6,7 @@ import type { Werte } from '../../kern/modell';
 import { einheitGleich } from '../../kern/einheiten';
 import { AEHNLICH_AB, PREISART, textNaehe, type Preisart } from './erfahrung';
 import { rund2 } from '../../kern/werttext';
+import { netzpreisLesen, type Netzpreis } from '../../kern/preisrecherche';
 
 export type Kandidat = { id: string; werte: Werte; naehe: number };
 /** Die ähnlichsten Katalogpositionen zu Kurztext und Einheit (ohne Einheit: jede), nächste zuerst – höchstens `anzahl`. */
@@ -31,4 +32,8 @@ export function schaetzHerkunft(w: Werte): SchaetzHerkunft | null {
   const t = w.ep_herkunft; if (typeof t !== 'string' || !t.startsWith('{')) return null;
   try { const h = JSON.parse(t) as SchaetzHerkunft; return h && typeof h.name === 'string' && Number(w.ep) === h.ep ? h : null; } catch { return null; }
 }
+/** Preis aus dem Internet an einer Position (kern/preisrecherche.ts) – im selben Feld, ebenso nur, solange der EP noch derselbe ist. */
+export const netzHerkunft = (w: Werte): Netzpreis | null => { const n = netzpreisLesen(w.ep_herkunft); return n && n.ep === Number(w.ep) ? n : null; };
+/** Hat das Programm den EP selbst geschätzt (ähnliche Position)? Einen Preis aus dem Internet hat jemand bewusst übernommen: Er zählt wie ein eigener und bleibt stehen. */
+export const selbstGeschaetzt = (w: Werte): boolean => !!w.ep_herkunft && !netzpreisLesen(w.ep_herkunft);
 export const schaetzText = (h: SchaetzHerkunft) => `Schätzpreis von einer ähnlichen Position der Baudaten: ${h.name} (${Math.round(h.naehe * 100)} % ähnlich, ${PREISART[h.art]}) – bitte prüfen.`;

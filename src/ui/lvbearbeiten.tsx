@@ -61,7 +61,9 @@ import { LvArchiv, LvMarkiertLeiste, lvMarkierung } from './lvliste';
 import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { SchaetzpreisFenster, schaetzpreiseSuchen, type Gesetzt, type Offen, ohnePreis } from './schaetzpreis';
-import { schaetzHerkunft, schaetzText } from '../module/kataloge/schaetzpreis';
+import { spanneText } from '../kern/preisrecherche';
+import { datumText } from '../kern/datum';
+import { netzHerkunft, schaetzHerkunft, schaetzText } from '../module/kataloge/schaetzpreis';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { spalteFilterPasst } from '../kern/filterbedingung';
@@ -231,7 +233,7 @@ export const LV_SPALTEN: BaumSpalte[] = [
       aendern(q.id, { kostengruppe: kg.id }, 'Kostengruppe');
     } },
   { id: 'ep', titel: 'EP (Schätzung)', breite: 110, rechts: true, wert: (q) => (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : `${epText(zahl(q.werte.ep))}${istZuschlag(q.werte.art) ? ' %' : ''}`), roh: (q) => zahlText(q.werte.ep),
-    hinweis: (q) => ((h) => (h ? schaetzText(h) : undefined))(schaetzHerkunft(q.werte)),   // Schätzpreis aus den Baudaten (18.12.2026): unsicher, mit Herkunft
+    hinweis: (q) => ((h, n) => (h ? schaetzText(h) : n ? `Preis aus dem Internet vom ${datumText(n.am)}, Spanne netto ${spanneText(n)} – bitte prüfen. Fundstellen in den Eigenschaften.` : undefined))(schaetzHerkunft(q.werte), netzHerkunft(q.werte)),   // Schätzpreis aus den Baudaten (18.12.2026): unsicher, mit Herkunft
     setzen: (q, t) => { const n = zahlAus(t); if (typeof n === 'string') return n; aendern(q.id, { ep: n }, 'Einheitspreis'); } },
   { id: 'gp', titel: 'GP', breite: 108, rechts: true, wert: (q) => (zaehlt(q) ? (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : geld(gpMit(q))) : istHinweis(q.werte.art) ? '' : q.werte.entfaellt === true ? 'entfällt' : 'ohne GP'),
     summe: summeGeschaetzt },

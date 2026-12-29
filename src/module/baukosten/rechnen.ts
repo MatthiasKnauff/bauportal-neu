@@ -5,6 +5,7 @@ import type { Werte } from '../../kern/modell';
 import { aufbauPreis } from '../gebaeudemodell/baukasten';
 import { GW } from '../gebaeudewissen/gefuehrt';
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
+import { netzpreisLesen } from '../../kern/preisrecherche';
 import { rund2, jsonAus, zahlOderNull } from '../../kern/werttext';
 
 /** Ziel-Band je Stufe (± %, von – bis): OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Kostenschätzung 30–40 %, Kostenberechnung 20–25 %,
@@ -38,9 +39,10 @@ export interface Basiszeile {
 }
 export interface Kostenzeile extends Basiszeile { epModell: number | null; handEp: boolean; /** Den Preis hat eine KI vorgeschlagen (Herkunft am Kostenansatz) */ kiEp?: boolean; betrag: number }
 /** Was die Baukosten zu einer Zeile selbst halten: den Preis von Hand. Die Menge steht im Gebäudemodell, mit ihrem Beleg (Plan-Dokument, Punkt 4). */
-export interface Ansatz { ep?: number | null; ki?: boolean }
+export interface Ansatz { ep?: number | null; ki?: boolean; /** Spanne eines Preises aus dem Internet */ von?: number; bis?: number }
 /** Die Preise von Hand einer Kostenermittlung (Objekt „kostenansatz“), je Kostenzeile. */
-export const ansaetzeAus = (zeilen: { werte: Werte; herkunft?: Record<string, string> }[]): Record<string, Ansatz> => Object.fromEntries(zeilen.map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, ...(x.herkunft?.ep === 'ki' ? { ki: true } : {}) }]));
+export const ansaetzeAus = (zeilen: { werte: Werte; herkunft?: Record<string, string> }[]): Record<string, Ansatz> => Object.fromEntries(zeilen.map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, ...(x.herkunft?.ep === 'ki' ? { ki: true, ...spanneAus(x.werte) } : {}) }]));
+const spanneAus = (w: Werte) => { const n = netzpreisLesen(w.quelle); return n && n.ep === w.ep ? { von: n.von, bis: n.bis } : {}; };
 type E = { id: string; werte: Werte };
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
@@ -79,7 +81,9 @@ export function postenAus<Z extends { id: string; werte: Werte }>(bauteile: Z[],
 /** Kostenzeilen: Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
 export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {
   const a = ansaetze[z.schluessel] ?? {}, ep = zahlOderNull(a.ep) ?? z.ep;
-  return { ...z, ep, epModell: z.ep, handEp: zahlOderNull(a.ep) != null, ...(a.ki && zahlOderNull(a.ep) != null ? { kiEp: true } : {}), betrag: rund2(z.menge * (ep ?? 0)) };
+  // ein Preis der KI bringt seine eigene Spanne mit (oder keine) – die der Positionsdatenbank gehört zu einem anderen Preis
+  const ki = a.ki && zahlOderNull(a.ep) != null ? { kiEp: true, epVon: a.von ?? null, epBis: a.bis ?? null } : {};
+  return { ...z, ep, epModell: z.ep, handEp: zahlOderNull(a.ep) != null, ...ki, betrag: rund2(z.menge * (ep ?? 0)) };
 });
 
 /** Festgehaltener Stand einer Kostenermittlung (Feld „stand“) – null, solange keiner festgehalten ist. */
@@ -132,7 +136,7 @@ export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
     mwst, brutto: rund2(total + mwst), kg2, kg1, ohneKg: rund2(ohneKg), genau: genau(zeilen, e.stufe, bau + extra), be };
 }
 
-/** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 % – so auch ein Preis der KI: Ein Vorschlag ist kein Angebot, 29.12.2026), dazu der
+/** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 % – so auch ein Preis der KI: Ein Vorschlag ist kein Angebot; mit weiterer Spanne aus dem Internet entsprechend mehr, 29.12.2026), dazu der
  *  gemeinsame Marktanteil und die Mengen je Herkunft. Zeilen ohne Preis sind offen. Was das Band am meisten verkleinert, steht in „besser“.
  *  Streng (20.12.2026): Grün gibt es nur ohne offene Zeilen – sonst höchstens gelb. */
 export function genau(zeilen: Kostenzeile[], stufe: string, summe: number): Genauigkeit | null {
@@ -143,7 +147,9 @@ export function genau(zeilen: Kostenzeile[], stufe: string, summe: number): Gena
   for (const z of zeilen) {
     if (z.betrag <= 0) continue;
     const ep = z.ep || 1;
-    const sp = z.kiEp ? 0.15 : z.handEp ? 0.05 : z.epVon != null && z.epBis != null && z.epBis > z.epVon ? (z.epBis - z.epVon) / 3.29 / ep : 0.15;
+    const spanne = z.epVon != null && z.epBis != null && z.epBis > z.epVon ? (z.epBis - z.epVon) / 3.29 / ep : 0.15;
+    // ein paar Fundstellen im Netz, die sich zufällig einig sind, machen keinen sicheren Preis: nie genauer als ohne Spanne
+    const sp = z.kiEp ? Math.max(0.15, spanne) : z.handEp ? 0.05 : spanne;
     const sm = MENGE[z.quelle] ?? 0.10;
     const p = (z.betrag * sp) ** 2, m = (z.betrag * sm) ** 2;
     vp += p; vm += m; beitrag.push([p + m, z.name]);
