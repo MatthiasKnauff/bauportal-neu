@@ -3,7 +3,7 @@
 // Preisart wie in der Kopierquelle (dort „ohne Preise“ gewählt: Katalog mittel – hier wird ja ausdrücklich ein Preis gesucht).
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Werte } from '../kern/modell';
-import { geld } from '../kern/werttext';
+import { epText } from '../kern/werttext';
 import { PREISART, type Preisart } from '../module/kataloge/erfahrung';
 import { aehnlicheKatalogpositionen, automatisch, schaetzName, schaetzWerte, type Kandidat } from '../module/kataloge/schaetzpreis';
 import { katalogEpNach } from './katalogpreise';
@@ -55,7 +55,7 @@ export function SchaetzpreisFenster(p: { offen: Offen[]; setzen: (l: Gesetzt) =>
     <div class="sp-liste"><For each={p.offen}>{(o) => <div class="sp-zeile">
       <span class="sp-pos"><b>{o.oz}</b> {o.kurz}<Show when={o.einheit}> <span class="still-text">({o.einheit})</span></Show></span>
       <Auswahlliste titel={`Schätzpreis für ${o.oz}`} wert={wahl()[o.id] ?? ''} onWert={(w) => setWahl({ ...wahl(), [o.id]: w })}
-        optionen={[{ wert: '', titel: 'ohne Preis' }, ...o.kandidaten.map((k) => ({ wert: k.id, titel: `${Math.round(k.naehe * 100)} % · ${geld(k.ep!)} € je ${String(k.werte.einheit ?? '')} · ${schaetzName(k.werte)}` }))]} />
+        optionen={[{ wert: '', titel: 'ohne Preis' }, ...o.kandidaten.map((k) => ({ wert: k.id, titel: `${Math.round(k.naehe * 100)} % · ${epText(k.ep!)} € je ${String(k.werte.einheit ?? '')} · ${schaetzName(k.werte)}` }))]} />
     </div>}</For></div>
   </Dialog>;
 }

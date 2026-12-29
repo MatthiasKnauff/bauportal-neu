@@ -19,6 +19,17 @@ test('Online-Angebot: Zahlen wie eingegeben (1.234,56 und 1234.56)', () => {
   assert.equal(zahlAus('1.234,56'), 1234.56); assert.equal(zahlAus('1234.56'), 1234.56); assert.equal(zahlAus('1.500'), 1500); assert.equal(zahlAus('12,5'), 12.5); assert.equal(zahlAus(' '), null); assert.equal(zahlAus('abc'), null);
 });
 
+test('Online-Angebot, Nachtrag, Rechnung der Firma: ein Preis mit drei Stellen bleibt, wie er eingetragen ist (0,125 € je kg, 29.12.2026)', async () => {
+  const { nachtragAusFormular, rechnungHtml } = await import('../src/server/partnerauftrag');
+  const l = lage('lv', true), e = entwurfAusFormular(l, new URLSearchParams({ ep_n: '0,125', zk_0: 'Stahl', zm_0: '1.000', ze_0: 'kg', zp_0: '0,125' }));
+  assert.deepEqual([e.ep.n, e.zusatz[0]!.ep], [0.125, 0.125]);
+  assert.equal(summe({ ...l, entwurf: e }).netto, 120 * 0.125 + 125);
+  assert.match(angebotHtml({ ...l, entwurf: e }, '/partner/x', {}, ''), /name="ep_n" value="0,125"/);
+  const nt: Record<string, string> = { name: 'N', grund: 'sonstiges', nk_0: 'Stahl', nm_0: '1000', ne_0: 'kg', np_0: '0,125' }, n = nachtragAusFormular((x) => nt[x] ?? '').n;
+  assert.deepEqual([n.positionen[0]!.ep, n.betrag], [0.125, 125]);
+  assert.match(rechnungHtml(l, 'x', { n: 0.125 }, []), /data-t="EP €">0,125</);
+});
+
 test('Online-Angebot: Bedarfspositionen Pflicht wie im LV, nie oder immer', () => {
   const l = lage(), b = l.positionen[2]!;
   assert.equal(pflicht(b, 'lv'), false); assert.equal(pflicht({ w: { ...b.w, mit_gp: true } }, 'lv'), true);

@@ -25,7 +25,7 @@ import { positionsWerte } from '../module/ava/ausschreiben';
 import { adePositionen } from './ausschreiben';
 import { KatalogBaum, katalogAnzahl, katalogeLaden, katalogNamen, type Katalogzeile } from './katalogbaum';
 import { ausKorb, korb, korbLeeren, korbWerte } from './korb';
-import { geld, projektTitel, nachNummer } from '../kern/werttext';
+import { epText, geld, projektTitel, nachNummer } from '../kern/werttext';
 import { WahlHaken, auswahlAnlegen, auswahlKlick, type Auswahl } from './baukasten/auswahl';
 import { PositionKarte } from './positionkarte';
 import { EigenePreise } from './eigenepreise';
@@ -269,7 +269,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
                 <WahlHaken auswahl={auswahl} id={z.id} name={z.titel ? 'Titel mit allem darunter' : 'Position'} reihe={reihe} baum={{ darunter: () => darunter(z.id), darueber: () => darueber(z.id) }} />
                 <Show when={z.titel} fallback={<i class="klappe-platz" />}><Klappe zu={zu().has(z.id)} onKlick={(e) => setZu(astKlappen(zu(), klappknoten(), z.id, e.altKey))} /><Ordner offen={!zu().has(z.id)} /></Show>
                 <span class="kq-oz">{q().oz_orca == null ? z.oz : String(q().oz_orca)}</span><span class="kq-text"><span>{String(q().kurztext ?? '')}</span><Show when={!z.titel && q().langtext}><small>{String(q().langtext)}</small></Show></span>
-                <Show when={!z.titel && !istText(q().art)}><span class="kq-menge">{q().menge == null ? '' : `${String(q().menge).replace('.', ',')} ${String(q().einheit ?? '')}`}</span><span class="kq-ep">{geld(q().ep == null || q().ep === '' ? null : Number(q().ep))}</span></Show>
+                <Show when={!z.titel && !istText(q().art)}><span class="kq-menge">{q().menge == null ? '' : `${String(q().menge).replace('.', ',')} ${String(q().einheit ?? '')}`}</span><span class="kq-ep">{epText(q().ep == null || q().ep === '' ? null : Number(q().ep))}</span></Show>
               </div>;
             }}</For>
           </Show>}>
@@ -279,7 +279,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
               <For each={liste()}>{(t) => <div role="listitem" class="kq-zeile" data-qid={t.id} classList={{ an: gewaehlt().has(t.id) }} onClick={(e) => klick(e, t.id)} onDblClick={() => doppel(t)} onPointerDown={(e) => ziehen(e, t.id)}>
                 <WahlHaken auswahl={auswahl} id={t.id} name="Position" reihe={reihe} />
                 <span class="kq-oz">{String(t.werte.code ?? '')}</span><span class="kq-text" title={String(t.werte.grundtext ?? '')}>{String(t.werte.kurz ?? '')}</span>
-                <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{geld(katalogEp(t.werte))}</span></div>}</For>
+                <span class="kq-menge">{String(t.werte.einheit ?? '')}</span><span class="kq-ep">{epText(katalogEp(t.werte))}</span></div>}</For>
             </Show>}>
             {(k) => <KatalogBaum katalog={k} auswahl={auswahl} reihe={reihe} klick={klick} onDoppel={doppel} onGeladen={(z) => z.forEach((x) => geladen.set(x.id, x))} preis={katalogEp} preisWarnung={katalogEpWarnung} ziehen={ziehen} vorn={quelleWahl()} aktionen={optionen()} epFeld={() => (preisart() === 'von' ? 'ep_von' : preisart() === 'bis' ? 'ep_bis' : 'ep_mittel')} />}
           </Show>
@@ -289,7 +289,7 @@ export function Kopierquelle(p: { ziel: Zeile }): JSX.Element {
       <Show when={details()}>{(z) => <Dialog titel={String(z().werte.kurz ?? 'Position')} breite={640} onAbbrechen={() => setDetails(null)} knoepfe={<button type="button" class="knopf haupt" onClick={() => setDetails(null)}>Schließen</button>}>
         <PositionKarte zeile={{ id: z().id, geloescht: false, werte: z().werte }} quelle="katalogposition" />
         <Show when={z().id.startsWith('quelle:')} fallback={<EigenePreise zeile={{ id: z().id, geloescht: false, werte: z().werte }} katalog={!z().id.startsWith('eigene_position:')} ohneHeute />}>
-          <p class="still-text">Menge {z().werte._menge == null ? '–' : `${String(z().werte._menge).replace('.', ',')} ${String(z().werte.einheit ?? '')}`} · EP {geld(z().werte._ep == null || z().werte._ep === '' ? null : Number(z().werte._ep))}{istOrca() ? ' (Preis nach der Wahl oben)' : ''}</p>
+          <p class="still-text">Menge {z().werte._menge == null ? '–' : `${String(z().werte._menge).replace('.', ',')} ${String(z().werte.einheit ?? '')}`} · EP {epText(z().werte._ep == null || z().werte._ep === '' ? null : Number(z().werte._ep))}{istOrca() ? ' (Preis nach der Wahl oben)' : ''}</p>
         </Show>
       </Dialog>}</Show>
     </div>

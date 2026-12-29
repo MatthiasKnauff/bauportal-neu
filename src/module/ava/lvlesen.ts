@@ -242,7 +242,8 @@ function auswerten(b: Block, S: Spalten | null, textX: number | null): Vorschlag
   // „100,00 % Pauschale … 361,30“: Prozent einer Pauschale – als 1 psch zum genannten Betrag
   const mz = nums.find((x) => x.menge);
   if (mz && !eh && b.zeilen[mz.z]!.ws.some((w) => w.text === '%' && w.x0 >= mz.w.x1 && w.x0 - mz.w.x1 < 25)) { const g = gp ?? ep; menge = 1; eh = 'psch'; ep = gp = g; }
-  if (ep === null && gp !== null && menge) ep = rund2(gp / menge);
+  // drei Stellen, wenn der Betrag mit zwei nicht wieder herauskommt (1.000 kg zu 125,00 € sind 0,125 € je kg, nicht 0,13)
+  if (ep === null && gp !== null && menge) { const e = gp / menge; ep = rund2(rund2(e) * menge) === rund2(gp) ? rund2(e) : rundAuf(e, 3); }
   if (menge === null && ep === null && gp === null) {   // nur ein Betrag ohne Menge (z. B. „100,00 % Pauschale … 361,30“): Pauschale
     const r = rest(); if (r.length === 1 && b.zeilen[0]!.ws.some((w) => w.text === '%' || /pauschal/i.test(w.text))) { menge = 1; eh = 'psch'; ep = gp = r[0]!; }
   }

@@ -8,11 +8,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Db } from './db';
 import type { Lage } from './partnerangebot';
-import { mengeAus, zahlAus } from './partnerangebot';
+import { mengeAus, preisAus, zahlAus } from './partnerangebot';
 import { htmlText as sicher } from '../kern/xml';
 import { datumText as datumDe } from '../kern/datum';
 import type { Werte } from '../kern/modell';
-import { mengeText, geld, rund2, rundAuf } from '../kern/werttext';
+import { epText, mengeText, geld, rund2, rundAuf } from '../kern/werttext';
 import { istZuschlag, zuschlagAuf } from '../kern/lvarten';
 import { gp, gpVon, lvMenge, nachKennung } from '../module/ava/rechnung';
 import type { FrageEingereicht } from './partnerfrage';
@@ -54,7 +54,7 @@ export function nachtragAusFormular(feld: (n: string) => string): { n: Omit<Nach
   const positionen: NachtragEingereicht['positionen'] = [];
   for (let i = 0; i < NACHTRAG_ZEILEN; i++) {
     const kurztext = feld(`nk_${i}`).trim().slice(0, 300);
-    if (kurztext) positionen.push({ kurztext, langtext: feld(`nl_${i}`).trim().slice(0, 4000), menge: mengeAus(feld(`nm_${i}`)), einheit: feld(`ne_${i}`).trim().slice(0, 20), ep: zahlAus(feld(`np_${i}`)) });
+    if (kurztext) positionen.push({ kurztext, langtext: feld(`nl_${i}`).trim().slice(0, 4000), menge: mengeAus(feld(`nm_${i}`)), einheit: feld(`ne_${i}`).trim().slice(0, 20), ep: preisAus(feld(`np_${i}`)) });
   }
   const name = feld('name').trim().slice(0, 200), grund = GRUENDE_FIRMA.some((g) => g.wert === feld('grund')) ? feld('grund') : 'sonstiges';
   const betrag = rund2(positionen.reduce((s, p) => s + gp(p.menge, p.ep), 0));
@@ -127,10 +127,10 @@ export function rechnungHtml(l: Lage, s: string, preise: Record<string, number>,
   const zeile = (p: { id: string; w: Werte }) => {
     const psch = p.w.art === 'pauschal', oz = sicher(String(p.w.oz ?? '')), vorher = letzte[p.id], menge = lvMenge({ werte: p.w });
     if (istZuschlag(p.w.art)) return `<tr data-id="${p.id}" data-ep="${preise[p.id] ?? 0}" data-auf="${zuschlagAuf(p.w).join(',')}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div></td>
-      <td class="r"></td><td class="r" data-t="Zuschlag">${geld(preise[p.id])} %</td><td class="r" data-t="Bezug">auf ${zuschlagAuf(p.w).length} Pos.</td><td class="r gp" data-t="Betrag €"></td></tr>`;
+      <td class="r"></td><td class="r" data-t="Zuschlag">${epText(preise[p.id])} %</td><td class="r" data-t="Bezug">auf ${zuschlagAuf(p.w).length} Pos.</td><td class="r gp" data-t="Betrag €"></td></tr>`;
     const wert = vorher == null ? '' : mengeText(psch && menge ? rund2(vorher / menge * 100) : vorher);
     return `<tr data-id="${p.id}" data-ep="${preise[p.id] ?? 0}" data-f="${psch ? menge / 100 : 1}"><td>${oz}</td><td><div class="kt">${sicher(String(p.w.kurztext ?? ''))}</div></td>
-      <td class="r" data-t="Auftrag">${mengeText(menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r" data-t="EP €">${geld(preise[p.id])}</td>
+      <td class="r" data-t="Auftrag">${mengeText(menge)} ${sicher(String(p.w.einheit ?? ''))}</td><td class="r" data-t="EP €">${epText(preise[p.id])}</td>
       <td class="r" data-t="Stand"><input class="z" type="text" inputmode="decimal" name="m_${p.id}" value="${wert}" aria-label="${psch ? 'Anteil in % ' : 'Menge bisher '}${oz}">${psch ? ' %' : ''}</td><td class="r gp" data-t="Betrag €"></td></tr>`;
   };
   const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Rechnung</th><th>Datum</th><th class="r">Leistungsstand netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((r) =>

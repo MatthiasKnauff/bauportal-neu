@@ -8,7 +8,7 @@ import { ozSchluessel } from './aufmasslesen';
 import { BRAUCHT, abrechnungAus, epAus, leistungAus, type Abrechnung } from './freigabe';
 import { UST, bedingungenAus, leiter } from './rechnung';
 import type { Auslese, Rahmen, Zahlstelle } from './rechnungimport';
-import { geld, jsonAus, rund2 } from '../../kern/werttext';
+import { epText, geld, jsonAus, rund2 } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export interface Korrektur { seite: number; rahmen: Rahmen; text: string; summe?: boolean; ohneStrich?: boolean }
@@ -76,7 +76,7 @@ export function pruefMarken(d: Abrechnung, r: E): { korrekturen: Korrektur[]; ze
     }
     const m = stand.get(q.id) ?? 0, e = ep(q), f = s.werte, hier: Rahmen[] = [];
     if (s.menge && (f.menge == null || !gleich(f.menge, m, 1e-6))) { korrekturen.push({ seite: s.seite, rahmen: s.menge, text: mengeText(m) }); hier.push(s.menge); }
-    if (s.ep && e != null && f.ep != null && !gleich(f.ep, e)) { korrekturen.push({ seite: s.seite, rahmen: s.ep, text: geld(e) }); hier.push(s.ep); }
+    if (s.ep && e != null && f.ep != null && !gleich(f.ep, e)) { korrekturen.push({ seite: s.seite, rahmen: s.ep, text: epText(e) }); hier.push(s.ep); }
     const gp = e != null ? rund2(m * e) : null;
     if (s.gp && gp != null && (f.gp == null || !gleich(f.gp, gp))) { korrekturen.push({ seite: s.seite, rahmen: s.gp, text: geld(gp) }); hier.push(s.gp); }
     const zz = [s.menge, s.ep, s.gp].filter(Boolean) as Rahmen[], y = zz.length ? (zz[0]![1] + zz[0]![3]) / 2 : (s.zeile[1] + s.zeile[3]) / 2;

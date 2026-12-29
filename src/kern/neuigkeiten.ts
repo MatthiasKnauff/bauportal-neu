@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'ep-firmen-drei-stellen', zeit: '2026-12-29T04:12', titel: 'Firmen: Einheitspreise mit drei Stellen bleiben genau', text: 'Trägt eine Firma auf ihrer Seite 0,125 € je kg ein, wird das im Angebot und im Nachtrag jetzt so gespeichert. Vorher wurden 0,13 € daraus.' },
   { id: 'pdf-aeltere-browser', zeit: '2026-12-29T03:55', titel: 'PDFs auch auf älteren iPhones, iPads und Rechnern', text: 'Auf Geräten ohne die neueste Browser-Fassung stand statt eines Plans oder einer Rechnung nur „Das PDF lässt sich nicht anzeigen“. Jetzt öffnen sich PDFs dort auch.' },
   { id: 'abbrechen-fragt', zeit: '2026-12-29T03:05', titel: '„Abbrechen“ fragt, bevor Geschriebenes weg ist', text: 'Wer in einem Fenster schon etwas eingetragen hat und auf „Abbrechen“ oder Esc drückt, wird jetzt überall gefragt. Rund 40 Fenster taten das bisher nicht, auch das für eine Mail.' },
   { id: 'kopieren-meldet', zeit: '2026-12-29T03:00', titel: 'Kopieren und Klicks: Es steht immer da, wenn etwas nicht ging', text: 'Jeder „Kopieren“-Knopf sagt, ob es geklappt hat. Lehnt der Server einen Klick ab oder fehlt eine Datei, steht der Grund jetzt unten im Bild. Vorher passierte manchmal einfach nichts.' },

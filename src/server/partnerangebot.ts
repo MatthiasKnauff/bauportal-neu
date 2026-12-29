@@ -56,13 +56,15 @@ export const positionOffen = (l: Lage, id: string): boolean => !l.entwurf.fertig
 /** Ist das Angebot zu (abgegeben und keine Nachfrage offen)? */
 export const angebotZu = (l: Lage): boolean => !!l.entwurf.fertig && !l.nachfrage?.size;
 
-/** Zahl aus der Eingabe (1.234,56 oder 1234.56) – leer: null. Preise und Sätze auf zwei Stellen. */
+/** Zahl aus der Eingabe (1.234,56 oder 1234.56) – leer: null. Sätze und Tage auf zwei Stellen. */
 export function zahlAus(s: string | null | undefined, stellen = 2): number | null {
   const n = zahlLesen(String(s ?? '').replace(/€/g, ''));
   return n != null && Number.isFinite(n) ? rundAuf(n, stellen) : null;
 }
 /** Menge aus der Eingabe: drei Stellen, wie Mengen überall stehen. */
 export const mengeAus = (s: string | null | undefined): number | null => zahlAus(s, 3);
+/** Einheitspreis aus der Eingabe: drei Stellen, so wie ihn `epText` zeigt („0,125“ je kg – auf zwei gerundet stand 0,13 im Angebot). */
+export const preisAus = mengeAus;
 
 /** Alles, was die Seite braucht: LV (mit den geerbten Einstellungen), Positionen, Stand der Bieter:in. */
 export async function angebotLage(db: Db, register: Modulregister, freigabe: { id: string; f: Werte }): Promise<Lage | null> {
@@ -127,7 +129,7 @@ export function entwurfAusFormular(l: Lage, b: URLSearchParams): Entwurf {
   const e: Entwurf = { ...l.entwurf, ep: { ...l.entwurf.ep }, angaben: { ...l.entwurf.angaben } };
   for (const p of l.positionen) {
     if (!MIT_PREIS.has(String(p.w.art || 'normal')) || !positionOffen(l, p.id)) continue;
-    if (b.has(`ep_${p.id}`)) e.ep[p.id] = zahlAus(b.get(`ep_${p.id}`));
+    if (b.has(`ep_${p.id}`)) e.ep[p.id] = preisAus(b.get(`ep_${p.id}`));
     if (b.has(`ag_${p.id}`)) e.angaben[p.id] = String(b.get(`ag_${p.id}`) ?? '').trim().slice(0, 500);
   }
   if (l.entwurf.fertig) return e;   // Nachfrage: nur die geänderten Positionen – Zusätzliches, Nachlass und Skonto bleiben wie abgegeben
@@ -136,7 +138,7 @@ export function entwurfAusFormular(l: Lage, b: URLSearchParams): Entwurf {
     for (let i = 0; i < 60; i++) {
       const k = String(b.get(`zk_${i}`) ?? '').trim().slice(0, 300);
       const lt = String(b.get(`zl_${i}`) ?? '').trim().slice(0, 4000);
-      if (k) z.push({ kurztext: k, ...(lt ? { langtext: lt } : {}), menge: mengeAus(b.get(`zm_${i}`)), einheit: String(b.get(`ze_${i}`) ?? '').trim().slice(0, 20), ep: zahlAus(b.get(`zp_${i}`)) });
+      if (k) z.push({ kurztext: k, ...(lt ? { langtext: lt } : {}), menge: mengeAus(b.get(`zm_${i}`)), einheit: String(b.get(`ze_${i}`) ?? '').trim().slice(0, 20), ep: preisAus(b.get(`zp_${i}`)) });
     }
     e.zusatz = z;
   }

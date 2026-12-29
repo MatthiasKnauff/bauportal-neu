@@ -601,7 +601,7 @@ export function LvBaum(p: LvBaumProps): JSX.Element {
     const pos = ids.map((id) => nachId(id)).filter((q): q is Zeile => !!q);
     const r = await schaetzpreiseSuchen(pos).catch(() => ({ gesetzt: [], offen: [] }) as Awaited<ReturnType<typeof schaetzpreiseSuchen>>);
     if (r.gesetzt.length) { schaetzSetzen(r.gesetzt);
-      hinweis(r.gesetzt.length === 1 ? `Schätzpreis ${geld(Number(r.gesetzt[0]!.werte.ep))} € aus den Baudaten – die Marke am EP sagt, woher.` : `${r.gesetzt.length} Schätzpreise aus den Baudaten – die Marke am EP sagt, woher.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); }
+      hinweis(r.gesetzt.length === 1 ? `Schätzpreis ${epText(Number(r.gesetzt[0]!.werte.ep))} € aus den Baudaten – die Marke am EP sagt, woher.` : `${r.gesetzt.length} Schätzpreise aus den Baudaten – die Marke am EP sagt, woher.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } }); }
     if (r.offen.length) setSchaetzOffen(r.offen);
   };
   const gezogenEinfuegen = (werte: Werte, nach: string | null, text: string) => {
