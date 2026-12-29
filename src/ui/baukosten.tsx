@@ -2,12 +2,15 @@
 // Gebäudemodells × Preis der Positionen ihres Aufbaus (Rechnung: module/baukosten/rechnen.ts). Hier nur Preise und Mengen überschreiben
 // (Kostenansatz), Zuschläge und Stufe (Kostenermittlung, angelegt beim ersten Eintragen). Mehrere Kostenermittlungen sind Versionen.
 import { ohneNeubaukosten } from '../module/gebaeudewissen/neubau';
+import { Zeichen } from './baukasten/zeichen';
 import { Objektlegende, Objektzeichen } from './baukasten/objektzeichen';
 import { For, Show, createMemo, createSignal, onMount } from 'solid-js';
 import { holen, merken } from './unterbau/speicher';
 import type { Vorlage, Zeile } from '../kern/befehl';
-import { Eingabefehler, pruefeWerte, type Feld, type Wert } from '../kern/modell';
+import { Eingabefehler, pruefeWerte, type Feld, type Wert, type Werte } from '../kern/modell';
 import { heuteIso, datumText } from '../kern/datum';
+import { netzpreisLesen, type Netzpreis } from '../kern/preisrecherche';
+import { kannPreisSuchen, preisSuchen } from './preisrecherche';
 import { STUFEN } from '../module/baukosten/beipackzettel';
 import { ansaetzeAus, ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
@@ -109,11 +112,14 @@ export function datenVon(projekt: () => string, version: () => string) {
       ...ansaetze().filter((x) => !da.has(String(x.werte.schluessel))).map((x) => ({ objekt: 'kostenansatz', art: 'loeschen' as const, objektId: x.id }))], 'Bauteile aus dem Gebäudemodell übernehmen');
   };
   /** Preis einer Kostenzeile von Hand; leer nimmt wieder den aus der Positionsdatenbank. */
-  const preis = (z: Kostenzeile, w: Wert, herkunft?: string) => {
+  const preis = (z: Kostenzeile, w: Wert, herkunft?: string, netz?: Netzpreis) => {
+    const quelle: Werte = netz ? { quelle: JSON.stringify(netz) } : {};
     const da = ansaetze().find((x) => x.werte.schluessel === z.schluessel), titel = `Preis „${z.name}“`;
-    if (!da) { if (w != null) ausfuehren({ objekt: 'kostenansatz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), schluessel: z.schluessel, ep: w }, herkunft }, titel); return; }
-    ausfuehren(w == null ? { objekt: 'kostenansatz', art: 'loeschen', objektId: da.id } : { objekt: 'kostenansatz', art: 'aendern', objektId: da.id, werte: { ep: w }, herkunft }, titel);
+    if (!da) { if (w != null) ausfuehren({ objekt: 'kostenansatz', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: version(), schluessel: z.schluessel, ep: w, ...quelle }, herkunft }, titel); return; }
+    ausfuehren(w == null ? { objekt: 'kostenansatz', art: 'loeschen', objektId: da.id } : { objekt: 'kostenansatz', art: 'aendern', objektId: da.id, werte: { ep: w, ...quelle }, herkunft }, titel);
   };
+  /** Woher ein Preis aus dem Internet kommt – nur, solange er noch gilt. */
+  const netzpreis = (z: Kostenzeile): Netzpreis | null => { const n = z.kiEp ? netzpreisLesen(ansaetze().find((x) => x.werte.schluessel === z.schluessel)?.werte.quelle) : null; return n && n.ep === z.ep ? n : null; };
   /** Das Bauteil oder die Leistung des Gebäudemodells hinter einer Kostenzeile – keines: ein Betrag einer Excel-Liste oder eine Zeile aus der Übernahme. */
   const baustein = (z: Kostenzeile): { objekt: 'bauteil' | 'leistung'; zeile: Zeile } | null => { for (const objekt of ['bauteil', 'leistung'] as const) { const x = sicht[objekt]?.[z.schluessel]; if (x && !x.geloescht) return { objekt, zeile: x }; } return null; };
   /** Die Menge ist eine Angabe am Bauteil (Plan-Dokument, Punkt 4): Wer sie hier ändert, ändert sie im Gebäudemodell, mit seinem Beleg – und in der Zeile des
@@ -141,7 +147,7 @@ export function datenVon(projekt: () => string, version: () => string) {
   /** Fertigstellungsgrad der Mengen (module/baukosten/grad.ts): was das Gebäudemodell hergibt, und ob es für die Stufe reicht. Eine Excel-Liste hat keine Bauteile: null. */
   const grad = createMemo(() => { if (excel()) return null; const haus = lebendeMit('gebaeude', 'version', modellVersion(projekt())?.id);
     return gradVon(String(e().stufe), { bgf: haus.reduce((s, x) => s + bgfVon(x).m2, 0), nutzflaeche: haus.reduce((s, x) => s + (Number(x.werte.wohnflaeche) || 0), 0) }, ergebnis().zeilen, (z) => { const b = baustein(z); return istBelegt(b ? mengenstufe(b.zeile) : z.stufe); }); });
-  return { projekt, version, ke, e, ergebnis, grad, eintragen, preis, baustein, mengeAenderbar, menge, uebernehmen, geaendert, excel, excelAendern, vorschlag, schreiben: () => darf('kostenermittlung', 'schreiben') };
+  return { projekt, version, ke, e, ergebnis, grad, eintragen, preis, netzpreis, baustein, mengeAenderbar, menge, uebernehmen, geaendert, excel, excelAendern, vorschlag, schreiben: () => darf('kostenermittlung', 'schreiben') };
 }
 type Daten = ReturnType<typeof daten>;
 const feld = (name: string) => modell('kostenermittlung').felder.find((f) => f.name === name)!;
@@ -317,7 +323,10 @@ function Bauteile(p: Mitte) {
                 <td>{z.einheit}</td>
                 <td class="z"><FeldEingabe feld={fa('ep')} ohneBeschriftung gesperrt={!d.schreiben()} wert={z.handEp ? z.ep : null}
                   erbe={{ wert: z.epModell, von: z.art === 'excel' ? 'Excel-Liste' : 'Positionsdatenbank' }} onWert={(w) => d.preis(z, w)} /></td>
-                <td class="z still-text" title={z.kiEp ? 'Diesen Preis hat die KI vorgeschlagen. Er zählt in der Genauigkeit so unsicher wie ein Preis ohne Spanne (15 %), bis ihn jemand selbst einträgt.' : undefined}>{z.kiEp ? 'von der KI' : z.epVon != null && z.epBis != null ? `${Math.round(z.epVon)}–${Math.round(z.epBis)}` : '–'}</td>
+                <td class="z still-text" title={z.kiEp ? `${d.netzpreis(z) ? `Preis aus dem Internet vom ${datumText(d.netzpreis(z)!.am)}` : 'Diesen Preis hat die KI vorgeschlagen'}. Er zählt in der Genauigkeit so unsicher wie ein Preis ohne Spanne (15 %) oder noch unsicherer, bis ihn jemand selbst einträgt.` : undefined}>
+                  {z.epVon != null && z.epBis != null ? `${Math.round(z.epVon)}–${Math.round(z.epBis)}` : z.kiEp ? 'von der KI' : '–'}
+                  <Show when={d.schreiben() && kannPreisSuchen(d.projekt())}>{' '}<button type="button" class="knopf klein still" title={d.netzpreis(z) ? 'Preis aus dem Internet – Fundstellen ansehen' : 'Preis im Internet suchen'} aria-label={`Preis „${z.name}“ im Internet ${d.netzpreis(z) ? 'ansehen' : 'suchen'}`}
+                    onClick={() => preisSuchen({ leistung: [z.name, z.aufbau].filter(Boolean).join(', '), einheit: z.einheit, menge: z.menge || null, projekt: d.projekt(), bisher: d.netzpreis(z), uebernehmen: (n) => d.preis(z, n.ep, 'ki', n) })}><Zeichen name="suche" groesse={14} /></button></Show></td>
                 <td class="z">{z.ep == null ? <span class="still-text">offen</span> : euro0(z.betrag)}</td>
               </tr>}</For>
             </>}</For>

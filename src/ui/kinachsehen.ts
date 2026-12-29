@@ -8,7 +8,8 @@ import type { Feld, ObjektModell } from '../kern/modell';
 import { feldZeile, wertFuerKi, type Kennungen, type Nachsehen } from '../kern/kigespraech';
 import { anzahlText, geld } from '../kern/werttext';
 import { datumText, heuteIso } from '../kern/datum';
-import { externAus, kiAnbindungen, kiFrage, kiGewaehlt } from './baukasten/ki';
+import { externAus, kiFrage, kiFuersNetz } from './baukasten/ki';
+import type { Netzfund } from '../kern/preisrecherche';
 import { anzeige } from './baukasten/feld';
 import { lebende, lebendeMit, objektname, projektDa, projektOeffnen, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ruf, zustand } from './unterbau/api';
@@ -17,8 +18,6 @@ import { projektId } from './projekt';
 import { katalogPreis } from './umrechnung';
 import { steuerung } from './kisteuerung';
 
-export interface NetzQuelle { url: string; titel: string; stelle: string }
-export interface Netzfund { quellen: NetzQuelle[]; vorschlaege?: string; am: string }
 /** Was ein Nachsehen braucht und unterwegs merkt: die Projekte, aus denen etwas hinausgeht, die Netzquellen und die Kosten. */
 export interface Umfang { k: Kennungen; extern: boolean; projekte: Set<string>; netz: (f: Netzfund) => void; euro: (n: number) => void }
 
@@ -131,7 +130,7 @@ async function katalog(text: string): Promise<string> {
 /** Im Internet suchen: Hinaus geht nur die Frage; steht ein Name darin, lehnt der KI-Ausgang ab, und die KI fragt ohne ihn. */
 async function netz(frage: string, u: Umfang): Promise<string> {
   // die KI im Büro kann nicht ins Internet: dann sucht eine von außerhalb – sie bekommt nur diese eine Frage, nichts aus dem Gespräch
-  const gesperrt = [...u.projekte].find(externAus), da = kiAnbindungen(gesperrt).filter((z) => z.werte.art !== 'ollama'), a = da.find((z) => z.id === kiGewaehlt(gesperrt)?.id) ?? da[0];
+  const gesperrt = [...u.projekte].find(externAus), a = kiFuersNetz(gesperrt);
   if (!a) return gesperrt ? 'Für ein Projekt aus diesem Gespräch ist externe KI abgeschaltet, deshalb gibt es hier keine Netzrecherche. Sag der Person das.' : 'Ins Internet kann nur eine KI außerhalb des Büros, und die ist nicht eingerichtet. Sag der Person das.';
   const r = await kiFrage('netz', frage, { projekte: [...u.projekte], anbindung: a.id });
   u.euro(r.euro);

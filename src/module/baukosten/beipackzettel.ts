@@ -46,6 +46,7 @@ export const kostenansatz: ObjektModell = {
     ...basis,
     { name: 'schluessel', titel: 'Kostenzeile', art: 'text', pflicht: true },
     { name: 'ep', titel: 'Einheitspreis von Hand in €', art: 'zahl', geld: true },   // geld: beim Hineinklicken ist der Wert markiert – Tippen ersetzt ihn (19.12.2026, vorher wurde davor getippt)
+    { name: 'quelle', titel: 'Preis aus dem Internet', art: 'text', verborgen: true, grenze: 20000 },   // Spanne, Fundstellen, Tag (kern/preisrecherche.ts Netzpreis) – gilt, solange der Preis derselbe ist
     { name: 'kennung', titel: 'Kennung aus der Übernahme', art: 'text', verborgen: true },
   ],
 };

@@ -3,10 +3,10 @@
 // Seite neu lädt – der Server behält nur das Protokoll des KI-Ausgangs. Ohne KI gibt es das Fenster nicht, alles andere läuft weiter.
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { ZUTUN_REGELN } from '../module/post/zutun';
-import { datumText, heuteIso } from '../kern/datum';
+import { heuteIso } from '../kern/datum';
 import { euro } from '../kern/werttext';
 import { Kennungen, antwortLesen, jaOderNein, verlaufKuerzen, type Antwort } from '../kern/kigespraech';
-import { externAus, kiAn, kiAnbindungen, kiDa, kiFrage, kiGewaehlt } from './baukasten/ki';
+import { Netzquellen, externAus, kiAn, kiAnbindungen, kiDa, kiFrage, kiGewaehlt } from './baukasten/ki';
 import { sichtbareKnoepfe } from './baukasten/menueleiste';
 import { Schwebefenster } from './baukasten/schwebefenster';
 import { Zeichen } from './baukasten/zeichen';
@@ -15,7 +15,8 @@ import { darf, ich, zustand } from './unterbau/api';
 import { projektId, setProjektId } from './projekt';
 import { springeZu } from './sprung';
 import { AKTIONEN, kennungSeite, seiteVon } from './kiaktionen';
-import { alleModelle, modellNamens, nachsehen, nachsehenText, rechteText, type Netzfund, type Umfang } from './kinachsehen';
+import { alleModelle, modellNamens, nachsehen, nachsehenText, rechteText, type Umfang } from './kinachsehen';
+import type { Netzfund } from '../kern/preisrecherche';
 import { steuerung } from './kisteuerung';
 import { vorbereiten, type Fertig } from './kivorschlag';
 import { kannSprechen, sprechenBeginnen, type Sprechen, type Sprechlage } from './sprechen';
@@ -157,16 +158,6 @@ function Vorschlag(p: { v: NonNullable<Beitrag['vorschlag']> }) {
   );
 }
 /** Woher es kommt: Links mit dem Tag der Suche. Google verlangt, seine Suchvorschläge so zu zeigen, wie es sie liefert – eingesperrt in einem eigenen Rahmen. */
-function Quellen(p: { netz: Netzfund }) {
-  return (
-    <div class="kig-quellen klein-text">
-      <span class="still-text">Aus dem Internet, {datumText(p.netz.am)}:</span>
-      <ul><For each={p.netz.quellen.filter((q) => /^https?:\/\//.test(q.url))}>{(q) => <li><a href={q.url} target="_blank" rel="noopener noreferrer" title={q.stelle || q.url}>{q.titel || q.url}</a></li>}</For></ul>
-      <Show when={p.netz.vorschlaege}>{(h) => <iframe title="Suchvorschläge von Google" sandbox="allow-popups allow-popups-to-escape-sandbox" srcdoc={`<base target="_blank">${h()}`} />}</Show>
-    </div>
-  );
-}
-
 const LAGE: Record<Sprechlage, string> = { hoert: 'Ich höre zu …', denkt: 'Einen Moment …', spricht: 'Tippen unterbricht mich' };
 function Fenster() {
   let liste!: HTMLDivElement, feld!: HTMLTextAreaElement;
@@ -202,7 +193,7 @@ function Fenster() {
           <p class="klein-text">Zum Beispiel: „Welche Aufgaben sind im Projekt überfällig?“ · „Erinnere mich Montag an die Statik.“ · „Was kostet ein WDVS mit 16 cm zurzeit?“</p></div></Show>
         <For each={beitraege()}>{(b) => (
           <div class={`kig-beitrag kig-von-${b.wer}`} role={b.wer === 'fehler' ? 'alert' : undefined}><p>{b.text}</p>
-            <For each={b.netz}>{(n) => <Quellen netz={n} />}</For>
+            <For each={b.netz}>{(n) => <Netzquellen netz={n} />}</For>
             <Show when={b.vorschlag}>{(v) => <Vorschlag v={v()} />}</Show>
           </div>)}</For>
         <Show when={tut()}><div class="kig-tut still-text" role="status"><span>Die KI {tut()} …</span><Show when={tut() !== 'führt aus'}><button type="button" class="knopf klein" onClick={() => { lauf++; setTut(''); dazu({ wer: 'stand', text: 'Angehalten.' }); }}>Anhalten</button></Show></div></Show>

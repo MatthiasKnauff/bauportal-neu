@@ -48,6 +48,7 @@ import { WerDarfHier } from './rechte';
 import { NeuImFensterZeigen } from './baukasten/detailkarte';
 import { adresseLesen, offenerEintrag, ortMelden, setKarteSchliessen, verlaufBeobachten, type Ort } from './adresse';
 import { AnsichtZeigen, FENSTER, KarteImFensterZeigen, handyAppVon, karteVon, sichtbar, vorgabeFuer } from './ansichten';
+import { PreisFenster } from './preisrecherche';
 import { KiGespraech, kiGespraechOeffnen } from './kigespraech';
 import { steuerungSetzen } from './kisteuerung';
 import { Kontextmenue, type Menuepunkt } from './baukasten/kontextmenue';
@@ -188,6 +189,7 @@ export function App() {
       <NeuWahl /><NeueTodoFenster /><KatalogEinlesen /><ProjektordnerFenster /><OfficeFenster /><ErinnerungFenster /><FreigebenFenster /><AblagefrageFenster /><FotoAbgleichFenster /><M365Fenster /><ErkenntnisFenster /><WikiWarnung />
       <AbnahmeVorOrt />
       <KiFenster />
+      <PreisFenster />
       <KostenlisteFenster /><AufbauVorschlaegeFenster /><BelegFrageFenster /><WohnflaechenFenster />
       <DateiFrageFenster />
       <Show when={fotoLage() || wartetLange() > 0}><div class="warte" role="status">{fotoLage() || 'Einen Moment …'}</div></Show>

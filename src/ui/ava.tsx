@@ -49,6 +49,8 @@ import { PositionElement } from './lvelement';
 import { rechenweg } from '../kern/rechenweg';
 import { KK_STAND, kostenZeile } from '../module/ava/zahlen';
 import { gliederungZahlen } from '../module/ava/gliederung';
+import { netzHerkunft } from '../module/kataloge/schaetzpreis';
+import { NetzpreisHerkunft, kannPreisSuchen, preisSuchen } from './preisrecherche';
 import { UST, lvEp } from '../module/ava/rechnung';
 import { positionZeigen } from './lvzeigen';
 import { zahlText } from './lvbearbeiten';
@@ -270,7 +272,12 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'geschaetzt' | 'auftrag' | 
   const gpAuftrag = createMemo(() => gpMit(p.pos, undefined, epVon(lvId())));
   const abweichung = () => { const d = gpAuftrag() - gpMit(p.pos); return `${d >= 0 ? '+' : '−'}${eur(Math.abs(d))} € · ${d >= 0 ? '+' : '−'}${prozentText(Math.abs(d) / gpMit(p.pos) * 100)} zur Schätzung`; };
   return <Show when={!istText(p.pos.werte.art)}>
-    <Show when={!p.nur || p.nur === 'geschaetzt'}><p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : anteil() != null ? ` · ${prozentText(anteil()!)} des LV` : ''}</p></Show>
+    <Show when={!p.nur || p.nur === 'geschaetzt'}><p class="ava-gp">Gesamtpreis geschätzt: <b>{eur(gpMit(p.pos))} €</b>{!zaehlt(p.pos) ? ' – zählt nicht zur Summe des LV' : anteil() != null ? ` · ${prozentText(anteil()!)} des LV` : ''}</p>
+      <Show when={netzHerkunft(p.pos.werte)}>{(n) => <NetzpreisHerkunft preis={n()} />}</Show>
+      {/* Preis im Internet suchen – vor der Vergabe, solange der EP eine Schätzung ist */}
+      <Show when={epAuftrag() == null && !istZuschlag(p.pos.werte.art) && einheit() && darf('lv_position', 'schreiben') && kannPreisSuchen(String(p.pos.werte.projekt ?? ''))}>
+        <button type="button" class="knopf klein" onClick={() => preisSuchen({ leistung: String(p.pos.werte.kurztext ?? ''), einheit: einheit(), menge: zahl(p.pos.werte.menge) || null, projekt: String(p.pos.werte.projekt ?? ''),
+          uebernehmen: (n) => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { ep: n.ep, ep_herkunft: JSON.stringify(n) }, herkunft: 'ki' }, 'Preis aus dem Internet') })}>Preis im Internet suchen …</button></Show></Show>
     <Show when={(!p.nur || p.nur === 'auftrag') && epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b> · GP Auftrag: <b>{eur(gpAuftrag())} €</b>
       <Show when={gpMit(p.pos)}>{' '}({abweichung()})</Show></p></Show>
     {/* Aufmaß nur, wenn es eins gibt (21.12.2026: „Aufmaß: noch keins“ im LV war eine Zeile ohne Aussage, die das Fenster zum Rollen brachte) */}

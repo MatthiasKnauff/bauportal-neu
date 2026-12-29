@@ -9,6 +9,7 @@ import { abdruck, fp, quelleVon, standLesen, standVon, stellenText, type LvZeile
 import type { LvStand as Stand } from './lvstand';
 import { MODELL } from './modellplan';
 import { zeilenBefehle } from './lvzeilen';
+import { selbstGeschaetzt } from '../kataloge/schaetzpreis';
 
 type E = { id: string; werte: Werte };
 /** Was an einer Position war, bevor sie dem Modell gefolgt ist – bis jemand es gesehen hat. langtext: nur der Fingerabdruck. weg: steht nicht mehr im Modell. */
@@ -80,7 +81,7 @@ function unterschied(p: E, z: LvZeilePlan, jetzt: string): Werte {
     if ((z.katalog ?? null) !== oderNull(p.werte.katalog) && !text) {
       w.katalog = z.katalog ?? null;
       // der Preis gilt für eine Position: Mit einer anderen kommt ihr Schätzpreis – ein eigener bleibt stehen, mit Hinweis
-      const ep = zahl(p.werte.ep), vomModell = ep == null || (p.werte.quelle_ep != null ? ep === zahl(p.werte.quelle_ep) : !!p.werte.ep_herkunft);
+      const ep = zahl(p.werte.ep), vomModell = ep == null || (p.werte.quelle_ep != null ? ep === zahl(p.werte.quelle_ep) : selbstGeschaetzt(p.werte));
       if (z.ep != null && ep !== z.ep) { if (vomModell) { w.ep = z.ep; if (p.werte.ep_herkunft) w.ep_herkunft = null; delete sagt.ep; } else sagt.ep = z.ep; }
     }
     if (!text && z.ep != null && zahl(p.werte.quelle_ep) !== z.ep) w.quelle_ep = z.ep;
@@ -101,7 +102,7 @@ function unterschied(p: E, z: LvZeilePlan, jetzt: string): Werte {
 /** Hat jemand an einer Position etwas Eigenes eingetragen? Dann verschwindet sie nicht mit dem Modell. */
 function unberuehrt(p: E, alle: E[]): boolean {
   const st = standLesen(p.werte.quelle_stand), ep = zahl(p.werte.ep);
-  return !!st && !!p.werte.quelle_stellen && (['kurztext', 'langtext', 'menge'] as const).every((f) => fp(f, p.werte[f]) === st[f]) && (ep == null || ep === zahl(p.werte.quelle_ep) || !!p.werte.ep_herkunft) && !p.werte.modell_sagt
+  return !!st && !!p.werte.quelle_stellen && (['kurztext', 'langtext', 'menge'] as const).every((f) => fp(f, p.werte[f]) === st[f]) && (ep == null || ep === zahl(p.werte.quelle_ep) || selbstGeschaetzt(p.werte)) && !p.werte.modell_sagt
     && !alle.some((x) => x.werte.bezug === p.id || String(x.werte.zuschlag_auf ?? '').split(',').includes(p.id));
 }
 
