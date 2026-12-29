@@ -1,4 +1,5 @@
 // Der Server: ein Programm für Oberfläche, Anmeldung, Befehle und Abgleich.
+import { geheimMail } from './geheimmail';
 import { projektnummerVerwenden } from '../kern/werttext';
 import { regelAnmelden } from './protokoll';
 import { nummerRouten } from './nummer';
@@ -345,9 +346,8 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
     const z = await anm.zuruecksetzenAnfordern(db, (req.body as { wer?: unknown } | undefined)?.wer);
     if (z) {
       const basis = (process.env.BAUPORTAL_URL || `${req.protocol}://${req.headers.host ?? ''}`).replace(/\/+$/, '');
-      await befehlAusfuehren(db, register, SYSTEM, { id: randomUUID(), objekt: 'nachricht', art: 'anlegen', objektId: randomUUID(), werte: {
-        an: z.email, betreff: 'Bauportal – Kennwort zurücksetzen', art: 'mitteilung', stand: 'wartet', quelle: `kennwort|${z.id}`,
-        text: `Hallo ${z.name.split(' ')[0]},\n\nüber diesen Link vergibst du ein neues Kennwort (eine Stunde gültig):\n${basis}/?kennwort=${z.schluessel}\n\nHast du das nicht angefordert, lösch diese Mail einfach – dein bisheriges Kennwort gilt weiter.` } });
+      await geheimMail(db, register, { an: z.email, betreff: 'Bauportal – Kennwort zurücksetzen', quelle: `kennwort|${z.id}` }, `${basis}/?kennwort=${z.schluessel}`, (link) =>
+        `Hallo ${z.name.split(' ')[0]},\n\nüber diesen Link vergibst du ein neues Kennwort (eine Stunde gültig):\n${link}\n\nHast du das nicht angefordert, lösch diese Mail einfach – dein bisheriges Kennwort gilt weiter.`);
       void verteilen();
     }
     return { ok: true };

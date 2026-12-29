@@ -1,7 +1,7 @@
 // Ausschreibung: die Daten der Ansichten an einer Stelle – Angebote, Preise, EP des Auftrags, die Zahlen eines LV und die
 // GAEB-Ausgabe. Ohne eigene Oberfläche, damit Kopf, Preisspiegel, LV, Besprechung, Aufträge und Rechnungen sie nutzen,
 // ohne einander einzubinden (vorher lag das in ava.tsx – Kreise ava ↔ avakopf/preisspiegel/lvbearbeiten/besprechung).
-import { lvStand, type LvStand } from '../module/ava/lvstand';
+import { lvStandAus, type LvStand } from '../module/ava/lvstand';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
 import { modell, neueKennung } from './unterbau/api';
@@ -113,10 +113,7 @@ export function nachtragAnlegen(lv: Zeile, name: string, positionen: Record<stri
 
 /** Stand eines LV aus seinen Daten (module/ava/lvstand.ts, Wunsch 09.12.2026: nicht mehr von Hand) – „aufgehoben“ setzt nur „Nicht vergeben“. */
 export function lvStandVon(lv: Zeile): LvStand {
-  const ang = lebendeMit('angebot', 'lv', lv.id);
-  return lvStand({ aufgehoben: lv.werte.status === 'aufgehoben', angeschrieben: ang.filter((a) => a.werte.angeschrieben).length,
-    eingegangen: ang.filter((a) => a.werte.eingang || lebendeMit('angebot_preis', 'angebot', a.id).length).length, vergeben: ang.some((a) => a.werte.beauftragt === true),
-    abgerechnet: !lv.werte.auftrag_ruht && lebendeMit('rechnung', 'lv', lv.id).length > 0 });
+  return lvStandAus(lv, lebendeMit('angebot', 'lv', lv.id), (a) => lebendeMit('angebot_preis', 'angebot', a).length > 0, lebendeMit('rechnung', 'lv', lv.id).length > 0);
 }
 /** Wie der Stand in Listen heißt, mit seiner Farbe. */
 export const LV_STAND: Record<LvStand, [string, string]> = { bearbeitung: ['Entwurf', 'entwurf'], versendet: ['versandt', 'versandt'], angebote: ['Angebote da', 'versandt'], vergeben: ['vergeben', 'vergeben'], abgerechnet: ['abgerechnet', 'abgerechnet'], aufgehoben: ['aufgehoben', 'aufgehoben'] };

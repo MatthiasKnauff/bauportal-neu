@@ -1,5 +1,6 @@
 // „Kennwort vergessen“ (Wunsch 10.12.2026): Link an die hinterlegte Adresse über den Postausgang, eine Stunde gültig; danach neues Kennwort,
 // alle Sitzungen enden; die Antwort verrät nicht, ob es das Konto gibt
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -17,7 +18,9 @@ await g.getByText(/kommt gleich eine Mail/).waitFor();
 await a.waitForTimeout(800);
 const m = (await S()).nachricht.filter((n) => !n.geloescht && String(n.werte.quelle) === `kennwort|${ich.id}`);
 ok(m.length === 1 && m[0].werte.an === 'mk@example.org' && m[0].werte.stand === 'wartet' && !m[0].werte.automatisch, 'Mail mit dem Link im Postausgang, an die hinterlegte Adresse (keine Benachrichtigung)');
-const link = /(\/\?kennwort=[\w-]+)/.exec(String(m[0]?.werte.text))?.[1];
+ok(!/\?kennwort=/.test(String(m[0]?.werte.text)), 'im Postausgang steht die Mail ohne den Link – ihn sieht nur, wer sie bekommt');
+const geheim = execFileSync('psql', ['-h', '/tmp/pg', '-p', '5433', '-U', 'postgres', '-d', 'bp_dev', '-qtAc', `select text from kern_mail_geheim where nachricht = '${m[0]?.id}'`], { encoding: 'utf8' });
+const link = /(\/\?kennwort=[\w-]+)/.exec(geheim)?.[1];
 ok(!!link, 'Link zum Neusetzen in der Mail');
 // gleich noch einmal: keine zweite Mail (höchstens eine je 5 Minuten), Antwort gleich
 const r2 = await g.request.post(B + '/api/kennwort/vergessen', { data: { wer: 'mk' } }), r3 = await g.request.post(B + '/api/kennwort/vergessen', { data: { wer: 'gibt-es-nicht' } });

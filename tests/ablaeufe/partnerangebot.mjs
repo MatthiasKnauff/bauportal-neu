@@ -1,6 +1,7 @@
 // Online-Angebot im Partnerportal (Entscheidung 06.12.2026): Link je Bieter:in (Freigabe „angebot“), Preise eintragen, speichern,
 // Pflichtpositionen vor „Fertig“, zusätzliche Positionen, „Jetzt bin ich fertig“ sperrt, Verlängerung (eine Woche automatisch, dann der
 // Bauleiter), Preise am Angebot im Bauportal; öffentliche Ausschreibung: erst ab der Eröffnung. Läuft nach f2.mjs
+import { execFileSync } from 'node:child_process';
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
@@ -49,8 +50,8 @@ await g.getByLabel(/^Passwort/).fill('dach-meier-2026'); await g.getByLabel('Noc
   ok(/Link zum Neusetzen/.test(await v.locator('main').innerText()), 'Passwort vergessen: Hinweis');
   await g.waitForTimeout(800);
   const n = (await S()).nachricht.find((x) => !x.geloescht && x.werte.an === 'dach@example.org' && /Neues Passwort/.test(x.werte.betreff));
-  ok(n && n.werte.stand !== 'entwurf' && /\/partner\/[^/]+\/neu\//.test(n.werte.text), 'Mail „Neues Passwort“ an die Firma, wartet auf den Versand (keine Freigabe nötig)');
-  const link = /(http\S+\/neu\/\S+)/.exec(n?.werte.text ?? '')?.[1] ?? '';
+  ok(n && n.werte.stand !== 'entwurf' && !/\/neu\//.test(n.werte.text), 'Mail „Neues Passwort“ an die Firma, wartet auf den Versand (keine Freigabe nötig)');
+  const link = /(http\S+\/neu\/\S+)/.exec(execFileSync('psql', ['-h', '/tmp/pg', '-p', '5433', '-U', 'postgres', '-d', 'bp_dev', '-qtAc', `select text from kern_mail_geheim where nachricht = '${n?.id}'`], { encoding: 'utf8' }))?.[1] ?? '';
   await v.goto(link.replace(/^https?:\/\/[^/]+/, B)); await v.getByLabel(/^Passwort/).fill('neues-passwort-1'); await v.getByLabel('Noch einmal').fill('neues-passwort-1'); await v.getByRole('button', { name: 'Festlegen' }).click();
   ok(await v.getByLabel('Einheitspreis 01.0010').count() === 1, 'neues Passwort gesetzt: direkt im Angebot');
   await h.reload(); ok(/Anmelden/.test(await h.locator('main').innerText()), 'nach dem Neusetzen: andere Geräte müssen sich neu anmelden');

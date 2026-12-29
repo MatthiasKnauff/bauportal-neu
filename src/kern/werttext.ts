@@ -104,7 +104,7 @@ export const euro0 = (n: number | null | undefined, leer = '–'): string => (n 
 /** Prozent mit höchstens einer Nachkommastelle („12,5 %“) – Baukosten und Honorar */
 export const prozentText = (v: number): string => `${zahlBis(v, 1)} %`;
 /** „1 Position“, „3 Positionen“ */
-export const anzahlText = (n: number, eins: string, viele: string): string => `${n} ${n === 1 ? eins : viele}`;
+export const anzahlText = (n: number, eins: string, viele: string): string => `${Number.isInteger(n) ? n : zahlBis(n, 2)} ${n === 1 ? eins : viele}`;
 /** Zahl mit genau so vielen Nachkommastellen: zahlFest(3, 2) = „3,00“ */
 export const zahlFest = (n: number, stellen = 0): string => rundAuf(n, stellen).toLocaleString('de-DE', { minimumFractionDigits: stellen, maximumFractionDigits: stellen });
 /** Zahl mit höchstens so vielen Nachkommastellen: zahlBis(3, 2) = „3“ */

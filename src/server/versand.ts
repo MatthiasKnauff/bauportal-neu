@@ -18,6 +18,7 @@ import { dateiname as planDateiname, optionen as planOptionen, planLaden, planda
 import { planDruck } from '../module/bauzeitenplan/druck';
 import { kartenAuftragLesen } from '../kern/kartendruck';
 import { terminEinladung } from '../kern/termin';
+import { geheimVerschickt, geheimVon } from './geheimmail';
 import { rundmailFuerVersand } from './rundmail';
 import { abschaltTeile } from './abmelden';
 import { pushAn, pushSenden } from './webpush';
@@ -149,6 +150,9 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
     const sender_ = new Map<string, Promise<Sender>>();
     const ueber = (pf: string) => { const k = pf || BUERO; if (!sender_.has(k)) sender_.set(k, sender(db, register, k)); return sender_.get(k)!; };
     for (const p of P) {
+      const geheim = await geheimVon(db, p.ids[0]!);   // Link nur für die Empfänger:in: Adresse und Wortlaut kommen nicht aus dem Postausgang
+      if (geheim && 'grund' in geheim) { befehle.push(...stand(p.ids, { stand: 'fehler', fehler: geheim.grund })); continue; }
+      if (geheim) Object.assign(p, geheim, { cc: undefined, html: undefined, anhaenge: undefined });
       let v: Sender;
       try { v = await ueber(p.postfach); } catch (e) { befehle.push(...stand(p.ids, { stand: 'fehler', fehler: (e as Error).message })); continue; }
       try {
@@ -164,7 +168,8 @@ export async function versandLauf(db: Db, register: Modulregister, umgebung: str
         const ab = fuer ? await abschaltTeile(db, fuer) : null;
         // HTML-Signatur der Person, die die Mail geschrieben hat (wie bisher): steht ihre Text-Signatur im Text, geht die Mail auch als HTML mit der HTML-Signatur
         const html = gestaltet ? gestaltet.html : p.html ? await formatiertMail(db, p.ids[0]!, p.html) : await signaturMail(db, p.ids[0]!, p.text);
-        await v.senden({ to: p.an, ...(p.cc ? { cc: p.cc } : {}), subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(html ? { html } : {}), ...(ab ? { headers: ab.headers } : {}) });
+        await v.senden({ ...(geheim ? { ohneKopie: true } : {}), to: p.an, ...(p.cc ? { cc: p.cc } : {}), subject: p.betreff, text: p.text + (ab?.fuss ?? ''), attachments: [...attachments, ...(gestaltet?.anhaenge ?? [])], ...(html ? { html } : {}), ...(ab ? { headers: ab.headers } : {}) });
+        if (geheim) await geheimVerschickt(db, p.ids[0]!);
         befehle.push(...stand(p.ids, { stand: 'verschickt', verschickt_am: zeit, fehler: '' }));
         // zugleich als Windows-Meldung auf den Geräten der Benutzer:in (Web-Push, wenn im Büro eingeschaltet)
         if (fuer) push.push({ fuer, titel: p.betreff, text: p.text.split('\n').find((x) => x.trim()) ?? '' });

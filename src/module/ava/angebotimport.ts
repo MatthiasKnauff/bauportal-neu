@@ -2,6 +2,7 @@
 // Einlesen sie aus dem Angebot an (die Firma hat oft mehr oder andere Positionen); ohne „Angebot“ wird es nur eine LV-Vorlage.
 // Reine Rechnung – die Befehle führt die Oberfläche als ein Schritt aus (ein Rückgängig). Tabelle: wie beim Excel-Einlesen
 // (OZ, Art, Kurztext, Langtext, Menge, EH, EP); PDF und Scan kommen über lvlesen.alsTabelle in dieselbe Form.
+import { gp } from './rechnung';
 import type { Vorlage } from '../../kern/befehl';
 import type { Werte } from '../../kern/modell';
 import { lvAusTabelle, preiseAusTabelle, type LvEinlesung } from './lvexcel';
@@ -70,6 +71,6 @@ export function angebotEinlesen(tabelle: string[][], k: Kette, vorhanden: E[], p
 /** Was eine Tabelle gegen ein LV ergibt, bevor gewählt wird: wie viele Positionen fehlen im LV, wie viele Preise passen. */
 export function vorschau(tabelle: string[][], vorhanden: E[]): { fehlen: number; titelFehlen: number; passend: number; summe: number; fehlendOz: string[] } {
   const lv = lvAusTabelle(tabelle, vorhanden), e = preiseAusTabelle(tabelle, vorhanden);
-  const summe = lvAusTabelle(tabelle).zeilen.reduce((s, z) => s + (z.ep !== null && z.menge !== null ? z.ep * z.menge : 0), 0);
+  const summe = lvAusTabelle(tabelle).zeilen.reduce((s, z) => s + (z.ep !== null && z.menge !== null ? gp(z.menge, z.ep) : 0), 0);
   return { fehlen: lv.positionen, titelFehlen: lv.titel, passend: e.preise.length, summe: rund2(summe), fehlendOz: lv.zeilen.filter((z) => z.art !== 'titel').map((z) => z.oz) };
 }

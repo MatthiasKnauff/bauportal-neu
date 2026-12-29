@@ -30,7 +30,7 @@ const GRAPH = 'https://graph.microsoft.com';
 // Mail.Read für den Posteingang (nur lesen, nur das eigene Postfach) – wer vorher angemeldet war, meldet sich dafür einmal neu an
 const SCOPE = 'offline_access https://graph.microsoft.com/Mail.Send https://graph.microsoft.com/Mail.Read https://graph.microsoft.com/User.Read';
 
-export interface Mail { to: string; cc?: string; subject: string; text: string; html?: string; headers?: Record<string, string>; attachments?: { filename: string; content: Buffer | string; contentType: string; cid?: string }[] }   // html und cid: gestaltete Mail (Neuigkeiten-Mail)
+export interface Mail { ohneKopie?: boolean /* nur Text, nichts unter „Gesendet“: Mails mit einem Schlüssel (geheimmail.ts) */; to: string; cc?: string; subject: string; text: string; html?: string; headers?: Record<string, string>; attachments?: { filename: string; content: Buffer | string; contentType: string; cid?: string }[] }   // html und cid: gestaltete Mail (Neuigkeiten-Mail)
 export interface Sender { von: string | { name: string; address: string }; senden: (m: Mail) => Promise<void>; pruefen: () => Promise<void> }
 
 /** Werte des Postfachs und der Büro-Einstellungen (Absendername, App für Microsoft 365). */
@@ -117,7 +117,11 @@ export async function sender(db: Db, register: Modulregister, pf: PostfachId, ho
     return { von, pruefen: async () => { const r = await holen(`${g.basis}/mailFolders/inbox?$select=id`, { headers: { authorization: `Bearer ${await g.token()}` } });
         if (!r.ok) throw new Ablehnung(`Microsoft 365 kennt das Postfach ${adresse} so nicht (${r.status}) – Anwendungsberechtigungen und Absender prüfen`); },
       senden: async (m) => {   // Graph nimmt die fertige Mail (MIME, Base64) – sie steht dann im Postfach unter „Gesendete Elemente“
-        const r = await holen(`${g.basis}/sendMail`, { method: 'POST', headers: { authorization: `Bearer ${await g.token()}`, 'content-type': 'text/plain' }, body: (await mime(von, m)).toString('base64') });
+        const auth = { authorization: `Bearer ${await g.token()}` };
+        const r = await holen(`${g.basis}/sendMail`, m.ohneKopie
+          ? { method: 'POST', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ saveToSentItems: false, message: { subject: m.subject, body: { contentType: 'Text', content: m.text },
+            toRecipients: [{ emailAddress: { address: m.to } }], internetMessageHeaders: [{ name: KENNUNG, value: '1' }] } }) }
+          : { method: 'POST', headers: { ...auth, 'content-type': 'text/plain' }, body: (await mime(von, m)).toString('base64') });
         if (!r.ok) throw new Ablehnung(`Microsoft 365 hat die Mail abgelehnt (${r.status}): ${(await r.text()).slice(0, 200)}`);
       } };
   }
@@ -128,9 +132,10 @@ export async function sender(db: Db, register: Modulregister, pf: PostfachId, ho
     auth: w.benutzer ? { user: String(w.benutzer), pass: kennwort } : undefined, connectionTimeout: 20000 });
   return { von, pruefen: async () => { await transport.verify(); },
     senden: async (m) => {
-      await transport.sendMail({ from: von, ...m, headers: mitKennung(m.headers) });
+      const { ohneKopie, ...mail } = m;
+      await transport.sendMail({ from: von, ...mail, headers: mitKennung(m.headers) });
       // wie bei jedem Mailprogramm: eine Kopie unter „Gesendet“ (IMAP) – geht das nicht, ist die Mail trotzdem verschickt
-      if (w.imap_host) {
+      if (w.imap_host && !ohneKopie) {
         const c = new ImapFlow({ host: String(w.imap_host), port: Number(w.imap_port || 993), secure: true, auth: { user: String(w.benutzer ?? adresse), pass: kennwort }, logger: false });
         try { await c.connect(); const ziel = (await c.list()).find((x) => x.specialUse === '\\Sent')?.path ?? 'Sent'; await c.append(ziel, await mime(von, m), ['\\Seen']); }
         catch (e) { console.error('Gesendet (IMAP):', (e as Error).message); } finally { await c.logout().catch(() => undefined); }

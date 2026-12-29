@@ -3501,6 +3501,40 @@ test('Versandstelle mit Notbremse: Benachrichtigungen „zurückgehalten“ mit 
   } finally { await weg(); }
 });
 
+test('Kennwort zurücksetzen: Der Link steht nur in der Mail – nicht im Postausgang, nicht im Protokoll; umgelenkt geht er trotzdem an die hinterlegte Adresse', async () => {
+  const { versandLauf } = await import('../src/server/versand');
+  const { MAILSERVER_ID } = await import('../src/module/verwaltung/beipackzettel');
+  const { geheimnisSetzen } = await import('../src/server/ablage');
+  const { db, weg } = await frischeDb();
+  const app = await baueServer({ db, register, version: 'v-test', umgebung: 'produktion' }), echt = globalThis.fetch;
+  try {
+    const { leitung, mit } = await leute(db);
+    await tun(db, SYSTEM, { objekt: 'benutzer', art: 'aendern', objektId: leitung.id, werte: { email: 'leitung@b.de' } });
+    await tun(db, SYSTEM, { objekt: 'mailserver', art: 'aendern', objektId: MAILSERVER_ID, werte: { art: 'm365app', absender: 'buero@b.de', m365_mandant: 'm', m365_app: 'a' } });
+    await geheimnisSetzen(db, 'm365.geheimnis', 'g');
+    assert.equal((await app.inject({ method: 'POST', url: '/api/kennwort/vergessen', payload: { wer: 'leitung' } })).statusCode, 200);
+    const n = async () => (await db.query("select id, an, text, stand, fehler from o_nachricht where quelle = $1", [`kennwort|${leitung.id}`])).rows[0];
+    const vorher = await n();
+    assert.match(vorher.text, /nur in der Mail selbst/); assert.doesNotMatch(vorher.text, /kennwort=/);
+    assert.equal((await db.query("select 1 from kern_befehl where werte::text like '%?kennwort=%'")).rowCount, 0, 'auch nicht im Protokoll');
+    // jemand lenkt die wartende Nachricht um: Der Link geht trotzdem nur an die hinterlegte Adresse, ohne Kopie unter „Gesendet“
+    await tun(db, mit, { objekt: 'nachricht', art: 'aendern', objektId: vorher.id, werte: { an: 'fremd@x.de', cc: 'fremd@x.de' } });
+    const post: { url: string; body: string }[] = [];
+    globalThis.fetch = (async (url: string, o: { body: string }) => { if (String(url).includes('/token')) return Response.json({ access_token: 't' }); post.push({ url: String(url), body: String(o.body) }); return new Response(null, { status: 202 }); }) as never;
+    await versandLauf(db, register, 'produktion');
+    globalThis.fetch = echt;
+    assert.equal(post.length, 1); const m = JSON.parse(post[0]!.body);
+    assert.equal(m.saveToSentItems, false); assert.deepEqual(m.message.toRecipients, [{ emailAddress: { address: 'leitung@b.de' } }]); assert.equal(m.message.ccRecipients, undefined);
+    const schluessel = /\?kennwort=([\w-]+)/.exec(m.message.body.content)?.[1];
+    assert.equal((await n()).stand, 'verschickt'); assert.equal((await db.query('select text from kern_mail_geheim')).rows[0].text, '', 'nach dem Versand geleert');
+    assert.equal((await app.inject({ method: 'POST', url: '/api/kennwort/neu', payload: { schluessel, kennwort: 'ganz-neues-kennwort' } })).statusCode, 200, 'der Link aus der Mail gilt');
+    // noch einmal auf „wartet“ gestellt: Der Link ist verbraucht, das steht da
+    await tun(db, mit, { objekt: 'nachricht', art: 'aendern', objektId: vorher.id, werte: { stand: 'wartet' } });
+    await versandLauf(db, register, 'produktion');
+    assert.equal((await n()).stand, 'fehler'); assert.match((await n()).fehler, /gilt nicht mehr/);
+  } finally { globalThis.fetch = echt; await app.close(); await weg(); }
+});
+
 test('Benachrichtigungen abschalten per Link (ohne Anmeldung): Seite, pausieren, One-Click, falscher Schlüssel', async () => {
   const { abschaltLink, abschaltTeile } = await import('../src/server/abmelden');
   const { db, weg } = await frischeDb();

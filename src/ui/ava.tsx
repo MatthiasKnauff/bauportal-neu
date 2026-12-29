@@ -43,7 +43,7 @@ import { FeldEingabe } from './baukasten/feld';
 import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
 import { druckOeffnen, verzeichnisDrucken } from './druck';
-import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gpMit, lvZahlen, nachtragStandSetzen, nachtragUmschalten, name, positionenVon, preiseVon } from './avadaten';
+import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gpMit, lvStandVon, lvZahlen, nachtragStandSetzen, nachtragUmschalten, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { PositionElement } from './lvelement';
 import { rechenweg } from '../kern/rechenweg';
@@ -531,7 +531,7 @@ export function Kostenkontrolle(p: Mitte): JSX.Element {
     const z = lvZahlen(l.id);
     const firma = z.auftrag ? name(z.auftrag.werte.bieter) : '';
     return { id: l.id, geloescht: false, werte: { nummer: String(l.werte.nummer ?? ''), lv: String(l.werte.name ?? ''), unter: [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, firma].filter(Boolean).join(' · '),
-      angebote: z.angebote, stand: KK_STAND[String(l.werte.status ?? '')] ?? '', ...kostenZeile(z) } };
+      angebote: z.angebote, stand: KK_STAND[lvStandVon(l)], ...kostenZeile(z) } };
   }));
   const zelle = (f: Feld, z: Zeile): JSX.Element | undefined => {
     // wie bisher: LV fett, darunter Gewerk · Firma; unter dem besten Angebot, wie viele es gibt; ganze Euro; Abweichung in % (rot ab +5 %)

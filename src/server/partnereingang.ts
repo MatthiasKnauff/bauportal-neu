@@ -3,6 +3,7 @@
 // Ein Befehl im Bauportal wird daraus erst hier, beim Verarbeiten. So läuft dasselbe, ob das Partnerportal im Bauportal mitläuft
 // oder auf seinem eigenen Server: dort sammeln sich die Eingänge, und das Bauportal holt sie ab (server/partnerabgleich.ts) –
 // der Server des Partnerportals schreibt nie selbst ins Bauportal.
+import { geheimMail } from './geheimmail';
 import { bueroName } from './buerodatei';
 import { skizzeDatei } from '../module/projekte/freigabe';
 import { dateiZiel } from '../kern/skizze';
@@ -203,8 +204,8 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       const a = vergabe ? { bieter: freigabe.kontakt, an_email: '', projekt: freigabe.projekt } : (await db.query('select bieter, an_email, projekt from o_angebot where id::text = $1 and not geloescht', [String(freigabe.ziel ?? '')])).rows[0];
       const an = String(a?.an_email || (a?.bieter ? (await db.query('select email from o_kontakt where id = $1', [a.bieter])).rows[0]?.email : '') || '').trim();
       if (!an.includes('@') || !/^https?:\/\//.test(e.link)) return true;
-      await befehl('nachricht', 'anlegen', randomUUID(), { an, betreff: vergabe ? 'Neues Passwort für Ihren Link zum Vergabevorschlag' : 'Neues Passwort für Ihr Online-Angebot', projekt: a?.projekt ?? null, art: 'mitteilung', automatisch: true, stand: 'wartet', quelle: `${vergabe ? 'lv' : 'angebot'}|${String(freigabe.ziel)}`,
-        text: `Guten Tag,\n\nüber den folgenden Link legen Sie ein neues Passwort fest – er gilt eine Stunde:\n${e.link}\n\nDanach öffnen Sie die Seite wie bisher mit Ihrem ursprünglichen Link.\nHaben Sie das nicht angefordert, können Sie diese Mail einfach löschen.` });
+      await geheimMail(db, register, { an, betreff: vergabe ? 'Neues Passwort für Ihren Link zum Vergabevorschlag' : 'Neues Passwort für Ihr Online-Angebot', projekt: a?.projekt ?? null, automatisch: true, quelle: `${vergabe ? 'lv' : 'angebot'}|${String(freigabe.ziel)}` }, e.link, (link) =>
+        `Guten Tag,\n\nüber den folgenden Link legen Sie ein neues Passwort fest – er gilt eine Stunde:\n${link}\n\nDanach öffnen Sie die Seite wie bisher mit Ihrem ursprünglichen Link.\nHaben Sie das nicht angefordert, können Sie diese Mail einfach löschen.`, 'partner');
       return true;
     }
   }
