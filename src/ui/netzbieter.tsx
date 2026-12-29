@@ -48,7 +48,7 @@ export function NetzBieter(p: { gewerk: string; ort: string; lvTitel: string; on
       p.onFirmen(ids);
     } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
-  return <Dialog titel="Bieter:innen im Netz suchen" breit onAbbrechen={p.onZu}
+  return <Dialog titel="Bieter:innen im Netz suchen" breit onAbbrechen={p.onZu} geaendert={() => wahl().size > 0}
     knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button>
       <button type="button" class="knopf haupt" disabled={!wahl().size || laeuft()} onClick={() => void uebernehmen()}>{wahl().size ? `${wahl().size} übernehmen` : 'Übernehmen'}</button></>}>
     <form class="reihe nb-suche" onSubmit={(e) => { e.preventDefault(); void suchen(); }}>

@@ -1,6 +1,8 @@
 // Baustein „Fenster“: eigenes Fenster statt Browser-Rückfrage. Schließt nur über seine Knöpfe.
 // Abbrechen verwirft mit Rückfrage: Hat das Fenster ungespeicherte Änderungen (geaendert), fragt es vor dem Schließen –
-// beim Knopf mit data-abbrechen und bei Esc. OK speichert und schließt.
+// beim Knopf „Abbrechen“ und bei Esc. OK speichert und schließt. Sagt ein Fenster nicht selbst, ob sich etwas geändert hat, merkt es das Fenster:
+// Hat es einen Knopf „Abbrechen“ und steht in einem Schreibfeld etwas anderes als am Anfang, wird gefragt (29.12.2026 – eine geschriebene Mail war
+// sonst mit einem Esc weg).
 // Verschiebbar am Titel; das große Fenster (z. B. Druckvorschau) zusätzlich an der Ecke unten rechts in der Größe veränderbar. „Loslösen“ oben
 // rechts macht es zum freien Fenster außerhalb des Browsers (baukasten/hinausknopf) – z. B. auf dem zweiten Bildschirm.
 import type { JSX } from 'solid-js';
@@ -45,8 +47,15 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     const lage = (x: PointerEvent) => setVersatz({ x: v0.x + Math.min(innerWidth - 80 - r0.left, Math.max(80 - r0.right, x.clientX - start.x)), y: v0.y + Math.min(innerHeight - 40 - r0.top, Math.max(-r0.top, x.clientY - start.y)) });
     ziehenAmFenster(lage, lage);
   };
+  // was in den Schreibfeldern stand, als man hineinging – Suchfelder (type=search) zählen nicht, dort steht nichts, was verloren geht
+  const anfang = new Map<HTMLElement, string>();
+  const text = (x: HTMLElement) => ('value' in x ? String(x.value) : x.textContent ?? '');
+  const hinein = (e: Event) => { const x = (e.target as HTMLElement).closest<HTMLElement>('textarea, [contenteditable="true"], input:is([type="text"], [type="number"], [type="email"], [type="tel"], [type="url"], :not([type]))');
+    if (x && !anfang.has(x) && !x.closest('.schwebt')) anfang.set(x, text(x)); };
+  const abbrechenKnopf = (k: Element | null) => !!k && (k.hasAttribute('data-abbrechen') || k.textContent?.trim() === 'Abbrechen');
+  const geaendert = () => (p.geaendert ? p.geaendert() : [...kasten.querySelectorAll('.fenster-knoepfe button')].some(abbrechenKnopf) && [...anfang].some(([x, wert]) => kasten.contains(x) && text(x) !== wert));
   /** Schließen über Abbrechen: bei Änderungen erst fragen. */
-  const abbrechen = (tun: () => void) => { if (p.geaendert?.()) setFrage(() => tun); else tun(); };
+  const abbrechen = (tun: () => void) => { if (geaendert()) setFrage(() => tun); else tun(); };
   // Tab läuft im Fenster im Kreis: Nach dem letzten Knopf kommt das erste Feld, nicht die verdeckte Seite dahinter (28.12.2026)
   const imKreis = (e: KeyboardEvent) => {
     const jetzt = kasten.ownerDocument.activeElement;
@@ -70,18 +79,20 @@ export function Dialog(p: { titel: string; children: JSX.Element; knoepfe?: JSX.
     e.stopPropagation();
     if (frage()) setFrage(null); else abbrechen(p.onAbbrechen!);
   };
-  // Knöpfe mit data-abbrechen laufen über dieselbe Rückfrage
+  // „Abbrechen“ unten im Fenster und Knöpfe mit data-abbrechen laufen über dieselbe Rückfrage
+  let verworfen = false;
   const klick = (e: MouseEvent) => {
-    const k = (e.target as HTMLElement).closest('[data-abbrechen]') as HTMLElement | null;
-    if (!k || !p.geaendert?.() || frage()) return;
+    const k = (e.target as HTMLElement).closest('[data-abbrechen], .fenster-knoepfe button') as HTMLElement | null;
+    if (verworfen || !abbrechenKnopf(k) || !geaendert() || frage()) return;
     e.stopPropagation(); e.preventDefault();
-    setFrage(() => () => { k.removeAttribute('data-abbrechen'); k.click(); });
+    setFrage(() => () => { verworfen = true; k!.click(); verworfen = false; });
   };
   const vorher = document.activeElement as HTMLElement | null;   // wo man war – dorthin geht es nach dem Schließen zurück
   const ziel = portalZiel();   // aus einem herausgezogenen Fenster geöffnet: dort (unterbau/ausserhalb)
   onMount(() => {
     ziel.ownerDocument.addEventListener('keydown', taste, true);
     kasten.addEventListener('click', klick, true);
+    kasten.addEventListener('focusin', hinein); kasten.addEventListener('beforeinput', hinein, true);   // beforeinput: ein Feld, das schon beim Aufgehen den Fokus hatte
     // Im großen Fenster (z. B. Druckvorschau) steht oben etwas zum Ansehen – dort bleibt der Blick, kein Sprung ins erste Feld
     // mit dem Finger ebenso: der Sprung ins erste Feld öffnete die Tastatur und schob die Seite (16.12.2026)
     // Stellschraube autofocus: ein Feld damit geht vor (z. B. die Suche unter Umschaltern) – sonst das erste Feld (17.12.2026: das Attribut
