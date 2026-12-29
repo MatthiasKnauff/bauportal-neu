@@ -1,6 +1,7 @@
 // App Bauantrag in der Oberfläche (wie bisher): Schritte als Abfolge oben, je Schritt die Angaben mit Herkunft. Jede Angabe steht dort, wo
 // sie hingehört (Antrag, Projekt, Adressen, Konto, Büro) – geändert wird sie dort, mit denselben Bausteinen wie überall (Feldeingabe,
 // Detailkarte-Raster, Auswahlliste). Leere Felder zeigen, was die Quellen vorschlagen (wie das Erben). Gerechnet: module/bauantrag/antrag.ts.
+import { kopiere } from './baukasten/zwischenablage';
 import { Haken } from './baukasten/haken';
 import { dateienVomRechner } from './baukasten/dateienziehen';
 import { nachreichenAus } from '../module/post/quellen';
@@ -1102,7 +1103,7 @@ function Statistikbogen(p: Mitte): JSX.Element {
     return <FeldEingabe feld={feldVon(f)} ohneBeschriftung wert={wert()} herkunft={!e() && v() ? v()!.herkunft : undefined} gesperrt={gesperrt()} ohneKi
       onWert={(w) => setzen(f.nr, w === null || w === undefined ? '' : String(w))} />;
   };
-  const kopieren = (t: string) => void navigator.clipboard?.writeText(t).then(() => hinweis('Kopiert.'), () => hinweis('Kopieren ging nicht.', { art: 'fehler' }));
+  const kopieren = (t: string) => void kopiere(t);
   return (
     <div class="blatt frei ba-schritt">
       <TeileLeiste {...p} schritt="statistik" />

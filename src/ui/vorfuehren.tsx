@@ -3,6 +3,7 @@
 // Bildschirmbilder wie die Live-Hilfe) und der Ton in Stücken von zwei Sekunden, die jedes für sich abspielbar sind. Oben eine Leiste:
 // wer zusieht, Link kopieren, Beenden. Die Zuschauerseite braucht keine Anmeldung; mit dem Ende ist alles weg.
 import { For, Show, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
+import { kopiere } from './baukasten/zwischenablage';
 import { Dialog } from './baukasten/dialog';
 import { rufOhneUhr } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
@@ -87,7 +88,7 @@ function Leiste(p: { schluessel: string; titel: string; bild: MediaStream; ton: 
   const tonUhr = setInterval(stueck, TON_STUECK);
   onMount(() => { stueck(); p.bild.getVideoTracks()[0]?.addEventListener('ended', () => void ende()); });
   onCleanup(() => { if (!aus) { aus = true; clearInterval(uhr); clearInterval(tonUhr); rec?.stop(); p.bild.getTracks().forEach((t) => t.stop()); p.ton?.getTracks().forEach((t) => t.stop()); } });
-  const kopieren = () => void navigator.clipboard?.writeText(vorfuehrLink(p.schluessel)).then(() => hinweis('Link kopiert – an die Zuschauer:innen schicken.'));
+  const kopieren = () => void kopiere(vorfuehrLink(p.schluessel), 'Link kopiert – an die Zuschauer:innen schicken.');
   return (
     <div class="live-leiste vorfuehr-leiste" role="status">
       <span>🎥 <b>Du führst vor</b>{p.ton ? ' (mit Ton)' : ' (ohne Ton)'} · {zuschauer().length ? <>{zuschauer().length} {zuschauer().length === 1 ? 'sieht' : 'sehen'} zu<Show when={zuschauer().some((n) => n !== 'Gast')}>: <For each={zuschauer()}>{(n, i) => <>{i() ? ', ' : ''}{n}</>}</For></Show></> : 'noch niemand sieht zu'}</span>

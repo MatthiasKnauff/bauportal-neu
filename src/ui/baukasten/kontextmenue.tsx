@@ -1,4 +1,5 @@
 // Baustein „Kontextmenü“: kurzes Menü an der Maus – höchstens 9 Punkte (Regel seit 27.11.2026, vorher 6), überall gleich.
+import { kopiere } from './zwischenablage';
 import { tippen } from '../unterbau/geraet';
 import { For, Show, createEffect, createSignal, onCleanup } from 'solid-js';
 import { fixLage } from '../unterbau/design';
@@ -35,7 +36,7 @@ function oeffnen(x: number, y: number, punkte: Menuepunkt[]): void {
 // Markiertes kopieren und Links; ohne eigene Knöpfe die Knöpfe der Menüleiste (17.12.2026). Umschalt + rechte Maustaste: das Menü des Browsers.
 const FELD = 'input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]):not([type=range]):not([type=color]), textarea, [contenteditable=""], [contenteditable="true"]';
 const ZEILE = 'tr, li, [role="listitem"], [role="row"], [role="treeitem"], .karte, .kachel, .bt-karte, .kq-zeile, fieldset';
-const kopieren = (t: string) => void navigator.clipboard?.writeText(t).then(() => hinweis('Kopiert.'), () => hinweis('Kopieren bitte mit Strg+C.'));
+const kopieren = (t: string) => void kopiere(t);
 const knopfText = (b: HTMLElement) => (b.getAttribute('aria-label') || b.textContent || b.title || '').replace(/\s+/g, ' ').trim();
 const sichtbar = (b: HTMLElement) => !!(b.offsetWidth || b.offsetHeight) && getComputedStyle(b).visibility !== 'hidden';
 function feldPunkte(f: HTMLInputElement | HTMLTextAreaElement | HTMLElement): Menuepunkt[] {

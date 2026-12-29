@@ -2,6 +2,7 @@
 // (ohne Anmeldung); die Liste der Links mit Kopieren, Senden, Öffnen, Zurückziehen und Löschen. Jede Änderung ist ein Befehl (Rückgängig).
 // Die Links der Bieter:innen (Online-Angebot) entstehen beim Versand des LV (ui/ava.tsx). Die Seite selbst liefert server/partner.ts.
 import { For, Show, createSignal, type JSX } from 'solid-js';
+import { kopiere } from './baukasten/zwischenablage';
 import type { Wert } from '../kern/modell';
 import { OPTIONEN_AB_WERK, neuerSchluessel, type Freigabeoptionen, type Planquelle } from '../module/projekte/freigabe';
 import { Dialog } from './baukasten/dialog';
@@ -71,7 +72,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
     setKontakt(null); setName('');
     hinweis(`Link für ${wer} angelegt – jetzt kopieren oder senden.`);
   };
-  const kopieren = (s: string) => void navigator.clipboard.writeText(partnerLink(s)).then(() => hinweis('Link kopiert.'), () => hinweis(partnerLink(s)));
+  const kopieren = (s: string) => void kopiere(partnerLink(s), 'Link kopiert.');
   return (
     <Dialog titel={`${a.titel} freigeben`} breit onAbbrechen={p.onZu} knoepfe={<button type="button" class="knopf" onClick={p.onZu}>Schließen</button>}>
       <div class="freigeben">

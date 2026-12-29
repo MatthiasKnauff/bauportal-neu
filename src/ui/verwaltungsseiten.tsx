@@ -1,5 +1,6 @@
 // Seiten der Verwaltung und „Für mich“ (aus ansichten.tsx gelöst, Ratschlag Prüf-KI 01.12.2026): Ablage und Projektordner,
 // Ablageordner je Rolle, Kennwort eines Benutzers, Mein Konto, Darstellung.
+import { kopiere } from './baukasten/zwischenablage';
 import { MeineAblage } from './ablagefrage';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { MeineMeldungen } from './meldungen';
@@ -203,7 +204,7 @@ export function KontoAnmeldung(p: { benutzer: Zeile }) {
   const name = () => String(p.benutzer.werte.name ?? '');
   const erzeugen = () => ruf<{ kennwort: string }>('/api/kennwort/start', { benutzerId: p.benutzer.id }).then((r) => { setStart(r.kennwort); setNeu((n) => n + 1); }, fehlerMelden);
   const ueberall = () => ruf('/api/sitzungen/beenden', { benutzer: p.benutzer.id }).then(() => { hinweis(`${name()} ist überall abgemeldet.`); setNeu((n) => n + 1); }, fehlerMelden);
-  const kopieren = async () => { try { await navigator.clipboard.writeText(start()!); hinweis('Kopiert.'); } catch { hinweis('Bitte markieren und kopieren.', { art: 'fehler' }); } };
+  const kopieren = () => void kopiere(start()!);
   return (
     <Show when={istAdmin() && p.benutzer.id !== ich().id}>
       <fieldset>

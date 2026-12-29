@@ -2,6 +2,7 @@
 // der Seite; gespeichert wird von selbst in dieselbe Datei, die vorige Fassung liegt unter „_Fassungen“ und lässt sich in der Karte
 // zurückholen. „＋ Neu“ legt im Ordner ein leeres Dokument, eine Tabelle, Präsentation, Zeichnung oder eine Kopie einer Büro-Vorlage an.
 // Server: server/office.ts. Der Editor (Collabora) läuft unter /office der eigenen Adresse.
+import { kopiere } from './baukasten/zwischenablage';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
@@ -173,7 +174,7 @@ const PLATZHALTER: ObjektModell = { name: 'office_platzhalter', titel: 'Platzhal
 type PhListe = { allgemein: Ph[]; projekt: Ph[]; verweise: { titel: string; felder: Ph[] }[]; buero: Ph[]; eigen: Ph[] };
 export function PlatzhalterListe() {
   const [ph] = vomServer(() => true, () => ruf<PhListe>('/api/office/platzhalter'), undefined as PhListe | undefined);
-  const kopieren = (n: string) => void navigator.clipboard?.writeText(`{${n}}`).then(() => hinweis(`{${n}} kopiert – in die Vorlage einfügen.`));
+  const kopieren = (n: string) => void kopiere(`{${n}}`, `{${n}} kopiert – in die Vorlage einfügen.`);
   const alle = () => { const p = ph(); return p ? [...p.allgemein.map((x) => ({ ...x, gruppe: 'Allgemein' })), ...p.projekt.map((x) => ({ ...x, gruppe: 'Projekt' })),
     ...p.verweise.flatMap((g) => g.felder.map((x) => ({ ...x, gruppe: `Projekt → ${g.titel}` }))), ...p.buero.map((x) => ({ ...x, gruppe: 'Büro' })), ...p.eigen.map((x) => ({ ...x, gruppe: 'Eigene Variablen' }))] : []; };
   // als Tabelle wie überall (05.12.2026): Filterzeile je Spalte (filtert die Tabelle selbst), Spaltenauswahl, Sortieren – Klick auf eine Zeile kopiert

@@ -1,6 +1,7 @@
 // Mein Konto → Vor Ort erkennen (wie bisher): Einstellungen (Detailkarte), die persönliche Adresse für den iPhone-Kurzbefehl
 // (auch für „Fahrt beginnt“ bei CarPlay verbindet), Anleitung, Test mit diesem Gerät und die letzten Besuche.
 // Die Adresse trägt einen persönlichen Schlüssel – wer sie kennt, kann Besuche melden; „Neuer Schlüssel“ macht die alte ungültig.
+import { kopiere } from './baukasten/zwischenablage';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { vomServer } from './unterbau/vomserver';
 import { For, Show, createMemo } from 'solid-js';
@@ -19,7 +20,7 @@ export function VorOrtErkennen() {
   const einstellung = createMemo(() => lebende('vorort_einstellung').find((z) => z.werte.benutzer === ich().id));
   const besuche = createMemo(() => lebende('vorort_besuch').filter((z) => z.werte.benutzer === ich().id).sort((a, b) => String(b.werte.tag).localeCompare(String(a.werte.tag))).slice(0, 10));
   const einrichten = () => ausfuehren({ objekt: 'vorort_einstellung', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, ...VORORT_AB_WERK } }, 'Vor Ort erkennen eingerichtet');
-  const kopieren = (t: string) => void navigator.clipboard.writeText(t).then(() => hinweis('Adresse kopiert.'), () => hinweis('Kopieren ging nicht – bitte markieren und kopieren.', { art: 'fehler' }));
+  const kopieren = (t: string) => void kopiere(t, 'Adresse kopiert.');
   const neu = () => void ruf<{ schluessel: string }>('/api/vorort/neu', {}).then((r) => { mutate(r); hinweis('Neuer Schlüssel – die alte Adresse gilt nicht mehr. Im Kurzbefehl die neue eintragen.'); }, fehlerMelden);
   const testen = () => {
     if (!navigator.geolocation) { hinweis('Dieses Gerät gibt keinen Standort heraus.', { art: 'fehler' }); return; }

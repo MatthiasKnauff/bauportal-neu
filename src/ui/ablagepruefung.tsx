@@ -4,6 +4,7 @@
 // und, wo es sicher geht, ein Knopf zum Ausführen (nur Administrator:innen, nie am Testserver; Löschen = Papierkorb, „Zurück“ holt es wieder).
 // Läuft im Hintergrund weiter, auch wenn die Seite zu ist. Bericht als Excel. Server: src/server/ablagepruefung.ts, Auswertung:
 // module/dateien/ablagepruefung.ts. Die Einstellungen der Suche merkt sich der Browser.
+import { kopiere } from './baukasten/zwischenablage';
 import { Haken } from './baukasten/haken';
 import { For, Show, createEffect, createMemo, createResource, createSignal, on, onCleanup } from 'solid-js';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -13,7 +14,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { herunterladen } from './unterbau/herunterladen';
 import { Datumsfeld } from './baukasten/datum';
 import { ruf } from './unterbau/api';
-import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { fehlerMelden } from './unterbau/meldungen';
 import { sicht } from './unterbau/abgleich';
 import { holen, merken } from './unterbau/speicher';
 import { groesse } from './ordnerfenster';
@@ -83,7 +84,7 @@ export function AblageAufraeumen() {
         ok().has(f.schluessel) ? 'ja' : '', erledigt().has(f.schluessel) ? 'ja' : '']))];
     herunterladen(new Blob([xlsxSchreiben(zeilen, 'Ablage aufräumen')], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `Ablage aufräumen ${e.zeit.slice(0, 10)}.xlsx`);
   };
-  const kopieren = (p: string) => void navigator.clipboard?.writeText(explorer(p)).then(() => hinweis('Pfad kopiert'), () => hinweis(explorer(p)));
+  const kopieren = (p: string) => void kopiere(explorer(p), 'Pfad kopiert');
 
   const FundKarte = (f: Fund) => {
     const [alleZeilen, setAlleZeilen] = createSignal(f.zeilen.length <= 3);

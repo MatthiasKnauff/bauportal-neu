@@ -1,6 +1,7 @@
 // Modul „Pläne und Dateien“: der Ordner des gewählten Projekts auf dem Dateiserver.
 // Setzt nur fertige Bausteine in den Rahmen: Baum (Ordner) | Tabelle (Inhalt) | Details (Datei).
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
+import { kopiere } from './baukasten/zwischenablage';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { alleDateienLaden, type Gelistet } from './alledateien';
 import { ordnernamenKnopf, projektordnerKnopf } from './projektordner';
@@ -190,7 +191,7 @@ function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: str
   // ohne Dateiname, mit \\ statt / (Freigabe aus Verwaltung → Ablage & Server)
   const kopieren = () => { const frei = String(sicht.ablage?.[ABLAGE_ID]?.werte.freigabe ?? '').replace(/[\\/]+$/, '');
     const t = [frei, p.basis, p.pfad.split('/').slice(0, -1).join('/')].filter(Boolean).join('/').replace(/\//g, '\\');
-    void navigator.clipboard.writeText(t).then(() => hinweis('Ordner kopiert – im Explorer in die Adresszeile einfügen.'), () => hinweis(t)); };
+    void kopiere(t, 'Ordner kopiert – im Explorer in die Adresszeile einfügen.'); };
   return <div class="datei-info">
     <Show when={info()} fallback={<p class="still-text klein-text">Lese Angaben aus der Datei …</p>}>{(i) => <>
       <For each={i().gruppen}>{([titel, l]) => <><h4>{titel}</h4><dl class="angaben"><For each={l}>{([k, w]) => <><dt>{k}</dt><dd>{w}</dd></>}</For></dl></>}</For>

@@ -3,13 +3,13 @@
 // Als eigene Position), darunter die Kalkulation (Zeitansatz, Stoff, Gerät, EP zum Preisstand, Umrechnung auf heute). Nur lesen –
 // die Felder der Karte bleiben dafür aus (Stellschraube nurFelder), die eigenen Preise folgen darunter.
 import { Show, type JSX } from 'solid-js';
+import { kopiere } from './baukasten/zwischenablage';
 import type { Zeile } from '../kern/befehl';
 import { katalogLohn, STOFFZUSCHLAG } from '../module/kataloge/umrechnung';
 import { katalogPreis, loehne, umrechnungFuer } from './umrechnung';
 import { KorbKnopf } from './korb';
 import { alsEigenePosition } from './eigenepreise';
 import { darf } from './unterbau/api';
-import { hinweis } from './unterbau/meldungen';
 import { euro } from '../kern/werttext';
 
 const zahl = (v: unknown, n = 2) => (v == null || v === '' ? '' : Number(v).toLocaleString('de-DE', { maximumFractionDigits: n }));
@@ -23,9 +23,9 @@ export function PositionKarte(p: { zeile: Zeile; quelle: string; favorit?: { an:
   const heute = (f: string) => katalogPreis(w(), f);
   const lang = () => [w().grundtext, w().langtext].map((t) => String(t ?? '').trim()).filter(Boolean).join('\n');
   const eigen = () => String(p.zeile.id).startsWith('eigene_position:');
-  const kopieren = async () => {
+  const kopieren = () => {
     const t = [`${String(w().code ?? '')} ${String(w().kurz ?? '')}`.trim(), lang(), `Einheit: ${String(w().einheit ?? '')}`, heute('ep_mittel') != null ? `EP: ${euro(heute('ep_mittel'))}` : ''].filter(Boolean).join('\n\n');
-    try { await navigator.clipboard.writeText(t); hinweis('In die Zwischenablage kopiert.'); } catch { hinweis('Kopieren nicht möglich.', { art: 'fehler' }); }
+    void kopiere(t);
   };
   const stunden = () => (w().stunden == null || w().stunden === '' ? null : Number(w().stunden));
   const stoffGeraet = () => (Number(w().stoff) || 0) + (Number(w().geraet) || 0);

@@ -1,10 +1,11 @@
 // Verwaltung → Telefonanlage: Schlüssel erzeugen und die Adressen zum Eintragen zeigen – für die Anlage (FreePBX: Name zur
 // Nummer) und die Telefone (Yealink: Remote-Telefonbuch). Der Schlüssel wird genau einmal angezeigt; ein neuer ersetzt den alten.
 import { Show, createSignal } from 'solid-js';
+import { kopiere } from './baukasten/zwischenablage';
 import type { Zeile } from '../kern/befehl';
 import { ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
-import { hinweis, fehlerMelden } from './unterbau/meldungen';
+import { fehlerMelden } from './unterbau/meldungen';
 import { zeitBerlin } from '../kern/datum';
 
 const wann = (iso: unknown) => zeitBerlin(String(iso ?? ''), true);
@@ -35,7 +36,7 @@ export function TelefonSchluessel(p: { anlage: Zeile }) {
       </Show>
       <Show when={schluessel()}>
         <Dialog titel="Adressen für Anlage und Telefone" breit onAbbrechen={() => setSchluessel('')}
-          knoepfe={<><button class="knopf" onClick={() => void navigator.clipboard.writeText(adressen()).then(() => hinweis('Adressen kopiert'))}>Adressen kopieren</button><button class="knopf haupt" onClick={() => setSchluessel('')}>Fertig</button></>}>
+          knoepfe={<><button class="knopf" onClick={() => void kopiere(adressen(), 'Adressen kopiert')}>Adressen kopieren</button><button class="knopf haupt" onClick={() => setSchluessel('')}>Fertig</button></>}>
           <p>Wird nur jetzt angezeigt. In der Telefonanlage und in den Telefonen eintragen.</p>
           <pre class="pruef-schluessel">{adressen()}</pre>
         </Dialog>

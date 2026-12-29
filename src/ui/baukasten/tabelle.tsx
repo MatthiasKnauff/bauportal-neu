@@ -2,6 +2,7 @@
 // Bearbeiten direkt in der Zelle wie im bisherigen Bauportal: Zelle anklicken und tippen (oder F2); Doppelklick öffnet den
 // Eintrag (onDoppelklick, z. B. im Schwebefenster). Tastatur, Kontextmenü.
 // Im Dokument stehen nur die sichtbaren Zeilen – die Tabelle bleibt auch mit tausenden Einträgen schnell.
+import { kopiere } from './zwischenablage';
 import { Objektzeichen } from './objektzeichen';
 import { dateienVomRechner } from './dateienziehen';
 import { hinweis } from '../unterbau/meldungen';
@@ -211,10 +212,9 @@ export function Tabelle(p: {
   };
   // ohne Zugriff auf die Zwischenablage (Browser fragt nicht oder lehnt ab) sagen wir es – sonst wäre z. B. Ausgeschnittenes still weg
   const ablageFehler = () => hinweis('Kein Zugriff auf die Zwischenablage – bitte im Browser erlauben.', { art: 'fehler' });
-  const zwischenablage = (t: string) => navigator.clipboard.writeText(t).then(() => true, () => { ablageFehler(); return false; });
   const excelMenue = (z: Zeile): Menuepunkt[] => { const b = bereich()!, ids = sortiert().slice(b.r1, b.r2 + 1).map((x) => x.id); return [
-    { titel: 'Ausschneiden (Strg+X)', tun: () => { void zwischenablage(kopieren()).then((ok) => { if (ok) leeren(); }); } },
-    { titel: 'Kopieren (Strg+C)', tun: () => { void zwischenablage(kopieren()); } },
+    { titel: 'Ausschneiden (Strg+X)', tun: () => { void kopiere(kopieren(), 'Ausgeschnitten.').then((ok) => { if (ok) leeren(); }); } },
+    { titel: 'Kopieren (Strg+C)', tun: () => { void kopiere(kopieren()); } },
     { titel: 'Einfügen (Strg+V)', tun: () => { void navigator.clipboard.readText().then(einfuegen, ablageFehler); } },
     { titel: 'Nach unten ausfüllen (Strg+D)', gesperrt: b.r1 === b.r2, tun: () => ausfuellen('unten') },
     { titel: 'Nach rechts ausfüllen (Strg+R)', gesperrt: b.c1 === b.c2, tun: () => ausfuellen('rechts') },

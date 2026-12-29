@@ -1,4 +1,5 @@
 // Baustein „Feld“: ein Eingabefeld, erzeugt aus der Feldbeschreibung im Datenmodell.
+import { kopiere } from './zwischenablage';
 import { Schlagworte, vorkommen } from './schlagworte';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
 import { gilt, keineVon, type Feld, type ObjektModell, type Wert, type Werte } from '../../kern/modell';
@@ -11,7 +12,6 @@ import { Auswahlliste } from './auswahlliste';
 import { PersonenWahl } from './personenwahl';
 import { Datumsfeld } from './datum';
 import { geltendeVersion } from '../unterbau/versionswahl';
-import { hinweis } from '../unterbau/meldungen';
 import { vorschlagsliste } from './vorschlagsliste';
 import { kiAn, kiOeffnen } from './ki';
 import { setNeuAuftrag } from './neuimfenster';
@@ -276,7 +276,7 @@ export function FeldEingabe(p: {
           {/* Nummer und E-Mail: daneben kopieren (wie im bisherigen Bauportal) – der Knopf steht immer da, damit beim Tippen nichts springt */}
           <div class="feld-mit-knopf">{eingabe()}
             <button type="button" class="knopf klein still feld-kopieren" disabled={!text()} title={`${p.feld.titel} kopieren`} aria-label="In die Zwischenablage"
-              onClick={() => void navigator.clipboard.writeText(text()).then(() => hinweis(`${p.feld.titel} kopiert`), () => hinweis('Kopieren ist in diesem Browser nicht erlaubt.'))}>⧉</button>
+              onClick={() => void kopiere(text(), `${p.feld.titel} kopiert`)}>⧉</button>
           </div>
         </Show>
       }>

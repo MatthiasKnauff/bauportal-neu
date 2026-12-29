@@ -3,6 +3,7 @@
 // Versandstelle). Oder den Link kopieren bzw. per WhatsApp schicken. Wer den Link öffnet,
 // ist dabei: dieselben Striche, die Zeiger der anderen. Externe ohne Anmeldung (18.12.2026 wieder, über das Partnerportal): im selben
 // Fenster ein eigener, befristeter Link nur für diese Datei – sie skizzieren mit, laden den Plan herunter und löschen nur eigene Striche.
+import { kopiere } from './baukasten/zwischenablage';
 import { Haken } from './baukasten/haken';
 import { rueckfrage } from './rueckfrage';
 import { vomServer } from './unterbau/vomserver';
@@ -104,7 +105,7 @@ function Externe(p: { projekt: string; pfad: string; name: string }) {
     </div>
     <Show when={neu()}>{(n) => <div class="einladen-neu">
       <input readOnly value={n().url} aria-label="Link für Externe" onFocus={(e) => e.currentTarget.select()} />
-      <button type="button" class="knopf klein" onClick={() => void navigator.clipboard.writeText(n().url).then(() => hinweis('Link kopiert.'), () => hinweis(n().url))}>Kopieren</button>
+      <button type="button" class="knopf klein" onClick={() => void kopiere(n().url, 'Link kopiert.')}>Kopieren</button>
       <small class="still-text">Den Link nur an die vorgesehenen Personen schicken – wer ihn hat, kommt bis zum {datumText(n().bis)} auf diesen Plan.</small>
     </div>}</Show>
     <Show when={links().length}>
@@ -136,7 +137,7 @@ function Fenster(p: { e: Einladung; onZu: () => void }) {
     if (mail()) mailSchreiben({ ids: [], titel: 'Zum gemeinsamen Skizzieren einladen', projekt: p.e.projekt || undefined, freie: an, betreff: `Gemeinsam skizzieren: ${p.e.name}`, text: `Hallo,\n\n${text}` });
     else hinweis(`Eingeladen – sobald ${ids.length === 1 ? 'sie oder er mitmacht' : 'sie mitmachen'}, siehst du die Zeiger.`);
   };
-  const kopieren = async () => { try { await navigator.clipboard.writeText(link); hinweis('Link kopiert – z. B. in Teams oder per Mail schicken. Wer ihn öffnet, ist sofort dabei.'); } catch { hinweis(link); } };
+  const kopieren = () => void kopiere(link, 'Link kopiert – z. B. in Teams oder per Mail schicken. Wer ihn öffnet, ist sofort dabei.');
   return (
     <Dialog titel="Gemeinsam skizzieren" onAbbrechen={p.onZu} knoepfe={<><button class="knopf" onClick={p.onZu}>Schließen</button>
       <button class="knopf haupt" disabled={!wahl().size} onClick={() => void einladen()}>Einladen</button></>}>

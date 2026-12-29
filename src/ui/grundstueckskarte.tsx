@@ -2,6 +2,7 @@
 // öffentlichen Geodaten um die Baustelle – Ebenen einzeln schaltbar (zuerst Kataster, dazu Luftbild und Bodenrichtwerte) – und daneben
 // (breit) bzw. darunter (schmal) die Werte: Flurstück, Fläche, Geländehöhe, Bodenrichtwert. Klick auf einen Wert schaltet seine Ebene ein.
 // Über den Rand des Browsers gezogen steht sie als eigenes Fenster außerhalb (unterbau/ausserhalb). Die Bilder holt der Server (kern/grundstueckskarte).
+import { kopiere } from './baukasten/zwischenablage';
 import { projektTitel, zahlFest, rund2 } from '../kern/werttext';
 import { datumText } from '../kern/datum';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
@@ -120,7 +121,7 @@ export function Karte(p: { mitte: { e: number; n: number }; marken: Marke[]; zie
             <Show when={koord()} fallback={<span>Stelle anklicken – Koordinate und Geländehöhe</span>}>{(k) => <>
               <span>E {zahlFest(k().e, 2)} · N {zahlFest(k().n, 2)} <small class="still-text">(UTM 32, ETRS89)</small>
                 {k().hoehe === undefined ? ' · Höhe …' : k().hoehe == null ? '' : ` · ${zahlFest(k().hoehe!, 2)} m ü. NHN`}</span>
-              <button type="button" class="knopf klein still" title="Rechtswert und Hochwert kopieren" onClick={() => navigator.clipboard?.writeText(`${k().e.toFixed(2)} ${k().n.toFixed(2)}`)}>Kopieren</button></>}</Show>
+              <button type="button" class="knopf klein still" title="Rechtswert und Hochwert kopieren" onClick={() => void kopiere(`${k().e.toFixed(2)} ${k().n.toFixed(2)}`)}>Kopieren</button></>}</Show>
           </Show>
         </div>
       </Show>

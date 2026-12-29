@@ -3,6 +3,7 @@
 // Schlüssel in der Adresse, nur lesen) 24 Stunden. Beides wird genau einmal angezeigt, gespeichert ist nur die Prüfsumme;
 // ein neuer ersetzt den alten. Ratschläge einer Chat-KI kommen als Text zurück und werden hier eingefügt.
 import { Show, createSignal } from 'solid-js';
+import { kopiere } from './baukasten/zwischenablage';
 import type { Zeile } from '../kern/befehl';
 import { ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
@@ -48,7 +49,7 @@ export function PruefSchluessel(p: { zugang: Zeile }) {
       )}</Show>
       <Show when={neu()}>
         <Dialog titel={neu()!.art === 'link' ? 'Lese-Link für die Chat-KI' : 'Schlüssel für die Prüf-KI'} breit onAbbrechen={() => setNeu(null)}
-          knoepfe={<><button class="knopf" onClick={() => void navigator.clipboard.writeText(anleitung()).then(() => hinweis('Auftrag kopiert'))}>Auftrag kopieren</button><button class="knopf haupt" onClick={() => setNeu(null)}>Fertig</button></>}>
+          knoepfe={<><button class="knopf" onClick={() => void kopiere(anleitung(), 'Auftrag kopiert')}>Auftrag kopieren</button><button class="knopf haupt" onClick={() => setNeu(null)}>Fertig</button></>}>
           <p>Wird nur jetzt angezeigt. Gib den Auftrag der KI – am einfachsten mit „Auftrag kopieren“. Nach dem Teilen in Chats oder Bildschirmfotos lieber neu erzeugen.</p>
           <pre class="pruef-schluessel">{anleitung()}</pre>
         </Dialog>
