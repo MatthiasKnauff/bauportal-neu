@@ -18,8 +18,8 @@ export function pruefText(projekt: string, ergebnis: Ergebnis, stufe: string): s
   const k = kennwerteVon(() => projekt);
   const geb = k.gebaeude().map((g) => ['Gebäude:', ...['nutzung', 'massnahme', 'tragwerk', 'dach_oben', 'keller', 'heizung'].map((n) => gebaeudeAngabe(beschrieben(g), n)).filter(Boolean),
     `BGF ${z(Number(g.werte.bgf) || null)} m², BRI ${z(Number(g.werte.bri) || null)} m³, Wohn-/Nutzfläche ${z(Number(g.werte.wohnflaeche) || null)} m², Geschosse ${z(Number(g.werte.geschosszahl) || null)}, Einheiten ${z(Number(g.werte.einheiten) || null)}`].join(' | '));
-  const zeilen = ergebnis.zeilen.map((x: Kostenzeile) => `${x.schluessel} | KG ${x.kg} | ${x.name} | ${z(x.menge)} ${x.einheit} | EP ${x.ep == null ? 'kein Preis' : z(x.ep)} € | ${z0(x.betrag)} €`);
-  const kg = Object.entries(ergebnis.kg2).sort().map(([g, b]) => `KG ${g}: ${z0(b)} €`);
+  const zeilen = ergebnis.zeilen.map((x: Kostenzeile) => `${x.schluessel} | KG ${x.kg} | ${x.name} | ${z(x.menge)} ${x.einheit} | EP ${x.ep == null ? 'kein Preis' : `${z(x.ep)} €`} | ${z0(x.betrag)} €`);
+  const kg = [...Object.entries(ergebnis.kg2).sort().map(([g, b]) => `KG ${g}: ${z0(b)} €`), ...(ergebnis.ohneKg ? [`ohne Kostengruppe: ${z0(ergebnis.ohneKg)} €`] : [])];
   const bgf = k.bgf(), nhk = k.nhkSumme(), eig = k.eigene();
   const vergleich = [bgf ? `BGF gesamt ${z(bgf)} m² → Bauwerkskosten ${z0(ergebnis.bauwerk / bgf)} €/m² BGF` : 'BGF fehlt',
     nhk ? `NHK 2010 (auf heute, mit Baunebenkosten): ${z0(nhk.von)} – ${z0(nhk.bis)} €` : 'NHK: keine Angabe möglich',

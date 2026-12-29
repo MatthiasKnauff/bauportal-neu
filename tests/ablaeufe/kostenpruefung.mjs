@@ -9,7 +9,7 @@ let gefragt = '';
 const ollama = createServer((req, res) => { let roh = ''; req.on('data', (t) => (roh += t)); req.on('end', () => {
   res.setHeader('content-type', 'application/json');
   if (req.url === '/api/tags') return res.end(JSON.stringify({ models: [{ name: 'test' }] }));
-  gefragt = roh; const m = /^([\w.:-]+) \| KG (\d+) \| ([^|]+) \| ([\d.,]+) (\S+) \| EP ([\d.,]+) €/m.exec(roh.replace(/\\n/g, '\n'));
+  gefragt = roh; const m = /^([\w.:-]+) \| KG (\d*) \| ([^|]+) \| ([\d.,]+) (\S+) \| EP ([\d.,]+) €/m.exec(roh.replace(/\\n/g, '\n'));
   const schluessel = m ? m[1] : '';
   res.end(JSON.stringify({ message: { content: JSON.stringify({ befunde: [{ schluessel, art: 'preis', text: 'Der Einheitspreis liegt unter dem Üblichen (Spanne 90–120 €).', p: 0.7, ep: 111.5, menge: null },
     { schluessel: '', art: 'fehlt', text: 'Eine Baustelleneinrichtung kommt nicht vor.', p: 0.6, ep: null, menge: null }], gesamt: 'Die Berechnung liegt im üblichen Rahmen.' }) }, prompt_eval_count: 40, eval_count: 20 }));
