@@ -267,6 +267,8 @@ export function ObjektAnsicht(p: {
   // ---------- Mehrere wählen (nur wo das Modul Befehle dafür einstellt) ----------
   // Von Haus aus in jeder Liste, die man ändern darf: Haken, Leiste unten mit „Gemeinsam bearbeiten …“ und Excel
   const reiheJetzt = () => ((!alsKarten() && reihe()) || kachelZeilen().map((z) => z.id));
+  /** Statt der Tabelle steht die eigene Seite für „noch nichts da“ (Stellschraube leer) – dann gibt es auch nichts auszugeben. */
+  const leerSeite = () => !!a.leer && !lebend().length;
   // Excel: eine echte .xlsx (Zahlen und Daten rechnen in Excel weiter), Name wie die Liste mit Datum
   const excelSpeichern = (zeilen: (string | number | Date | null)[][]) =>
     herunterladen(new Blob([xlsxSchreiben(zeilen, m.titelMehrzahl)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${m.titelMehrzahl} ${heuteIso()}.xlsx`);
@@ -372,7 +374,7 @@ export function ObjektAnsicht(p: {
           ...(a.kachel && !a.mitte && !handy() ? [{ titel: 'Karten', zeichen: 'kacheln', gruppe: 'Ansicht', an: kacheln(), tun: () => { if (!kacheln()) formWechseln(); } },
             { titel: 'Tabelle', zeichen: 'tabelle', gruppe: 'Ansicht', an: !kacheln(), tun: () => { if (kacheln()) formWechseln(); } }] : []),
           // Spalten wählen: Rechtsklick auf den Tabellenkopf (kein eigener Knopf – Entscheidung 27.11.2026)
-          ...(a.mitte || alsKarten() ? [] : [{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => excelSpeichern(tabelle.alsZeilen()) }]),
+          ...(a.mitte || alsKarten() || leerSeite() ? [] : [{ titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => excelSpeichern(tabelle.alsZeilen()) }]),
           ...(verzeichnis() && !a.ohneDrucken ? [{ titel: 'Drucken', zeichen: 'drucken', gruppe: 'Datei', rechts: true, tun: () => drucken() }] : []),
         ]}
         menueMitteTitel={a.menueMitte ? '' : undefined}
@@ -386,7 +388,7 @@ export function ObjektAnsicht(p: {
           : baumFelder.length ? <><Show when={!a.tabelle?.filterOben}><Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /></Show><Baum titel={`Gliederung ${m.titelMehrzahl}`} knoten={knoten()} gewaehlt={ast()} onWahl={setAst} knotenMenue={knotenMenue}
             ablegen={baumZiehen ? { darf: (id) => !!id && gezogen.length > 0, fallen: (id) => inAstLegen(id) } : undefined} /></>
           : bed().gruppen.length && !a.tabelle?.filterOben ? <Filterkaesten bedingung={bed()} arten={arten()} onAendern={setBed} /> : undefined}
-        inhalt={a.mitte ? a.mitte(mitteP) : a.leer && !lebend().length ? a.leer(fest(), () => neuStart()) : alsKarten() ?
+        inhalt={a.mitte ? a.mitte(mitteP) : leerSeite() ? a.leer!(fest(), () => neuStart()) : alsKarten() ?
           <div class="kachel-flaeche">
             {/* wie im bisherigen Bauportal: über den Karten die Zahl und die Sortierung */}
             <Show when={handy() && filter.projektSchalter()}>{(ps) => <div class="auswahl handy-projekt-schalter" role="radiogroup" aria-label="Welche Einträge">

@@ -2078,6 +2078,8 @@ test('Tabellendateien: CSV (Trennzeichen, Anführungszeichen) und Excel (.xlsx)'
   const t = await import('../src/kern/tabellendatei');
   assert.deepEqual(t.csvLesen('﻿Name;Ort\r\n"Kunz; Maler";Essen\r\n"Sag ""Hallo""";\n'), [['Name', 'Ort'], ['Kunz; Maler', 'Essen'], ['Sag "Hallo"', '']]);
   assert.deepEqual(t.csvLesen('a,b\n1,2'), [['a', 'b'], ['1', '2']], 'Komma erkannt');
+  const { csv } = await import('../src/kern/csv');
+  assert.equal(csv([['Betreff', 'h', 'am'], ['=HYPERLINK("http://x")', 2.5, new Date(2026, 0, 5)], ['-3 °C; kalt', -3, null]]).slice(1), 'Betreff;h;am\r\n"\'=HYPERLINK(""http://x"")";2,5;05.01.2026\r\n"\'-3 °C; kalt";-3;\r\n', 'fremder Text wird in Excel keine Formel');
   const { readFile } = await import('node:fs/promises');
   const x = await t.tabelleLesen('adressen.xlsx', new Uint8Array(await readFile(new URL('./daten/adressen.xlsx', import.meta.url))));
   assert.deepEqual(x.kopf, ['Firma', 'Ansprechpartner', 'Straße', 'PLZ', 'Ort', 'Telefon', 'E-Mail', 'Gewerk']);

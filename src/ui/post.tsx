@@ -7,6 +7,7 @@ import type { OnlineEingang } from '../module/post/online';
 import { holen, merken } from './unterbau/speicher';
 import { neueTodoOeffnen, projektOptionen } from './neuetodo';
 import type { Vorlage, Zeile } from '../kern/befehl';
+import { csv } from '../kern/csv';
 import { neuerBericht } from '../module/bautagebuch/beipackzettel';
 import { kopieWerte, type ObjektModell, type Werte } from '../kern/modell';
 import { FOLGESATZ, FOLGESCHRITTE, KUENDIGUNG, RUEGEN, VORGANGSARTEN } from '../module/post/beipackzettel';
@@ -409,7 +410,7 @@ export function PostVerlauf(p: Mitte & { festArt?: VerlaufArt; mailZeigen?: (z: 
     else if (v.quelle === 'dokument') { const url = `/api/dokument/original/${v.id}`; const n = String(v.werte.betreff || 'Dokument'); dateiZeigen([{ name: n, url, laden: url }], n); }
     else alsFensterOeffnen(modell(v.quelle), v.id); };
   // Export wie bisher als CSV (für Excel: Semikolon, mit BOM)
-  const exportieren = () => { const z = steuer?.alsZeilen() ?? []; herunterladen('﻿' + z.map((r) => r.map((w) => `"${String(w instanceof Date ? w.toLocaleDateString('de-DE') : w ?? '').replace(/"/g, '""')}"`).join(';')).join('\r\n'),
+  const exportieren = () => { herunterladen(csv(steuer?.alsZeilen() ?? []),
     `Verlauf ${verweisname('projekt', projekt())}.csv`, 'text/csv;charset=utf-8'); };
   // „Neu …“ kommt von der Objektart (ansichten: postvorgang) – hier nicht noch einmal (Fehler 15.12.2026: zwei Knöpfe „Neu …“)
   // Import neben Export (Wunsch 18.12.2026): To-do-Listen aus Word, Excel oder Text – Überschrift bzw. Spalte „Projekt“ ordnet das Projekt zu
