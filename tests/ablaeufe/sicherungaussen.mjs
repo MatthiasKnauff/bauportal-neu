@@ -1,7 +1,7 @@
 // Datensicherung außer Haus (Stufe 2, 06.12.2026): eingeschaltet, kommt die neueste Sicherung auf den Dateiserver – ohne eigene
 // Freigabe in die der Ablage, Ordner „_Bauportal Datensicherung“; dort bleiben die letzten 14. Gegen den SMB-Testserver, frischer Stand.
 import { chromium } from 'playwright';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 const B = 'http://localhost:8000', SMB = readFileSync('/tmp/pruef/smb.txt', 'utf8').trim(), DATEN = '/tmp/bp-ablauf-daten';
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
@@ -41,8 +41,14 @@ ok(!a.d.fehler && existsSync(`${SMB}/NAS/Sicherung/${name}`), 'eigene Freigabe m
   const dort = `${SMB}/NAS/Sicherung/Dateien des Bauportals/${pid}/0123456789abcdef-Notiz.pdf`;
   ok(!a.d.fehler && existsSync(dort) && readFileSync(dort, 'utf8') === '%PDF-1.4 Notiz', 'Dateien des Bauportals außer Haus gespiegelt' + (a.d.fehler ? ': ' + a.d.fehler : ''));
   rmSync(datei);
-  const { execSync } = await import('node:child_process');
-  execSync("pkill -f '^node dist/server.mjs'; sleep 1"); execSync(`cd ${readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim()} && ${readFileSync('/tmp/pruef/frisch.sh', 'utf8').split('\n')[8]}`);
+  // Neu gestartet wird genau das Programm, das hier geprüft wird (an seinem Port erkannt), mit denselben Einstellungen – nicht jedes andere, das daneben läuft
+  const { spawn } = await import('node:child_process'); const port = new URL(B).port;
+  const lies = (nr, was) => { try { return readFileSync(`/proc/${nr}/${was}`, 'utf8').split('\0').filter(Boolean); } catch { return []; } };
+  const nr = readdirSync('/proc').find((n) => /^\d+$/.test(n) && lies(n, 'cmdline')[1] === 'dist/server.mjs' && (lies(n, 'environ').find((z) => z.startsWith('PORT=')) ?? 'PORT=8000') === `PORT=${port}`);
+  const env = Object.fromEntries(lies(nr, 'environ').map((z) => [z.slice(0, z.indexOf('=')), z.slice(z.indexOf('=') + 1)]));
+  const cwd = readlinkSync(`/proc/${nr}/cwd`), aufruf = lies(nr, 'cmdline');
+  process.kill(Number(nr)); while (existsSync(`/proc/${nr}`)) await new Promise((r) => setTimeout(r, 200));
+  spawn(aufruf[0], aufruf.slice(1), { cwd, env, detached: true, stdio: 'ignore' }).unref();
   await new Promise((r) => setTimeout(r, 6000));
   ok(existsSync(datei) && readFileSync(datei, 'utf8') === '%PDF-1.4 Notiz', 'nach dem Neustart: fehlende Datei von außer Haus zurückgeholt'); }
 // Zurückspielen von außer Haus (wie bisher): die Liste dort, die Sicherung wird ins Haus geholt und für den Container der Datenbank bereitgelegt

@@ -1,6 +1,6 @@
 // Bauzeitenplan → Doppelklick auf eine Leistung: „Leistungsinformationen“ wie bisher – Reiter Allgemein · Vorgänger · Abschnitte · Notizen,
 // „Zeit und Stand“, Berechnet, Gesamtpuffer; ↑ ↓; unten Rückgängig · OK · Abbrechen (mit Rückfrage). Gruppe: Dauer und % nur angezeigt.
-// Läuft nach f2.mjs
+// Läuft nach bzp.mjs (Musterplan)
 import { chromium } from 'playwright';
 const B = 'http://localhost:8000';
 const br = await chromium.launch(); const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
