@@ -1,8 +1,8 @@
-import { datumText, isoVon } from './datum';
-
 // CSV, das Excel mit Umlauten und Spalten direkt öffnet: UTF-8 mit BOM, Semikolon, Zeilenende CRLF. Zahlen mit Komma, Daten als TT.MM.JJJJ.
 // Ein Text, der mit = + - @ beginnt (z. B. der Betreff einer fremden Mail), bekäme in Excel als Formel ein Eigenleben – ein Hochkomma davor
 // hält ihn als Text (29.12.2026).
+import { datumText, isoVon } from './datum';
+
 const text = (w: unknown): string => {
   if (typeof w === 'number') return String(w).replace('.', ',');
   if (w instanceof Date) return datumText(isoVon(w));
