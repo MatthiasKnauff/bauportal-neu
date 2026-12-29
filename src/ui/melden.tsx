@@ -5,7 +5,7 @@
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { For, Show, createResource, createSignal, onCleanup, onMount } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
-import { ruf } from './unterbau/api';
+import { ruf, Serverfehler } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { liveStarten } from './live';
@@ -14,7 +14,9 @@ import { liveStarten } from './live';
 const FEHLER: string[] = [];
 if (typeof window !== 'undefined') {
   window.addEventListener('error', (e) => { FEHLER.push(`${new Date().toLocaleTimeString('de-DE')} ${e.message}`); FEHLER.splice(0, Math.max(0, FEHLER.length - 20)); });
-  window.addEventListener('unhandledrejection', (e) => { FEHLER.push(`${new Date().toLocaleTimeString('de-DE')} ${String((e.reason as Error)?.message ?? e.reason)}`); FEHLER.splice(0, Math.max(0, FEHLER.length - 20)); });
+  window.addEventListener('unhandledrejection', (e) => { FEHLER.push(`${new Date().toLocaleTimeString('de-DE')} ${String((e.reason as Error)?.message ?? e.reason)}`); FEHLER.splice(0, Math.max(0, FEHLER.length - 20));
+    if (e.reason instanceof Serverfehler && e.reason.status !== 401) fehlerMelden(e.reason);   // lehnt der Server etwas ab und die Seite sagt selbst nichts dazu, steht seine Meldung da – sonst sähe ein Klick aus, als wäre nichts passiert (29.12.2026)
+  });
 }
 
 import type { MeineFrage } from '../kern/antworten';

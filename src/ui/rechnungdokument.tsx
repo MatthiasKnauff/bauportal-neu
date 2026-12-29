@@ -12,7 +12,7 @@ import { abrechnungAus } from '../module/ava/freigabe';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { ocrZuUnsicher } from './dateilesen';
 import { ausfuehren, lebende, lebendeMit } from './unterbau/abgleich';
-import { darf, neueKennung } from './unterbau/api';
+import { darf, holeDatei, neueKennung } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
 import { ziehenAmFenster } from './unterbau/ziehen';
 import { zahlAufnehmen, zahlZiel } from './baukasten/zahlaufnehmen';
@@ -35,7 +35,7 @@ export const dokumentDer = (r: Zeile) => lebende('dokument').filter((d) => d.wer
 /** Die Rechnung der Firma mit den Korrekturen der Prüfung darüber (Baustein PDF-Ansicht, Stellschraube aufSeite). */
 export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
   const dok = createMemo(() => dokumentDer(p.r));
-  const [pdf] = createResource(() => dok()?.id, async (id) => (await fetch(`/api/dokument/original/${id}`, { credentials: 'same-origin' })).blob());
+  const [pdf] = createResource(() => dok()?.id, async (id) => (await holeDatei(`/api/dokument/original/${id}`)).blob);
   const Z = createMemo(() => { const m = pruefMarken(abrechnungAus(hole, p.r), p.r); return { k: m.korrekturen, z: m.zeichen, auto: m.auto }; });
   const K = () => Z().k, n = () => K().filter((k) => !k.ohneStrich).length;   // der Zahlbetrag ist keine Korrektur
   const prozent = (x: number) => `${(x * 100).toFixed(3)}%`;
@@ -138,7 +138,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
         </Show>
         <Show when={gesperrt()}><p class="hinweis-kasten re-dok-sperre">Verschickt am {datumText(freigabeVerschickt(p.r))} – Notizen bleiben, wie sie verschickt sind.
           <Show when={darf('rechnung', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => setKorrigieren(true)}>Korrekturversion beginnen …</button></Show></p></Show>
-        <Show when={pdf()} fallback={<p class="still-text">Wird geladen …</p>}>{(b) => <div class="re-dok-seiten"><PdfAnsicht inhalt={b()} titel={String(dok()!.werte.name ?? 'Rechnung')} aufSeite={(n) => <>{notizenAuf(n)}{auf(n)}{zeichenAuf(n)}{zahlenAuf(n)}{zeigenAuf(n)}</>} /></div>}</Show>
+        <Show when={!pdf.error && pdf()} fallback={<p class="still-text">{pdf.error ? `Das Dokument lässt sich nicht laden: ${(pdf.error as Error).message}` : 'Wird geladen …'}</p>}>{(b) => <div class="re-dok-seiten"><PdfAnsicht inhalt={b()} titel={String(dok()!.werte.name ?? 'Rechnung')} aufSeite={(n) => <>{notizenAuf(n)}{auf(n)}{zeichenAuf(n)}{zahlenAuf(n)}{zeigenAuf(n)}</>} /></div>}</Show>
       </details>
     </Show>
   );
