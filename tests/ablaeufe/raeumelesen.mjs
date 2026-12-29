@@ -19,7 +19,7 @@ let gefragt = null; const antwort = { raeume: [{ geschoss: 'Erdgeschoss', name: 
 await a.route('**/api/ki/text', (x) => { gefragt = x.request().postDataJSON(); return x.fulfill({ json: { vorschlag: JSON.stringify(antwort), extern: false, ersetzt: 0 } }); });
 const lesen = async () => { const w = await waehlen(); await w.setFiles({ name: 'Grundriss.txt', mimeType: 'text/plain', buffer: Buffer.from('Grundriss Erdgeschoss M 1:100\nWohnen 24,50 m²\nKüche 11,25 m²\nHobbyraum 18,00 m²\n') }); const f = a.getByRole('dialog', { name: 'Wohnflächen einlesen' }); await f.waitFor({ timeout: 15000 }); return f; };
 let f = await lesen(); const t = async () => (await f.innerText()).replace(/\s+/g, ' ');
-ok(gefragt?.aufgabe === 'raeume_lesen' && gefragt.projekt === pid && /Küche 11,25/.test(gefragt.text), 'die KI bekommt den Text der Datei');
+ok(gefragt?.aufgabe === 'raeume_lesen' && gefragt.projekte?.[0] === pid && /Küche 11,25/.test(gefragt.text), 'die KI bekommt den Text der Datei');
 ok(await f.locator('tbody tr').count() === 3 && !/Sauna/.test(await t()) && /Ein Raum, den die KI genannt hat, fehlt hier/.test(await t()), 'drei Räume; die Sauna steht nicht in der Datei und fehlt');
 ok(await f.locator('input:checked').count() === 0 && /0 von 3 Räumen angehakt/.test(await t()), 'nichts ist vorgewählt');
 await f.getByRole('radio', { name: /^Bestand heute/ }).click(); await f.getByRole('button', { name: 'Übernehmen' }).click(); ok(await f.isVisible() && await a.getByText('Bitte anhaken, welche Räume stimmen.').count() > 0, 'ohne Haken geht es nicht weiter');
