@@ -5,7 +5,7 @@
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { einVorgang, type Vorlage } from '../kern/befehl';
 import { ausfuehrenMehrere, lebende, projektDa, projektOeffnen, rueckgaengig, sicht } from './unterbau/abgleich';
-import { neueKennung, zustand } from './unterbau/api';
+import { darf, neueKennung, zustand } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 import { projektId, setProjektId } from './projekt';
 import { hinweis } from './unterbau/meldungen';
@@ -19,14 +19,15 @@ eigenesLoeschen.projekt = (z) => projektLoeschenOeffnen(z.id);
 interface Teil { id: string; titel: string; befehle: Vorlage[]; text: string }
 
 /** Was eine App in einem Projekt hat: ihre Einträge mit Projektfeld und ihre Versionen (die gültige zuletzt – sie darf als letzte gehen).
- *  Die Projektmitglieder bleiben stehen: Sie sagen, wer das Projekt sehen darf – auch im Papierkorb. */
+ *  Die Projektmitglieder bleiben stehen: Sie sagen, wer das Projekt sehen darf – auch im Papierkorb. Was
+ *  niemand löschen darf (Soll-Stände des Bauzeitenplans), bleibt an seiner Version hängen und kommt mit ihr zurück. */
 function teileVon(pid: string): Teil[] {
   const module = zustand()?.module ?? [];
   return module.flatMap((z): Teil[] => {
     const bereiche = new Set((z.versionen ?? []).map((v) => v.bereich));
     const befehle: Vorlage[] = [], zahl: string[] = [];
     for (const m of z.objekte) {
-      if (!m.projektFeld || m.projektFeld === 'id' || m.name === 'version' || m.name === 'projekt_mitglied') continue;
+      if (!m.projektFeld || m.projektFeld === 'id' || m.name === 'version' || m.name === 'projekt_mitglied' || !darf(m.name, 'loeschen')) continue;
       const l = lebende(m.name).filter((x) => x.werte[m.projektFeld!] === pid);
       if (!l.length) continue;
       befehle.push(...l.map((x): Vorlage => ({ objekt: m.name, art: 'loeschen', objektId: x.id })));
