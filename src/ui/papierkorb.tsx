@@ -22,16 +22,16 @@ export function Papierkorb(): JSX.Element {
   const [daten, { refetch }] = vomServer(() => Object.keys(sicht).map((o) => geaendert(o)).join(), () => ruf<{ alle: boolean; tage: number; schritte: PapierkorbSchritt[] }>('/api/papierkorb'), undefined as { alle: boolean; tage: number; schritte: PapierkorbSchritt[] } | undefined);
   const appVon = (objekt: string) => zustand()!.module.find((m) => m.objekte.some((o) => o.name === objekt));
   const [app, setApp] = createSignal(''), [person, setPerson] = createSignal(''), [suche, setSuche] = createSignal('');
-  const schritte = createMemo(() => (daten()?.schritte ?? []).filter((s) => (!person() || s.wer === person()) && (!app() || appVon(s.eintraege[0]!.objekt)?.id === app())
+  const schritte = createMemo(() => (daten()?.schritte ?? []).filter((s) => (!person() || s.wer === person()) && (!app() || appVon(s.kopf.objekt)?.id === app())
     && (!suche().trim() || s.eintraege.some((e) => e.name.toLowerCase().includes(suche().trim().toLowerCase())))));
   const apps = createMemo(() => { const m = new Map<string, { titel: string; n: number }>();
-    for (const s of daten()?.schritte ?? []) { const a = appVon(s.eintraege[0]!.objekt); if (a) m.set(a.id, { titel: a.name, n: (m.get(a.id)?.n ?? 0) + 1 }); }
+    for (const s of daten()?.schritte ?? []) { const a = appVon(s.kopf.objekt); if (a) m.set(a.id, { titel: a.name, n: (m.get(a.id)?.n ?? 0) + 1 }); }
     return [...m].sort((x, y) => x[1].titel.localeCompare(y[1].titel, 'de')); });
   const leute = createMemo(() => [...new Set((daten()?.schritte ?? []).map((s) => s.wer))].sort((a, b) => a.localeCompare(b, 'de')));
   // ein Vorgang: Was zusammengehört, gilt zusammen – sonst rechnete der Server schon über den halben Stand und legte Geschosse neu an, die gleich noch kommen (29.12.2026)
   const zurueck = (s: PapierkorbSchritt) => {
-    ausfuehrenMehrere(einVorgang(s.eintraege.map((e) => ({ objekt: e.objekt, art: 'wiederherstellen' as const, objektId: e.id })), neueKennung), `„${s.eintraege[0]!.name}“ wiederhergestellt`);
-    hinweis(`„${s.eintraege[0]!.name}“${s.eintraege.length > 1 ? ` mit ${s.eintraege.length - 1} weiteren` : ''} wiederhergestellt – an seiner alten Stelle.`); void refetch();
+    ausfuehrenMehrere(einVorgang(s.eintraege.map((e) => ({ objekt: e.objekt, art: 'wiederherstellen' as const, objektId: e.id })), neueKennung), `„${s.kopf.name}“ wiederhergestellt`);
+    hinweis(`„${s.kopf.name}“${s.eintraege.length > 1 ? ` mit ${s.eintraege.length - 1} weiteren` : ''} wiederhergestellt – an seiner alten Stelle.`); void refetch();
   };
   // wie bisher „Papierkorb leeren …“ (nur die Administration): was gerade gezeigt wird, endgültig – vorher die Frage
   const [leeren, setLeeren] = createSignal(false);
@@ -63,7 +63,7 @@ export function Papierkorb(): JSX.Element {
         <Show when={schritte().length} fallback={<p class="pk-leer">Der Papierkorb ist leer{app() || person() || suche() ? ' – für diese Auswahl' : ''}.</p>}>
           <For each={gruppen()}>{([titel, L]) => <>
             <h2 class="pk-gruppe">{titel}</h2>
-            <ul class="pk-liste"><For each={L}>{(s) => { const e = s.eintraege[0]!, m = modell(e.objekt), p = e.projekt ? sicht.projekt?.[e.projekt]?.werte : undefined; return (
+            <ul class="pk-liste"><For each={L}>{(s) => { const e = s.kopf, m = modell(e.objekt), p = e.projekt ? sicht.projekt?.[e.projekt]?.werte : undefined; return (
               <li class="pk-eintrag">
                 <div class="pk-text"><span class="pk-art">{m.titel}{appVon(e.objekt) ? ` · ${appVon(e.objekt)!.name}` : ''}</span><b>{e.name || m.titel}</b>
                   <small>gelöscht {wann(s.zeit)}{daten()?.alle ? ` von ${s.wer}` : ''}{p ? ` · ${projektTitel(p)}` : ''}{s.eintraege.length > 1 ? ` · mit ${s.eintraege.length - 1} ${s.eintraege.length === 2 ? 'weiteren Eintrag' : 'weiteren Einträgen'}` : ''}</small></div>

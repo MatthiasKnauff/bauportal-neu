@@ -4879,6 +4879,15 @@ test('Papierkorb: nach 30 Tagen endgültig gelöscht, einstellbar, 0 = nie, nur 
   } finally { await weg(); }
 });
 
+test('Papierkorb: ein Schritt heißt nach dem Ganzen, nicht nach einem Teil davon (29.12.2026)', async () => {
+  const { kopfVon } = await import('../src/kern/papierkorb');
+  const zu = (o: string) => ({ lv: ['projekt'], lv_position: ['projekt', 'lv'], angebot: ['projekt', 'lv'], angebot_preis: ['projekt', 'angebot', 'lv_position'], beleg: ['projekt'] })[o] ?? [];
+  const kopf = (...arten: string[]) => kopfVon(arten.map((objekt, i) => ({ objekt, i })), zu);
+  assert.deepEqual(kopf('lv', 'lv_position', 'angebot', 'angebot_preis', 'angebot_preis'), { objekt: 'lv', i: 0 });
+  assert.deepEqual(kopf('projekt', 'beleg', 'lv', 'lv_position'), { objekt: 'projekt', i: 0 });
+  assert.deepEqual(kopf('beleg', 'beleg'), { objekt: 'beleg', i: 1 }, 'lauter gleiche: was zuerst gelöscht wurde');
+});
+
 test('Papierkorb: ein großer Schritt steht vollständig da – sonst käme ein LV mit seinen Preisen nur zum Teil zurück (29.12.2026)', async () => {
   const { db, weg } = await frischeDb();
   const { papierkorbRouten } = await import('../src/server/papierkorb'), { default: fastify } = await import('fastify'), app = fastify();

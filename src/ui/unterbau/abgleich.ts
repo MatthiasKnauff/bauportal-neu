@@ -262,6 +262,8 @@ export function projektOeffnen(projekt: string): Promise<void> {
   if (!p) { p = ohneStrom(() => holeProjekt(projekt)).finally(() => unterwegs.delete(projekt)); unterwegs.set(projekt, p); }
   return p;
 }
+/** Ist das Gebäudemodell dieses Projekts auf dem Gerät? */
+export const projektDa = (projekt: string): boolean => geoeffnet.has(projekt);
 // Der Strom ruht, solange geholt wird: So liegt der Stand des Geholten nie hinter dem, was das Gerät schon gesehen hat – nichts geht verloren,
 // und was der Strom danach noch einmal brächte, lässt der Server über den Stand des Projekts weg. Geholt wird eins nach dem anderen, verbunden
 // erst nach dem letzten (28.12.2026: Beim schnellen Wechsel zwischen zwei Projekten verband sich das Gerät schon nach dem ersten – das zweite

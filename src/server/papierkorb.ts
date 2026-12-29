@@ -6,7 +6,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import { alsBenutzer, spalte, tabelle, type Db } from './db';
-import type { PapierkorbSchritt } from '../kern/papierkorb';
+import { kopfVon, type PapierkorbEintrag, type PapierkorbSchritt } from '../kern/papierkorb';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 
 /** Frist des Papierkorbs in Tagen (Büro; leer: 30, 0: nie endgültig löschen). */
@@ -84,14 +84,14 @@ export function papierkorbRouten(app: FastifyInstance, e: { db: Db; register: Mo
         for (const x of r) info.set(`${objekt}|${x.id}`, { name: String(x.name ?? ''), projekt: pf ? (x.projekt as string | null) : null });
       }
     });
-    const schritte = new Map<string, PapierkorbSchritt>();
+    const schritte = new Map<string, Omit<PapierkorbSchritt, 'kopf'>>();
     for (const z of letzte) {
       const i = info.get(`${z.objekt}|${z.objekt_id}`); if (!i) continue;
       const k = `${z.benutzer_id}|${z.zeit.toISOString()}`;
       if (!schritte.has(k)) schritte.set(k, { zeit: z.zeit.toISOString(), wer: z.benutzer_name, eintraege: [] });
       schritte.get(k)!.eintraege.push({ objekt: z.objekt, id: z.objekt_id, ...i });
     }
-    // im Schritt zuerst, was zuerst gelöscht wurde (meist das Ganze, dann was daran hing)
-    return { alle, tage: await papierkorbTage(e.db), schritte: [...schritte.values()].slice(0, 300).map((s) => ({ ...s, eintraege: s.eintraege.reverse() })) };
+    const gehoertZu = (objekt: string) => e.register.modell(objekt)!.felder.filter((f) => f.art === 'verweis' && f.ziel && (f.eltern || f.name === e.register.modell(objekt)!.projektFeld)).map((f) => f.ziel!);
+    return { alle, tage: await papierkorbTage(e.db), schritte: [...schritte.values()].slice(0, 300).map((s) => ({ ...s, kopf: kopfVon<PapierkorbEintrag>(s.eintraege, gehoertZu) })) };
   });
 }

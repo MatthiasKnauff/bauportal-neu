@@ -3,9 +3,10 @@
 // „Zurück“ holt alles wieder), alles andere bleibt. Versionen (Bauzeitenplan, Gebäudemodell …) gehen mit ihrer App.
 // Erreichbar über „Projekt löschen“ an der Projektkarte (Verwaltung → Projekte).
 import { For, Show, createMemo, createSignal } from 'solid-js';
-import type { Vorlage } from '../kern/befehl';
-import { ausfuehrenMehrere, lebende, rueckgaengig, sicht } from './unterbau/abgleich';
-import { zustand } from './unterbau/api';
+import { einVorgang, type Vorlage } from '../kern/befehl';
+import { ausfuehrenMehrere, lebende, projektDa, projektOeffnen, rueckgaengig, sicht } from './unterbau/abgleich';
+import { neueKennung, zustand } from './unterbau/api';
+import { vomServer } from './unterbau/vomserver';
 import { projektId, setProjektId } from './projekt';
 import { hinweis } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
@@ -17,14 +18,15 @@ eigenesLoeschen.projekt = (z) => projektLoeschenOeffnen(z.id);
 
 interface Teil { id: string; titel: string; befehle: Vorlage[]; text: string }
 
-/** Was eine App in einem Projekt hat: ihre Einträge mit Projektfeld und ihre Versionen (die gültige zuletzt – sie darf als letzte gehen). */
+/** Was eine App in einem Projekt hat: ihre Einträge mit Projektfeld und ihre Versionen (die gültige zuletzt – sie darf als letzte gehen).
+ *  Die Projektmitglieder bleiben stehen: Sie sagen, wer das Projekt sehen darf – auch im Papierkorb. */
 function teileVon(pid: string): Teil[] {
   const module = zustand()?.module ?? [];
   return module.flatMap((z): Teil[] => {
     const bereiche = new Set((z.versionen ?? []).map((v) => v.bereich));
     const befehle: Vorlage[] = [], zahl: string[] = [];
     for (const m of z.objekte) {
-      if (!m.projektFeld || m.projektFeld === 'id' || m.name === 'version') continue;
+      if (!m.projektFeld || m.projektFeld === 'id' || m.name === 'version' || m.name === 'projekt_mitglied') continue;
       const l = lebende(m.name).filter((x) => x.werte[m.projektFeld!] === pid);
       if (!l.length) continue;
       befehle.push(...l.map((x): Vorlage => ({ objekt: m.name, art: 'loeschen', objektId: x.id })));
@@ -39,6 +41,8 @@ function teileVon(pid: string): Teil[] {
 
 function Fenster(p: { projekt: string }) {
   const name = String(sicht.projekt?.[p.projekt]?.werte.name ?? 'Projekt');
+  // das Gebäudemodell eines Projekts liegt erst auf dem Gerät, wenn es geöffnet war – sonst bliebe es beim Löschen übrig (29.12.2026)
+  const [da] = vomServer(() => p.projekt, async (pid) => { await projektOeffnen(pid); return projektDa(pid); }, false);
   const teile = createMemo(() => teileVon(p.projekt));
   const [gewaehlt, setGewaehlt] = createSignal<Set<string>>(new Set());
   const [ganz, setGanz] = createSignal(false);
@@ -51,16 +55,17 @@ function Fenster(p: { projekt: string }) {
     zu();
     if (!befehle.length) return;
     const was = ganz() ? `Projekt „${name}“` : `${teile().filter((t) => an(t.id)).map((t) => t.titel).join(', ')} aus „${name}“`;
-    ausfuehrenMehrere(befehle, `${was} gelöscht`);
+    ausfuehrenMehrere(einVorgang(befehle, neueKennung), `${was} gelöscht`);   // ein Vorgang: im Papierkorb ein Schritt, der ganz zurückkommt
     if (ganz() && projektId() === p.projekt) setProjektId(null);
     hinweis(`${was} im Papierkorb.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
   };
   return (
     <Dialog titel="Was soll gelöscht werden?" onAbbrechen={zu} geaendert={() => ganz() || gewaehlt().size > 0}
       knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button>
-        <button class="knopf gefahr" disabled={!ganz() && !gewaehlt().size} onClick={loeschen}>In den Papierkorb</button></>}>
+        <button class="knopf gefahr" disabled={!da() || !ganz() && !gewaehlt().size} onClick={loeschen}>In den Papierkorb</button></>}>
       <p class="still-text">„{name}“ – angekreuzte Teile kommen in den Papierkorb, alles andere bleibt. „Zurück“ holt sie wieder.</p>
-      <div class="loesch-teile">
+      <Show when={!da()}><p class="still-text">{da.loading ? 'Wird geladen …' : 'Das Gebäudemodell dieses Projekts ist nicht auf dem Gerät. Zum Löschen braucht es eine Verbindung zum Server.'}</p></Show>
+      <Show when={da()}><div class="loesch-teile">
         <label class="loesch-teil ganz" classList={{ an: ganz() }}>
           <input type="checkbox" checked={ganz()} onChange={(e) => setGanz(e.currentTarget.checked)} />
           <span><b>Das ganze Projekt</b><small>{teile().length ? 'mit allen Daten unten' : 'es hat noch keine Daten in den Apps'}</small></span>
@@ -71,8 +76,8 @@ function Fenster(p: { projekt: string }) {
             <span><b>{t.titel}</b><small>{t.text}</small></span>
           </label>
         )}</For>
-      </div>
-      <Show when={!teile().length && !ganz()}><p class="still-text klein-text">In den Apps steht für dieses Projekt noch nichts.</p></Show>
+      </div></Show>
+      <Show when={da() && !teile().length && !ganz()}><p class="still-text klein-text">In den Apps steht für dieses Projekt noch nichts.</p></Show>
     </Dialog>
   );
 }
