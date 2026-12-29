@@ -72,7 +72,7 @@ import { wetterRouten } from './wetter';
 import { katasterRouten } from './kataster';
 import { zensusRouten } from './zensus';
 import { bundeslandEinrichten } from './bundesland';
-import { zeitenRouten } from './zeiten';
+import { zeitenRegelnAnmelden, zeitenRouten } from './zeiten';
 import { vorortRouten } from './vorort';
 import { diktatRouten } from './diktat';
 import { adressenRouten } from './adressen';
@@ -164,6 +164,7 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   rollenregelnAnmelden();
   meldungsregelnAnmelden();
   personalRegelAnmelden();
+  zeitenRegelnAnmelden();
   teamRegelAnmelden();
   zutunRegelAnmelden();
   kostensatzAnmelden();

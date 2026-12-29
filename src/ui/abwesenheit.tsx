@@ -50,13 +50,13 @@ function Fenster(p: { benutzer: string; tag: string; nachher: () => void; zu: ()
   const los = async () => {
     const x = l()!; setLaeuft(true);
     const auftrag = { benutzer: x.benutzer, tag: p.tag, aktion: m(), tage: gewaehlt(), an: [...anAn()], grund: grund() };
-    const senden = (b: typeof auftrag) => ruf<{ text: string; rueck: unknown }>('/api/zeiten/abwesenheit', b);
+    const senden = (b: typeof auftrag) => ruf<{ text: string; rueck: string }>('/api/zeiten/abwesenheit', b);
     try {
       let r = await senden(auftrag);
       p.zu(); hinweis(`${r.text}${anAn().size ? ' – benachrichtigt' : ''}.`); p.nachher();
       // Wiederholen schickt denselben Auftrag noch einmal, ohne erneut zu benachrichtigen
       schrittExtern(r.text, {
-        zurueck: async () => { await ruf('/api/zeiten/abwesenheit/zurueck', r.rueck); p.nachher(); },
+        zurueck: async () => { await ruf('/api/zeiten/abwesenheit/zurueck', { rueck: r.rueck }); p.nachher(); },
         wieder: async () => { r = await senden({ ...auftrag, an: [] }); p.nachher(); },
       });
     } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
@@ -92,14 +92,14 @@ export function EintragenFenster(p: { arten: { wert: string; titel: string }[]; 
     const ok = async () => {
       const b = { benutzer: o.benutzer, von: von(), bis: bis() < von() ? von() : bis(), art: art(), notiz: notiz(), vertretung: vertretung() };
       try {
-        const r = await ruf<{ beantragt: boolean; tage: number; rueck: unknown }>('/api/zeiten/abwesenheit/eintragen', b);
+        const r = await ruf<{ beantragt: boolean; tage: number; rueck: string }>('/api/zeiten/abwesenheit/eintragen', b);
         zu(); o.nachher();
         const titel = r.beantragt ? 'Beantragt – entschieden wird unter „Urlaubsanträge“' : `${r.tage} Tag${r.tage === 1 ? '' : 'e'} eingetragen`;
         hinweis(`${titel}.`);
         let rueck = r.rueck;
         schrittExtern(r.beantragt ? 'Abwesenheit beantragt' : 'Abwesenheit eingetragen', {
-          zurueck: async () => { await ruf('/api/zeiten/abwesenheit/zurueck', rueck); o.nachher(); },
-          wieder: async () => { rueck = (await ruf<{ rueck: unknown }>('/api/zeiten/abwesenheit/eintragen', b)).rueck; o.nachher(); },
+          zurueck: async () => { await ruf('/api/zeiten/abwesenheit/zurueck', { rueck }); o.nachher(); },
+          wieder: async () => { rueck = (await ruf<{ rueck: string }>('/api/zeiten/abwesenheit/eintragen', b)).rueck; o.nachher(); },
         });
       } catch (e) { fehlerMelden(e); }
     };

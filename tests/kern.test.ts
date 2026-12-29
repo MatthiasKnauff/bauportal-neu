@@ -5003,6 +5003,33 @@ test('Türbauer: Normmaß nach DIN 18101 aus dem Rohbaumaß, zwei Bauer, Zubehö
   assert.ok(!b.tuerSvg({ art: 'Schiebetür', flg: 'Schiebetür', b: 885, h: 2130 }).includes('fill="#666"'), 'Schiebetür ohne Bänder');
 });
 
+test('Urlaubsantrag: Über den eigenen entscheidet jemand anderes – auch nicht über „Rückgängig“', async () => {
+  const { db, weg } = await frischeDb();
+  const app = await baueServer({ db, register, version: 'v-test', umgebung: 'test' });
+  try {
+    const { mit } = await leute(db), { kennwortSetzen } = await import('../src/server/anmeldung');
+    await kennwortSetzen(db, mit.id, 'ein-langes-kennwort');
+    const c = (await app.inject({ method: 'POST', url: '/api/anmelden', payload: { anmeldename: 'mit', kennwort: 'ein-langes-kennwort' } })).cookies[0]!;
+    const post = (url: string, payload: object) => app.inject({ method: 'POST', url, payload, cookies: { [c.name]: c.value } });
+    const status = async (id: string) => (await db.query('select status, geloescht from o_zeit_antrag where id = $1', [id])).rows[0];
+    const r = (await post('/api/zeiten/abwesenheit/eintragen', { von: '2027-03-01', bis: '2027-03-02', art: 'urlaub' })).json() as { beantragt: boolean; rueck: string };
+    const id = String((await db.query('select id from o_zeit_antrag where benutzer = $1', [mit.id])).rows[0].id);
+    const selbst = (werte: Record<string, string | boolean>) => tun(db, mit, { objekt: 'zeit_antrag', art: 'aendern', objektId: id, werte });
+    await assert.rejects(selbst({ status: 'genehmigt' }), /jemand anderes/);
+    await assert.rejects(tun(db, mit, { objekt: 'zeit_antrag', art: 'anlegen', objektId: randomUUID(), werte: { benutzer: mit.id, von: '2027-04-01', bis: '2027-04-02', art: 'urlaub', status: 'genehmigt' } }), /jemand anderes/);
+    // der frühere Weg: „Rückgängig“ mit selbst geschriebenen Schritten
+    assert.equal((await post('/api/zeiten/abwesenheit/zurueck', { benutzer: mit.id, schritte: [{ objekt: 'zeit_antrag', id, art: 'aendern', werte: { status: 'genehmigt' } }] })).statusCode, 409);
+    assert.equal((await status(id)).status, 'offen');
+    await selbst({ status: 'zurueckgezogen' }); await selbst({ status: 'offen' });
+    // genehmigt: selbst nur noch um Rückzug bitten
+    await tun(db, SYSTEM, { objekt: 'zeit_antrag', art: 'aendern', objektId: id, werte: { status: 'genehmigt' } });
+    await assert.rejects(selbst({ status: 'offen' }), /jemand anderes/); await assert.rejects(selbst({ bis: '2027-03-09' }), /jemand anderes/); await selbst({ rueckzug: true });
+    // Rückgängig wie gedacht: einmal
+    assert.equal((await post('/api/zeiten/abwesenheit/zurueck', { rueck: r.rueck })).statusCode, 200); assert.equal((await status(id)).geloescht, true);
+    assert.equal((await post('/api/zeiten/abwesenheit/zurueck', { rueck: r.rueck })).statusCode, 409);
+  } finally { await app.close(); await weg(); }
+});
+
 test('Druckwerk: Urlaubsantrag – Angaben, Entscheidung, Unterschriften; druckt die Person selbst', async () => {
   const { db, weg } = await frischeDb();
   try {

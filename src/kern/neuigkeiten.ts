@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'urlaub-nicht-selbst', zeit: '2026-12-29T01:21', app: 'zeiten', titel: 'Urlaubsantrag: entschieden wird nur von anderen', text: 'Den Stand des eigenen Antrags nimmt der Server nur noch von der Person an, die darüber entscheidet. Selbst geht weiter: beantragen, zurückziehen und nach der Entscheidung um Rückzug bitten.' },
   { id: 'kennwort-link-geheim', zeit: '2026-12-29T01:20', titel: 'Kennwort-Link nur noch in der Mail', text: 'Der Link zum Zurücksetzen eines Kennworts stand bisher auch im Postausgang, den alle im Büro lesen können. Jetzt steht er nur in der Mail selbst und geht immer an die hinterlegte Adresse. Dasselbe gilt für neue Passwörter von Firmen am Online-Angebot.' },
   { id: 'kostenkontrolle-stand', zeit: '2026-12-29T01:20', app: 'ava', titel: 'Kostenkontrolle: Stand der LVs', text: 'Ob ein LV versandt oder vergeben ist, folgt auch hier aus Versand, Angeboten und Auftrag. Vorher blieb ein versandtes LV dort „in Bearbeitung“.' },
   { id: 'tauwasser-2018', zeit: '2026-12-29T01:02', app: 'waermeschutz', titel: 'Tauwasser: strenger nach der Norm', text: 'Die Verdunstung im Sommer rechnet jetzt mit den festen Drücken der DIN 4108-3 von 2018. Vorher trocknete eine Wand auf dem Papier fast doppelt so schnell. Bei dicken Innendämmungen auf altem Mauerwerk kann aus „trocknet aus“ deshalb „trocknet nicht aus“ werden, das ist dann genauer zu prüfen. Fällt Tauwasser schon an der Oberfläche innen an, steht das da; an Erdreich wird nicht gerechnet.' },
