@@ -186,7 +186,7 @@ export function PlatzhalterListe() {
 }
 export function OfficeEinstellungen() {
   const [v] = vomServer(() => true, () => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen'), { ordner: '', vorlagen: [] as { name: string }[] });
-  return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei">
+  return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei office-seite">
     <Kartenrahmen label="Office" titel="Office">
       <p class="still-text">Word-, Excel- und PowerPoint-Dateien direkt im Bauportal öffnen und bearbeiten. Neue Dateien entstehen in jeder App mit Dateien über „Neu ▸ aus Vorlage“ – aus den Büro-Vorlagen, dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
       </Kartenrahmen>

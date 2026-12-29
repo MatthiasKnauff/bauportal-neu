@@ -3229,6 +3229,10 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .mau-tabelle td { vertical-align: middle; }
 /* Verwaltung → Office: Platzhalter als eine durchsuchbare Liste */
 .office-platzhalter { display: flex; flex-direction: column; height: calc(460 * var(--px)); margin-top: calc(6 * var(--px)); }   /* Tabelle wie überall (05.12.2026) – rollt in sich */
+/* Verwaltung → Office: die Platzhalter nehmen den Rest der Seite, nur ihre Tabelle rollt (29.12.2026) */
+.blatt.office-seite > .karte:last-child { flex: 1 0 calc(220 * var(--px)); display: flex; flex-direction: column; }
+.blatt.office-seite > .karte:last-child > .karte-inhalt { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+.office-seite .office-platzhalter { flex: 1 1 0; height: auto; min-height: 0; }
 
 /* Startseite: Ordner (Wunsch 05.12.2026) – Kachel mit bis zu vier kleinen Symbolen, geöffnet unter der Kachel */
 .st-ordner-symbole { flex: none; width: calc(40 * var(--px)); height: calc(40 * var(--px)); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; place-items: center; }
