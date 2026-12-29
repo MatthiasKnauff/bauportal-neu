@@ -109,8 +109,10 @@ services:
         # pg_dump dieses Containers (gleiche Fassung wie der Server) ins Daten-Volume, Ordner „sicherung“ – die App liest ihn unter
         # /data/sicherung (Verwaltung → Datensicherung). Je Art bleiben die letzten 30.
         S=/daten/sicherung; mkdir -p $$S; chmod 777 $$S
-        # Zurückspielen (wie bisher aus der Verwaltung): die App legt den Namen in .zurueck – vorher eine Sicherung „vor“, dann pg_restore
-        # in einem Zug, danach eine neue Kennung der Datenbank (jedes Gerät lädt neu); Ergebnis in .zurueck-ok bzw. .zurueck-fehler.
+        # Zurückspielen (wie bisher aus der Verwaltung): die App legt den Namen in .zurueck – vorher eine Sicherung „vor“, dann in einer
+        # Transaktion: alles leeren, die Sicherung einspielen, eine neue Kennung der Datenbank (jedes Gerät lädt neu). Geht etwas schief, bleibt der
+        # Stand, wie er war. Geleert wird ganz, weil „pg_restore --clean“ nur entfernt, was in der Sicherung steht: An einer Tabelle, die seitdem
+        # dazukam, brach es ab (29.12.2026). Ergebnis in .zurueck-ok bzw. .zurueck-fehler.
         (while sleep 60; do
           if [ -e $$S/.zurueck ]; then
             z=$$(cat $$S/.zurueck); v=$$S/bauportal-$$(date +%Y%m%d-%H%M%S)-vor.dump
@@ -118,8 +120,12 @@ services:
             elif ! pg_restore --list "$$S/$$z" >/dev/null 2>$$S/.zurueck-fehler; then echo "Die Sicherung $$z ist beschädigt: $$(head -c 300 $$S/.zurueck-fehler)" > $$S/.zurueck-fehler
             elif ! pg_dump -U bauportal -d bauportal -Fc -f $$v.part 2>$$S/.zurueck-fehler; then rm -f $$v.part; echo "Die Sicherung vor dem Zurückspielen ging nicht: $$(head -c 300 $$S/.zurueck-fehler)" > $$S/.zurueck-fehler
             else mv $$v.part $$v; chmod 644 $$v
-              if pg_restore --clean --if-exists --no-owner --single-transaction -U bauportal -d bauportal "$$S/$$z" 2>$$S/.zurueck-fehler \
-                && psql -U bauportal -d bauportal -qc "update kern_meta set wert = gen_random_uuid()::text where schluessel = 'kennung'" 2>>$$S/.zurueck-fehler; then
+              if { echo 'begin; set local client_min_messages = warning;'
+                echo 'do $$r$$ declare n text; begin for n in select nspname from pg_namespace where nspname !~ $$m$$^pg_$$m$$ and nspname <> $$m$$information_schema$$m$$ loop execute format($$m$$drop schema %I cascade$$m$$, n); end loop; end $$r$$;'
+                echo 'create schema public authorization pg_database_owner; grant usage on schema public to public; comment on schema public is $$m$$standard public schema$$m$$;'
+                if pg_restore --no-owner -f - "$$S/$$z" 2>$$S/.zurueck-fehler; then echo "update public.kern_meta set wert = gen_random_uuid()::text where schluessel = 'kennung'; commit;"
+                else printf '\n\\.\nselect 1/0;\n'; fi
+              } | psql -U bauportal -d bauportal -v ON_ERROR_STOP=1 -q -o /dev/null 2>>$$S/.zurueck-fehler; then
                 rm -f $$S/.zurueck-fehler; echo "$$z" > $$S/.zurueck-ok; chmod 644 $$S/.zurueck-ok
               else echo "Zurückspielen fehlgeschlagen: $$(head -c 300 $$S/.zurueck-fehler)" > $$S/.zurueck-fehler; fi
             fi

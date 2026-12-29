@@ -3,8 +3,9 @@
 // die offene Seite lädt von selbst neu – mit dem Stand der Sicherung. Frischer Stand.
 import { chromium } from 'playwright';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { execFileSync, execSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { programm } from './_neustart.mjs';
 const B = 'http://localhost:8000', DATEN = '/tmp/bp-ablauf-daten', S = `${DATEN}/sicherung`;
 const REPO = existsSync(new URL('../../deploy', import.meta.url)) ? new URL('../..', import.meta.url).pathname : readFileSync('/tmp/pruef/bp_repo.txt', 'utf8').trim();
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; };
@@ -20,6 +21,12 @@ mkdirSync(S, { recursive: true });
 const name = 'bauportal-20261206-080000-manuell.dump';
 execFileSync('pg_dump', ['-h', '/tmp/pg', '-p', '5433', '-U', 'postgres', '-d', 'bp_dev', '-Fc', '-f', `${S}/${name}`]);
 await kontakt('Nachher GmbH');
+// seit der Sicherung hat ein neues Programm Tabellen dazugelegt, die an den alten hängen (Verweis, Rechte-Funktion) – daran brach das Zurückspielen ab
+const sql = (q) => execFileSync('psql', ['-h', '/tmp/pg', '-p', '5433', '-U', 'postgres', '-d', 'bp_dev', '-v', 'ON_ERROR_STOP=1', '-Atc', q], { encoding: 'utf8' }).trim();
+sql(`create table o_spaeter (id uuid primary key, kontakt uuid references o_kontakt (id)); alter table o_spaeter enable row level security;
+  create policy lesen on o_spaeter for select using (bp_darf('kontakt', 'lesen', null)); create schema spaeter; create view spaeter.namen as select name from public.o_kontakt`);
+const rechte = () => sql("select nspacl::text || pg_get_userbyid(nspowner) from pg_namespace where nspname = 'public'"), rechteVorher = rechte();
+const server = programm(B);
 ok((await kontakte()).includes('Nachher GmbH'), 'nach der Sicherung ein neuer Kontakt');
 ok((await ruf('/api/sicherung/zurueckspielen', { name: 'bauportal-20990101-000000-auto.dump' })).status === 409, 'eine Sicherung, die es nicht gibt: abgelehnt');
 
@@ -48,11 +55,12 @@ ok(readdirSync(S).some((n) => /-vor\.dump$/.test(n)), 'vorher eine Sicherung „
 await a.waitForTimeout(5000);
 let weg = false; try { await fetch(B + '/api/zustand'); } catch { weg = true; }
 ok(weg, 'der Server hat sich beendet (Docker startet ihn neu)');
-execSync(`cd ${REPO} && ${readFileSync('/tmp/pruef/frisch.sh', 'utf8').split('\n')[8]}`); await new Promise((r) => setTimeout(r, 5000));
+await server.starten();
 const z = await (await fetch(B + '/api/zustand', { headers: { cookie } })).json();
 ok(z.kennung && z.kennung !== kennungVorher, 'neue Kennung der Datenbank');
 const k = await kontakte();
 ok(k.includes('Vorher GmbH') && !k.includes('Nachher GmbH'), 'Stand der Sicherung: ' + k.join(', '));
+ok(sql("select count(*) from pg_class where relname = 'o_spaeter'") === '0' && sql("select count(*) from pg_namespace where nspname = 'spaeter'") === '0' && rechte() === rechteVorher, 'was nach der Sicherung dazukam, ist weg; Rechte am Schema wie vorher');
 // die offene Seite merkt die neue Kennung und lädt neu
 await a.waitForLoadState('load'); await a.waitForTimeout(6000);
 ok(await a.evaluate(() => performance.getEntriesByType('navigation')[0]?.type) === 'reload', 'die offene Seite hat neu geladen');
@@ -65,6 +73,14 @@ execFileSync('sh', ['-c', `S=${S}\n${skript}`]);
 await new Promise((r) => setTimeout(r, 4000));
 const st = (await ruf('/api/sicherung')).d;
 ok(/beschädigt/.test(st.zurueck.fehler) && !st.zurueck.wartet && (await kontakte()).includes('Vorher GmbH'), 'beschädigt: abgelehnt, Server läuft, Stand unverändert – ' + st.zurueck.fehler.slice(0, 80));
+// eine Sicherung, der mittendrin Daten fehlen (Inhaltsverzeichnis lesbar): Das Leeren wird mit zurückgenommen
+{ const ganz = readFileSync(`${S}/${name}`), kurz = 'bauportal-20261206-060000-manuell.dump', da = () => sql('select count(*) from kern_befehl') + ' ' + sql("select wert from kern_meta where schluessel = 'kennung'");
+  const vorher = da(); writeFileSync(`${S}/${kurz}`, ganz.subarray(0, ganz.length - 3000));
+  execFileSync('pg_restore', ['--list', `${S}/${kurz}`]);
+  ok((await ruf('/api/sicherung/zurueckspielen', { name: kurz })).status === 200, 'abgeschnittene beauftragt');
+  execFileSync('sh', ['-c', `S=${S}\n${skript}`]);
+  const st = (await ruf('/api/sicherung')).d;
+  ok(/fehlgeschlagen/.test(st.zurueck.fehler) && !st.zurueck.wartet && da() === vorher && (await kontakte()).includes('Vorher GmbH'), 'mittendrin abgebrochen: Stand unverändert – ' + st.zurueck.fehler.slice(0, 160)); }
 // löschen (wie bisher): mit Rückfrage
 { const z = a.locator('.sicherung-liste li').filter({ hasText: 'vor dem Zurückspielen' }).first();
   await a.goto(B + '/?app=verwaltung&ansicht=sicherung'); await a.locator('.sicherung-liste').waitFor();
