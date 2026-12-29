@@ -34,6 +34,7 @@ test('Mail als HTML: verbaute Mails halten den Server nicht an, halbe Marken geh
     mailHtmlSicher(roh); mailHatFremdeBilder(roh);
     assert.ok(performance.now() - ab < 3000, `${t}: ${Math.round(performance.now() - ab)} ms`);   // vorher Minuten
   }
+  assert.equal(mailHtmlKoerper('<img/onerror=y() src=x><img src="x"onerror="y()">'), '<img src=x><img src="x">', 'auch ohne Leerzeichen vor dem Ereignis');
   assert.equal(mailHtmlKoerper('<p>Hallo</p><script src="x"'), '<p>Hallo</p>');
   assert.equal(mailHtmlKoerper('a <!-- <b>x</b> --> b <SVG><p>weg</p></SVG> c <input value=">"> d <button>e</button>'), 'a  b  c "> d e');
   assert.equal(mailHtmlKoerper('Preis < 5 € und <!-- ohne Ende <b>fett</b>'), 'Preis < 5 € und <!-- ohne Ende <b>fett</b>');

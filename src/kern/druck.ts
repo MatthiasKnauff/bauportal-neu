@@ -947,9 +947,10 @@ export const BRIEFBOGEN_WAHL = [{ wert: 'ohne', titel: 'ohne' }, { wert: 'erste'
 export function druckSeiten(a: Ausdruck, m: ObjektModell, alle: Druckdaten[], e: Einstellungen, skizzen: Angeheftet[][] = [], bild?: BildAdresse, skript?: { code: string; hash: string }, briefbogen?: { oben: number; unten: number; alle: boolean }): string {
   const schrift = '8pt Arial, "Liberation Sans", Helvetica, sans-serif';
   const v = vorlageVon(a, e, alle[0]?.layout), r = v.rand, um = uebertragMasse(a, e, alle[0]);
-  const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: "${fusszeile(a, m, d, e).replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"; font: ${schrift}; color: #444; white-space: pre-line; } }`).join('\n  ');
+  // Text in einer Regel: „<“ verschlüsselt, sonst endete der Stil bei einem „</style>“ in einem Namen
+  const css = (t: string) => `"${t.replace(/[\\"]/g, '\\$&').replace(/</g, '\\3c ').replace(/\n/g, '\\A ')}"`;
+  const seiten = alle.map((d, i) => `@page s${i} { @bottom-left { content: ${css(fusszeile(a, m, d, e))}; font: ${schrift}; color: #444; white-space: pre-line; } }`).join('\n  ');
   // Kopfzeile ab Seite 2 (wie bisher): auf der ersten Seite jedes Eintrags nicht
-  const css = (t: string) => `"${t.replace(/[\\"]/g, '\\$&')}"`;
   const kopf = v.kopf ? alle.map((d, i) => `@page s${i} { @top-left { content: ${css(einsetzen(v.kopf!.links, m, d))}; font: ${schrift}; color: #444; } @top-right { content: ${css(einsetzen(v.kopf!.rechts, m, d))}; font: ${schrift}; color: #444; } }
   @page s${i}:first { @top-left { content: none; } @top-right { content: none; } }`).join('\n  ') : '';
   const bb = briefbogen ? alle.map((_d, i) => `@page s${i}${briefbogen.alle ? '' : ':first'} { margin-top: ${briefbogen.oben}mm; margin-bottom: ${briefbogen.unten}mm; @bottom-left { content: none; } @bottom-right { vertical-align: top; } }`).join('\n  ') : '';

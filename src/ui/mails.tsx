@@ -1,6 +1,7 @@
 // Mailclient in Post & Vorgänge (Mock „Mailclient im Bauportal“, MC-1 … MC-6 vom 10.12.2026): links die Postfächer (das allgemeine vorn,
 // Posteingang und Gesendet) und was im Postausgang noch zurückholbar ist, in der Mitte die Mails, rechts die gewählte zum Lesen und das
 // Schreiben. Text und Anhänge holt der Server beim Öffnen (server/mailclient.ts); gelesen/ungelesen gilt je Person.
+import { htmlBereinigen } from '../kern/signatur';
 import { Haken } from './baukasten/haken';
 import { dateienWaehlen } from './baukasten/dateiwahl';
 import { Registerleiste, registerUnter, type Register } from './baukasten/registerleiste';
@@ -445,7 +446,7 @@ function MailEditor(p: { e: Entwurf; onWert: (text: string, html: string) => voi
     </div>
     <Show when={linkFrage()}><div class="ml-link-frage"><input type="url" aria-label="Adresse des Links" value={adresse()} onInput={(e) => setAdresse(e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); linkSetzen(); } }} />
       <button type="button" class="knopf klein" onClick={() => setLinkFrage(false)}>Abbrechen</button><button type="button" class="knopf klein haupt" onClick={linkSetzen}>Link setzen</button></div></Show>
-    <div ref={(el) => { feld = el; el.innerHTML = p.e.html ?? alsHtml(p.e.text); }} class="ml-editor" contentEditable role="textbox" aria-multiline="true" aria-label="Text" onInput={melden} />
+    <div ref={(el) => { feld = el; el.innerHTML = p.e.html ? htmlBereinigen(p.e.html) : alsHtml(p.e.text); }} class="ml-editor" contentEditable role="textbox" aria-multiline="true" aria-label="Text" onInput={melden} />
   </div>;
 }
 function Schreiben(p: { e: Entwurf }): JSX.Element {

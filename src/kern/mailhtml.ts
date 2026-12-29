@@ -54,7 +54,8 @@ function koerperVon(h: string): string {
 /** Nur der entschärfte Inhalt (ohne Kopf, ohne Stile) – auch für Mails, die im Bauportal geschrieben werden, bevor sie hinausgehen. */
 export function mailHtmlKoerper(html: string): string {
   return zerlegen(koerperVon(String(html ?? ''))).html
-    .replace(/\s(on[a-z]+|srcdoc|formaction)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    // auch ohne Leerzeichen davor: „<img/onerror=…>“ und „src="x"onerror=…“ liest jeder Browser
+    .replace(/([\s/"'])(?:on[a-z]+|srcdoc|formaction)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, (_g, vor: string) => (/["']/.test(vor) ? vor : ''))
     .replace(/\s(href|src|background|action|xlink:href)\s*=\s*("\s*(?:javascript|vbscript|data:text\/html)[^"]*"|'\s*(?:javascript|vbscript|data:text\/html)[^']*'|(?:javascript|vbscript):[^\s>]*)/gi, '');
 }
 /** Eine Mail, die es nur als HTML gibt, als Text (Vorschau, Zuordnung, Antwort): Absätze als Zeilen, ohne Stile und Marken. */
