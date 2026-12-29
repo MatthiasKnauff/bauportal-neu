@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import type { Werte } from '../src/kern/modell';
 import { kostenTabelle } from '../src/module/baukosten/excel';
 import { mitZuschlaegen, vergleichswerte } from '../src/module/baukosten/kennwerte';
-import { bereichVon, einstellungen, genau, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen } from '../src/module/baukosten/rechnen';
+import { ansaetzeAus, bereichVon, einstellungen, genau, kostenzeilen, mittelabfluss, modellZeilen, rechnen, standGeaendert, standLesen } from '../src/module/baukosten/rechnen';
 
 const bauteile: { id: string; werte: Werte }[] = [
   { id: 'b1', werte: { name: 'Außenwand EG', menge: 100, einheit: 'm2', aufbau: 'a1', kostengruppe: 'k331', kennung: 'IFC1' } },
@@ -61,6 +61,12 @@ test('Genauigkeit: Band um die Summe, Ampel nach dem Ziel der Stufe, Offenes in 
   assert.deepEqual(g.ziel, [30, 40]);
   assert.equal(g.ampel, g.plus <= 40 ? 'gelb' : 'rot', 'mit offenen Zeilen höchstens gelb (streng, 20.12.2026)');
   assert.equal(genau([], 'berechnung', 0), null);
+});
+
+test('Ein Preis der KI zählt so unsicher wie einer ohne Spanne, nicht wie ein eigener', () => {
+  const basis = modellZeilen(bauteile, aufbauten, schichten, kgs, pos, () => 1), schluessel = basis.find((x) => x.ep != null)!.schluessel;
+  const band = (herkunft?: Record<string, string>) => genau(kostenzeilen(basis, ansaetzeAus([{ werte: { schluessel, ep: 100 }, herkunft }])), 'schaetzung', 12000)!.teile.preise;
+  assert.ok(band({ ep: 'ki' }) > band(), 'die Spanne wird weiter, nicht enger');
 });
 
 test('Mittelabfluss: Basis nach Tagen der Leistungen auf die Monate, mit Preissteigerung', () => {

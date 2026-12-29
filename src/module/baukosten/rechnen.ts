@@ -36,11 +36,11 @@ export interface Basiszeile {
   /** Belegstufe der Menge (A bis D), als der Stand festgehalten wurde – fehlt, wo niemand sagt, woher die Menge kommt */
   stufe?: string;
 }
-export interface Kostenzeile extends Basiszeile { epModell: number | null; handEp: boolean; betrag: number }
+export interface Kostenzeile extends Basiszeile { epModell: number | null; handEp: boolean; /** Den Preis hat eine KI vorgeschlagen (Herkunft am Kostenansatz) */ kiEp?: boolean; betrag: number }
 /** Was die Baukosten zu einer Zeile selbst halten: den Preis von Hand. Die Menge steht im Gebäudemodell, mit ihrem Beleg (Plan-Dokument, Punkt 4). */
-export interface Ansatz { ep?: number | null }
+export interface Ansatz { ep?: number | null; ki?: boolean }
 /** Die Preise von Hand einer Kostenermittlung (Objekt „kostenansatz“), je Kostenzeile. */
-export const ansaetzeAus = (zeilen: { werte: Werte }[]): Record<string, Ansatz> => Object.fromEntries(zeilen.map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null }]));
+export const ansaetzeAus = (zeilen: { werte: Werte; herkunft?: Record<string, string> }[]): Record<string, Ansatz> => Object.fromEntries(zeilen.map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, ...(x.herkunft?.ep === 'ki' ? { ki: true } : {}) }]));
 type E = { id: string; werte: Werte };
 const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
@@ -79,7 +79,7 @@ export function postenAus<Z extends { id: string; werte: Werte }>(bauteile: Z[],
 /** Kostenzeilen: Preis von Hand aus den Ansätzen (Schlüssel = Bauteil), Betrag = Menge × Preis. */
 export const kostenzeilen = (basis: Basiszeile[], ansaetze: Record<string, Ansatz>): Kostenzeile[] => basis.map((z) => {
   const a = ansaetze[z.schluessel] ?? {}, ep = zahlOderNull(a.ep) ?? z.ep;
-  return { ...z, ep, epModell: z.ep, handEp: zahlOderNull(a.ep) != null, betrag: rund2(z.menge * (ep ?? 0)) };
+  return { ...z, ep, epModell: z.ep, handEp: zahlOderNull(a.ep) != null, ...(a.ki && zahlOderNull(a.ep) != null ? { kiEp: true } : {}), betrag: rund2(z.menge * (ep ?? 0)) };
 });
 
 /** Festgehaltener Stand einer Kostenermittlung (Feld „stand“) – null, solange keiner festgehalten ist. */
@@ -132,7 +132,7 @@ export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
     mwst, brutto: rund2(total + mwst), kg2, kg1, ohneKg: rund2(ohneKg), genau: genau(zeilen, e.stufe, bau + extra), be };
 }
 
-/** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 %), dazu der
+/** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 % – so auch ein Preis der KI: Ein Vorschlag ist kein Angebot, 29.12.2026), dazu der
  *  gemeinsame Marktanteil und die Mengen je Herkunft. Zeilen ohne Preis sind offen. Was das Band am meisten verkleinert, steht in „besser“.
  *  Streng (20.12.2026): Grün gibt es nur ohne offene Zeilen – sonst höchstens gelb. */
 export function genau(zeilen: Kostenzeile[], stufe: string, summe: number): Genauigkeit | null {
@@ -143,7 +143,7 @@ export function genau(zeilen: Kostenzeile[], stufe: string, summe: number): Gena
   for (const z of zeilen) {
     if (z.betrag <= 0) continue;
     const ep = z.ep || 1;
-    const sp = z.handEp ? 0.05 : z.epVon != null && z.epBis != null && z.epBis > z.epVon ? (z.epBis - z.epVon) / 3.29 / ep : 0.15;
+    const sp = z.kiEp ? 0.15 : z.handEp ? 0.05 : z.epVon != null && z.epBis != null && z.epBis > z.epVon ? (z.epBis - z.epVon) / 3.29 / ep : 0.15;
     const sm = MENGE[z.quelle] ?? 0.10;
     const p = (z.betrag * sp) ** 2, m = (z.betrag * sm) ** 2;
     vp += p; vm += m; beitrag.push([p + m, z.name]);
