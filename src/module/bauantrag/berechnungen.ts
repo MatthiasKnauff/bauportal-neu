@@ -5,7 +5,7 @@
 // und das Grundstück des Projekts. Was fehlt, steht als Hinweis dabei – nichts wird geschätzt.
 import type { Druckquelle, DruckTabelle, Geholt, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
-import { textVon as s, zahlFest } from '../../kern/werttext';
+import { anzahlText, epText, rund2, rundAuf, textVon as s, zahlFest } from '../../kern/werttext';
 import { nurGeschaetzt } from '../gebaeudewissen/gefuehrt';
 
 const n = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -20,8 +20,10 @@ const geschosseVon = (d: Modelldaten, g: Werte, id: string) =>
 const oberirdisch = (g: Werte) => (n(g.ebene) ?? 0) >= 0;
 const gebaeudeName = (g: Werte, mehrere: boolean) => (mehrere ? s(g.name) : '');
 
+/** Fläche, wie sie im Ausdruck steht (zwei Stellen) – gerechnet wird mit ihr, sonst gingen Zeilen und Summe nicht auf (29.12.2026). */
+const flaecheVon = (v: unknown): number | null => { const f = n(v); return f == null ? null : rund2(f); };
 /** BRI eines Geschosses: BGF × Höhe – null, wenn eins fehlt. */
-const geschossBri = (x: Werte): number | null => { const f = n(x.flaeche), h = n(x.hoehe); return f == null || h == null ? null : f * h; };
+const geschossBri = (x: Werte): number | null => { const f = flaecheVon(x.flaeche), h = n(x.hoehe); return f == null || h == null ? null : rund2(f * rundAuf(h, 3)); };
 
 /** Brutto-Rauminhalt nach DIN 277: je Geschoss BGF × Geschosshöhe (OKFF bis OKFF, oberstes Geschoss bis Oberkante Dachhaut). */
 export function bri(d: Modelldaten): Berechnung {
@@ -31,9 +33,9 @@ export function bri(d: Modelldaten): Berechnung {
     if (mehrere) zeilen.push({ zellen: [s(g.name), '', '', ''], art: 'titel' });
     let teil = 0;
     for (const x of ge) {
-      const f = n(x.flaeche), h = n(x.hoehe), v = geschossBri(x);
-      if (v == null) { hinweise.push(`${s(x.name)}${gebaeudeName(g, mehrere) ? ` (${s(g.name)})` : ''}: ${f == null ? 'Brutto-Grundfläche' : 'Geschosshöhe'} fehlt – zählt nicht mit.`); zeilen.push({ zellen: [s(x.name), f == null ? '–' : zahlFest(f, 2), h == null ? '–' : zahlFest(h!, 2), '–'] }); continue; }
-      teil += v; zeilen.push({ zellen: [s(x.name), zahlFest(f!, 2), zahlFest(h!, 2), zahlFest(v, 2)] });
+      const f = flaecheVon(x.flaeche), h = n(x.hoehe), v = geschossBri(x);
+      if (v == null) { hinweise.push(`${s(x.name)}${gebaeudeName(g, mehrere) ? ` (${s(g.name)})` : ''}: ${f == null ? 'Brutto-Grundfläche' : 'Geschosshöhe'} fehlt – zählt nicht mit.`); zeilen.push({ zellen: [s(x.name), f == null ? '–' : zahlFest(f, 2), epText(h, '–'), '–'] }); continue; }
+      teil += v; zeilen.push({ zellen: [s(x.name), zahlFest(f!, 2), epText(h), zahlFest(v, 2)] });
     }
     gesamt += teil; if (mehrere) zeilen.push({ zellen: [`Summe ${s(g.name)}`, '', '', zahlFest(teil, 2)], art: 'summe' });
     const angabe = n(g.bri); if (angabe != null && Math.abs(angabe - teil) > Math.max(1, teil * 0.02)) hinweise.push(`${s(g.name)}: am Gebäude steht ein BRI von ${zahlFest(angabe, 2)} m³, die Geschosse ergeben ${zahlFest(teil, 2)} m³.`);
@@ -63,10 +65,10 @@ export function anrechnung(r: Werte, geschoss: Werte | undefined): { faktor: num
 
 /** Wohnfläche eines Raums: Grundfläche, davon unter Dachschräge 1–2 m (halb) und unter 1 m (nicht), Faktor → angerechnete Fläche. */
 export function raumflaeche(r: Werte, geschoss: Werte | undefined): { f: number; faktor: number; grund: string; halb: number; niedrig: number; angerechnet: number } | null {
-  const f = n(r.flaeche); if (f == null) return null;
+  const f = flaecheVon(r.flaeche); if (f == null) return null;
   const { faktor, grund } = anrechnung(r, geschoss);
-  const halb = Math.min(n(r.flaeche_schraege) ?? 0, f), niedrig = Math.min(n(r.flaeche_niedrig) ?? 0, f - halb);
-  return { f, faktor, grund, halb, niedrig, angerechnet: faktor === 0 ? 0 : faktor < 1 ? f * faktor : f - halb - niedrig + halb * 0.5 };
+  const halb = Math.min(flaecheVon(r.flaeche_schraege) ?? 0, f), niedrig = Math.min(flaecheVon(r.flaeche_niedrig) ?? 0, rund2(f - halb));
+  return { f, faktor, grund, halb, niedrig, angerechnet: rund2(faktor === 0 ? 0 : faktor < 1 ? f * faktor : f - halb - niedrig + halb * 0.5) };
 }
 
 /** Wohn- und Zubehörflächen nach WoFlV, je Geschoss: Grundfläche, davon unter Dachschräge 1–2 m (halb) und unter 1 m (nicht), Anrechnung. */
@@ -98,11 +100,20 @@ export function wohnflaeche(d: Modelldaten): Berechnung {
 /** Vollgeschoss nach § 2 Abs. 6 BauO NRW 2018: oberirdisch, lichte Höhe ≥ 2,30 m über mehr als drei Viertel der Grundfläche des darunterliegenden Geschosses. */
 export function vollgeschoss(x: Werte, darunter: Werte | undefined): { ist: boolean; text: string } {
   if (!oberirdisch(x)) return { ist: false, text: 'Kellergeschoss' };
-  const f = n(x.flaeche), f230 = n(x.flaeche_230) ?? f, bezug = darunter && oberirdisch(darunter) ? n(darunter.flaeche) : f;
+  const f = flaecheVon(x.flaeche), f230 = flaecheVon(x.flaeche_230) ?? f, bezug = darunter && oberirdisch(darunter) ? flaecheVon(darunter.flaeche) : f;
   if (f == null || f230 == null || bezug == null) return { ist: false, text: 'Fläche fehlt' };
   const grenze = bezug * 0.75;
   if (f230 > grenze) return { ist: true, text: `${zahlFest(f230, 2)} m² ≥ 2,30 m > ¾ von ${zahlFest(bezug, 2)} m² (${zahlFest(grenze, 2)} m²)` };
   return { ist: false, text: `${zahlFest(f230, 2)} m² ≥ 2,30 m ≤ ¾ von ${zahlFest(bezug, 2)} m² (${zahlFest(grenze, 2)} m²)` };
+}
+
+/** Die Geschosse nach Ebenen, von unten: Haus und Anbau auf derselben Ebene sind zusammen ein Geschoss (29.12.2026 – vorher maß sich der Anbau am
+ *  Geschoss daneben, und das Geschoss darüber am Anbau statt am Haus). Ohne Ebene steht jedes für sich. */
+function ebenenVon(ge: Werte[]): { teile: Werte[]; ganz: Werte }[] {
+  const L: { teile: Werte[]; ganz: Werte }[] = [];
+  for (const x of ge) { const l = L.at(-1); if (l && n(x.ebene) != null && n(l.ganz.ebene) === n(x.ebene)) l.teile.push(x); else L.push({ teile: [x], ganz: x }); }
+  const zusammen = (t: Werte[], feld: (x: Werte) => number | null) => (t.some((x) => feld(x) == null) ? null : rund2(summe(t.map((x) => feld(x)!))));
+  return L.map(({ teile, ganz }) => (teile.length < 2 ? { teile, ganz } : { teile, ganz: { ebene: ganz.ebene ?? null, flaeche: zusammen(teile, (x) => flaecheVon(x.flaeche)), flaeche_230: zusammen(teile, (x) => flaecheVon(x.flaeche_230) ?? flaecheVon(x.flaeche)) } }));
 }
 
 /** Maß der baulichen Nutzung: Vollgeschosse, Geschossfläche und GFZ, überbaute Grundfläche und GRZ (§§ 19, 20 BauNVO). */
@@ -111,10 +122,10 @@ export function nutzung(d: Modelldaten): Berechnung {
   for (const g of d.gebaeude) {
     const ge = geschosseVon(d, g, s(g.id)); if (mehrere) zeilen.push({ zellen: [s(g.name), '', '', ''], art: 'titel' });
     let groesstes = 0;
-    ge.forEach((x, i) => {
-      const v = vollgeschoss(x, ge[i - 1]), f = n(x.flaeche) ?? 0;
-      if (v.ist) { gf += f; vollgeschosse++; } if (oberirdisch(x)) groesstes = Math.max(groesstes, f);
-      zeilen.push({ zellen: [s(x.name), f ? zahlFest(f, 2) : '–', v.ist ? 'ja' : 'nein', v.text] });
+    ebenenVon(ge).forEach(({ teile, ganz }, i, L) => {
+      const v = vollgeschoss(ganz, L[i - 1]?.ganz); if (v.ist) vollgeschosse++;
+      if (oberirdisch(ganz)) groesstes = Math.max(groesstes, summe(teile.map((x) => flaecheVon(x.flaeche) ?? 0)));
+      for (const x of teile) { const f = flaecheVon(x.flaeche) ?? 0; if (v.ist) gf += f; zeilen.push({ zellen: [s(x.name), f ? zahlFest(f, 2) : '–', v.ist ? 'ja' : 'nein', teile.length > 1 ? `Ebene zusammen: ${v.text}` : v.text] }); }
     });
     ueberbaut += n(g.grundflaeche) ?? groesstes;
     if (n(g.grundflaeche) == null && groesstes) hinweise.push(`${s(g.name)}: überbaute Grundfläche aus dem größten oberirdischen Geschoss (${zahlFest(groesstes, 2)} m²) – am Gebäude lässt sie sich genau eintragen.`);
@@ -135,12 +146,12 @@ export function nutzung(d: Modelldaten): Berechnung {
 /** Stellplatzbedarf: Wohnungen × Schlüssel der örtlichen Stellplatzsatzung (Projektdaten), gegen die vorhandenen Stellplätze. */
 export function stellplaetze(d: Modelldaten): Berechnung {
   const we = summe(d.gebaeude.map((g) => n(g.einheiten) ?? 0)), schluessel = n(d.projekt.stellplatz_je_we) ?? 1, vorhanden = n(d.projekt.stellplaetze);
-  const noetig = Math.ceil(we * schluessel), zeilen: Zeile[] = [], hinweise: string[] = [];
+  const noetig = Math.ceil(rund2(we * schluessel)), zeilen: Zeile[] = [], hinweise: string[] = [];
   zeilen.push({ zellen: ['Wohnungen (Gebäudemodell)', String(we)] });
   zeilen.push({ zellen: ['Stellplätze je Wohnung (örtliche Satzung)', schluessel.toLocaleString('de-DE')] });
   zeilen.push({ zellen: ['Notwendige Stellplätze', String(noetig)], art: 'summe' });
   if (vorhanden == null) hinweise.push('Vorhandene Stellplätze fehlen in den Projektdaten (Grundstück).');
-  else { zeilen.push({ zellen: ['Nachgewiesene Stellplätze', String(vorhanden)] }); zeilen.push({ zellen: [vorhanden >= noetig ? 'Der Stellplatzbedarf ist gedeckt.' : `Es fehlen ${noetig - vorhanden} Stellplätze.`, ''], art: 'hinweis' }); }
+  else { zeilen.push({ zellen: ['Nachgewiesene Stellplätze', String(vorhanden)] }); zeilen.push({ zellen: [vorhanden >= noetig ? 'Der Stellplatzbedarf ist gedeckt.' : `Es ${noetig - vorhanden === 1 ? 'fehlt' : 'fehlen'} ${anzahlText(noetig - vorhanden, 'Stellplatz', 'Stellplätze')}.`, ''], art: 'hinweis' }); }
   if (!we) hinweise.push('Keine Wohnungen im Gebäudemodell (Einheiten am Gebäude) – bei Nichtwohngebäuden gilt der Schlüssel der Satzung je Nutzung.');
   return { titel: 'Stellplatznachweis', spalten: [{ titel: '' }, { titel: 'Anzahl', rechts: true, breite: 20 }], zeilen, hinweise };
 }
@@ -148,17 +159,18 @@ export function stellplaetze(d: Modelldaten): Berechnung {
 /** Regenrückhaltung (wie bisher gerechnet): versiegelte Fläche = überbaut + Zufahrten; gefordert 15 l je m², Abfluss 0,5 l/s je 200 m². */
 export function regen(d: Modelldaten): Berechnung {
   const grund = n(d.projekt.flaeche), neben = n(d.projekt.versiegelt) ?? 0, zeilen: Zeile[] = [], hinweise: string[] = [];
-  const ueberbaut = summe(d.gebaeude.map((g) => n(g.grundflaeche) ?? Math.max(0, ...geschosseVon(d, g, s(g.id)).filter(oberirdisch).map((x) => n(x.flaeche) ?? 0))));
-  const versiegelt = ueberbaut + neben, rueck = n(d.projekt.regen_volumen), abfluss = n(d.projekt.regen_abfluss);
+  const ueberbaut = summe(d.gebaeude.map((g) => n(g.grundflaeche) ?? Math.max(0, ...geschosseVon(d, g, s(g.id)).filter(oberirdisch).map((x) => flaecheVon(x.flaeche) ?? 0))));
+  // gemessen wird an den Werten, wie sie dastehen
+  const versiegelt = rund2(ueberbaut + neben), noetig = rund2(versiegelt * 15), hoechstens = rundAuf(versiegelt * 0.5 / 200, 3), rueck = n(d.projekt.regen_volumen), abfluss = n(d.projekt.regen_abfluss);
   if (grund) zeilen.push({ zellen: ['Grundstücksfläche', zahlFest(grund, 2), 'm²'] });
   zeilen.push({ zellen: ['Gebäudefläche (überbaut)', zahlFest(ueberbaut, 2), 'm²'] });
   zeilen.push({ zellen: ['Zufahrten, Stellplätze, Wege', zahlFest(neben, 2), 'm²'] });
   zeilen.push({ zellen: ['Versiegelte Fläche', zahlFest(versiegelt, 2), 'm²'], art: 'summe' });
-  zeilen.push({ zellen: ['Rückhaltung gefordert (15 l je m²)', zahlFest(versiegelt * 15, 2), 'l'] });
+  zeilen.push({ zellen: ['Rückhaltung gefordert (15 l je m²)', zahlFest(noetig, 2), 'l'] });
   if (rueck != null) zeilen.push({ zellen: ['Rückhaltung nach Anlage', zahlFest(rueck, 2), 'l'] }); else hinweise.push('Rückhaltevolumen der Anlage fehlt in den Projektdaten (Grundstück).');
-  zeilen.push({ zellen: ['Höchste Abflussmenge (0,5 l/s je 200 m²)', zahlFest(versiegelt * 0.5 / 200, 3), 'l/s'] });
+  zeilen.push({ zellen: ['Höchste Abflussmenge (0,5 l/s je 200 m²)', zahlFest(hoechstens, 3), 'l/s'] });
   if (abfluss != null) zeilen.push({ zellen: ['Abfluss der Anlage (Drossel)', zahlFest(abfluss, 3), 'l/s'] });
-  const ok = rueck != null && rueck >= versiegelt * 15 && (abfluss == null || abfluss <= versiegelt * 0.5 / 200);
+  const ok = rueck != null && rueck >= noetig && (abfluss == null || abfluss <= hoechstens);
   if (rueck != null) zeilen.push({ zellen: [ok ? 'Rückhaltung und Abfluss sind eingehalten.' : 'Rückhaltung oder Abfluss reichen nicht.', '', ''], art: 'hinweis' });
   hinweise.push('15 l/m² und 0,5 l/s je 200 m² sind die Werte, mit denen das Büro bisher gerechnet hat – maßgeblich ist die Entwässerungssatzung der Gemeinde.');
   return { titel: 'Regenrückhaltung und Abflussmenge', spalten: [{ titel: '' }, { titel: 'Wert', rechts: true, breite: 22 }, { titel: '', breite: 10 }], zeilen, hinweise };
@@ -167,9 +179,10 @@ export function regen(d: Modelldaten): Berechnung {
 /** Die Kennzahlen für den Antrag in einem Griff (Vorschläge für Vorhaben & Kenndaten). */
 export function kennzahlen(d: Modelldaten): { bri: number | null; wohnflaeche: number | null; bgf: number | null; vollgeschosse: number | null } {
   if (!d.gebaeude.length) return { bri: null, wohnflaeche: null, bgf: null, vollgeschosse: null };
-  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const r1 = (v: number) => rundAuf(v, 1);
   let briS = 0, bgfS = 0, voll = 0;
-  for (const g of d.gebaeude) { const ge = geschosseVon(d, g, s(g.id)); ge.forEach((x, i) => { bgfS += n(x.flaeche) ?? 0; briS += geschossBri(x) ?? 0; if (vollgeschoss(x, ge[i - 1]).ist) voll++; }); }
+  for (const g of d.gebaeude) { const ge = geschosseVon(d, g, s(g.id)); for (const x of ge) { bgfS += flaecheVon(x.flaeche) ?? 0; briS += geschossBri(x) ?? 0; }
+    ebenenVon(ge).forEach(({ ganz }, i, L) => { if (vollgeschoss(ganz, L[i - 1]?.ganz).ist) voll++; }); }
   let wohn = 0, hat = false;
   for (const r of d.raeume) { const rf = raumflaeche(r, d.geschosse.find((x) => s(x.id) === s(r.geschoss))); if (!rf) continue; hat = true; wohn += rf.angerechnet; }
   return { bri: briS ? r1(briS) : null, bgf: bgfS ? r1(bgfS) : null, wohnflaeche: hat && wohn ? r1(wohn) : null, vollgeschosse: voll || null };
@@ -184,8 +197,9 @@ const alsTabelle = (b: Berechnung): DruckTabelle[] => [{ titel: b.titel, spalten
 // Gebäudemodell in der gültigen Version des Projekts (wie die Kenndaten des Antrags) – Geschosse und Räume über ihr Gebäude bzw. Geschoss
 const BRAUCHT: Druckquelle['braucht'] = [{ objekt: 'projekt', feld: 'id', wert: 'projekt' }, { objekt: 'version', feld: 'projekt', wert: 'projekt' },
   { objekt: 'gebaeude', feld: 'version', aus: { objekt: 'version', feld: 'id' } }, { objekt: 'geschoss', feld: 'gebaeude', aus: { objekt: 'gebaeude', feld: 'id' } }, { objekt: 'raum', feld: 'geschoss', aus: { objekt: 'geschoss', feld: 'id' } }, { objekt: 'beleg', feld: 'projekt', wert: 'projekt' }];
+// Was geplant nicht mehr da ist (altes Dachgeschoss unter einer Aufstockung, ein aufgelöster Raum), zählt nicht: Der Antrag beschreibt das fertige Haus (29.12.2026).
 // Nur belegte Maße: Was das Programm geschätzt hat (Geschosse aus den Angaben zum Gebäude, ohne Plan), steht hier leer da – die Berechnung sagt, dass es fehlt.
-const lebend = (z: Geholt[], stufe: (beleg: string) => unknown = () => null): Werte[] => z.filter((x) => !x.werte.geloescht).map((x) => ({ ...Object.fromEntries(Object.entries(x.werte).filter(([feld]) => !nurGeschaetzt(x, feld, stufe) || !MASSE.has(feld))), id: x.id }));
+const lebend = (z: Geholt[], stufe: (beleg: string) => unknown = () => null): Werte[] => z.filter((x) => !x.werte.geloescht && x.werte.zustand !== 'abbruch').map((x) => ({ ...Object.fromEntries(Object.entries(x.werte).filter(([feld]) => !nurGeschaetzt(x, feld, stufe) || !MASSE.has(feld))), id: x.id }));
 const MASSE = new Set(['flaeche', 'hoehe', 'bgf', 'bri', 'grundflaeche', 'wohnflaeche']);
 /** Die gültige Gebäudemodell-Version des Projekts (sonst die erste). */
 export const modellVersion = (hole: Hole, projekt: string): string | undefined => {

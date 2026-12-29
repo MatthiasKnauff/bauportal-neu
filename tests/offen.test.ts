@@ -136,8 +136,8 @@ test('Zu-tun-Regeln: Skonto, Vergabe vor Baubeginn, Firma fehlt, Tagesbericht fe
   const q = { ich: { id: 'ich', email: '' }, heute, aufgaben: [], eintraege: [], vorgaenge: [], nachrichten: [], verzug: [], name: (_o: string, id: string) => ({ g1: 'Rohbauarbeiten', k1: 'Bau GmbH' } as Record<string, string>)[id] ?? id,
     berichte: { b1: z('b1', { projekt: 'p', datum: '2026-11-25' }) },
     rechnungen: [z('r1', { projekt: 'p', lv: 'l1', firma: 'k1', nummer: '7', eingang: '2026-11-24', status: 'geprueft' }), z('r2', { projekt: 'p', lv: 'l1', eingang: '2026-11-24', bezahlt_am: '2026-11-30' })],
-    angebote: [z('a1', { lv: 'l1', beauftragt: true, skonto: 3, skonto_tage: 10, skonto_art: 'kt' })],
-    lvs: [z('l1', { projekt: 'p', gewerk: 'g1', name: 'Rohbau', status: 'vergeben' }), z('l2', { projekt: 'p', name: 'Dach', status: 'versendet' })],
+    angebote: [z('a1', { lv: 'l1', beauftragt: true, skonto: 3, skonto_tage: 10, skonto_art: 'kt' }), z('a2', { lv: 'l2', angeschrieben: '2026-11-20' })],
+    lvs: [z('l1', { projekt: 'p', gewerk: 'g1', name: 'Rohbau', status: 'vergeben' }), z('l2', { projekt: 'p', name: 'Dach' })],
     leistungen: [{ projekt: 'p', id: 'v1', name: 'Mauern', gewerk: 'Rohbauarbeiten', firma: 'k1', anfang: '2026-12-20' }, { projekt: 'p', id: 'v2', name: 'Dachdecken', gewerk: 'Dach', firma: '', anfang: '2026-12-10' },
       { projekt: 'p', id: 'v3', name: 'Estrich', gewerk: 'Estrich', firma: '', anfang: '2027-03-01' }],
     laufend: [{ projekt: 'p', firma: 'k1' }],
@@ -145,6 +145,7 @@ test('Zu-tun-Regeln: Skonto, Vergabe vor Baubeginn, Firma fehlt, Tagesbericht fe
   const L = allesOffen(q), k = (key: string) => L.find((x) => x.key === key);
   assert.equal(k('s:r1')?.faellig, '2026-12-04', 'Skonto 10 Kalendertage ab Eingang'); assert.match(k('s:r1')!.titel, /Skonto 3 % – Bau GmbH Nr\. 7/); assert.ok(!k('s:r2'), 'bezahlt');
   assert.deepEqual(L.filter((x) => x.art === 'vergabe').map((x) => [x.titel, x.text]), [['Dach: vergeben vor Baubeginn 10.12.', 'LV versandt, noch nicht vergeben']], 'Rohbau ist vergeben, Estrich zu spät');
+  assert.equal(allesOffen({ ...q, angebote: q.angebote.slice(0, 1) }).find((x) => x.art === 'vergabe')?.text, 'LV noch in Bearbeitung', 'an niemanden verschickt');
   assert.deepEqual(L.filter((x) => x.art === 'firma').map((x) => x.titel), ['Firma fehlt: Dachdecken']);
   assert.equal(arbeitstageZwischen('2026-11-25', heute), 4);
   assert.equal(k('h:p')?.titel, 'Tagesbericht fehlt seit 25.11.');

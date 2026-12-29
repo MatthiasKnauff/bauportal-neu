@@ -3,7 +3,7 @@
 // Schlussrechnung aus dem erbrachten Leistungsstand (§ 15). Die Werte der Honorartafel sind Orientierungswerte – das Honorar ist frei
 // vereinbar (seit 2021 kein verbindliches Preisrecht). Reine Rechnung, ohne Datenbank.
 import { datumText } from '../../kern/datum';
-import { rund2, jsonAus } from '../../kern/werttext';
+import { anzahlText, rund2, jsonAus } from '../../kern/werttext';
 import { zahlLesen } from '../../kern/modell';
 
 /** § 35 Abs. 1 HOAI 2021 – Honorartafel Gebäude: anrechenbare Kosten → je Honorarzone I–V (von, bis) in € netto. */
@@ -43,7 +43,7 @@ export function honorarHinweis(w: Record<string, unknown>, heute: string): { tex
   if (st === 'angebot') {
     if (w.angebot_bindefrist && String(w.angebot_bindefrist) < heute) return { text: 'Bindefrist abgelaufen', art: 'rot' };
     if (w.angebot_nachfassen && w.nachfassen_erledigt !== true && String(w.angebot_nachfassen) <= heute) return { text: 'nachfassen', art: 'warn' };
-    return { text: w.angebot_gesendet ? `gesendet vor ${tage(w.angebot_gesendet)} Tagen` : 'noch nicht gesendet', art: '' };
+    return { text: w.angebot_gesendet ? `gesendet vor ${anzahlText(tage(w.angebot_gesendet)!, 'Tag', 'Tagen')}` : 'noch nicht gesendet', art: '' };
   }
   if (st === 'beauftragt') return { text: 'Vertrag fehlt', art: 'warn' };
   return { text: '', art: '' };
@@ -180,6 +180,14 @@ export const abzugVon = (f: Frueher): number => (f.storniert ? 0 : f.zahlung == 
 export function gezahlt(w: { status?: unknown; bezahlt?: unknown; brutto?: unknown }, mwst_p = MWST): { netto: number; brutto: number } | null {
   const b = Number(w.bezahlt) > 0 ? Number(w.bezahlt) : w.status === 'bezahlt' ? Number(w.brutto) || 0 : 0;
   return b > 0 ? { netto: rund2(b / (1 + mwst_p / 100)), brutto: rund2(b) } : null;
+}
+/** Stand eines Auftrags aus seinen gestellten Rechnungen, die älteste zuerst (29.12.2026): abgerechnet ist die Leistung der letzten (jede steht für alles bis dahin);
+ *  offen, was davon noch nicht gezahlt ist. Vorher zählten die Beträge zusammen – der Rest einer nur zum Teil bezahlten Rechnung steht aber in der nächsten noch
+ *  einmal und zählte doppelt. Ist die letzte als bezahlt vermerkt, ist ihr Rest erledigt. kum: Leistung bis zu dieser Rechnung, soweit sie sie festhält. */
+export function abrechnungsstand(re: { betrag: number; kum: number | null; status?: unknown; bezahlt?: unknown; brutto?: unknown }[], mwst_p = MWST): { netto: number; gezahlt: number; offen: number } {
+  const z = re.map((r) => gezahlt(r, mwst_p)), l = re.at(-1), netto = l?.kum ?? rund2(re.reduce((s, r) => s + r.betrag, 0));
+  const rest = netto - z.reduce((s, x) => s + (x?.netto ?? 0), 0) - (l?.status === 'bezahlt' ? l.betrag - (z.at(-1)?.netto ?? 0) : 0);
+  return { netto, gezahlt: rund2(z.reduce((s, x) => s + (x?.brutto ?? 0), 0)), offen: rund2(Math.max(0, rund2(rest)) * (1 + mwst_p / 100)) };
 }
 /** Abschlags- bzw. Schlussrechnung (§ 15): die bis heute erbrachte Leistung kumuliert abzüglich der Zahlungen auf die bisherigen Rechnungen
  *  (Stände von vorher: der Rechnungen). anteil: bei Pauschalhonorar der erbrachte Anteil in %; fremd: weiterberechnete Fremdleistungen

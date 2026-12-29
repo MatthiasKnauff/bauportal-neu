@@ -51,7 +51,7 @@ const rechts = async () => (await a.locator('.platz-rechts').innerText()).replac
 let R = await rechts();
 ok(/U = 0,202 W\/\(m²K\)/.test(R) && /Soll ≤ 0,24/.test(R), 'Karte: U-Wert 0,202 gegen 0,24');
 ok(/120,0 m² \(aus dem Gebäudemodell\)/.test(R), 'Fläche aus dem Gebäudemodell (80 + 40 m²)');
-ok(/kein Tauwasser/.test(R) && /fRsi 0,95/.test(R) && /Phasenverschiebung/.test(R), 'Tauwasser, fRsi und sommerlicher Wärmeschutz');
+ok(/Tauwasser: keins/.test(R) && /fRsi 0,95/.test(R) && /Phasenverschiebung/.test(R), 'Tauwasser, fRsi und sommerlicher Wärmeschutz');
 ok(await a.locator('.platz-rechts .ws-grafik').count() === 3, 'Querschnitt mit Temperaturverlauf, Glaser-Diagramm und Hitzeschutz (Temperaturwelle über zwei Tage)');
 ok(/Schichten \(wie im Plan/i.test(R) && await a.locator('.platz-rechts .unterliste > ul > li').count() === 3, `Schichten des Aufbaus in der Karte (${await a.locator('.platz-rechts .unterliste > ul > li').count()})`);
 // Maßnahme: nur die der Art stehen zur Wahl

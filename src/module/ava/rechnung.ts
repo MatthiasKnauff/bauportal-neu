@@ -1,5 +1,5 @@
 // Ausschreibung: Summen und Wertung – reine Rechnung, im Browser, auf dem Server und in den Tests gleich.
-import { datumPlus, datumText } from '../../kern/datum';
+import { datumPlus, datumText, plusJahre } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 import { nachOz } from '../../kern/oz';
 import { lvMenge, mengeVon, nachKennung } from '../../kern/lvarten';
@@ -251,8 +251,7 @@ export function sicherheitStand(rechnungen: E[], b: Bedingungen): { einbehalten:
 /** Ende der Verjährungsfrist für Mängelansprüche: Abnahme + Jahre (leer ohne Abnahme). */
 export function gewaehrleistungBis(b: Bedingungen): string {
   if (!b.abnahme) return '';
-  const d = new Date(`${b.abnahme}T12:00:00Z`); d.setUTCFullYear(d.getUTCFullYear() + (b.gewaehrleistungJahre ?? 4));
-  return d.toISOString().slice(0, 10);
+  return plusJahre(b.abnahme, b.gewaehrleistungJahre ?? 4);
 }
 
 /** Erinnerungen rund um Sicherheiten und Gewährleistung eines Auftrags (08.12.2026) – je Schlüssel eine, null: gilt (noch) nicht.
@@ -265,7 +264,7 @@ export function sicherheitsErinnerung(was: (typeof SICHERHEITS_ERINNERUNGEN)[num
   if (!b.abnahme || lv.archiviert === true) return null;
   if (was === 'begehung') {
     return { faellig: datumPlus(bis, { monate: -3 }), betreff: `Gewährleistung endet am ${datumText(bis)}: ${name}`,
-      text: `${wo}\nDie Verjährungsfrist für Mängelansprüche endet am ${datumText(bis)} (Abnahme ${datumText(b.abnahme)}, ${b.gewaehrleistungJahre} Jahre).\nJetzt begehen und Mängel rügen, solange die Frist läuft.` };
+      text: `${wo}\nDie Verjährungsfrist für Mängelansprüche endet am ${datumText(bis)} (Abnahme ${datumText(b.abnahme)}, ${prozent(b.gewaehrleistungJahre ?? 4)} Jahre).\nJetzt begehen und Mängel rügen, solange die Frist läuft.` };
   }
   if (was === 'ma') return lv.ma_form === 'buergschaft' && lv.ma_eingang && !lv.ma_rueckgabe
     ? { faellig: bis, betreff: `Bürgschaft Mängelansprüche zurückgeben: ${name}`, text: `${wo}\nDie Verjährungsfrist für Mängelansprüche endet am ${datumText(bis)}. Sind keine Mängel offen, geht die Bürgschaft zurück (VOB/B § 17 Abs. 8).` } : null;
@@ -291,7 +290,7 @@ export function vertragsbedingungenText(lv: Werte = {}): Record<string, string> 
   if (lv.vertragsart) aus.vertragsgrundlage = lv.vertragsart === 'bgb' ? 'BGB-Bauvertrag (§§ 650a ff. BGB)' : 'VOB/B (Fassung 2016)';
   if (lv.strafe_prozent != null && lv.strafe_prozent !== '') aus.vertragsstrafe = b.strafe ? `${prozent(b.strafe)} % der Abrechnungssumme netto je ${tag} Verzug${b.strafeMax ? `, höchstens ${prozent(b.strafeMax)} %` : ''}` : 'keine';
   if (lv.ve_prozent != null && lv.ve_prozent !== '') aus.erfuellung = b.ve ? `${prozent(b.ve)} % ${b.veForm === 'buergschaft' ? 'als Bürgschaft' : 'Einbehalt von jeder Abschlagszahlung'}` : 'entfällt';
-  if (lv.gewaehrleistung_jahre != null && lv.gewaehrleistung_jahre !== '') aus.gewaehrleistung = `${String(lv.gewaehrleistung_jahre)} Jahre ab Abnahme`;
+  if (lv.gewaehrleistung_jahre != null && lv.gewaehrleistung_jahre !== '') aus.gewaehrleistung = `${prozent(zahl(lv.gewaehrleistung_jahre))} Jahre ab Abnahme`;
   if (lv.ma_prozent != null && lv.ma_prozent !== '') aus.einbehalt = b.ma ? `${prozent(b.ma)} % der Bruttoabrechnungssumme${b.maForm === 'buergschaft' ? ' als Bürgschaft' : lv.ma_abloesbar === false ? '' : ', ablösbar gegen Bürgschaft'}` : 'keiner';
   // Texte, die das LV (bzw. Projekt, Büro) gleich als Wortlaut führt
   for (const [feld, punkt] of [['vb_rechnungsstellung', 'rechnungsstellung'], ['vb_zahlungsfrist', 'zahlungsfrist'], ['vb_nachweise', 'bescheinigungen'], ['vb_nachunternehmer', 'nachunternehmer'], ['vb_energie', 'energie']] as const) {

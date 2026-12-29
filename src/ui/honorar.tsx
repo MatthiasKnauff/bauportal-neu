@@ -6,7 +6,7 @@ import { handy } from './unterbau/geraet';
 import { DruckBlatt } from './druck';
 import { For, Show, createEffect, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, anrechenbar, gezahlt, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, naechsteReNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
+import { LPH, MWST, STATUS, weiterberechnen, honorarHinweis, honorarKurz, kostenQuelle, abrechnung, abrechnungsstand, anrechenbar, gezahlt, auftragAus, fremdZeilen, type Fachplaner, type FremdRechnung, phasenLesen, rechne, naechsteReNummer, satzText, zahl, type Phasen, type Zeitsumme } from '../module/honorar/rechnen';
 import { HONORAR_EINSTELLUNG_ID, RE_TEXT, VERSION_FELDER } from '../module/honorar/beipackzettel';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { standLesen, versionsStand, type Stand } from '../module/honorar/druck';
@@ -80,12 +80,10 @@ const tageBis = (iso: unknown) => (iso ? Math.round((new Date(`${String(iso)}T12
 /** Schritt Abrechnung (wie bisher): erbracht, Honorar netto, abgerechnet, offen (brutto) – darunter „＋ Abschlag“ und „Schlussrechnung“. */
 function AbrechnungZahlen(p: { z: Zeile }) {
   const { zeiten, k } = honorarVon(() => p.z);
-  const re = () => rechnungenVon(p.z.id).filter((r) => r.werte.status !== 'storniert' && r.werte.status !== 'entwurf');
-  const abgerechnet = () => re().reduce((s, r) => s + zahl(r.werte.betrag), 0);
-  const offen = () => re().filter((r) => r.werte.status !== 'bezahlt').reduce((s, r) => s + zahl(r.werte.betrag) * (1 + MWST / 100), 0);
+  const st = () => abgerechnetVon(p.z.id);
   return (<>
     <dl class="ho-abr"><div><dt>erbracht</dt><dd>{euro0(k().erbracht)}</dd></div><div><dt>Honorar netto</dt><dd>{euro0(k().netto)}</dd></div>
-      <div><dt>abgerechnet</dt><dd>{euro0(abgerechnet())}</dd></div><div><dt>offen (brutto)</dt><dd>{euro0(offen())}</dd></div></dl>
+      <div><dt>abgerechnet</dt><dd>{euro0(st().netto)}</dd></div><div><dt>offen (brutto)</dt><dd>{euro0(st().offen)}</dd></div></dl>
     <Show when={darf('honorar_rechnung', 'schreiben')}><div class="reihe">
       <button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'abschlag', zeiten()?.je ?? {})}>＋ Abschlag</button>
       <button type="button" class="knopf klein" onClick={() => rechnungAnlegen(p.z, 'schluss', zeiten()?.je ?? {})}>Schlussrechnung</button></div></Show>
@@ -163,6 +161,9 @@ export function honorarVon(z: () => Zeile) {
   return { zeiten, k };
 }
 const rechnungenVon = (auftrag: string) => [...lebendeMit('honorar_rechnung', 'auftrag', auftrag)].sort((a, b) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || a.id.localeCompare(b.id));
+/** Abgerechnet, gezahlt und offen eines Auftrags – ohne Entwürfe und Storniertes. */
+const abgerechnetVon = (auftrag: string) => abrechnungsstand(rechnungenVon(auftrag).filter((r) => ['gestellt', 'bezahlt'].includes(String(r.werte.status)))
+  .map((r) => ({ betrag: zahl(r.werte.betrag), kum: standLesen(r.werte)?.kum ?? null, status: r.werte.status, bezahlt: r.werte.bezahlt, brutto: r.werte.brutto })));
 const einstellung = () => sicht.honorar_einstellung?.[HONORAR_EINSTELLUNG_ID]?.werte ?? {};
 /** Die Auftraggeber:in, wie sie gilt: der eigene Wert, sonst die Bauherr:in des Projekts (Feld erbt, wie bisher). */
 export const auftraggeberVon = (au: Zeile | undefined): string => (au ? String(wirksameWerte(modell('honorar_auftrag'), au.werte).auftraggeber ?? '') : '');
@@ -273,8 +274,7 @@ function RechnungenAmAuftrag(p: { z: Zeile; zeiten: () => Record<string, Zeitsum
   const l = () => rechnungenVon(p.z.id);
   return (
     <div class="ho-rechnungen">
-      <div class="reihe ho-re-kopf"><h4>Rechnungen</h4><span class="still-text klein-text">{(() => { const g = l().filter((r) => r.werte.status !== 'storniert' && r.werte.status !== 'entwurf'), n = g.reduce((s, r) => s + zahl(r.werte.betrag), 0), b = g.filter((r) => r.werte.status === 'bezahlt').reduce((s, r) => s + zahl(r.werte.betrag), 0);
-        return `abgerechnet ${euro(n)} netto · bezahlt ${euro(b * (1 + MWST / 100))} · offen ${euro((n - b) * (1 + MWST / 100))} brutto`; })()}</span></div>
+      <div class="reihe ho-re-kopf"><h4>Rechnungen</h4><span class="still-text klein-text">{(() => { const s = abgerechnetVon(p.z.id); return `abgerechnet ${euro(s.netto)} netto · bezahlt ${euro(s.gezahlt)} · offen ${euro(s.offen)} brutto`; })()}</span></div>
       <Show when={l().length} fallback={<p class="still-text klein-text">Noch keine Rechnung.</p>}>
         <table class="ho-re-liste"><thead><tr><th>Rechnung</th><th>Datum</th><th class="zahl">netto</th><th class="zahl">brutto</th><th>Stand</th><th /></tr></thead>
           <tbody><For each={l()}>{(r) => <tr classList={{ 'still-text': r.werte.status === 'storniert' }}>

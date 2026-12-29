@@ -7,7 +7,7 @@ import type { Zeile } from '../kern/befehl';
 import { zahlLesen, type Wert, type Werte } from '../kern/modell';
 import { heuteIso } from '../kern/datum';
 import { neuesBauteil } from '../module/waermeschutz/beipackzettel';
-import { bauantragEingereicht, de, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile, vomGebaeude, bauteileIm } from '../module/waermeschutz/nachweis';
+import { bauantragEingereicht, de, tauwasserKurz, tauwasserText, grenzen, grundlagen, typTitel, zehnProzent, zeilen, type Daten, type Zeile as WsZeile, vomGebaeude, bauteileIm } from '../module/waermeschutz/nachweis';
 import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
 import { AUFBAU_ART, fassung, ohneSchichten, sollVon } from '../module/waermeschutz/regeln';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
@@ -118,7 +118,7 @@ function Pruefung(p: Mitte) {
             <tr classList={{ offen: z.u == null }} onClick={() => appOeffnen('waermeschutz', 'bauteile')} title="Zum Bauteil">
               <td>{[z.kurz, z.name].filter(Boolean).join(' ')}</td><td>{gm7() ? (z.massnahme ? `Nr. ${z.massnahme.nr}` : 'keine Anforderung') : z.typTitel}</td>
               <td class="z">{de(z.flaeche, 1)}</td><td class="z">{z.u == null ? (z.fehlt.length ? `λ fehlt: ${z.fehlt.join(', ')}` : '–') : de(z.u, 3)}</td><td class="z">{de(z.umax)}</td><td><Stufe z={z} /></td>
-              <td class="z">{z.r ? (z.r.glaser.tauwasser ? `${de(z.r.glaser.mc, 3)} kg/m²` : 'kein') : '–'}</td>
+              <td class="z">{z.r ? tauwasserKurz(z.r.glaser) : '–'}</td>
               <td class="z"><Show when={z.r} fallback="–">{(r) => <span class={`kos-ampel ${r().frsi >= 0.7 ? 'gut' : 'gefahr'}`}>{r().frsi >= 0.7 ? '✓' : '✗'} {de(r().frsi)}</span>}</Show></td>
             </tr>)}</For></tbody>
         </table>
@@ -342,12 +342,10 @@ function BauteilBauphysik(p: { b: Zeile }) {
         <Show when={x().fehlt.length}><p class="kos-hinweis">Ohne λ: {x().fehlt.join(', ')} – Baustoff wählen oder λ eintragen.</p></Show>
         <Show when={x().r}>{(r) => <>
           <Show when={r().u.inhomogen}><p class="still-text klein-text">Mit Gefachen: R oben {de(r().u.rOben)} / unten {de(r().u.rUnten)} m²K/W{r().u.zulaessig ? '' : ' – Verhältnis über 1,5: das vereinfachte Verfahren ist nicht zulässig'}.</p></Show>
-          <p>Mindestwärmeschutz: <span class={`kos-ampel ${r().frsi >= 0.7 ? 'gut' : 'gefahr'}`}>fRsi {de(r().frsi)} {r().frsi >= 0.7 ? '≥' : '<'} 0,70</span> · Tauwasser: {r().glaser.tauwasser
-            ? <span class={`kos-ampel ${r().glaser.trocknet && r().glaser.mc <= 1 ? 'warn' : 'gefahr'}`}>{de(r().glaser.mc, 3)} kg/m², Verdunstung {de(r().glaser.mev, 3)} kg/m² – {r().glaser.trocknet ? 'trocknet aus' : 'trocknet nicht aus'}</span>
-            : <span class="kos-ampel gut">kein Tauwasser</span>}</p>
+          <p>Mindestwärmeschutz: <span class={`kos-ampel ${r().frsi >= 0.7 ? 'gut' : 'gefahr'}`}>fRsi {de(r().frsi)} {r().frsi >= 0.7 ? '≥' : '<'} 0,70</span> · Tauwasser: <span class={r().glaser.gilt ? `kos-ampel ${!r().glaser.tauwasser ? 'gut' : r().glaser.trocknet && r().glaser.mc <= 1 ? 'warn' : 'gefahr'}` : 'still-text'}>{tauwasserText(r().glaser)}</span></p>
           <For each={r().glaser.holz}>{(h) => <p class={`kos-ampel ${h.zunahme <= h.grenze ? 'gut' : 'gefahr'}`}>Holzfeuchte {h.name}: +{de(h.zunahme * 100, 1)} % (zulässig {de(h.grenze * 100, 0)} %)</p>}</For>
           <p class="still-text">Sommer: Phasenverschiebung {de(r().sommer.phasenverschiebung, 1)} h · Dekrement {de(r().sommer.dekrement)} · Dicke {de(r().dicke * 100, 1)} cm · {de(r().masse, 0)} kg/m²</p>
-          <Querschnitt z={x()} schichten={schichten()} schreiben={bearbeitbar()} fest={fest()} /><Gefachdraufsicht z={x()} schichten={schichten()} /><Glaser z={x()} /><Hitze z={x()} />
+          <Querschnitt z={x()} schichten={schichten()} schreiben={bearbeitbar()} fest={fest()} /><Gefachdraufsicht z={x()} schichten={schichten()} /><Show when={r().glaser.gilt}><Glaser z={x()} /></Show><Hitze z={x()} />
         </>}</Show>
       </section>
     </>}</Show>

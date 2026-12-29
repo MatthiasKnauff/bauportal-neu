@@ -2,7 +2,7 @@
 // Abgleich mit den Zeiten, Abschlagsrechnung und Rechnungsnummer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abrechnung, anrechenbar, auftragAus, aufrunden, phasenLesen, rechne, naechsteReNummer, reNummer, satzText, tafel, zahl } from '../src/module/honorar/rechnen';
+import { abrechnung, abrechnungsstand, anrechenbar, auftragAus, aufrunden, phasenLesen, rechne, naechsteReNummer, reNummer, satzText, tafel, zahl } from '../src/module/honorar/rechnen';
 
 test('Honorartafel § 35: Tafelwerte, Zwischenwerte linear, außerhalb frei', () => {
   assert.deepEqual(tafel(500000, 3), [62900, 78449]);
@@ -210,4 +210,16 @@ test('Ausdruck der Rechnung (17.12.2026): Tafel um die Kosten, Kostengrundlage, 
   const be = text(DRUCKQUELLEN['honorar.betrag']!.tabellen!(() => [], e as never, {} as never) as never);
   assert.match(be, /Rechnungsbetrag \| [\d.]+,\d\d € \| [\d.]+,\d\d € \| [\d.]+,\d\d € \/ abzüglich: .* \/ Zahlung auf Abschlagsrechnung R1 \| -400,00 € \| -76,00 € \| -476,00 € \/ Storniert: Abschlagsrechnung R2 .* \/ Zahlbetrag/);
   assert.match(be, /innerhalb von 7 Tagen/);
+});
+
+test('abgerechnet und offen: eine zum Teil bezahlte Rechnung zählt nicht doppelt', () => {
+  // 1.000 netto gestellt, 476 brutto gezahlt; die nächste Rechnung steht für 2.500 und zieht nur die Zahlung ab
+  const eins = { betrag: 1000, kum: 1000, status: 'gestellt', bezahlt: 476, brutto: 1190 };
+  assert.deepEqual(abrechnungsstand([]), { netto: 0, gezahlt: 0, offen: 0 });
+  assert.deepEqual(abrechnungsstand([eins]), { netto: 1000, gezahlt: 476, offen: 714 });
+  assert.deepEqual(abrechnungsstand([eins, { betrag: 2100, kum: 2500, status: 'gestellt', brutto: 2499 }]), { netto: 2500, gezahlt: 476, offen: 2499 });
+  assert.deepEqual(abrechnungsstand([eins, { betrag: 2100, kum: 2500, status: 'bezahlt', brutto: 2499 }]), { netto: 2500, gezahlt: 2975, offen: 0 });
+  // als bezahlt vermerkt mit etwas weniger: der Rest gilt als erledigt; ohne festgehaltene Leistung zählen die Beträge
+  assert.equal(abrechnungsstand([{ betrag: 1000, kum: 1000, status: 'bezahlt', bezahlt: 1180, brutto: 1190 }]).offen, 0);
+  assert.deepEqual(abrechnungsstand([{ betrag: 100, kum: null, status: 'bezahlt', brutto: 119 }, { betrag: 50, kum: null, status: 'gestellt', brutto: 59.5 }]), { netto: 150, gezahlt: 119, offen: 59.5 });
 });

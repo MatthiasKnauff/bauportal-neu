@@ -2058,6 +2058,9 @@ test('Ausschreibung: Rechenleiter mit Vertragsbedingungen – Sicherheiten, Baua
   assert.equal(wert(r.leiter(re2, 's', b), /bisherige/), -8583.36, 'zu wenig gezahlt: der Rest kommt in die nächste Rechnung');
   assert.equal(wert(r.leiter(re.map((x) => (x.id === 'a' ? { ...x, werte: { ...x.werte, gezahlt: 10495.8 } } : x)), 's', b), /bisherige/), -9000, 'mit Skonto bezahlt gilt als voll');
   assert.equal(r.gewaehrleistungBis(r.bedingungenAus({ abnahme: '2026-09-15', gewaehrleistung_jahre: 5 })), '2031-09-15');
+  assert.equal(r.gewaehrleistungBis(r.bedingungenAus({ abnahme: '2026-09-15', gewaehrleistung_jahre: 5.25 })), '2031-12-15', 'fünf Jahre und drei Monate');
+  assert.equal(r.gewaehrleistungBis(r.bedingungenAus({ abnahme: '2028-02-29', gewaehrleistung_jahre: 5 })), '2033-02-28');
+  assert.equal(r.vertragsbedingungenText({ gewaehrleistung_jahre: 5.25 }).gewaehrleistung, '5,25 Jahre ab Abnahme');
   assert.deepEqual(r.strafeVorschlag({ nachlass: 0, strafe: 0.2, strafeMax: 5, strafeTagart: 'wt', fertigstellung: '2026-07-03' }, 30000, '2026-07-08'), { tage: 4, betrag: 240 }, 'Sa zählt als Werktag, So nicht');
   assert.equal(r.vertragsbedingungenText({ ve_prozent: 5, ve_form: 'buergschaft', strafe_prozent: 0.2, strafe_max: 5 }).vertragsstrafe, '0,2 % der Abrechnungssumme netto je Werktag Verzug, höchstens 5 %');
 });

@@ -185,9 +185,10 @@ export function tagRechnen(p: Person, kal: Kalender, buero: Arbeitszeit, tag: st
 
 /** Ist eines bestätigten oder abwesenden Tages aus seiner Zeile (Kommen − Gehen − Pause, dazu die Gutschrift). */
 export function istAusTag(p: Person, kal: Kalender, T: Partial<Tag>): number {
-  const soll = sollMin(p, T.tag!, kal), k = minuten(T.kommen), g = minuten(T.gehen);
+  // Elternzeit, unbezahlt, Kind krank: kein Soll, also auch keine Gutschrift (29.12.2026 – vorher wuchs das Zeitkonto je Tag um das Soll)
+  const abw = String(T.abw ?? ''), soll = sollMitAbw(sollMin(p, T.tag!, kal), abw), k = minuten(T.kommen), g = minuten(T.gehen);
   const arbeit = T.bestaetigt && k != null && g != null ? Math.max(0, g - k - (Number(T.pause) || 0)) : 0;
-  return arbeit + gutschrift(String(T.abw ?? ''), soll);
+  return arbeit + gutschrift(abw, soll);
 }
 /** Tage im Zeitraum (ISO, beide einschließlich). */
 export function tage(von: string, bis: string): string[] {

@@ -39,6 +39,20 @@ test('Stellplätze und Regen', () => {
   assert.match(regen({ ...d, projekt: { ...d.projekt, regen_volumen: 1000 } }).zeilen.find((z) => z.art === 'hinweis')!.zellen[0]!, /reichen nicht/);
 });
 
+test('Haus mit Anbau: eine Ebene ist ein Geschoss; Zeilen und Summen gehen auf; Abbruch zählt nicht (29.12.2026)', () => {
+  const a: Modelldaten = { projekt: { flaeche: 600, stellplatz_je_we: 1.1, stellplaetze: 10 }, gebaeude: [{ id: 'g', name: 'Haus', einheiten: 10 }], raeume: [],
+    geschosse: [{ id: 'a', gebaeude: 'g', name: 'EG', ebene: 0, hoehe: 2.875, flaeche: 100.004 }, { id: 'b', gebaeude: 'g', name: 'EG Anbau', ebene: 0, hoehe: 3, flaeche: 30 }, { id: 'c', gebaeude: 'g', name: 'OG', ebene: 1, hoehe: 3, flaeche: 95 }] };
+  const gf = nutzung(a).zeilen;
+  assert.deepEqual(gf.slice(0, 3).map((z) => z.zellen[2]), ['ja', 'ja', 'nein'], 'OG 95 m² gegen ¾ von 130 m²');
+  assert.deepEqual(gf.find((z) => z.zellen[0]!.startsWith('Geschossfläche'))!.zellen.slice(1, 3), ['130,00', '1']);
+  assert.deepEqual(bri(a).zeilen[0]!.zellen, ['EG', '100,00', '2,875', '287,50']);
+  assert.equal(stellplaetze(a).zeilen[2]!.zellen[1], '11', '10 × 1,1 sind 11, nicht 12');
+  assert.match(stellplaetze(a).zeilen.at(-1)!.zellen[0]!, /Es fehlt 1 Stellplatz\./);
+  const je: Record<string, { id: string; werte: Record<string, string | number | boolean> }[]> = { projekt: [], beleg: [], raum: [], version: [{ id: 'v', werte: { bereich: 'gebaeudemodell' } }], gebaeude: [{ id: 'g', werte: { name: 'Haus' } }],
+    geschoss: [{ id: 'x', werte: { gebaeude: 'g', name: 'Dachgeschoss alt', ebene: 1, zustand: 'abbruch' } }, { id: 'y', werte: { gebaeude: 'g', name: 'Aufstockung', ebene: 1 } }] };
+  assert.deepEqual(modelldaten((o) => je[o] ?? [], 'p').geschosse.map((x) => x.name), ['Aufstockung']);
+});
+
 test('Nur belegte Maße: Was das Programm am Geschoss geschätzt hat, zählt nicht mit – belegte Flächen schon', () => {
   type Z = { id: string; werte: Record<string, string | number | boolean>; herkunft?: Record<string, string>; beleg?: Record<string, string> };
   const je: Record<string, Z[]> = {

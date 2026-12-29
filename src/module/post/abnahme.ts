@@ -5,7 +5,7 @@
 import type { ObjektModell, Werte } from '../../kern/modell';
 import type { Ausdruck, Druckquelle } from '../../kern/druck';
 import { PROJEKTARBEIT_BUERO } from '../../kern/rechte';
-import { datumText as de } from '../../kern/datum';
+import { datumText as de, plusJahre, plusTage } from '../../kern/datum';
 
 const rechte = PROJEKTARBEIT_BUERO;
 
@@ -85,10 +85,7 @@ export const abnahme_mangel: ObjektModell = {
 export function gewaehrleistung(w: Werte): { beginn: string; ende: string } | null {
   const a = String(w.abnahme_am ?? ''), j = Number(w.gw_jahre ?? 4);
   if (!/^\d{4}-\d{2}-\d{2}/.test(a) || w.abgenommen !== true || !j) return null;
-  const d = new Date(`${a.slice(0, 10)}T12:00:00Z`), b = new Date(d), e = new Date(d);
-  b.setUTCDate(b.getUTCDate() + 1); e.setUTCFullYear(e.getUTCFullYear() + j);
-  if (e.getUTCDate() !== d.getUTCDate()) e.setUTCDate(0);   // 29. Februar → 28.
-  return { beginn: b.toISOString().slice(0, 10), ende: e.toISOString().slice(0, 10) };
+  return { beginn: plusTage(a, 1), ende: plusJahre(a, j) };
 }
 
 /** Was vor dem Unterschreiben noch fehlt (leer = bereit) – wie bisher. */

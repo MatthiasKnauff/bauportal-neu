@@ -32,6 +32,8 @@ export function datumPlus(iso: string, o: { tage?: number; wochen?: number; mona
   return isoVon(new Date(j, m - 1, t + (o.tage ?? 0) + 7 * (o.wochen ?? 0)));
 }
 
+/** Ende einer Frist in Jahren (auch 5,25 = fünf Jahre und drei Monate): derselbe Tag, am Monatsende der letzte (29.02. + 1 Jahr = 28.02.). */
+export const plusJahre = (iso: string, jahre: number): string => datumPlus(iso.slice(0, 10), { monate: Math.round(jahre * 12) });
 /** ISO-Datum (auch mit Uhrzeit) plus n Tage → ISO-Datum */
 export const plusTage = (iso: string, n: number): string => datumPlus(iso.slice(0, 10), { tage: n });
 /** Tag und Monat ohne Jahr: das Datum, das heute am nächsten liegt – „12.1.“ meint Ende Dezember den kommenden Januar, „28.12.“ Anfang Januar den

@@ -122,13 +122,14 @@ export function rechnen(zeilen: Kostenzeile[], e: Einstellungen): Ergebnis {
     if (h) kg1[h] = rund2((kg1[h] ?? 0) + z.betrag); else ohneKg += z.betrag;
   }
   // Baustelleneinrichtung als Zuschlag, solange keine Zeile der KG 391 da ist – gehört zur KG 390 (DIN 276); nicht bei einer Excel-Kostenliste (die hat ihre eigenen Beträge)
-  const be = k3 + k4 > 0 && !zeilen.some((z) => z.kg.startsWith('391') || z.art === 'excel') ? Math.max(e.be_min, (k3 + k4) * e.be / 100) : 0;
+  const be = k3 + k4 > 0 && !zeilen.some((z) => z.kg.startsWith('391') || z.art === 'excel') ? rund2(Math.max(e.be_min, (k3 + k4) * e.be / 100)) : 0;
   if (be) { k3 += be; kg2['390'] = rund2((kg2['390'] ?? 0) + be); kg1['300'] = rund2((kg1['300'] ?? 0) + be); }
-  const bau = k3 + k4, risiko = (bau + extra) * e.risiko / 100;
-  const nk = e.nk_fest != null ? e.nk_fest : zeilen.some((z) => z.kg[0] === '7') ? k7 : (bau + extra + risiko) * e.nk / 100;
-  const total = bau + extra + risiko + nk;
-  return { zeilen, kg300: rund2(k3), kg400: rund2(k4), extra: rund2(extra), bauwerk: rund2(bau), risiko: rund2(risiko), nk: rund2(nk), total: rund2(total),
-    mwst: rund2(total * e.mwst / 100), brutto: rund2(total * (1 + e.mwst / 100)), kg2, kg1, ohneKg: rund2(ohneKg), genau: genau(zeilen, e.stufe, bau + extra), be: rund2(be) };
+  // jede Zeile gerundet, die Summen daraus – sonst ergaben netto und Umsatzsteuer manchmal einen Cent mehr oder weniger als brutto (29.12.2026)
+  const bau = rund2(k3 + k4), risiko = rund2((bau + extra) * e.risiko / 100);
+  const nk = rund2(e.nk_fest != null ? e.nk_fest : zeilen.some((z) => z.kg[0] === '7') ? k7 : (bau + extra + risiko) * e.nk / 100);
+  const total = rund2(bau + extra + risiko + nk), mwst = rund2(total * e.mwst / 100);
+  return { zeilen, kg300: rund2(k3), kg400: rund2(k4), extra: rund2(extra), bauwerk: bau, risiko, nk, total,
+    mwst, brutto: rund2(total + mwst), kg2, kg1, ohneKg: rund2(ohneKg), genau: genau(zeilen, e.stufe, bau + extra), be };
 }
 
 /** Band um die Summe der Bauteile (90 %): Preise je Zeile unabhängig (Spanne von–bis ≈ 90 %-Band, von Hand 5 %, ohne Spanne 15 %), dazu der

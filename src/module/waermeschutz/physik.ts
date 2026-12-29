@@ -37,9 +37,11 @@ function zwischen(t: [number, number][], x: number): number {
   return t.at(-1)![1];
 }
 
-/** Klima nach DIN 4108-3 (Tauperiode, Verdunstungsperiode) und für den Mindestwärmeschutz (DIN 4108-2: Rsi 0,25). */
-export interface Klima { tau: { ti: number; phii: number; te: number; phie: number; tage: number }; verd: { ti: number; phii: number; te: number; phie: number; tage: number; dach: number }; schimmel: { ti: number; te: number; rsi: number } }
-export const KLIMA: Klima = { tau: { ti: 20, phii: 0.5, te: -5, phie: 0.8, tage: 90 }, verd: { ti: 20, phii: 0.6, te: 20, phie: 0.6, tage: 90, dach: 20 }, schimmel: { ti: 20, te: -5, rsi: 0.25 } };
+/** Klima nach DIN 4108-3 (Tauperiode mit Rsi 0,25; Verdunstungsperiode) und für den Mindestwärmeschutz (DIN 4108-2: Rsi 0,25).
+ *  Verdunstung (29.12.2026, Fassung 2018): Die Norm gibt die Drücke vor – Luft innen und außen 1.200 Pa, in der Tauwasserebene 1.700 Pa, unter der Sonne am Dach
+ *  2.000 Pa. Vorher standen hier 20 °C und 60 % (1.402 und 2.337 Pa), damit trocknete eine Wand fast doppelt so schnell. */
+export interface Klima { tau: { ti: number; phii: number; te: number; phie: number; tage: number; rsi: number }; verd: { luft: number; ebene: number; dach: number; tage: number }; schimmel: { ti: number; te: number; rsi: number } }
+export const KLIMA: Klima = { tau: { ti: 20, phii: 0.5, te: -5, phie: 0.8, tage: 90, rsi: 0.25 }, verd: { luft: 1200, ebene: 1700, dach: 2000, tage: 90 }, schimmel: { ti: 20, te: -5, rsi: 0.25 } };
 const DELTA0 = 2.0e-10;   // Wasserdampf-Diffusionsleitkoeffizient der Luft in kg/(m·s·Pa)
 
 /** Sättigungsdampfdruck in Pa (DIN 4108-3, über und unter 0 °C). */
@@ -120,6 +122,8 @@ export function temperaturen(b: Bauteil, ti: number, te: number, rsi?: number): 
 }
 
 export interface Glaser {
+  gilt: boolean;                  // an Erdreich gilt das Verfahren nicht (dort sind es nie −5 °C)
+  oberflaeche: boolean;           // innen schon an der Oberfläche unter dem Taupunkt – eine Menge im Bauteil sagt dann nichts
   tauwasser: boolean; mc: number; mev: number; trocknet: boolean; pi: number; pe: number; sdGes: number;
   knoten: { sd: number; x: number; r: number; t: number; ps: number; schicht: number }[]; linie: { sd: number; p: number }[];
   ebenen: { sd: number; x: number; schicht: number; t: number }[]; holz: { schicht: number; name: string; zunahme: number; grenze: number }[];
@@ -129,9 +133,9 @@ export interface Glaser {
 export function glaser(b: Bauteil, k: Klima = KLIMA): Glaser {
   const u = uWert(b), w = wirksam(b), K = k.tau;
   const knoten: Glaser['knoten'] = [];
-  let sd = 0, r = u.rsi, x = 0;
+  let sd = 0, r = K.rsi, x = 0;
   const kn = w.aktiv.map((s, i) => kennwerte(s, u.rSchicht[i]!));
-  const q = (K.ti - K.te) / u.rT;
+  const q = (K.ti - K.te) / (u.rT - u.rsi + K.rsi);
   knoten.push({ sd: 0, x: 0, r, t: K.ti - q * r, ps: 0, schicht: -1 });
   w.aktiv.forEach((s, i) => {
     const n = Math.max(1, Math.min(40, Math.ceil(kn[i]!.r / 0.05)));
@@ -151,17 +155,17 @@ export function glaser(b: Bauteil, k: Klima = KLIMA): Glaser {
     huelle.push(p);
   }
   const ebenen = huelle.filter((h) => h.i >= 0);
-  const aus: Glaser = { tauwasser: false, mc: 0, mev: 0, trocknet: true, pi, pe, sdGes, knoten, linie: huelle.map((h) => ({ sd: h.sd, p: h.p })), ebenen: [], holz: [] };
-  if (!ebenen.length || sdGes <= 0) return aus;
+  const oberflaeche = pi > knoten[0]!.ps, gilt = u.belueftetAb >= 0 || uebergang(b.typ).rse > 0;
+  const aus: Glaser = { gilt, oberflaeche: gilt && oberflaeche, tauwasser: false, mc: 0, mev: 0, trocknet: true, pi, pe, sdGes, knoten, linie: huelle.map((h) => ({ sd: h.sd, p: h.p })), ebenen: [], holz: [] };
+  if (!gilt || !ebenen.length || sdGes <= 0) return aus;
+  if (oberflaeche) return { ...aus, tauwasser: true, trocknet: false };
   const erst = ebenen[0]!, letzt = ebenen.at(-1)!, s1 = Math.max(erst.sd, 1e-6), s2 = Math.max(sdGes - letzt.sd, 1e-6);
   const gc = (DELTA0 * (pi - erst.p)) / s1 - (DELTA0 * (letzt.p - pe)) / s2;
   aus.tauwasser = true;
   aus.mc = Math.max(0, gc * K.tage * 86400);
   aus.ebenen = ebenen.map((e) => ({ sd: e.sd, x: knoten[e.i]!.x, schicht: knoten[e.i]!.schicht, t: knoten[e.i]!.t }));
-  // Verdunstung: Ebenen auf Sommertemperatur (Dach: fest), innen und außen Sommerklima
-  const V = k.verd, dach = w.richtung === 'aufwaerts', qv = (V.ti - V.te) / u.rT;
-  const tEb = (i: number) => (dach ? V.dach : V.ti - qv * knoten[i]!.r);
-  const gev = DELTA0 * ((psat(tEb(erst.i)) - V.phii * psat(V.ti)) / s1 + (psat(tEb(letzt.i)) - V.phie * psat(V.te)) / s2);
+  // Verdunstung: von der Tauwasserebene nach innen und außen
+  const V = k.verd, gev = DELTA0 * ((b.typ === 'steildach' || b.typ === 'flachdach' ? V.dach : V.ebene) - V.luft) * (1 / s1 + 1 / s2);
   aus.mev = Math.max(0, gev) * V.tage * 86400;
   aus.trocknet = aus.mev >= aus.mc;
   // Holzfeuchte: Zunahme in Holz an der Tauwasserebene (zulässig 5 %, Holzwerkstoffe 3 %)

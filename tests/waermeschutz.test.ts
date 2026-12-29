@@ -124,3 +124,18 @@ test('Früherer Nachweis ins Gebäudemodell: Aus jeder Art wird ein Bauteil, das
   assert.deepEqual([offen(false), offen(true)], [['1', '3'], ['1']]);
   assert.deepEqual([schonDa('wand', [z('w', { art: 'aussenwand' })]), schonDa('erdwand', [z('w', { art: 'aussenwand', grenzt_an: 'aussenluft' })]), schonDa('kellerdecke', [])], [1, 0, 0]);
 });
+
+test('Tauwasser nach DIN 4108-3:2018: feste Drücke im Sommer, Oberfläche innen, an Erdreich nicht', async () => {
+  const { glaser } = await import('../src/module/waermeschutz/physik');
+  const { tauwasserKurz, tauwasserText } = await import('../src/module/waermeschutz/nachweis');
+  const st = (name: string, lambda: number, mu: number) => ({ name, lambda, rho: 1000, mu, c: 1000 });
+  const kern = [{ stoff: st('Putz', 0.7, 10), d: 0.015 }, { stoff: st('KS', 0.99, 15), d: 0.175 }, { stoff: st('MW', 0.035, 1), d: 0.12 }, { stoff: st('Verblender', 0.96, 50), d: 0.115 }];
+  const g = glaser({ typ: 'wand', schichten: kern });
+  assert.ok(g.tauwasser && g.trocknet && Math.abs(g.mc - 0.362) < 0.001, String(g.mc));   // (1168 − 437) / 2,895 − (437 − 321) / 5,75
+  // von der Tauwasserebene vor dem Verblender: nach innen sd 2,895 m, nach außen 5,75 m – 500 Pa Gefälle, 90 Tage
+  assert.ok(Math.abs(g.mev - 2e-10 * 500 * (1 / 2.895 + 1 / 5.75) * 90 * 86400) < 0.002, String(g.mev));
+  assert.ok(glaser({ typ: 'flachdach', schichten: kern }).mev > 1.5 * g.mev, 'Dach: 800 Pa Gefälle');
+  const alt = glaser({ typ: 'wand', schichten: [{ stoff: st('Sandstein', 2.3, 40), d: 0.3 }] });
+  assert.deepEqual([alt.oberflaeche, tauwasserKurz(alt)], [true, 'Oberfläche']);
+  assert.equal(tauwasserText(glaser({ typ: 'bodenplatte', schichten: kern })), 'an Erdreich nicht zu rechnen');
+});

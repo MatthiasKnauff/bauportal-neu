@@ -3,7 +3,7 @@
 // Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
 import { personenVon } from '../../kern/personen';
-import { datumText, plusTage, tagBerlin, datumKurz } from '../../kern/datum';
+import { datumText, plusJahre, plusTage, tagBerlin, datumKurz } from '../../kern/datum';
 import { EINWILLIGUNG_ROT_NACH } from '../personal/beipackzettel';
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
@@ -209,7 +209,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   // Personalakte löschen (wie bisher): nach der Aufbewahrungsfrist (ab Werk 3 Jahre nach dem Austritt, Einstellungen Personal) – gelöscht wird von Hand, abhaken vermerkt es
   for (const p of q.personen ?? []) {
     const a = String(p.werte.austritt ?? ''); if (!a || p.werte.akte_geloescht) continue;
-    const bis = `${Number(a.slice(0, 4)) + (q.akteFristJahre ?? AKTE_FRIST_JAHRE)}${a.slice(4, 10)}`;
+    const bis = plusJahre(a.slice(0, 10), q.akteFristJahre ?? AKTE_FRIST_JAHRE);
     if (bis > q.heute) continue;
     aus.push({ key: `pa:${p.id}`, art: 'personal', titel: `Personalakte löschen: ${q.name('benutzer', String(p.werte.benutzer ?? ''))}`, projekt: '', faellig: bis,
       text: `ausgeschieden ${datumText(a)} – Aufbewahrungsfrist abgelaufen`, ziel: { objekt: 'personal_person', id: p.id }, haken: { objekt: 'personal_person', id: p.id, werte: { akte_geloescht: q.heute } }, regel: 'personal' });
@@ -299,7 +299,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
       const f = nurZeichen(b.gewerk);
       const lvs = (q.lvs ?? []).filter((x) => x.werte.projekt === b.projekt).filter((x) => { const g = nurZeichen(q.name('gewerk', String(x.werte.gewerk ?? ''))), n = nurZeichen(x.werte.name); return (!!g && (g.includes(f) || f.includes(g))) || n.includes(f); });
       if (lvs.some((x) => ['vergeben', 'abgerechnet', 'aufgehoben'].includes(String(x.werte.status ?? '')) || (q.angebote ?? []).some((a) => a.werte.lv === x.id && a.werte.beauftragt === true))) continue;
-      const stand = !lvs.length ? 'noch kein LV in der Ausschreibung' : lvs.every((x) => (x.werte.status ?? 'bearbeitung') === 'bearbeitung') ? 'LV noch in Bearbeitung' : 'LV versandt, noch nicht vergeben';
+      const stand = !lvs.length ? 'noch kein LV in der Ausschreibung' : !(q.angebote ?? []).some((a) => (a.werte.angeschrieben || a.werte.eingang) && lvs.some((x) => x.id === a.werte.lv)) ? 'LV noch in Bearbeitung' : 'LV versandt, noch nicht vergeben';
       aus.push({ key: `g:${k}`, art: 'vergabe', titel: `${b.gewerk}: vergeben vor Baubeginn ${datumKurz(b.anfang)}`, projekt: b.projekt, faellig: plus(b.anfang, -14) < q.heute ? q.heute : plus(b.anfang, -14),
         text: stand, ziel: lvs[0] ? { objekt: 'lv', id: lvs[0].id } : { objekt: 'projekt', id: b.projekt }, regel: 'vergabe' });
     }

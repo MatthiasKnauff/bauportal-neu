@@ -71,6 +71,10 @@ export const grenzen = (g: Glaser) => g.knoten.filter((k, i, a) => i === 0 || i 
 // ---------- Ausdruck ----------
 /** Zahl im Nachweis: deutsch mit n Nachkommastellen, fehlt sie: „–“ */
 export const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
+/** Ergebnis der Tauwasser-Rechnung in Worten – Karte, Liste und Ausdruck sagen dasselbe. */
+export const tauwasserText = (g: Glaser): string => (!g.gilt ? 'an Erdreich nicht zu rechnen' : g.oberflaeche ? 'schon an der Oberfläche innen' : !g.tauwasser ? 'keins'
+  : `${de(g.mc, 3)} kg/m², Verdunstung ${de(g.mev, 3)} kg/m² – ${g.trocknet ? 'trocknet aus' : 'trocknet nicht aus'}`);
+export const tauwasserKurz = (g: Glaser): string => (!g.gilt ? '–' : g.oberflaeche ? 'Oberfläche' : g.tauwasser ? `${de(g.mc, 3)} kg/m²` : 'kein');
 /** Die Bauteile des Gebäudemodells im Zustand des Nachweises: geplant wie ihre Felder, heute, was der Bestand sagt. */
 export const bauteileIm = <Z extends { id: string; werte: Werte }>(n: Werte | undefined, bauteile: Z[], d: Parameters<typeof heuteAus>[2]): Z[] => (wsZustand(n) === 'bestand' ? heuteAus(bauteilModell, bauteile, d) as Z[] : bauteile);
 /** Die Version des Gebäudemodells, auf deren Aufbauten der Nachweis zeigt. */
@@ -143,7 +147,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
         { titel: 'Bewertung' }, { titel: 'Tauwasser', rechts: true }, { titel: 'fRsi', rechts: true }],
       zeilen: z.map((x) => ({ zellen: [[x.kurz, x.name].filter(Boolean).join(' '), gm7 ? (x.massnahme ? `Nr. ${x.massnahme.nr}` : 'keine Anforderung') : x.typTitel, de(x.flaeche, 1), de(x.u, 3),
         x.umax == null ? '–' : de(x.umax), x.stufe ? `${x.stufe.zeichen} ${x.stufe.text}` : '–',
-        x.r ? (x.r.glaser.tauwasser ? `${de(x.r.glaser.mc, 3)} kg/m²` : 'kein') : '–', x.r ? `${x.r.frsi >= 0.7 ? '✓' : '✗'} ${de(x.r.frsi)}` : '–'] })) }];
+        x.r ? tauwasserKurz(x.r.glaser) : '–', x.r ? `${x.r.frsi >= 0.7 ? '✓' : '✗'} ${de(x.r.frsi)}` : '–'] })) }];
     },
   },
   'waermeschutz.bauteile': {
@@ -171,12 +175,12 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
   },
   'waermeschutz.glaser': {
     braucht,
-    tabellen: (hole, e): DruckTabelle[] => zeilen(e.werte, datenAus(hole, e)).filter((x) => x.r).map((x) => {
+    tabellen: (hole, e): DruckTabelle[] => zeilen(e.werte, datenAus(hole, e)).filter((x) => x.r?.glaser.gilt).map((x) => {
       const r = x.r!, g = r.glaser;
       return { titel: `${[x.kurz, x.name].filter(Boolean).join(' ')} – Temperatur und Tauwasser (−5 / 20 °C)`,
         spalten: [{ titel: 'Grenze' }, { titel: 'Temperatur °C', rechts: true }, { titel: 'sd m', rechts: true }, { titel: 'psat Pa', rechts: true }],
         zeilen: [...grenzen(g).map((k, i, a) => ({ zellen: [i === 0 ? 'Oberfläche innen' : i === a.length - 1 ? 'Oberfläche außen' : `nach ${x.modell!.schichten[k.schicht]!.stoff.name}`, de(k.t, 1), de(k.sd, 2), de(k.ps, 0)] })),
-          { zellen: [g.tauwasser ? `Tauwasser ${de(g.mc, 3)} kg/m² · Verdunstung ${de(g.mev, 3)} kg/m² – ${g.trocknet ? 'trocknet aus' : 'trocknet nicht aus'}` : 'kein Tauwasser', '', '', ''], art: 'summe' as const }] };
+          { zellen: [`Tauwasser: ${tauwasserText(g)}`, '', '', ''], art: 'summe' as const }] };
     }),
   },
 };
