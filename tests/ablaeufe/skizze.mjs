@@ -138,7 +138,7 @@ ok(await u.getByRole('radio', { name: 'Meine gespeicherte' }).waitFor({ timeout:
 await u.getByRole('radio', { name: 'Jemand anderes hier am Gerät' }).click();
 await u.getByLabel(/^Name/).fill('Bieter Kunz');
 ok(await u.getByRole('radio', { name: 'Meine gespeicherte' }).count() === 0 && await u.locator('canvas').count() === 1, 'fremde Unterschrift: zeichnen, mit Namen');
-await u.getByRole('button', { name: 'Abbrechen' }).click();
+await u.getByRole('button', { name: 'Abbrechen' }).click(); await a.getByRole('button', { name: 'Verwerfen' }).click();   // ein Name steht schon da: erst die Rückfrage (29.12.2026)
 const [pq] = await Promise.all([a.waitForRequest((z) => z.url().endsWith('/api/druck/pdf')), (async () => {
   await d.getByRole('button', { name: 'PDF herunterladen' }).click();
   const f = a.getByRole('dialog', { name: 'Mit Skizze?' }); await f.waitFor(); await f.getByRole('button', { name: 'Mit Skizze' }).click(); })()]);

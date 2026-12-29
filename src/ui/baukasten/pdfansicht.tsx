@@ -14,8 +14,9 @@ export function PdfAnsicht(p: { inhalt: Blob; titel?: string; darueber?: JSX.Ele
   // pdf.js 6: das Ladeobjekt räumt auf (Worker und Dokument) – je PDF eins, das vorige geht beim Wechsel und am Ende
   let laden: { destroy: () => Promise<void> } | undefined;
   const [dok] = createResource(() => p.inhalt, async (b) => {
-    const pdfjs = await import('pdfjs-dist');
-    pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+    // die Fassung für ältere Browser: Die andere verlangt Funktionen, die nur die neuesten kennen (Map.getOrInsertComputed) – auf älteren iPhones, iPads und Rechnern blieb jede PDF leer
+    const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+    pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')).default;
     void laden?.destroy();
     // die Hilfsdateien liefert der Build unter /pdfjs/ mit (vite.config.ts) – ohne sie bleiben Scans mit JBIG2/JPEG2000 leer (15.12.2026)
     const t = pdfjs.getDocument({ data: new Uint8Array(await b.arrayBuffer()), wasmUrl: '/pdfjs/wasm/', iccUrl: '/pdfjs/iccs/', cMapUrl: '/pdfjs/cmaps/', standardFontDataUrl: '/pdfjs/standard_fonts/' }); laden = t;

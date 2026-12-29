@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
+import { aelter } from './_aelter.mjs';
 const B = 'http://localhost:8000', SMB = readFileSync('/tmp/pruef/smb.txt', 'utf8').trim();
 const ok = (b, t) => { console.log((b ? 'ok   ' : 'FEHLT ') + t); if (!b) process.exitCode = 1; }; const fehler = [];
 const json = { 'content-type': 'application/json' };
@@ -30,6 +31,7 @@ for name, dunkel in (("A dunkel.pdf", True), ("B hell.pdf", False), ("C dunkel.p
 
 const br = await chromium.launch(); const ctx = await br.newContext({ viewport: { width: 1500, height: 950 } });
 await ctx.addCookies([{ name: cookie.split('=')[0], value: cookie.split('=').slice(1).join('='), url: B }]);
+await aelter(ctx);   // auch auf älteren iPhones und Rechnern (29.12.2026: dort blieb jede PDF leer)
 const a = await ctx.newPage(); a.on('pageerror', (e) => fehler.push(e.message));
 await a.goto(B); await a.locator('.st-raster').waitFor(); await a.waitForTimeout(800);
 while (await a.locator('.fenster-hinter').count()) { await a.keyboard.press('Escape'); await a.waitForTimeout(300); const x = a.getByRole('button', { name: /Schließen|Später|Verstanden|Gesehen/ }).first(); if (await x.count()) await x.click(); }

@@ -113,8 +113,9 @@ export function Filtersuche(p: {
     if (!v.offen()) return;
     const ids = p.ids(), arten = p.arten, g = untrack(gezaehlt);
     if (g && g.ids === ids && g.arten === arten) return;
-    const h = requestIdleCallback(() => setGezaehlt({ ids, arten, v: untrack(() => zaehlen(ids, arten)) }), { timeout: 400 });
-    onCleanup(() => cancelIdleCallback(h));
+    // kurz nach dem Öffnen, damit das Feld gleich dasteht (kein requestIdleCallback: das kennt nicht jeder Safari, auf iPhone und iPad bliebe die Liste sonst leer)
+    const h = setTimeout(() => setGezaehlt({ ids, arten, v: untrack(() => zaehlen(ids, arten)) }), 50);
+    onCleanup(() => clearTimeout(h));
   });
   const verzeichnis = (): Verzeichnis => (v.offen() ? gezaehlt()?.v ?? [] : []);
   const liste = createMemo((): { art: FilterArt; l: [string, number][] }[] => {
