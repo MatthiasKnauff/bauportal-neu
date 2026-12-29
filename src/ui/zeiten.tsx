@@ -589,7 +589,7 @@ function Monat(p: Mitte) {
 
 /** Stoppuhr und Fahrt (wie bisher immer in der Menüleiste): starten – anhalten trägt die Zeit ein (sie geht vor, was sie überdeckt). */
 const lauf = () => lebende('zeit_lauf')[0];
-const jetztHm = () => { const n = new Date(); return { tag: heuteIso(), uhr: hm(n.getHours() * 60 + n.getMinutes()) }; };
+const jetztHm = () => { const [tag, uhr] = minuteBerlin(new Date()).split(' ') as [string, string]; return { tag, uhr }; };   // dieselbe Uhr auf jedem Gerät, auch im Urlaub
 function laufStarten(fahrt?: string) {
   const { tag: t, uhr } = jetztHm(), pr = projektId() ?? '';
   ausfuehren({ objekt: 'zeit_lauf', art: 'anlegen', objektId: neueKennung(), werte: { benutzer: ich().id, start: `${t} ${uhr}`, projekt: pr || null, art: fahrt ? 'fahrt' : pr ? 'lph5' : 'buero', notiz: '',

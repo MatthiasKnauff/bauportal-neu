@@ -2,7 +2,7 @@
 // darüber an Ort und Stelle die geprüften Werte – geprüfte Menge, Auftrags-EP und neuer Gesamtpreis rot über der durchgestrichenen
 // Zahl der Firma; Netto ebenso und unten „Zahlbetrag lt. Prüfung“. Die Stellen der Zahlen kommen vom Einlesen (rechnungimport.Auslese).
 // Nur Anzeige – geprüft wird im Aufmaß wie immer; jede Änderung dort steht sofort hier.
-import { datumText } from '../kern/datum';
+import { datumText, minuteBerlin } from '../kern/datum';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { ausleseVon, hakenSchluessel, hakenVon, hakenWeiter, notizRahmen, ohneAuto, pruefMarken, summenKarte } from '../module/ava/belegpruefung';
@@ -55,7 +55,6 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
   const notizen = createMemo(() => lebendeMit('rechnung_notiz', 'rechnung', p.r.id));
   const gesperrt = () => notizenGesperrt(p.r), schreiben = () => darf('rechnung_notiz', 'schreiben') && !gesperrt();
   const [korrigieren, setKorrigieren] = createSignal(false);
-  const jetzt = () => { const d = new Date(), z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}:${z(d.getMinutes())}`; };
   const [zug, setZug] = createSignal<{ seite: number; x0: number; y0: number; x1: number; y1: number } | null>(null);
   const [offen, setOffen] = createSignal<{ id?: string; seite: number; rahmen: string; text: string; intern: boolean } | null>(null);
   // mit dem Finger: Wischen rollt die Seite, Antippen hakt ab (Fehler 15.12.2026: am Tablet ging Abhaken gar nicht) – der Klick kommt nur beim Tippen, nie beim Rollen
@@ -106,7 +105,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
     <Show when={dok()}>
       <Show when={korrigieren()}>
         <Dialog titel="Korrekturversion beginnen" onAbbrechen={() => setKorrigieren(false)}
-          knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setKorrigieren(false)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => { ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { korrektur_am: jetzt(), pruef_zusatz: 'NEU' } }, 'Korrekturversion der Prüfung'); setKorrigieren(false); }}>Korrekturversion beginnen</button></>}>
+          knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setKorrigieren(false)}>Abbrechen</button><button type="button" class="knopf haupt" onClick={() => { ausfuehren({ objekt: 'rechnung', art: 'aendern', objektId: p.r.id, werte: { korrektur_am: minuteBerlin(new Date()), pruef_zusatz: 'NEU' } }, 'Korrekturversion der Prüfung'); setKorrigieren(false); }}>Korrekturversion beginnen</button></>}>
           <p>Die Rechnungsprüfung ist verschickt ({datumText(freigabeVerschickt(p.r))}) und bleibt so abgelegt.</p>
           <p>Für Änderungen eine Korrekturversion beginnen? Die verschickte Fassung bleibt unverändert; die Korrektur wird neu abgelegt („GEPRÜFT NEU“).</p>
         </Dialog>
