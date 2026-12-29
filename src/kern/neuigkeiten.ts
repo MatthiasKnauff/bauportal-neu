@@ -15,6 +15,7 @@ export interface Neuigkeit {
 }
 
 export const NEUIGKEITEN: Neuigkeit[] = [
+  { id: 'papierkorb-vollstaendig', zeit: '2026-12-29T02:10', titel: 'Papierkorb: alles kommt vollständig zurück', text: 'Ein großes LV mit vielen Angebotspreisen kam aus dem Papierkorb nur zum Teil zurück, ein Gebäude mit neu angelegten Geschossen. Jetzt kommt jeder Schritt ganz und in einem Zug zurück. Trägt inzwischen ein anderes LV dieselbe Nummer, sagt das Bauportal, welche frei ist, statt sie doppelt zu vergeben.' },
   { id: 'urlaub-nicht-selbst', zeit: '2026-12-29T01:21', app: 'zeiten', titel: 'Urlaubsantrag: entschieden wird nur von anderen', text: 'Den Stand des eigenen Antrags nimmt der Server nur noch von der Person an, die darüber entscheidet. Selbst geht weiter: beantragen, zurückziehen und nach der Entscheidung um Rückzug bitten.' },
   { id: 'kennwort-link-geheim', zeit: '2026-12-29T01:20', titel: 'Kennwort-Link nur noch in der Mail', text: 'Der Link zum Zurücksetzen eines Kennworts stand bisher auch im Postausgang, den alle im Büro lesen können. Jetzt steht er nur in der Mail selbst und geht immer an die hinterlegte Adresse. Dasselbe gilt für neue Passwörter von Firmen am Online-Angebot.' },
   { id: 'kostenkontrolle-stand', zeit: '2026-12-29T01:20', app: 'ava', titel: 'Kostenkontrolle: Stand der LVs', text: 'Ob ein LV versandt oder vergeben ist, folgt auch hier aus Versand, Angeboten und Auftrag. Vorher blieb ein versandtes LV dort „in Bearbeitung“.' },

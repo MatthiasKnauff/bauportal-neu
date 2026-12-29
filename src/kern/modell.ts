@@ -73,8 +73,9 @@ export interface Feld {
   /** bei langem Text: eigene KI-Aufgaben (server/ki.ts) und Felder, die als Grundlage mitgehen – z. B. der Langtext aus Kurztext und Einheit */
   ki?: { aufgaben: string[]; aus: string[] };
   /** Wert darf nur einmal vorkommen (true: überhaupt). Mit je: nur unter Einträgen mit denselben Werten in diesen Feldern (z. B. LV-Nr. je Projekt);
-   *  dabei gelten führende Nullen nicht („1“ = „01“). fortlaufend: leer angelegt bekommt der Eintrag die nächste freie Nummer (höchste + 1, so viele Stellen). */
-  eindeutig?: true | { je: string[]; fortlaufend?: number };
+   *  dabei gelten führende Nullen nicht („1“ = „01“). fortlaufend: leer angelegt bekommt der Eintrag die nächste freie Nummer (höchste + 1, so viele Stellen).
+   *  auchGeloeschte: Nummern im Papierkorb zählen dabei mit – kommt ein Eintrag zurück, steht er wieder an seiner Stelle. */
+  eindeutig?: true | { je: string[]; fortlaufend?: number; auchGeloeschte?: boolean };
   klein?: boolean;         // Text wird in Kleinbuchstaben gespeichert (z. B. Anmeldename)
   nichtKopieren?: boolean; // beim Duplizieren nicht mitgenommen – es gilt die Vorgabe für Neues (z. B. Datum, Erledigt, das abgelegte PDF)
   /** bei PLZ: [Straße, Ort] – ist die PLZ leer und ergibt sich aus beiden eindeutig (OpenStreetMap), wird sie ergänzt (Wunsch 07.12.2026) */

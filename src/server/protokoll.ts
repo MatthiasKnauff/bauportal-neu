@@ -157,6 +157,7 @@ async function fuehreAus(c: Verbindung, register: Modulregister, wer: Absender, 
       }
     }
     if (werte) await eindeutigJe(c, m, b.objektId, b.art === 'anlegen', werte, vorher);
+    else if (b.art === 'wiederherstellen') await nummerNochFrei(c, m, b.objektId, vorher!);
     for (const r of alle) await r.vor?.(c, b, vorher, werte, folge);
     // Herkunft und Beleg gelten für das, was der Absender geliefert hat (und was nicht leer ist) – nicht für ergänzte Vorgaben
     const geliefert = new Set(Object.keys((b.werte ?? {}) as object));
@@ -210,12 +211,25 @@ async function eindeutigJe(c: Verbindung, m: ObjektModell, id: string, neu: bool
   for (const f of m.felder) {
     const e = f.eindeutig;
     if (!e || e === true || !neu && ![f.name, ...e.je].some((k) => k in werte)) continue;
-    const je = e.je.map((k) => (k in werte ? werte[k] : vorher?.[k]) ?? null);
-    const andere = (await c.query(`select ${spalte(f.name)} as v from ${tabelle(m.name)} where not geloescht and id <> $1 and ${e.je.map((k, i) => `${spalte(k)} is not distinct from $${i + 2}`).join(' and ')}`,
-      [id, ...je])).rows.map((r) => r.v as unknown);
+    const andere = await nummernDaneben(c, m, f, e, id, (k) => (k in werte ? werte[k] : vorher?.[k]) ?? null);
     const wert = ohneNullen(werte[f.name]);
     if (!wert) { if (neu && e.fortlaufend) werte[f.name] = naechsteLaufnummer(andere, e.fortlaufend); continue; }
     if (andere.some((v) => ohneNullen(v) === wert)) throw new Eingabefehler({ [f.name]: `${f.titel} ${String(werte[f.name])} ist hier schon vergeben – frei ist ${naechsteLaufnummer(andere, e.fortlaufend ?? 1)}` });
+  }
+}
+type Feld = ObjektModell['felder'][number];
+/** Die Nummern der anderen Einträge im selben Bereich (z. B. im selben Projekt) – mit denen aus dem Papierkorb, wo das Feld es so vorsieht. */
+async function nummernDaneben(c: Verbindung, m: ObjektModell, f: Feld, e: Exclude<NonNullable<Feld['eindeutig']>, true>, id: string, wertVon: (k: string) => unknown): Promise<unknown[]> {
+  const bereich = e.je.map((k, i) => `${spalte(k)} is not distinct from $${i + 2}`).join(' and '), nurLebende = e.auchGeloeschte ? '' : 'not geloescht and ';
+  return (await c.query(`select ${spalte(f.name)} as v from ${tabelle(m.name)} where ${nurLebende}id <> $1 and ${bereich}`, [id, ...e.je.map(wertVon)])).rows.map((r) => r.v as unknown);
+}
+/** Zurückgeholt (Papierkorb, Rückgängig): Seine Nummer kann inzwischen ein anderer Eintrag tragen – sonst gäbe es sie doppelt (29.12.2026). */
+async function nummerNochFrei(c: Verbindung, m: ObjektModell, id: string, zeile: Record<string, unknown>) {
+  for (const f of m.felder) {
+    const e = f.eindeutig, wert = ohneNullen(zeile[f.name]);
+    if (!e || e === true || e.auchGeloeschte || !wert) continue;
+    const andere = await nummernDaneben(c, m, f, e, id, (k) => zeile[k] ?? null);
+    if (andere.some((v) => ohneNullen(v) === wert)) throw new Ablehnung(`${f.titel} ${String(zeile[f.name])} trägt inzwischen ein anderer Eintrag. Gib ihm erst eine andere (frei ist ${naechsteLaufnummer(andere, e.fortlaufend ?? 1)}), dann lässt sich dieser zurückholen`);
   }
 }
 

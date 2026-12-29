@@ -463,7 +463,7 @@ export const rechnung: ObjektModell = {
     { name: 'bezeichnung', titel: 'Bezeichnung (leer: automatisch, z. B. „8. Abschlagsrechnung“)', art: 'text', gruppe: 'Rechnung' },
     // Reihenfolge im Auftrag (Fehler 09.12.2026: mit einem Rechnungsdatum rutschte eine neue Rechnung vor geprüfte – deren Nummer und „bisher“ änderten sich):
     // beim Anlegen die nächste Nummer je LV, danach fest – die Kette und „n. Abschlagsrechnung“ folgen nur ihr
-    { name: 'lfd', titel: 'Laufende Nummer im Auftrag', art: 'text', eindeutig: { je: ['lv'], fortlaufend: 1 }, verborgen: true },
+    { name: 'lfd', titel: 'Laufende Nummer im Auftrag', art: 'text', eindeutig: { je: ['lv'], fortlaufend: 1, auchGeloeschte: true }, verborgen: true },
     { name: 'abzug', titel: 'Abzüge dieser Rechnung (an/aus, nur diese Rechnung)', art: 'text', verborgen: true, grenze: 20000 },
     { name: 'datum', titel: 'Rechnungsdatum', art: 'datum', inListe: true, breite: 110, gruppe: 'Rechnung' },
     { name: 'eingang', spalte: true, titel: 'Eingang', art: 'datum', gruppe: 'Rechnung' },

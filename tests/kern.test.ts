@@ -3755,6 +3755,27 @@ test('Neustart mit vorhandenen Daten: das Schema anlegen schreibt nie in die Tab
   } finally { await weg(); }
 });
 
+test('Nummern nach dem Zurückholen (29.12.2026): keine LV-Nr. doppelt, eine Rechnung steht wieder an ihrer Stelle', async () => {
+  const { db, weg } = await frischeDb();
+  try {
+    const { admin } = await leute(db), [p, a, b, r1, r2] = Array.from({ length: 5 }, () => randomUUID()) as [string, string, string, string, string];
+    const nr = async (objekt: string, feld: string, id: string) => String((await db.query(`select ${feld} as n from o_${objekt} where id = $1`, [id])).rows[0].n);
+    await tun(db, admin, { objekt: 'projekt', art: 'anlegen', objektId: p, werte: { name: 'Haus' } });
+    await tun(db, admin, { objekt: 'lv', art: 'anlegen', objektId: a, werte: { projekt: p, name: 'Rohbau' } });
+    await tun(db, admin, { objekt: 'lv', art: 'loeschen', objektId: a });
+    await tun(db, admin, { objekt: 'lv', art: 'anlegen', objektId: b, werte: { projekt: p, name: 'Dach' } });
+    assert.deepEqual([await nr('lv', 'nummer', a), await nr('lv', 'nummer', b)], ['01', '01']);
+    await assert.rejects(tun(db, admin, { objekt: 'lv', art: 'wiederherstellen', objektId: a }), /LV-Nr\. 01 trägt inzwischen ein anderer Eintrag.*frei ist 02/);
+    await tun(db, admin, { objekt: 'lv', objektId: b, werte: { nummer: '02' } });
+    await tun(db, admin, { objekt: 'lv', art: 'wiederherstellen', objektId: a });
+    await tun(db, admin, { objekt: 'rechnung', art: 'anlegen', objektId: r1, werte: { projekt: p, lv: a, art: 'abschlag' } });
+    await tun(db, admin, { objekt: 'rechnung', art: 'loeschen', objektId: r1 });
+    await tun(db, admin, { objekt: 'rechnung', art: 'anlegen', objektId: r2, werte: { projekt: p, lv: a, art: 'abschlag' } });
+    await tun(db, admin, { objekt: 'rechnung', art: 'wiederherstellen', objektId: r1 });
+    assert.deepEqual([await nr('rechnung', 'lfd', r1), await nr('rechnung', 'lfd', r2)], ['1', '2'], 'die Nummer im Papierkorb zählt mit');
+  } finally { await weg(); }
+});
+
 test('Größe eigener Projekte (24.12.2026): kommt vom Server, je Projekt die gültige Version, nur was die Person sehen darf', async () => {
   const { projektgroessen } = await import('../src/server/gebaeudemodell');
   const { db, weg } = await frischeDb();
