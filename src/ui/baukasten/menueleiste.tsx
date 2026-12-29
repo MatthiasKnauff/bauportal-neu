@@ -52,7 +52,11 @@ function Gruppe(p: { titel: string; children: JSX.Element; class?: string }) {
 }
 
 type MenueleisteP = { rueckgaengig?: Rueckgaengig; reiter?: Reiter[]; aktiv?: string; onReiter?: (id: string) => void; knoepfe?: Knopf[]; children?: JSX.Element; mitteTitel?: string; ende?: JSX.Element };   // ende: ganz rechts (Heftzwecke); mitteTitel: Name der Mitte (ab Werk „Finden“)
+// Die Knöpfe, die gerade zu sehen sind (29.12.2026, KI-Gespräch: „drück auf Drucken“) – die Leiste sagt es selbst, niemand sucht sie auf der Seite
+const leisten = new Set<() => Knopf[]>();
+export const sichtbareKnoepfe = (): Knopf[] => [...leisten].flatMap((l) => l()).filter((k) => !k.inhalt && !k.gesperrt && (handy() || !k.nurHandy));
 export function Menueleiste(p: MenueleisteP) {
+  const meine = () => p.knoepfe ?? []; leisten.add(meine); onCleanup(() => leisten.delete(meine));
   return <Show when={handy()} fallback={<Band {...p} />}><HandyLeiste {...p} /></Show>;
 }
 

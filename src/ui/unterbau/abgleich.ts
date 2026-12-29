@@ -507,11 +507,13 @@ export function wiederholen(): void {
 }
 
 /** Erfüllt sich, sobald keine eigene Änderung an diesem Objekt mehr unterwegs ist – z. B. bevor Fotos an einen eben angelegten Eintrag gehen
- *  (der Server muss ihn kennen). Ohne Verbindung wartet es, bis wieder gesendet ist. */
-export function beimServer(objektId: string): Promise<void> {
+ *  (der Server muss ihn kennen). Ohne Verbindung wartet es, bis wieder gesendet ist. Antwort: warum er ablehnt, sonst null. */
+const ablehnungen = new Map<string, string>();   // Kennung des Eintrags → Grund, zuletzt
+export function beimServer(objektId: string): Promise<string | null> {
+  ablehnungen.delete(objektId);
   return new Promise((fertig) => createRoot((weg) => createEffect(() => {
     wartendAnzahl();
-    if (!wartend.some((w) => w.objektId === objektId)) { queueMicrotask(weg); fertig(); }
+    if (!wartend.some((w) => w.objektId === objektId)) { queueMicrotask(weg); fertig(ablehnungen.get(objektId) ?? null); }
   })));
 }
 
@@ -554,7 +556,8 @@ async function senden(): Promise<void> {
       const gemeldet = new Set<string>(), da = new Set(wartend.map((w) => w.id));   // da: der Strom kann schneller gewesen sein als die Antwort
       for (const e of r.ergebnis) {
         if (!e.fehler) { if (da.has(e.id)) { gesendet.add(e.id); if (e.seq) angenommen.set(e.id, e.seq); } continue; }
-        const v = paket.find((w) => w.id === e.id)?.vorgang ?? e.id;
+        const w = paket.find((x) => x.id === e.id), v = w?.vorgang ?? e.id;
+        if (w) ablehnungen.set(w.objektId, e.fehler);
         ausDerReihe(e.id);
         if (!gemeldet.has(v)) { gemeldet.add(v); hinweis(`Nicht gespeichert: ${e.fehler}`, { art: 'fehler' }); }
       }
@@ -564,7 +567,7 @@ async function senden(): Promise<void> {
     if (e instanceof Serverfehler && e.status === 401) setAbgelaufen(true);
     // lehnt der Server das ganze Paket grundsätzlich ab (4xx, z. B. „nur ansehen“), hilft Wiederholen nicht: zurücknehmen, einmal Bescheid sagen
     else if (e instanceof Serverfehler && e.status >= 400 && e.status < 500) {
-      for (const w of wartend.filter((x) => !gesendet.has(x.id))) ausDerReihe(w.id);
+      for (const w of wartend.filter((x) => !gesendet.has(x.id))) { ablehnungen.set(w.objektId, e.message); ausDerReihe(w.id); }
       setWartendAnzahl(wartend.length); hinweis(`Nicht gespeichert: ${e.message}`, { art: 'fehler' });
       return;
     }

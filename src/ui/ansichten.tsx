@@ -9,7 +9,7 @@ import { dateiZeigen } from './baukasten/ansehen';
 import { AntwortAn, setVrGewaehlt, vrGewaehlt } from './bietertabelle';
 import { LvNachrichten, nachrichtenFuer, nachrichtenMarke, nachrichtenTitel } from './lvnachrichten';
 import { VordruckQuellen } from './vordruckquellen';
-import type { Feld, Wert } from '../kern/modell';
+import type { Feld, Wert, Werte } from '../kern/modell';
 import { FeldEingabe } from './baukasten/feld';
 import { PositionKarte, preisHeute } from './positionkarte';
 import { raumbuchVorschlaege } from './raumbuch';
@@ -894,6 +894,11 @@ const lvRechtsReiter = (lv: () => Zeile | undefined): KartenReiter[] => (nachric
   { titel: 'Nachrichten', titelText: nachrichtenTitel, marke: nachrichtenMarke, inhalt: () => <Show when={lv()}>{(l) => <LvNachrichten lv={l()} />}</Show> }]);
 /** Felder der Details rechts im LV (wie bisher) */
 const LV_DETAILS_FELDER = ['kurztext', 'menge', 'einheit', 'ep', 'art', 'kostengruppe', 'langtext'];
+/** Was ein neuer Eintrag ab Werk mitbekommt (Stellschraube `neuVorgabe`), auch wenn er nicht aus seiner Ansicht heraus entsteht (KI-Gespräch). */
+export const vorgabeFuer = (objekt: string, vorhandene: Zeile[], schon: Werte): Werte => {
+  const wo = zustand()!.module.flatMap((m) => m.ansichten.filter((a) => a.objekt === objekt).map((a) => `${m.id}.${a.id}`)).find((k) => ANSICHT_ANPASSUNG[k]?.neuVorgabe);
+  return (wo ? ANSICHT_ANPASSUNG[wo] : ANPASSUNG[objekt])?.neuVorgabe?.(vorhandene, schon) ?? {};
+};
 export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), gesperrtWenn: ANPASSUNG[objekt]?.kartenGesperrt, oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {

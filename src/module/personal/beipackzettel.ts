@@ -28,6 +28,7 @@ export const GEHEIM: [string, string][] = [['steuer_id', 'Steuer-ID'], ['sv_nr',
 export const AKTE_ORDNER = ['01 Vertrag & Nachträge', '02 Bewerbung, Zeugnisse, Nachweise', '03 Lohn & Gehalt', '04 Arbeitsschutz & Unterweisungen', '05 Datenschutz & Einwilligungen', '06 Schriftverkehr', '07 Austritt'];
 
 export const personalPerson: ObjektModell = {
+  kiNurBuero: true,
   name: 'personal_person', titel: 'Person', titelMehrzahl: 'Personen', anzeigeFeld: 'benutzer', rechte: NUR_BUEROLEITUNG,
   eingeklappt: ['Vergütung'],
   felder: [
@@ -68,6 +69,7 @@ export const personalPerson: ObjektModell = {
 
 /** Fristen je Person (wie bisher): Ersthelfer:in, Unterweisung, G25 … – mit Wiederholung in Monaten und Erinnerung vorab. */
 export const personalFrist: ObjektModell = {
+  kiNurBuero: true,
   name: 'personal_frist', titel: 'Frist', titelMehrzahl: 'Fristen', anzeigeFeld: 'titel', sortierFeld: 'bis', rechte: NUR_BUEROLEITUNG,
   felder: [
     { name: 'benutzer', titel: 'Person', art: 'verweis', ziel: 'benutzer', pflicht: true, inListe: true, breite: 180 },
