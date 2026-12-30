@@ -160,6 +160,7 @@ import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstellung, KontoAnmeldung, MeinKonto, ProjektAktionen, ProjektOrdnerWahl, m365Holen } from './verwaltungsseiten';
 import { LeereSeite } from './baukasten/leereseite';
 import { projektNummer, projektTitel, anschriftText, ortText, zahlBis } from '../kern/werttext';
+import { einheitGleich } from '../kern/einheiten';
 import { PartnerportalStand } from './freigaben';
 import { OzBloecke } from './ozbloecke';
 import { istHinweis } from '../kern/lvarten';
@@ -267,7 +268,6 @@ function Beteiligte(p: { projekt: Zeile }) {
   );
 }
 
-const EINHEIT_TEXT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 // ---------- Bautagebuch: was im Bericht steht – Anwesende, Notizen, Mängel, Aufgaben, Weisungen ----------
 // Aufbau: seine Schichten von innen nach außen, dazu Gesamtdicke, überschlägiger U-Wert und wer ihn verwendet
 function AufbauSchichten(p: { aufbau: Zeile }) {
@@ -293,7 +293,7 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
         Gesamtdicke {zahl(dicke())} cm · U-Wert {u() == null ? '– (dafür braucht jede Schicht ein λ)' : `≈ ${zahl(u()!, 2)} W/(m²K)`} · verwendet von {bauteile()} {bauteile() === 1 ? 'Bauteil' : 'Bauteilen'}
       </p>
       <Show when={preis()}>{(pr) => <p class="still-text bk-preis">
-        {p.aufbau.werte.vorlage ? `Aus dem Baukasten (Vorlage ${String(p.aufbau.werte.vorlage)}) · ` : ''}Preis {preisText(pr(), EINHEIT_TEXT[einheit()] ?? einheit())}{menge() ? ` · Kosten ≈ ${zahlBis(pr().mittel * menge(), 0)} € netto für ${zahl(menge(), 2)} ${EINHEIT_TEXT[einheit()] ?? einheit()}` : ''}
+        {p.aufbau.werte.vorlage ? `Aus dem Baukasten (Vorlage ${String(p.aufbau.werte.vorlage)}) · ` : ''}Preis {preisText(pr(), einheitGleich(einheit()))}{menge() ? ` · Kosten ≈ ${zahlBis(pr().mittel * menge(), 0)} € netto für ${zahl(menge(), 2)} ${einheitGleich(einheit())}` : ''}
       </p>}</Show>
       <Show when={darf('aufbau_schicht', 'schreiben') && darf('aufbau', 'schreiben')}>
         <p><button type="button" class="knopf klein" onClick={() => setBaukasten(true)}>Aus dem Baukasten …</button></p>

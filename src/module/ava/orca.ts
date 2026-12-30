@@ -39,12 +39,18 @@ export function orcaText(b: Uint8Array | null | undefined): string {
 const zahl = (v: unknown): number | null => { const x = typeof v === 'number' ? v : Number(String(v ?? '').replace(',', '.')); return v == null || v === '' || !Number.isFinite(x) ? null : x; };
 const tag = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : typeof v === 'string' ? v.slice(0, 10) : '');
 
+/** Zeilen einer ORCA-Tabelle nach ihrem Eltern-Eintrag, in der Ordnung von ORCA (Nr je Ebene). */
+function kinderVon<Z extends { id: number; idParent: number; Nr: number }>(zeilen: Z[]): Map<number, Z[]> {
+  const kinder = new Map<number, Z[]>();
+  for (const z of zeilen) { const l = kinder.get(z.idParent) ?? []; l.push(z); kinder.set(z.idParent, l); }
+  for (const l of kinder.values()) l.sort((a, b) => a.Nr - b.Nr || a.id - b.id);
+  return kinder;
+}
+
 /** Die Tabellen „LV“, „EPreise“ und die Langtexte (Kennung → Text) als Gewerke mit Bieter:innen und Zeilen.
  *  Ordnung wie in ORCA (Nr je Ebene); die OZ im Baum ist eine laufende, nur für die Gliederung (die von ORCA steht in ozOrca). */
 export function orcaUmsetzen(lv: OrcaLvZeile[], preise: OrcaPreis[], texte: Map<number, string>, name = '', auf: OrcaAufZeile[] = []): OrcaProjekt {
-  const kinder = new Map<number, OrcaLvZeile[]>();
-  for (const z of lv) { const l = kinder.get(z.idParent) ?? []; l.push(z); kinder.set(z.idParent, l); }
-  for (const l of kinder.values()) l.sort((a, b) => a.Nr - b.Nr || a.id - b.id);
+  const kinder = kinderVon(lv);
   const je = new Map<number, OrcaPreis[]>();
   for (const p of preise) if (p.Nr > 0 && !p.Deleted) { const l = je.get(p.IDParent) ?? []; l.push(p); je.set(p.IDParent, l); }
   const gewerke: OrcaGewerk[] = [];
@@ -87,9 +93,7 @@ export const orcaPreis = (z: OrcaZeile, wahl: number | 'mittel' | 'aus'): number
 /** Die Nachträge der Aufträge zu einem Gewerk (idLV): Nachtragspositionen (Flags & 4), gruppiert nach dem nächsten Titel darüber mit
  *  „Nachtrag“ im Namen (ohne einen solchen: „Nachtrag“), in der Reihenfolge wie in ORCA. */
 export function orcaNachtraege(auf: OrcaAufZeile[], gewerk: number, texte: Map<number, string>): OrcaNachtrag[] {
-  const kinder = new Map<number, OrcaAufZeile[]>();
-  for (const z of auf) { const l = kinder.get(z.idParent) ?? []; l.push(z); kinder.set(z.idParent, l); }
-  for (const l of kinder.values()) l.sort((a, b) => a.Nr - b.Nr || a.id - b.id);
+  const kinder = kinderVon(auf);
   const aus = new Map<string, OrcaNachtrag>();
   const gehen = (eltern: number, nt: string) => (kinder.get(eltern) ?? []).forEach((z) => {
     const bez = String(z.Bez ?? '').trim();

@@ -7,6 +7,7 @@ import { GW } from '../gebaeudewissen/gefuehrt';
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
 import { netzpreisLesen } from '../../kern/preisrecherche';
 import { rund2, jsonAus, zahlOderNull } from '../../kern/werttext';
+import { einheitGleich } from '../../kern/einheiten';
 
 /** Ziel-Band je Stufe (± %, von – bis): OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Kostenschätzung 30–40 %, Kostenberechnung 20–25 %,
  *  Kostenanschlag 10–15 %, jeweils bezogen auf die Kostenfeststellung). Kostenrahmen und -voranschlag dort nicht genannt: wie Schätzung bzw.
@@ -44,7 +45,6 @@ export interface Ansatz { ep?: number | null; ki?: boolean; /** Spanne eines Pre
 export const ansaetzeAus = (zeilen: { werte: Werte; herkunft?: Record<string, string> }[]): Record<string, Ansatz> => Object.fromEntries(zeilen.map((x) => [String(x.werte.schluessel), { ep: x.werte.ep as number | null, ...(x.herkunft?.ep === 'ki' ? { ki: true, ...spanneAus(x.werte) } : {}) }]));
 const spanneAus = (w: Werte) => { const n = netzpreisLesen(w.quelle); return n && n.ep === w.ep ? { von: n.von, bis: n.bis } : {}; };
 type E = { id: string; werte: Werte };
-const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
 /** Zeilen aus dem Gebäudemodell wie bisher: je Bauteil eine – Menge, Preis seines Aufbaus je Einheit (Σ Faktor × Preis der Positionen
  *  der Schichten und der immer enthaltenen, auf heute umgerechnet; Spanne von–bis). Ohne Aufbau oder ohne Positionen: ohne Preis. Bauteile im Bestand: keine Zeile. */
@@ -56,7 +56,7 @@ export function modellZeilen(bauteile: E[], aufbauten: Record<string, E | undefi
     const zu = 1 + (Number(b.werte.zuschlag) || 0) / 100, pr = pr0 && { ...pr0, von: pr0.von * zu, mittel: pr0.mittel * zu, bis: pr0.bis * zu };   // Preiszuschlag am Bauteil (z. B. Denkmal)
     const stufe = stufeVon?.(b);
     return { schluessel: b.id, art: t(b.werte, 'art'), kg: t(kgs[String(b.werte.kostengruppe ?? '')]?.werte, 'nummer'), aufbau: t(a?.werte, 'name'), element: t(a?.werte, 'vorlage'),
-      name: t(b.werte, 'name'), einheit: EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? t(b.werte, 'einheit'), menge: zahlOderNull(b.werte.menge) ?? 0,
+      name: t(b.werte, 'name'), einheit: einheitGleich(t(b.werte, 'einheit') || 'm2'), menge: zahlOderNull(b.werte.menge) ?? 0,
       ep: pr && pr.mittel > 0 ? rund2(pr.mittel) : null, epVon: pr && pr.von > 0 ? rund2(pr.von) : null, epBis: pr && pr.bis > 0 ? rund2(pr.bis) : null,
       quelle: t(b.werte, 'kennung').startsWith(GW) ? 'wissen' : t(b.werte, 'kennung') ? 'ifc' : 'hand', ...(stufe ? { stufe } : {}) };
   });

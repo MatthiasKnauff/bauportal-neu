@@ -18,6 +18,7 @@
 import type { Werte } from '../../kern/modell';
 import { pruefsumme } from '../../kern/pruefsumme';
 import { rundAuf, zahlBis } from '../../kern/werttext';
+import { einheitGleich } from '../../kern/einheiten';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
 import type { PlanTeil } from './plan';
 import { wandText } from './bestand';
@@ -184,7 +185,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
       if (!erstes || !(menge > 0)) continue;
       aufbau(k(art), { name: erstes.preis.kurz, art: 'sonstiges', einheit }, [schicht(erstes.preis.code, erstes.preis.kurz, 1, { teile: json([[erstes.preis.code, 1]]) })]);
       leistung(k(art), k(art), kg, null, { name, art: art === 'geruest' ? 'geruest' : 'anschluss', teil: 'aussenwand', menge: rund(menge), einheit,
-        rechenweg: `Summe über ${waende.length === 1 ? 'die Außenwand' : `${waende.length} Außenwände`}: ${teile.map((t) => de(t.menge)).join(' + ')} ${einheit === 'm2' ? 'm²' : einheit}` }, { belege: art === 'geruest' ? belegt([...waende, ...oeffnungen]) : (art === 'leibung' ? hoehen : breiten) ? belegt(oeffnungen) : { menge: null } });
+        rechenweg: `Summe über ${waende.length === 1 ? 'die Außenwand' : `${waende.length} Außenwände`}: ${teile.map((t) => de(t.menge)).join(' + ')} ${einheitGleich(einheit)}` }, { belege: art === 'geruest' ? belegt([...waende, ...oeffnungen]) : (art === 'leibung' ? hoehen : breiten) ? belegt(oeffnungen) : { menge: null } });
     }
   }
 

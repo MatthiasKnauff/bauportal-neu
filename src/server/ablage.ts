@@ -452,15 +452,20 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     return { ok: true, ordner: r.eintraege.filter((x) => x.ordner).length, dateien: r.eintraege.filter((x) => !x.ordner).length };
   });
 
+  /** Nummer, Name und Ordner eines Projekts – nur für jemanden, der es sehen und Projekte ändern darf */
+  const projektZumSchreiben = async (wer: Benutzer, projekt: unknown) => {
+    if (!(await darf(db, wer, 'projekt', 'schreiben'))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
+    const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
+    if (!pr) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
+    return pr;
+  };
   // Projektordner nach der Projektvorlage des Büros (wie bisher, nach „Anlegen“ eines Projekts): Zustand fürs Fenster und Anlegen.
   // neu (Ordner fehlt) · leer · dateien (nur lose Dateien) – dann wird gefragt; fertig (hat schon Unterordner – bleibt, wird nur
   // zugeordnet) · ohne_vorlage. Angelegt wird nur, was die Vorlage hergibt; verschoben nur lose Dateien in Ordner der Vorlage.
   // wunsch: abweichend vom Vorschlag ein anderer Ort (08.12.2026, „Projektordner anlegen“ → „ändern …“) – nur Pfade in der Freigabe
   // kuerzelWunsch (08.12.2026): Kürzel für Ordner und Dateien der Vorlage – sonst Vorschlag aus Projektnummer oder Ordnername
   const ordnerstand = async (wer: Benutzer, projekt: unknown, wunsch?: unknown, kuerzelWunsch?: unknown) => {
-    if (!(await darf(db, wer, 'projekt', 'schreiben'))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
-    const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
-    if (!pr) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
+    const pr = await projektZumSchreiben(wer, projekt);
     const z = await zugang(db);
     const nummer = String(pr.nummer ?? '').trim(), eigen = ordnerName(`${nummer} ${String(pr.name ?? '')}`.trim()) || 'Projekt';
     const anders = wunsch == null || wunsch === '' ? '' : dateipfad(wunsch);
@@ -747,9 +752,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
   // bekommen das Kürzel des Projekts; der Stammordner heißt wie das Projekt (Projektnummer nur mit dem Schalter des Büros). Erst die
   // Vorschau (GET), umbenannt wird nur auf dem Produktivserver (POST) – gerechnet wird beide Male hier, nie aus übergebenen Pfaden.
   const namenstand = async (wer: Benutzer, projekt: unknown, kuerzelWunsch?: unknown) => {
-    if (!(await darf(db, wer, 'projekt', 'schreiben'))) throw new Dienstfehler('Dazu fehlt dir das Recht', 403);
-    const pr = await alsBenutzer(db, wer, async (c) => (await c.query('select nummer, name, ordner from o_projekt where id = $1 and not geloescht', [istKennung(projekt) ? projekt : null])).rows[0]);
-    if (!pr) throw new Dienstfehler('Das Projekt gibt es nicht oder du darfst es nicht sehen', 404);
+    const pr = await projektZumSchreiben(wer, projekt);
     if (!pr.ordner) throw new Ablehnung('Dem Projekt ist noch kein Ordner zugeordnet');
     const z = await zugang(db), pfad = sauber(String(pr.ordner)), nummer = String(pr.nummer ?? '').trim(), alt = pfad.split('/').pop() ?? '';
     const soll = ordnerName((mitProjektnummer() ? `${nummer} ${String(pr.name ?? '')}` : String(pr.name ?? '')).trim());

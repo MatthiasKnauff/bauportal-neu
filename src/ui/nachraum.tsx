@@ -21,12 +21,11 @@ import { alleAussagen, eigenschaftZeigen, gewaehlterZustand, imZustand } from '.
 import { RaumHinzu, WieAndererRaum } from './raumhinzu';
 import { SchichtFenster } from './schichtfenster';
 import { lebendeMit, sicht } from './unterbau/abgleich';
-import { schwaechstesFeld } from './vergleich';
+import { Zeilenmenge, schwaechstesFeld } from './vergleich';
 
 /** Das Bauteil, dessen Karte rechts steht (statt der Karte des Raums) – gewählt in der Ansicht „Nach Raum“. */
 export const [raumBauteil, setRaumBauteil] = createSignal<string | null>(null);
 
-const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 /** Technik – Elektro, Sanitär, Heizung, Lüftung (Bauteilart) – steht für sich, alles andere unter den Stückteilen. */
 const istTechnik = (b: Zeile) => TECHNIK_ARTEN.includes(String(b.werte.art ?? ''));
 const imKlasse = (im: Im) => `im-zustand ${im === 'neu' ? 'neu' : im === 'entfällt' ? 'weg' : ''}`;
@@ -68,7 +67,7 @@ export function NachRaum(p: Mitte) {
           return <tr class="nr-zeile" classList={{ gewaehlt: gewaehlt() && raumBauteil() === b.id }} onClick={() => waehlen(r, b.id)}>
             <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); waehlen(r, b.id); }}><Objektzeichen objekt="bauteil" />{String(b.werte.name ?? '')}</button></td>
             <td><Show when={im} keyed>{(x) => <span class={imKlasse(x)}>{x}</span>}</Show></td>
-            <td class="zahl">{b.werte.menge != null && b.werte.menge !== '' ? `${mengeText(b.werte.menge)} ${EINHEIT[String(b.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={b} feld="menge" /></td>
+            <td class="zahl"><Zeilenmenge z={b} /></td>
             <td>{aufbau && !aufbau.geloescht ? <><Objektzeichen objekt="aufbau" />{String(aufbau.werte.name ?? '')}<Belegstufe zeile={b} feld="aufbau" /></> : <>{String(b.werte.abmessung ?? '')}<Belegstufe zeile={b} feld="abmessung" /></>}</td>
           </tr>; };
         return <section class="nr-raum" classList={{ gewaehlt: gewaehlt() && !raumBauteil() }} aria-label={`Raum ${String(r.werte.name ?? '')}`}>
@@ -109,7 +108,7 @@ export function NachRaum(p: Mitte) {
                     return <tr class="nr-zeile" classList={{ gewaehlt: gewaehlt() && raumBauteil() === l.id }} onClick={() => waehlen(r, l.id)} title={[l.werte.name, l.werte.rechenweg].filter(Boolean).join('\n')}>
                       <td><button type="button" class="nr-name" aria-label={String(l.werte.name ?? '')} onClick={(e) => { e.stopPropagation(); waehlen(r, l.id); }}>{was}</button></td>
                       <td>{LEISTUNGSARTEN.find((o) => o.wert && o.wert === l.werte.art)?.titel ?? ''}</td>
-                      <td class="zahl">{l.werte.menge != null && l.werte.menge !== '' ? `${mengeText(l.werte.menge)} ${EINHEIT[String(l.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={l} feld="menge" /></td>
+                      <td class="zahl"><Zeilenmenge z={l} /></td>
                       <td>{womit}{n > 1 ? <span class="still-text"> · in {n} Räumen zusammen</span> : ''}</td>
                     </tr>; }}</For>
                 </tbody></Show>

@@ -72,13 +72,18 @@ export async function angebotLage(db: Db, register: Modulregister, freigabe: { i
   const le = a ? await lvEinstellung(db, register, String(a.lv)) : null;
   if (!a || !le) return null;
   const { lv } = le;
-  const pm = register.modell('lv_position')!;
-  const positionen = (await db.query('select * from o_lv_position where lv = $1 and not geloescht and nachtrag is null', [a.lv])).rows
-    .map((z) => ({ id: String(z.id), w: werteAus(pm, z) })).filter((p) => p.w.entfaellt !== true)
-    .sort((x, y) => (Number(x.w.reihe ?? 0) - Number(y.w.reihe ?? 0)) || String(x.w.oz ?? '').localeCompare(String(y.w.oz ?? ''), 'de', { numeric: true }));
+  const positionen = await angebotsPositionen(db, register, String(a.lv));
   const e = (await db.query('select daten from kern_partner_angebot where freigabe = $1', [freigabe.id])).rows[0];
   const entwurf = { ...LEER, ...((e?.daten ?? {}) as Partial<Entwurf>) };
   return { lv, lvId: String(a.lv), angebot: String(a.id), positionen, einstellung: le.einstellung, entwurf, nachfrage: await nachfrageVon(db, positionen.map((p) => p.id), entwurf.fertig) };
+}
+
+/** Die Positionen, die eine Bieter:in sieht: ohne Nachträge und ohne Entfallenes, in der Folge des LV. */
+async function angebotsPositionen(db: Db, register: Modulregister, lvId: string): Promise<Lage['positionen']> {
+  const pm = register.modell('lv_position')!;
+  return (await db.query('select * from o_lv_position where lv::text = $1 and not geloescht and nachtrag is null', [lvId])).rows
+    .map((z) => ({ id: String(z.id), w: werteAus(pm, z) })).filter((p) => p.w.entfaellt !== true)
+    .sort((x, y) => (Number(x.w.reihe ?? 0) - Number(y.w.reihe ?? 0)) || String(x.w.oz ?? '').localeCompare(String(y.w.oz ?? ''), 'de', { numeric: true }));
 }
 
 /** Vorschau fürs Büro (Wunsch 09.12.2026, Knopf „Bieteransicht“ im Versand): die Seite eines LV, wie eine Bieter:in sie bekommt –
@@ -86,10 +91,7 @@ export async function angebotLage(db: Db, register: Modulregister, freigabe: { i
 export async function vorschauLage(db: Db, register: Modulregister, lvId: string): Promise<Lage | null> {
   const le = await lvEinstellung(db, register, lvId);
   if (!le) return null;
-  const pm = register.modell('lv_position')!;
-  const positionen = (await db.query('select * from o_lv_position where lv::text = $1 and not geloescht and nachtrag is null', [lvId])).rows
-    .map((z) => ({ id: String(z.id), w: werteAus(pm, z) })).filter((p) => p.w.entfaellt !== true)
-    .sort((x, y) => (Number(x.w.reihe ?? 0) - Number(y.w.reihe ?? 0)) || String(x.w.oz ?? '').localeCompare(String(y.w.oz ?? ''), 'de', { numeric: true }));
+  const positionen = await angebotsPositionen(db, register, lvId);
   return { lv: le.lv, lvId, angebot: '', positionen, einstellung: le.einstellung, entwurf: { ...LEER } };
 }
 

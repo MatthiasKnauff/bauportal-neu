@@ -2,6 +2,7 @@
 // Gebäudemodells × Preis der Positionen ihres Aufbaus (Rechnung: module/baukosten/rechnen.ts). Hier nur Preise und Mengen überschreiben
 // (Kostenansatz), Zuschläge und Stufe (Kostenermittlung, angelegt beim ersten Eintragen). Mehrere Kostenermittlungen sind Versionen.
 import { ohneNeubaukosten } from '../module/gebaeudewissen/neubau';
+import { Umschalter } from './baukasten/umschalter';
 import { Zeichen } from './baukasten/zeichen';
 import { Objektlegende, Objektzeichen } from './baukasten/objektzeichen';
 import { For, Show, createMemo, createSignal, onMount } from 'solid-js';
@@ -502,10 +503,7 @@ export function BaukostenHandy() {
       <Show when={version()} fallback={<p class="still-text">Für das Projekt gibt es noch keine Kostenermittlung – angelegt wird am Computer.</p>}>
         <div class="mv-oben">
           <p class="mv-titel">{String(version()!.werte.name ?? '')} · {stufe()}</p>
-          <div class="ph-umschalter" role="tablist">
-            <For each={[['summe', 'Summe'], ['din', 'DIN 276'], ['bauteile', 'Bauteile']] as const}>{([k, t]) =>
-              <button role="tab" aria-selected={handyBereich() === k} classList={{ an: handyBereich() === k }} onClick={() => setHandyBereich(k)}>{t}</button>}</For>
-          </div>
+          <Umschalter bereiche={[{ wert: 'summe', titel: 'Summe' }, { wert: 'din', titel: 'DIN 276' }, { wert: 'bauteile', titel: 'Bauteile' }] as const} wert={handyBereich()} onWert={setHandyBereich} />
         </div>
         <Show when={handyBereich() === 'summe'}>
           <div class="mv-kz">

@@ -2073,7 +2073,6 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .lv-kette-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: calc(10 * var(--px)); margin-bottom: calc(10 * var(--px)); } .lv-kette-spalten > div { border-radius: calc(calc(8 * var(--px)) * var(--rund)); padding: calc(8 * var(--px)) calc(12 * var(--px)); } .lv-kette-spalten ul { margin: calc(4 * var(--px)) 0 0 calc(16 * var(--px)); padding: 0; }
 .lv-kette-spalten .weg { background: color-mix(in srgb, var(--gefahr) 8%, var(--flaeche)); } .lv-kette-spalten .bleibt { background: color-mix(in srgb, var(--gut) 10%, var(--flaeche)); }
 .lvt-weg { border: 0; cursor: pointer; background: color-mix(in srgb, var(--gefahr) 12%, var(--flaeche)); color: var(--gefahr); font: inherit; font-size: calc(11 * var(--px)); }
-.lv-kette { margin: calc(6 * var(--px)) 0 calc(10 * var(--px)) calc(18 * var(--px)); }
 /* Auftragskarte rechts: Text bricht um, Beträge bleiben in einer Zeile – kein waagerechtes Rollen in der schmalen Karte */
 .preisspiegel.auftraege { width: 100%; } .preisspiegel.auftraege td, .preisspiegel.auftraege th { white-space: normal; } .preisspiegel.auftraege .zahl { white-space: nowrap; }
 .preisspiegel.auftraege { table-layout: fixed; } .preisspiegel.auftraege th:nth-child(1) { width: calc(58 * var(--px)); } .preisspiegel.auftraege th:nth-child(3) { width: calc(118 * var(--px)); } .preisspiegel.auftraege th:nth-child(4) { width: calc(92 * var(--px)); }
@@ -2619,8 +2618,6 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .ba-fehlt { list-style: none; margin: 0; padding: 0; display: grid; gap: calc(2 * var(--px)); } .ba-fehlt li { color: var(--gefahr); }
 .ba-ok { color: var(--gut); font-weight: 600; }
 .ba-vorlage.gewaehlt { border-color: color-mix(in srgb, var(--akzent) 45%, var(--rand)); }
-.ba-angaben summary { cursor: pointer; color: var(--text-still); font-size: .92em; }
-.ba-angaben[open] summary { margin-bottom: calc(6 * var(--px)); }
 /* Schritte wie bisher: je Abschnitt ein Kasten mit Überschrift, unten ‹ voriger · nächster › */
 .karte-untertitel { margin: 0; padding: 0 calc(16 * var(--px)) calc(4 * var(--px)); }   /* Kartenrahmen unterKopf: eine Zeile Erklärung unter dem Titel */
 .ba-weiter { display: flex; justify-content: space-between; gap: calc(12 * var(--px)); padding: calc(4 * var(--px)) 0 calc(12 * var(--px)); }
@@ -2656,8 +2653,6 @@ details.mv-karte > summary { list-style: none; cursor: pointer; } details.mv-kar
 .signiert ul { margin: calc(2 * var(--px)) 0 0; padding-left: calc(18 * var(--px)); list-style: none; }
 .ba-verlauf { margin: 0; padding-left: calc(18 * var(--px)); }
 .ba-fest { margin: calc(10 * var(--px)) 0 0; padding: calc(6 * var(--px)) calc(10 * var(--px)); border-radius: calc(calc(6 * var(--px)) * var(--rund)); background: #eef7ee; color: #2e6b30; font-size: .92em; }
-.ba-quelle { display: flex; flex-direction: column; gap: calc(4 * var(--px)); margin-bottom: calc(12 * var(--px)); }
-.ba-quelle a { word-break: break-all; }
 .ba-hinweis { padding: calc(8 * var(--px)) calc(12 * var(--px)); border: 1px dashed var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); font-size: .92em; }
 /* Bauantrag: Platzieren */
 .ba-platz { flex: 1; min-width: 0; min-height: 0; display: grid; grid-template-columns: calc(260 * var(--px)) minmax(0, 1fr); gap: calc(14 * var(--px)); min-height: 60vh; }
@@ -2933,7 +2928,7 @@ tr.im-korb > td:first-child { box-shadow: inset calc(3 * var(--px)) 0 0 var(--ak
 .einladen-links .chip { display: inline-flex; align-items: center; gap: 4px; margin: 2px 4px 2px 0; }
 /* Pläne (Planversand wie bisher): Index als Marke, ältere Stände blass, Leiste der Auswahl unter der Tabelle */
 .pl-liste { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.pl-liste > .tabelle-rahmen, .pl-liste > div:first-child:not(.pl-knoepfe), .pl-liste > .pl-knoepfe + div { flex: 1; min-height: 0; }
+.pl-liste > div:first-child:not(.pl-knoepfe), .pl-liste > .pl-knoepfe + div { flex: 1; min-height: 0; }
 .pl-liste > .pl-knoepfe { flex: none; padding: 0 0 calc(6 * var(--px)); } .pl-liste > .pl-knoepfe:empty { display: none; }
 .pl-idx { display: inline-block; min-width: calc(26 * var(--px)); text-align: center; border-radius: calc(6 * var(--px)); padding: 0 calc(5 * var(--px)); font-weight: 700; border: 1px solid var(--akzent); color: var(--akzent); }
 .pl-idx.ohne { border-color: var(--rand); color: var(--text-still); font-weight: 500; }
@@ -3137,7 +3132,6 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 .pl-plot-reihe { display: grid; grid-template-columns: calc(110 * var(--px)) 1fr; gap: calc(12 * var(--px)); align-items: end; }
 .pl-plot-schalter { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(8 * var(--px)); }
 .pl-plot-schalter .pl-plot-feld { padding: calc(6 * var(--px)) calc(10 * var(--px)); border: 1px solid var(--rand); border-radius: calc(calc(8 * var(--px)) * var(--rund)); background: var(--flaeche); }
-.pl-plot-hinweis textarea { min-height: calc(60 * var(--px)); }
 .pl-plot-kurz { margin: 0; font-size: .85em; color: var(--text-still); text-align: right; }
 /* Leistungsinformationen wie bisher: Beschriftung links, Feld rechts, zwei Paare je Zeile; „Zeit und Stand“ als Kasten */
 .lf { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(8 * var(--px)) calc(16 * var(--px)); align-items: center; }

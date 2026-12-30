@@ -6,7 +6,6 @@ import { Objektzeichen } from './baukasten/objektzeichen';
 import { BausteinTeilzeichen } from './gebaeudeteile';
 import { For, Show, createEffect, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import { mengeText } from '../kern/werttext';
 import { ZUSTAENDE, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { HUELLE_TEILE } from '../module/gebaeudemodell/wissenmodell';
 import { inFolge, raumImBereich } from '../module/gebaeudewissen/raumvergleich';
@@ -19,9 +18,8 @@ import { RaumHinzu } from './raumhinzu';
 import { RaumSchadstoffe } from './schadstoffe';
 import { leistungsRaeume } from './nachraum';
 import { lebendeMit, sicht } from './unterbau/abgleich';
-import { Postenmenge, aenderungen, type Posten } from './vergleich';
+import { Zeilenmenge, Postenmenge, aenderungen, type Posten } from './vergleich';
 
-const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch', h: 'h' };
 const liste = (w: unknown): string[] => (Array.isArray(w) ? w.map(String) : typeof w === 'string' && w ? w.split(',') : []);
 /** In welchem Teil der Hülle ein Bauteil liegt (HUELLE_TEILE): Außenwände, Fenster, Dach und oberste Geschossdecke, Kellerdecke und Boden – oder ob es zu den Anlagen des Hauses gehört. */
 const teilVon = ({ art, lage, kennung }: Werte): string => (art === 'aussenwand' ? 'aussenwand' : art === 'fenster' && lage !== 'innen' ? 'fenster' : art === 'dach' || (art === 'decke' && lage !== 'innen') ? 'dach'
@@ -66,7 +64,7 @@ export function Massnahmen(p: Mitte) {
     return <tr class="nr-zeile" classList={{ gewaehlt: p.gewaehlt() === l.id }} onClick={() => wahl(l.id)} title={String(l.werte.rechenweg ?? '')}>
       <td><button type="button" class="nr-name" onClick={(e) => { e.stopPropagation(); wahl(l.id); }}><BausteinTeilzeichen objekt="leistung" zeile={l} />{String(l.werte.name ?? '')}</button></td>
       <td>{r && !r.geloescht ? [r.werte.nummer, r.werte.name].filter(Boolean).join(' ') : leistungsRaeume(l).length > 1 ? `${leistungsRaeume(l).length} Räume` : b && !b.geloescht ? String(b.werte.name ?? '') : '–'}<Belegstufe zeile={l} feld="raum" /></td><td></td>
-      <td class="zahl">{l.werte.menge != null && l.werte.menge !== '' ? `${mengeText(l.werte.menge)} ${EINHEIT[String(l.werte.einheit ?? '')] ?? ''}` : ''}<Belegstufe zeile={l} feld="menge" /></td>
+      <td class="zahl"><Zeilenmenge z={l} /></td>
       <td>{a && !a.geloescht ? <><Objektzeichen objekt="aufbau" />{String(a.werte.name ?? '')}</> : ''}<Belegstufe zeile={l} feld="aufbau" /></td></tr>; };
   // Leistungen ohne Maßnahme: was der Generator aus dem Vergleich der Zustände führt (Rückbau, Gerüst, Anschlüsse) – oder was von Hand noch keine hat
   // … die des Generators gehören über den Bereich von selbst zu einer Maßnahme (Entscheidung von Matthias, 23.12.2026): nach ihrem Teil der

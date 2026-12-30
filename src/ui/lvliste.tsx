@@ -66,15 +66,17 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (l
   const klick = (e: MouseEvent, l: Zeile) => { if (!lvMarkierung.klick(e, l.id, ids(), lvVon(p.m)?.id)) lvWaehlen(p.m, l.id); };
   const taste = (e: KeyboardEvent) => void lvMarkierung.taste(e, ids());
   const klappen = (l: Zeile) => { const n = new Set(um()); if (n.has(l.id)) n.delete(l.id); else n.add(l.id); setUm(n); };
+  /** Eine Zeile unter einem LV oder in der Gruppe – der Klick wählt auch ihr LV */
+  const unterzeile = (u: LvUnterzeile, lv: string | undefined) => (
+    <button type="button" class="lv-liste-unter" classList={{ an: !!u.an, tief: !!u.tief }} aria-current={u.an ? 'true' : undefined} onClick={() => { if (lv) lvWaehlen(p.m, lv); u.onWahl(); }} onDblClick={() => u.onDoppelklick?.()}>
+      <span class="lv-liste-text"><b>{u.titel}{u.marke ? <span class="lv-liste-marke"> {u.marke}</span> : ''}</b><Show when={u.klein}><small>{u.klein}</small></Show></span>
+      <span class="lv-liste-summe">{u.wert == null ? '' : geld(u.wert)}</span>
+    </button>);
   const liste = (
     <nav class="lv-liste" classList={{ breit: !p.children }} aria-label="Leistungsverzeichnisse" onKeyDown={taste}>
       <Show when={p.wertTitel}><div class="lv-liste-kopf"><span>Bezeichnung</span><span>{p.wertTitel}</span></div></Show>
       <Show when={p.gruppe && p.gruppe.zeilen().length}><div class="lv-liste-gruppe"><div class="lv-liste-gruppe-kopf">{p.gruppe!.titel}</div>
-        <For each={p.gruppe!.zeilen()}>{(u) => (
-          <button type="button" class="lv-liste-unter" classList={{ an: !!u.an, tief: !!u.tief }} aria-current={u.an ? 'true' : undefined} onClick={() => { if (u.lv) lvWaehlen(p.m, u.lv); u.onWahl(); }} onDblClick={() => u.onDoppelklick?.()}>
-            <span class="lv-liste-text"><b>{u.titel}{u.marke ? <span class="lv-liste-marke"> {u.marke}</span> : ''}</b><Show when={u.klein}><small>{u.klein}</small></Show></span>
-            <span class="lv-liste-summe">{u.wert == null ? '' : geld(u.wert)}</span>
-          </button>)}</For></div></Show>
+        <For each={p.gruppe!.zeilen()}>{(u) => unterzeile(u, u.lv)}</For></div></Show>
       <div class="lv-liste-projekt"><Klappe zu={zu()} titel={zu() ? 'LVs zeigen' : 'LVs zuklappen'} onKlick={() => setZu(!zu())} /><Ordner offen={!zu()} /><b>{projektTitel(projekt())}</b><span>{geld(lvs().reduce((s, l) => s + summe(l), 0) || null)}</span></div>
       <Show when={!zu()}><For each={lvs()}>{(l) => {
         const unter = () => p.unter?.(l) ?? [];
@@ -86,11 +88,7 @@ export function LvListe(p: { m: Mitte; zusatz?: (lv: Zeile) => string; wert?: (l
                 <small>{[p.wert ? '' : `${positionenVon(l.id).filter((q) => !istText(q.werte.art)).length} Pos.`, p.zusatz?.(l) ?? ''].filter(Boolean).join(' · ')}</small></span>
               <span class="lv-liste-summe">{geld(summe(l) || null)}</span>
             </button>
-            <Show when={unter().length && offen(l)}><For each={unter()}>{(u) => (
-              <button type="button" class="lv-liste-unter" classList={{ an: !!u.an }} aria-current={u.an ? 'true' : undefined} onClick={() => { lvWaehlen(p.m, l.id); u.onWahl(); }} onDblClick={() => u.onDoppelklick?.()}>
-                <span class="lv-liste-text"><b>{u.titel}{u.marke ? <span class="lv-liste-marke"> {u.marke}</span> : ''}</b><Show when={u.klein}><small>{u.klein}</small></Show></span>
-                <span class="lv-liste-summe">{u.wert == null ? '' : geld(u.wert)}</span>
-              </button>)}</For></Show>
+            <Show when={unter().length && offen(l)}><For each={unter()}>{(u) => unterzeile(u, l.id)}</For></Show>
           </div>);
       }}</For></Show>
       <LvMarkiertLeiste ids={ids()} />

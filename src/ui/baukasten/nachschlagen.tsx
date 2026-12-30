@@ -198,7 +198,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
           sort={() => sortierung() ?? { feld: '', ab: false }} onSort={(x) => setSortierung(x.feld ? x : null)} zelle={zelle} zeilenKlasse={p.zeilenKlasse} onDoppelklick={(z) => { setGewaehlt(z.id); p.detailsReiter?.onWahl(null); setSchwebend(z.id); }}
           filter={p.filtern ? entwurf() : undefined} onFilter={p.filtern ? (f, t) => setEntwurf({ ...entwurf(), [f]: t }) : undefined} onFilterFest={p.filtern ? spalteFest : undefined}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch ${keineVon(n)} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
-        <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={() => zeilen().map((z) => z.id)} befehle={befehle().filter((x) => !x.nurMenue)} />}</Show>
+        <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={() => zeilen().map((z) => z.id)} befehle={befehle()} />}</Show>
       </>}
       details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen?.heftzweckeRechts()} {...kartenTeile}
         reiter={p.detailsReiter ? () => p.detailsReiter!.reiter : undefined} reiterGewaehlt={p.detailsReiter?.wahl()} onReiterGewaehlt={p.detailsReiter?.onWahl} />}</Show>

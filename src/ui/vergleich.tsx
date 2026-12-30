@@ -7,6 +7,7 @@ import { BausteinTeilzeichen, teilZuSehen } from './gebaeudeteile';
 import { For, Show, createEffect, createMemo } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { mengeText, rund2 } from '../kern/werttext';
+import { einheitGleich } from '../kern/einheiten';
 import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { ERBT_VON, ZUSTAENDE, geltung, schwaechster, type Stufe, type Zustand } from '../module/gebaeudewissen/aussagen';
 import { flaechenVon } from '../module/gebaeudewissen/raumansicht';
@@ -16,7 +17,6 @@ import { Belegstufe, belegVon } from './baukasten/belegstufe';
 import { alleAussagen, gewaehlterZustand, imZustand } from './gebaeudeeingabe';
 import { lebendeMit, sicht } from './unterbau/abgleich';
 
-const EINHEIT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 /** Der schwächste Beleg der Eingänge eines gerechneten Werts, und das Feld des Raums, an dem er steht (dorthin führt der Klick). */
 export function schwaechstesFeld(raum: Zeile, felder: string[]): { feld: string; beleg: string } | null {
   const ids = felder.map((f) => belegVon(raum, f)?.id), beleg = schwaechster(ids, (id) => sicht.beleg?.[id]?.werte.stufe as Stufe | undefined);
@@ -37,14 +37,14 @@ export function aenderungen(bauteile: Zeile[], version: unknown, z: Zustand): Po
     if (im === 'bleibt' && ERBT_VON[z] && !istGefuehrt(b.werte.kennung) && new Set(lebendeMit('beziehung', 'von', b.id).flatMap((x) => (x.werte.art === 'hat_aufbau' ? [x.werte.nach] : []))).size > 1) {
       const gesagt = alleAussagen('bauteil', b.id), alt = geltung(gesagt, b.id, 'aufbau', ERBT_VON[z]).gilt, neu = geltung(gesagt, b.id, 'aufbau', z).gilt;
       if (alt && neu && alt.wert !== neu.wert) for (const [wie, g] of [['entfällt', alt], ['neu', neu]] as const) aus.push({ im: wie, raumId: String(b.werte.raum ?? ''), geschossId: String(b.werte.geschoss ?? ''), id: b.id, was: `${String(b.werte.name ?? '')}: Aufbau`, wo: geschoss(b.werte.geschoss),
-        menge: b.werte.menge != null && b.werte.menge !== '' ? `${mengeText(b.werte.menge)} ${EINHEIT[String(b.werte.einheit ?? '')] ?? ''}` : '', aufbau: String(sicht.aufbau?.[String(g.wert)]?.werte.name ?? ''), zeile: b, feld: 'aufbau', beleg: g.beleg ?? '' });
+        menge: mengeMitEinheit(b.werte), aufbau: String(sicht.aufbau?.[String(g.wert)]?.werte.name ?? ''), zeile: b, feld: 'aufbau', beleg: g.beleg ?? '' });
       continue;
     }
     // die Sammelzeilen aus dem Raumbuch (je Aufbau eine, über alle Räume) stehen hier je Raum – sonst zählte dieselbe Fläche doppelt
     if ((im !== 'neu' && im !== 'entfällt') || String(b.werte.kennung ?? '').startsWith(RAUMBUCH)) continue;
     const a = sicht.aufbau?.[String(b.werte.aufbau ?? '')];
     aus.push({ im, raumId: String(b.werte.raum ?? ''), geschossId: String(b.werte.geschoss ?? ''), id: b.id, was: String(b.werte.name ?? ''), wo: [geschoss(b.werte.geschoss), raumName(b.werte.raum)].filter(Boolean).join(' · '),
-      menge: b.werte.menge != null && b.werte.menge !== '' ? `${mengeText(b.werte.menge)} ${EINHEIT[String(b.werte.einheit ?? '')] ?? ''}` : '', aufbau: String((a && !a.geloescht ? a.werte.name : b.werte.abmessung) ?? ''), zeile: b, feld: 'menge' });
+      menge: mengeMitEinheit(b.werte), aufbau: String((a && !a.geloescht ? a.werte.name : b.werte.abmessung) ?? ''), zeile: b, feld: 'menge' });
   }
   for (const r of lebendeMit('raum', 'version', version)) for (const f of flaechenVon(alleAussagen('raum', r.id), r.id, z)) {
     if (f.im === 'bleibt') continue;
@@ -55,6 +55,10 @@ export function aenderungen(bauteile: Zeile[], version: unknown, z: Zustand): Po
   return aus.sort((a, b) => a.wo.localeCompare(b.wo, 'de', { numeric: true }) || a.was.localeCompare(b.was, 'de', { numeric: true }));
 }
 
+/** Menge einer Zeile des Gebäudemodells mit ihrer Einheit („12,5 m²“) – ohne Menge leer */
+const mengeMitEinheit = (w: Zeile['werte']) => (w.menge != null && w.menge !== '' ? `${mengeText(w.menge)} ${einheitGleich(String(w.einheit ?? ''))}` : '');
+/** … mit ihrer Belegstufe (Bauteil, Leistung) */
+export const Zeilenmenge = (p: { z: Zeile }) => <>{mengeMitEinheit(p.z.werte)}<Belegstufe zeile={p.z} feld="menge" /></>;
 /** Die Menge einer Änderung mit ihrer Belegstufe: am Bauteil die der Menge, am Raum die des schwächsten Maßes, aus dem die Fläche folgt. */
 export const Postenmenge = (p: { x: Posten }) => <>{p.x.menge}<Show when={p.x.raum} fallback={<Belegstufe zeile={p.x.zeile} feld="menge" />}><Show when={p.x.mass} keyed>{(m) => <Belegstufe zeile={p.x.zeile} feld={m.feld} beleg={m.beleg} />}</Show></Show></>;
 

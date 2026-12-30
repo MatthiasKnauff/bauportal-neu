@@ -7,6 +7,7 @@ import type { Zeile } from '../kern/befehl';
 import { datumText, heuteIso } from '../kern/datum';
 import { ARTEN, STATUS, ZONEN, auftragAus, satzText } from '../module/honorar/rechnen';
 import { euro, euro0, projektTitel, zahlBis } from '../kern/werttext';
+import { Umschalter } from './baukasten/umschalter';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { druckOeffnen } from './druckauftrag';
@@ -95,10 +96,7 @@ function Auftrag(p: { z: Zeile }): JSX.Element {
           <button type="button" class="knopf klein" onClick={() => druckOeffnen('honorar.angebot', p.z.id)}>PDF</button></div>
         <h2 class="mv-titel">{String(p.z.werte.name ?? '')}</h2>
         <Show when={fest()}><Summe /></Show>
-        <div class="ph-umschalter" role="tablist">
-          <For each={[['ue', 'Übersicht'], ['ph', a().art === 'hoai' ? 'Phasen' : 'Leistung'], ['nk', 'Nebenkosten']] as const}>{([t, n]) =>
-            <button role="tab" aria-selected={reiter() === t} classList={{ an: reiter() === t }} onClick={() => setReiter(t)}>{n}</button>}</For>
-        </div>
+        <Umschalter bereiche={[{ wert: 'ue', titel: 'Übersicht' }, { wert: 'ph', titel: a().art === 'hoai' ? 'Phasen' : 'Leistung' }, { wert: 'nk', titel: 'Nebenkosten' }] as const} wert={reiter()} onWert={setReiter} />
       </div>
       <div class="mv-liste">
         <Show when={reiter() === 'ue'}>

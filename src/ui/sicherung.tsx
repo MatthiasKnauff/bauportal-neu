@@ -5,7 +5,7 @@
 // Zurückspielen wie bisher aus der Verwaltung, auch eine Sicherung von außer Haus (Rückfrage, vorher entsteht eine Sicherung „vor“).
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { projektTitel, nachNummer, groesseText as groesse } from '../kern/werttext';
-import { For, Show, createSignal, onCleanup } from 'solid-js';
+import { For, Show, createSignal, onCleanup, type JSX } from 'solid-js';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
 import { FormularDialog } from './baukasten/formular';
@@ -27,7 +27,6 @@ type Von = 'haus' | 'aussen' | 'onedrive';
 const VON_TEXT: Record<Von, string> = { haus: '', aussen: ', von außer Haus', onedrive: ', von OneDrive' };
 const [zurueckWahl, setZurueckWahl] = createSignal<{ x: Sicherung; von: Von } | null>(null);
 const [loeschWahl, setLoeschWahl] = createSignal<Sicherung | null>(null);
-interface Aussen { an: boolean; name: string; zeit: string; fehler: string; ziel: string; testserver: boolean }
 const zeitText = (z: string) => zeitBerlin(z, true);
 
 export function Datensicherung() {
@@ -79,81 +78,59 @@ export function Datensicherung() {
   );
 }
 
+interface Aussenstand { an: boolean; name: string; zeit: string; fehler: string; ziel: string; testserver: boolean; kennwort?: boolean }
+/** Karte für ein Ziel außerhalb des Servers: Einstellung, Stand, Liste der Sicherungen dort, Kennwort, von Hand übertragen.
+ *  felder: danach richtet sich der Stand – geändert, wird er neu gelesen; wort: „abgelegt“, „hochgeladen“ */
+function Aussenziel(p: { titel: string; text: JSX.Element; einstellung: 'sicherungsziel' | 'sicherung_onedrive'; id: string; felder: string[]; pfad: string; von: Von; wort: string; fertig: string; liste: string; jetzt: string;
+  kennwort: { pfad: string; titel: string; feld: string; vor?: JSX.Element; knopf: (da: boolean) => string; noetig?: boolean } }) {
+  const z = () => sicht[p.einstellung]?.[p.id];
+  const [stand, { mutate }] = vomServer(() => p.felder.map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Aussenstand>(p.pfad), undefined as Aussenstand | undefined);
+  const [kennwort, setKennwort] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
+  const jetzt = async () => {
+    setLaeuft(true);
+    try { const x = await ruf<Aussenstand>(p.pfad, {}); mutate(x); hinweis(x.fehler ? `Nicht ${p.wort}: ${x.fehler}` : p.fertig, x.fehler ? { art: 'fehler' } : undefined); }
+    catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
+  };
+  return (
+    <Kartenrahmen label={p.titel} titel={p.titel}>
+      <p class="still-text">{p.text}</p>
+      <Show when={z()}>{(zeile) => <Detailkarte modell={modell(p.einstellung)} zeile={zeile()} />}</Show>
+      <Show when={stand()}>{(x) => { const fehlt = () => !!p.kennwort.noetig && !x().kennwort; return <>
+        <Show when={x().testserver}><p class="hinweis-kasten">Testserver: Hier wird nichts {p.wort} – das macht der Produktivserver.</p></Show>
+        <Show when={x().an} fallback={<p class="still-text">Zurzeit aus.</p>}>
+          <p classList={{ 'feld-fehler': !!x().fehler, 'still-text': !x().fehler }} role={x().fehler ? 'alert' : undefined}>
+            {x().fehler ? `Zuletzt nicht ${p.wort}: ${x().fehler}` : x().name ? `Zuletzt ${p.wort}: ${x().name} am ${zeitText(x().zeit)}` : `Noch nichts ${p.wort}.`}
+            {x().ziel ? ` · Ziel: ${x().ziel}` : ''}</p>
+        </Show>
+        <Show when={x().an && !fehlt()}><Fernliste titel={p.liste} pfad={`${p.pfad}/liste`} von={p.von} /></Show>
+        <Show when={fehlt()}><p class="feld-fehler">Es fehlt noch das Kennwort zum Verschlüsseln.</p></Show>
+        <div class="reihe">
+          <button type="button" class="knopf" onClick={() => setKennwort(true)}>{p.kennwort.knopf(!!x().kennwort)}</button>
+          <button type="button" class="knopf" disabled={!x().an || x().testserver || laeuft()} onClick={() => void jetzt()}>{laeuft() ? `Wird ${p.wort} …` : p.jetzt}</button>
+        </div></>; }}</Show>
+      <Show when={kennwort()}>
+        <FormularDialog titel={p.kennwort.titel} onZu={() => setKennwort(false)} vor={p.kennwort.vor} knopf="Speichern" pfad={p.kennwort.pfad} felder={[{ name: 'kennwort', titel: p.kennwort.feld, typ: 'password', auto: 'new-password' }]}
+          onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void ruf<Aussenstand>(p.pfad).then(mutate, fehlerMelden); }} />
+      </Show>
+    </Kartenrahmen>
+  );
+}
 /** Außer Haus (Stufe 2): Ziel einstellen, Kennwort setzen, Stand ansehen, von Hand ablegen. */
-function AusserHaus() {
-  const z = () => sicht.sicherungsziel?.[SICHERUNGSZIEL_ID];
-  // der Stand richtet sich nach der Einstellung: an/aus, Freigabe und Ordner – geändert, wird er neu gelesen
-  const [a, { mutate }] = vomServer(() => ['an', 'freigabe', 'ordner'].map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Aussen>('/api/sicherung/aussen'), undefined as Aussen | undefined);
-  const [kennwort, setKennwort] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
-  const jetzt = async () => {
-    setLaeuft(true);
-    try { const x = await ruf<Aussen>('/api/sicherung/aussen', {}); mutate(x); hinweis(x.fehler ? `Nicht abgelegt: ${x.fehler}` : 'Außer Haus abgelegt.', x.fehler ? { art: 'fehler' } : undefined); }
-    catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
-  };
-  return (
-    <Kartenrahmen label="Außer Haus" titel="Außer Haus">
-      <p class="still-text">Jede neue Sicherung wird von selbst zusätzlich auf einem anderen Dateiserver abgelegt (z. B. einem NAS), dort bleiben die letzten 14.
-        Ohne eigene Freigabe kommt sie in die Freigabe der Ablage, Ordner „_Bauportal Datensicherung“. Dazu kommen die Dateien, die nur im Bauportal liegen
-        (Projekte ohne Ordner auf dem Dateiserver) – fehlen sie nach einem Ausfall, holt das Bauportal sie beim Start von dort zurück.</p>
-      <Show when={z()}>{(zeile) => <Detailkarte modell={modell('sicherungsziel')} zeile={zeile()} />}</Show>
-      <Show when={a()}>{(x) => <>
-        <Show when={x().testserver}><p class="hinweis-kasten">Testserver: Hier wird nichts außer Haus abgelegt – das macht der Produktivserver.</p></Show>
-        <Show when={x().an} fallback={<p class="still-text">Zurzeit aus.</p>}>
-          <p classList={{ 'feld-fehler': !!x().fehler, 'still-text': !x().fehler }} role={x().fehler ? 'alert' : undefined}>
-            {x().fehler ? `Zuletzt nicht abgelegt: ${x().fehler}` : x().name ? `Zuletzt abgelegt: ${x().name} am ${zeitText(x().zeit)}` : 'Noch nichts abgelegt.'}
-            {x().ziel ? ` · Ziel: ${x().ziel}` : ''}</p>
-        </Show>
-        <Show when={x().an}><Fernliste titel="Sicherungen außer Haus" pfad="/api/sicherung/aussen/liste" von="aussen" /></Show>
-        <div class="reihe">
-          <button type="button" class="knopf" onClick={() => setKennwort(true)}>Kennwort der eigenen Freigabe …</button>
-          <button type="button" class="knopf" disabled={!x().an || x().testserver || laeuft()} onClick={() => void jetzt()}>{laeuft() ? 'Wird abgelegt …' : 'Neueste jetzt außer Haus ablegen'}</button>
-        </div></>}</Show>
-      <Show when={kennwort()}>
-        <FormularDialog titel="Kennwort für die Datensicherung außer Haus" onZu={() => setKennwort(false)} knopf="Speichern" pfad="/api/sicherung/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort des Benutzers auf diesem Dateiserver', typ: 'password', auto: 'new-password' }]}
-            onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); }} />
-      </Show>
-    </Kartenrahmen>
-  );
-}
-
-interface Onedrive { an: boolean; name: string; zeit: string; fehler: string; ziel: string; kennwort: boolean; testserver: boolean }
+const AusserHaus = () => <Aussenziel titel="Außer Haus" einstellung="sicherungsziel" id={SICHERUNGSZIEL_ID} felder={['an', 'freigabe', 'ordner']} pfad="/api/sicherung/aussen" von="aussen"
+  wort="abgelegt" fertig="Außer Haus abgelegt." liste="Sicherungen außer Haus" jetzt="Neueste jetzt außer Haus ablegen"
+  text={<>Jede neue Sicherung wird von selbst zusätzlich auf einem anderen Dateiserver abgelegt (z. B. einem NAS), dort bleiben die letzten 14.
+    Ohne eigene Freigabe kommt sie in die Freigabe der Ablage, Ordner „_Bauportal Datensicherung“. Dazu kommen die Dateien, die nur im Bauportal liegen
+    (Projekte ohne Ordner auf dem Dateiserver) – fehlen sie nach einem Ausfall, holt das Bauportal sie beim Start von dort zurück.</>}
+  kennwort={{ pfad: '/api/sicherung/kennwort', titel: 'Kennwort für die Datensicherung außer Haus', feld: 'Kennwort des Benutzers auf diesem Dateiserver', knopf: () => 'Kennwort der eigenen Freigabe …' }} />;
 /** Auf OneDrive (Entscheidung 06.12.2026): verschlüsselt in den OneDrive eines Kontos des Büros – Konto, Kennwort, Stand, von Hand hochladen. */
-function AufOnedrive() {
-  const z = () => sicht.sicherung_onedrive?.[SICHERUNG_ONEDRIVE_ID];
-  const [o, { mutate }] = vomServer(() => ['an', 'konto', 'ordner'].map((f) => String(z()?.werte[f] ?? '')).join('|'), () => ruf<Onedrive>('/api/sicherung/onedrive'), undefined as Onedrive | undefined);
-  const [kennwort, setKennwort] = createSignal(false), [laeuft, setLaeuft] = createSignal(false);
-  const jetzt = async () => {
-    setLaeuft(true);
-    try { const x = await ruf<Onedrive>('/api/sicherung/onedrive', {}); mutate(x); hinweis(x.fehler ? `Nicht hochgeladen: ${x.fehler}` : 'Auf OneDrive hochgeladen.', x.fehler ? { art: 'fehler' } : undefined); }
-    catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
-  };
-  return (
-    <Kartenrahmen label="Auf OneDrive" titel="Auf OneDrive">
-      <p class="still-text">Jede neue Sicherung wird zusätzlich verschlüsselt (AES-256) in den OneDrive eines Kontos des Büros hochgeladen, dort bleiben die letzten 14.
-        Lesen lässt sie sich nur mit dem Kennwort – auch im Ernstfall ohne Bauportal (Anleitung LIESMICH daneben). Die App des Büros in Microsoft 365 braucht dafür in Entra
-        die Anwendungsberechtigung „Files.ReadWrite.All“.</p>
-      <Show when={z()}>{(zeile) => <Detailkarte modell={modell('sicherung_onedrive')} zeile={zeile()} />}</Show>
-      <Show when={o()}>{(x) => <>
-        <Show when={x().testserver}><p class="hinweis-kasten">Testserver: Hier wird nichts hochgeladen – das macht der Produktivserver.</p></Show>
-        <Show when={x().an} fallback={<p class="still-text">Zurzeit aus.</p>}>
-          <p classList={{ 'feld-fehler': !!x().fehler, 'still-text': !x().fehler }} role={x().fehler ? 'alert' : undefined}>
-            {x().fehler ? `Zuletzt nicht hochgeladen: ${x().fehler}` : x().name ? `Zuletzt hochgeladen: ${x().name} am ${zeitText(x().zeit)}` : 'Noch nichts hochgeladen.'}
-            {x().ziel ? ` · Ziel: ${x().ziel}` : ''}</p>
-        </Show>
-        <Show when={x().an && x().kennwort}><Fernliste titel="Sicherungen auf OneDrive" pfad="/api/sicherung/onedrive/liste" von="onedrive" /></Show>
-        <Show when={!x().kennwort}><p class="feld-fehler">Es fehlt noch das Kennwort zum Verschlüsseln.</p></Show>
-        <div class="reihe">
-          <button type="button" class="knopf" onClick={() => setKennwort(true)}>{x().kennwort ? 'Kennwort ändern …' : 'Kennwort festlegen …'}</button>
-          <button type="button" class="knopf" disabled={!x().an || x().testserver || laeuft()} onClick={() => void jetzt()}>{laeuft() ? 'Wird hochgeladen …' : 'Neueste jetzt hochladen'}</button>
-        </div></>}</Show>
-      <Show when={kennwort()}>
-        <FormularDialog titel="Kennwort zum Verschlüsseln" onZu={() => setKennwort(false)} vor={<><p class="hinweis-kasten">Bitte das Kennwort zusätzlich sicher aufbewahren (z. B. im Tresor der Büroleitung): Ohne es lassen sich die Sicherungen auf OneDrive nicht mehr lesen.
-            Ein neues Kennwort gilt ab der nächsten Sicherung – die älteren bleiben mit dem alten verschlüsselt.</p></>} knopf="Speichern" pfad="/api/sicherung/onedrive/kennwort" felder={[{ name: 'kennwort', titel: 'Kennwort (mindestens 12 Zeichen)', typ: 'password', auto: 'new-password' }]}
-            onFertig={() => { setKennwort(false); hinweis('Kennwort gespeichert.'); void ruf<Onedrive>('/api/sicherung/onedrive').then(mutate, fehlerMelden); }} />
-      </Show>
-    </Kartenrahmen>
-  );
-}
+const AufOnedrive = () => <Aussenziel titel="Auf OneDrive" einstellung="sicherung_onedrive" id={SICHERUNG_ONEDRIVE_ID} felder={['an', 'konto', 'ordner']} pfad="/api/sicherung/onedrive" von="onedrive"
+  wort="hochgeladen" fertig="Auf OneDrive hochgeladen." liste="Sicherungen auf OneDrive" jetzt="Neueste jetzt hochladen"
+  text={<>Jede neue Sicherung wird zusätzlich verschlüsselt (AES-256) in den OneDrive eines Kontos des Büros hochgeladen, dort bleiben die letzten 14.
+    Lesen lässt sie sich nur mit dem Kennwort – auch im Ernstfall ohne Bauportal (Anleitung LIESMICH daneben). Die App des Büros in Microsoft 365 braucht dafür in Entra
+    die Anwendungsberechtigung „Files.ReadWrite.All“.</>}
+  kennwort={{ pfad: '/api/sicherung/onedrive/kennwort', titel: 'Kennwort zum Verschlüsseln', feld: 'Kennwort (mindestens 12 Zeichen)', noetig: true, knopf: (da) => (da ? 'Kennwort ändern …' : 'Kennwort festlegen …'),
+    vor: <p class="hinweis-kasten">Bitte das Kennwort zusätzlich sicher aufbewahren (z. B. im Tresor der Büroleitung): Ohne es lassen sich die Sicherungen auf OneDrive nicht mehr lesen.
+      Ein neues Kennwort gilt ab der nächsten Sicherung – die älteren bleiben mit dem alten verschlüsselt.</p> }} />;
 
 /** Die Sicherungen außer Haus bzw. auf OneDrive – gelesen erst beim Aufklappen (der Dateiserver kann weit weg sein). */
 function Fernliste(p: { titel: string; pfad: string; von: Von }) {

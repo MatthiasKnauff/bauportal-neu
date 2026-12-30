@@ -31,6 +31,7 @@ import { Diktieren } from './diktat';
 import { perMailSenden } from './druck';
 import { druckOeffnen } from './druckauftrag';
 import { setAblageZiel } from './dokumentablage';
+import { Umschalter } from './baukasten/umschalter';
 import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { Dialog } from './baukasten/dialog';
 import { handy } from './unterbau/geraet';
@@ -525,11 +526,8 @@ function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: 
 
 /** Am Handy wie bisher oben: Bericht | Kontakte (die Kontakte des Projekts mit Anrufen, Mail, Route) – derselbe Umschalter wie in den Handyansichten. */
 export function BtReiter(p: { hier: 'berichte' | 'kontakte' }): JSX.Element {
-  return <div class="ph-umschalter bt-reiter" role="tablist">
-    <For each={[['berichte', 'Bericht', 'bericht'], ['kontakte', 'Kontakte', 'adressen']] as const}>{([id, titel, z]) =>
-      <button type="button" role="tab" aria-selected={p.hier === id} classList={{ an: p.hier === id }} onClick={() => { if (p.hier !== id) appOeffnen('bautagebuch', id); }}>
-        <Zeichen name={z} groesse={15} /> {titel}</button>}</For>
-  </div>;
+  return <Umschalter klasse="bt-reiter" bereiche={[{ wert: 'berichte', titel: 'Bericht', zeichen: 'bericht' }, { wert: 'kontakte', titel: 'Kontakte', zeichen: 'adressen' }]}
+    wert={p.hier} onWert={(id) => { if (p.hier !== id) appOeffnen('bautagebuch', id); }} />;
 }
 
 /** Ältere Berichte, die man in dieser Sitzung bewusst ändert (wie bisher: einmal je Bericht fragen). */

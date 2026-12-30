@@ -7,14 +7,12 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack } from 'solid-js';
 import { vorschlagsliste } from './vorschlagsliste';
 import { umkreisAus, umkreisText, type Umkreis } from '../../kern/umkreis';
-import { artWeg, hat, nichtWechseln, opWechseln, satz, umschalten, werteIn, wertText, wertWeg, gruppeWeg, wort, zwischenWechseln, type Bedingung } from '../../kern/filterbedingung';
+import { hat, nichtWechseln, opWechseln, satz, umschalten, werteIn, wertText, wertWeg, gruppeWeg, wort, zwischenWechseln, type Bedingung } from '../../kern/filterbedingung';
 import { Seitenliste, type SeitenAbschnitt } from './seitenliste';
 
 export interface FilterArt { key: string; titel: string; werte: (id: string) => string[]; wertTitel?: (w: string) => string; vorschlagen?: boolean;
   /** Entfernung des Eintrags zur Baustelle in km (null: unbekannt) – dann lässt sich „im Umkreis von 30 km“ filtern (Ort) */
   abstand?: (id: string, um?: string) => number | null;   // vorschlagen: false – nicht im Suchfeld (eine andere Art zeigt dieselben Werte schon)
-  /** Werte, die einander enthalten (z. B. „letzte 7 Tage“ ⊂ „letzte 30 Tage“): links wählt ein Klick nur diesen Wert, statt ihn dazuzunehmen (Wunsch 07.12.2026) */
-  eineWahl?: boolean;
   /** Zahl hinter einem Vorschlag im Suchfeld, wenn sie nicht aus den Einträgen gezählt wird (z. B. Äste eines Katalogs, den der Server durchsucht) */
   anzahl?: (w: string) => number }
 
@@ -28,8 +26,7 @@ export function FilterLinks(p: { bedingung: Bedingung; arten: FilterArt[]; onAen
   return <>
     <Filterkaesten bedingung={p.bedingung} arten={p.arten} onAendern={p.onAendern} />
     <Seitenliste name="Filter" art="filter" abschnitte={p.abschnitte} aktiv={(id) => { const [k, w] = teile(id); return werteIn(p.bedingung, k).includes(w); }}
-      nicht={(id) => { const [k, w] = teile(id); return hat(p.bedingung, k, w) && !werteIn(p.bedingung, k).includes(w); }} onWahl={(id) => { const [k, w] = teile(id), eine = p.arten.find((a) => a.key === k)?.eineWahl && !werteIn(p.bedingung, k).includes(w);
-        p.onAendern(umschalten(eine ? artWeg(p.bedingung, k) : p.bedingung, k, w)); }} />
+      nicht={(id) => { const [k, w] = teile(id); return hat(p.bedingung, k, w) && !werteIn(p.bedingung, k).includes(w); }} onWahl={(id) => p.onAendern(umschalten(p.bedingung, ...teile(id)))} />
   </>;
 }
 
