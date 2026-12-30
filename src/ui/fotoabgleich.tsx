@@ -17,8 +17,9 @@ const EINE_STUNDE = 60; // min – mehr Abstand zur Uhrzeit des Berichts gilt al
 interface Frage { text: string[]; zeit?: { datum: string; uhrzeit: string }; fertig: (weiter: boolean) => void; bericht: string }
 const [frage, setFrage] = createSignal<Frage | null>(null);
 const orte = new Map<string, Promise<{ e: number; n: number } | null>>();
+/** Lage der Baustelle; eine Störung des Kartendienstes wird nicht gemerkt – die nächsten Fotos fragen neu */
 const baustelle = (projekt: string) => {
-  if (!orte.has(projekt)) orte.set(projekt, ruf<{ e: number; n: number }>('/api/grundstueck/ort', { projekt }).catch(() => null));
+  if (!orte.has(projekt)) orte.set(projekt, ruf<{ e: number; n: number }>('/api/grundstueck/ort', { projekt }).catch(() => { orte.delete(projekt); return null; }));
   return orte.get(projekt)!;
 };
 const viertelstunde = (hm: string) => { const [h, m] = hm.split(':').map(Number); const t = Math.round(((h ?? 0) * 60 + (m ?? 0)) / 15) * 15; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
