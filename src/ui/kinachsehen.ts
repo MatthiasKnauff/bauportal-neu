@@ -14,14 +14,18 @@ import { anzeige } from './baukasten/feld';
 import { lebende, lebendeMit, objektname, projektDa, projektOeffnen, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ruf, zustand } from './unterbau/api';
 import { geltendeVersion } from './unterbau/versionswahl';
-import { projektId } from './projekt';
+import { bundeslandVon, projektId } from './projekt';
+import { optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { BUNDESLAENDER } from '../module/bauzeitenplan/kalender';
+import { aktuelleVersion, planDerVersion } from './plandaten';
+import { vorlagenSuchen } from './raumhinzu';
 import { katalogPreis } from './umrechnung';
 import { steuerung } from './kisteuerung';
 
 /** Was ein Nachsehen braucht und unterwegs merkt: die Projekte, aus denen etwas hinausgeht, die Netzquellen und die Kosten. */
 export interface Umfang { k: Kennungen; extern: boolean; projekte: Set<string>; netz: (f: Netzfund) => void; euro: (n: number) => void }
 
-const SEITE = 40, TREFFER = 30, BILDSCHIRM = 12000, FELDTEXT = 600;
+const SEITE = 100, VORLAGEN = 8, TREFFER = 30, BILDSCHIRM = 12000, FELDTEXT = 600;
 export const alleModelle = (): ObjektModell[] => zustand()!.module.flatMap((m) => m.objekte);
 /** Aussagen, Beziehungen und Belege führt das Gebäudemodell selbst aus den Eingaben – die KI liest sie, trägt sie aber nie von Hand ein. */
 export const NUR_LESEN = new Set(['angabe', 'beziehung', 'beleg']);
@@ -127,6 +131,29 @@ async function katalog(text: string): Promise<string> {
     ...r.zeilen.map((z) => `${String(z.werte.code ?? '')} ${String(z.werte.kurz ?? '')} | ${String(z.werte.einheit ?? '')} | ${preis(z, 'ep_von')} · ${preis(z, 'ep_mittel')} · ${preis(z, 'ep_bis')} €`)].join('\n');
 }
 
+/** Vorlagen des Bauteil-Baukastens mit ihren Schichten und dem, was je Schicht zu wählen ist – die übliche Wahl steht vorn. */
+async function baukasten(text: string): Promise<string> {
+  const l = await vorlagenSuchen(text);
+  if (!l.length) return 'Im Baukasten nichts gefunden – versuch ein anderes Wort oder die Kostengruppe (353 Boden, 345 Wand, 354 Decke).';
+  return [`${anzahlText(l.length, 'Vorlage', 'Vorlagen')}${l.length > VORLAGEN ? `, hier die ersten ${VORLAGEN}` : ''} (je Schicht die Möglichkeiten mit ihrer Nummer, * ist üblich)`,
+    ...l.slice(0, VORLAGEN).flatMap(({ werte: w }) => { const d = vorlageLesen(w.aufbau); return [`${String(w.code)} ${String(w.name)} | je ${String(w.einheit)}`,
+      ...d.schichten.map((s) => { const ueblich = Math.max(0, s.optionen.findIndex((o) => o.std)); return `  ${s.name}: ${s.optionen.map((o, i) => `${i}${i === ueblich ? '*' : ''} ${optionText(o)}`).join(' | ')}`; })]; })].join('\n');
+}
+/** Der Bauzeitenplan mit gerechneten Terminen – an den Leistungen selbst stehen nur Dauer und Vorgaben. */
+function termine(kennung: string | undefined, u: Umfang): string {
+  const ort = kennung ? u.k.ort(kennung) : undefined, projekt = kennung ? (ort?.objekt === 'projekt' ? ort.id : '') : projektId();
+  if (!projekt) return kennung ? `„${kennung}“ ist kein Projekt.` : 'Dafür brauche ich ein Projekt („projekt“).';
+  const m = modellNamens('vorgang'), v = aktuelleVersion(projekt);
+  if (!m) return 'Den Bauzeitenplan darf die Person nicht sehen.';
+  if (!v || !zeigbar(m, v, u)) return 'Dieses Projekt hat keinen Bauzeitenplan.';
+  u.projekte.add(projekt);
+  const p = planDerVersion(v.id), k = (id: string) => u.k.zu('vorgang', id), land = BUNDESLAENDER.find((x) => x.wert === bundeslandVon(projekt))?.titel;
+  if (!p.zeilen.length) return 'Der Bauzeitenplan ist noch leer.';
+  const frei = lebendeMit('freier_tag', 'version', v.id).map((f) => `${u.k.zu('freier_tag', f.id)} ${String(f.werte.name)} ${String(f.werte.von)} bis ${String(f.werte.bis || f.werte.von)}`);
+  return [`Bauzeitenplan „${String(v.werte.name)}“: ${anzahlText(p.zeilen.length, 'Leistung', 'Leistungen')}, fertig am ${p.erg.endeDatum}${land ? `, Baustelle in ${land}` : ''}`, `Freie Tage im Plan: ${frei.join(', ') || 'nur Wochenenden und Feiertage'}`,
+    ...p.zeilen.map((z) => { const t = z.termin, nach = p.links.filter((l) => l.nach === z.id).map((l) => k(l.von)); return `${k(z.id)} ${'  '.repeat(z.ebene)}${z.name} | ${t.anfang} bis ${t.ende}${t.gruppe ? ' | Gruppe' : ` | ${anzahlText(z.dauer, 'Arbeitstag', 'Arbeitstage')}${z.gewerk ? ` | ${z.gewerk}` : ''}${z.fortschritt ? ` | ${z.fortschritt} % fertig` : ''}${t.kritisch ? ' | kritisch' : ` | ${t.puffer} Tage Luft`}`}${nach.length ? ` | nach ${nach.join(', ')}` : ''}`; })].join('\n');
+}
+
 /** Im Internet suchen: Hinaus geht nur die Frage; steht ein Name darin, lehnt der KI-Ausgang ab, und die KI fragt ohne ihn. */
 async function netz(frage: string, u: Umfang): Promise<string> {
   // die KI im Büro kann nicht ins Internet: dann sucht eine von außerhalb – sie bekommt nur diese eine Frage, nichts aus dem Gespräch
@@ -148,6 +175,8 @@ export async function nachsehen(n: Nachsehen, u: Umfang): Promise<string> {
       case 'felder': return felder(String(n.objekt ?? ''));
       case 'bildschirm': return bildschirm(u);
       case 'katalog': return await katalog(String(n.text ?? ''));
+      case 'baukasten': return await baukasten(String(n.text ?? ''));
+      case 'termine': return termine(n.projekt ? String(n.projekt) : undefined, u);
       case 'netz': return await netz(String(n.frage ?? ''), u);
     }
   } catch (e) { return `Das ging nicht: ${(e as Error).message}`; }
@@ -156,5 +185,5 @@ export async function nachsehen(n: Nachsehen, u: Umfang): Promise<string> {
 export function nachsehenText(n: Nachsehen): string {
   const titel = (x: string) => modellNamens(x)?.titelMehrzahl ?? x;
   switch (n.art) { case 'suche': return `sucht „${n.text}“`; case 'liste': return `sieht nach: ${titel(n.objekt)}`; case 'eintrag': return 'sieht sich einen Eintrag an'; case 'felder': return `sieht nach, was zu „${titel(n.objekt)}“ gehört`;
-    case 'bildschirm': return 'liest die Seite'; case 'katalog': return `sucht im Katalog „${n.text}“`; case 'netz': return `sucht im Internet: „${n.frage}“`; }
+    case 'bildschirm': return 'liest die Seite'; case 'katalog': return `sucht im Katalog „${n.text}“`; case 'baukasten': return `sucht im Baukasten „${n.text}“`; case 'termine': return 'sieht sich den Bauzeitenplan an'; case 'netz': return `sucht im Internet: „${n.frage}“`; }
 }

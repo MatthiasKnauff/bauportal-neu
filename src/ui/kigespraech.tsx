@@ -12,7 +12,8 @@ import { Schwebefenster } from './baukasten/schwebefenster';
 import { Zeichen } from './baukasten/zeichen';
 import { letzteSchritte, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, zustand } from './unterbau/api';
-import { projektId, setProjektId } from './projekt';
+import { BUNDESLAENDER } from '../module/bauzeitenplan/kalender';
+import { bundeslandVon, projektId, setProjektId } from './projekt';
 import { springeZu } from './sprung';
 import { AKTIONEN, kennungSeite, seiteVon } from './kiaktionen';
 import { alleModelle, modellNamens, nachsehen, nachsehenText, rechteText, type Umfang } from './kinachsehen';
@@ -22,7 +23,7 @@ import { vorbereiten, type Fertig } from './kivorschlag';
 import { kannSprechen, sprechenBeginnen, type Sprechen, type Sprechlage } from './sprechen';
 
 /** So viel geht höchstens an die KI (der KI-Ausgang nimmt 150.000 Zeichen) und so oft fragt eine Antwort nach, bevor sie stehen bleiben muss. */
-const GRENZE = 140000, RUNDEN = 8;
+const GRENZE = 140000, RUNDEN = 12;
 interface Beitrag { wer: 'ich' | 'ki' | 'stand' | 'fehler'; text: string; netz?: Netzfund[]; vorschlag?: { fertig: Fertig; lage: () => 'offen' | 'laeuft' | 'ja' | 'nein' } }
 
 const [offen, setOffen] = createSignal(false);
@@ -44,9 +45,10 @@ export function kiGespraechOeffnen(satz = ''): void { setOffen(true); if (satz) 
 function lageText(extern: boolean): string {
   const s = steuerung(), o = s.ort(), p = projektId(), k = kennungen;
   const eintrag = o.eintrag && modellNamens(o.eintrag.objekt), z = o.eintrag && sicht[o.eintrag.objekt]?.[o.eintrag.id];
+  const land = p && BUNDESLAENDER.find((x) => x.wert === bundeslandVon(p))?.titel;
   if (p) projekte.add(p);
   return [`Heute: ${heuteIso()} (${new Date().toLocaleDateString('de-DE', { weekday: 'long' })})`, `Es spricht: ${k.zu('benutzer', ich().id)} ${ich().name}`,
-    `Offen ist: ${o.titel}${o.seite ? ` (Seite ${o.app}.${o.seite})` : ''}${p ? `; gewähltes Projekt: ${k.zu('projekt', p)} ${verweisname('projekt', p)}` : '; kein Projekt gewählt'}${eintrag && z && !(extern && eintrag.kiNurBuero) ? `; offener Eintrag: ${k.zu(eintrag.name, z.id)} ${eintrag.titel} „${verweisname(eintrag.name, z.id)}“` : ''}`,
+    `Offen ist: ${o.titel}${o.seite ? ` (Seite ${o.app}.${o.seite})` : ''}${p ? `; gewähltes Projekt: ${k.zu('projekt', p)} ${verweisname('projekt', p)}${land ? `, Baustelle in ${land}` : ''}` : '; kein Projekt gewählt'}${eintrag && z && !(extern && eintrag.kiNurBuero) ? `; offener Eintrag: ${k.zu(eintrag.name, z.id)} ${eintrag.titel} „${verweisname(eintrag.name, z.id)}“` : ''}`,
     `Knöpfe der Menüleiste: ${sichtbareKnoepfe().map((b) => b.titel).join(' | ') || 'keine'}`,
     `Letzte Schritte der Person: ${letzteSchritte(5).join(' | ') || 'keine'}`, '',
     'Objekte (Name – Titel – was die Person darf):', ...alleModelle().filter((m) => darf(m.name, 'lesen')).map((m) => `${m.name} – ${m.titelMehrzahl} – ${extern && m.kiNurBuero ? 'nur für die KI im Büro' : rechteText(m)}`), '',
@@ -116,7 +118,8 @@ async function antworten(gilt: () => boolean): Promise<string> {
     // ein Vorschlag neben offenen Fragen wäre auf halbem Wissen gebaut: erst nachsehen, dann vorschlagen
     if (j.vorschlag && !nochmal) {
       const b = await vorbereiten(j.vorschlag, kennungen, steuerung()); if (!gilt()) return '';
-      if (b.fertig) return fertig(j.antwort || 'Soll ich das so machen?', b.fertig);
+      // was die Person gleich sieht, sieht auch die KI: Danach lässt sich weiterreden („und wann sind wir dann fertig?“)
+      if (b.fertig) { ergebnis(`[Das Bauportal zeigt der Person: ${b.fertig.bilder.map((x) => `${x.titel}${x.zeilen.length ? ` – ${x.zeilen.map((z) => `${z.feld}: ${z.alt !== undefined ? `${z.alt} → ` : ''}${z.neu}`).join('; ')}` : ''}`).join(' · ')}]`); return fertig(j.antwort || 'Soll ich das so machen?', b.fertig); }
       zurueck(`[Das Bauportal: Der Vorschlag geht so nicht: ${b.fehler.join(' · ')}]`);
     }
     if (!nochmal && j.antwort) return fertig(j.antwort);
@@ -189,8 +192,8 @@ function Fenster() {
       </div>}>
       <div class="kig-liste" ref={liste} role="log" aria-label="Gespräch">
         <Show when={!beitraege().length}><div class="kig-anfang still-text">
-          <p>Sag mir, was du wissen oder erledigen möchtest. Ich sehe selbst nach, frage zurück, wenn etwas fehlt, und suche auch im Internet. Geändert wird erst, wenn du Ja sagst.</p>
-          <p class="klein-text">Zum Beispiel: „Welche Aufgaben sind im Projekt überfällig?“ · „Erinnere mich Montag an die Statik.“ · „Was kostet ein WDVS mit 16 cm zurzeit?“</p></div></Show>
+          <p>Rede einfach drauflos, auch mehrere Wünsche in einem Satz. Ich sehe selbst nach, frage zurück, wenn etwas unklar ist, und suche auch im Internet. Geändert wird erst, wenn du Ja sagst.</p>
+          <p class="klein-text">Zum Beispiel: „Parkett im ganzen Haus, nur nicht in den Schlafzimmern und Bädern.“ · „Denk beim Terminplan an die Sommerferien, da ist weniger los.“ · „Was ist diese Woche noch offen, und was davon kann warten?“</p></div></Show>
         <For each={beitraege()}>{(b) => (
           <div class={`kig-beitrag kig-von-${b.wer}`} role={b.wer === 'fehler' ? 'alert' : undefined}><p>{b.text}</p>
             <For each={b.netz}>{(n) => <Netzquellen netz={n} />}</For>

@@ -7,16 +7,28 @@ import { feldtext } from './druck';
 
 // ---------- was die KI antwortet ----------
 export type Nachsehen = { art: 'suche'; text: string } | { art: 'liste'; objekt: string; projekt?: string; wo?: Record<string, unknown>; felder?: string[]; ab?: number; papierkorb?: boolean }
-  | { art: 'eintrag'; eintrag: string } | { art: 'felder'; objekt: string } | { art: 'bildschirm' } | { art: 'katalog'; text: string } | { art: 'netz'; frage: string };
-export type RohSchritt = { tun: 'anlegen'; objekt: string; neu?: string; werte: Record<string, unknown> } | { tun: 'aendern'; eintrag: string; werte: Record<string, unknown> }
-  | { tun: 'loeschen' | 'wiederherstellen'; eintrag: string } | { tun: 'aktion'; aktion: string; angaben: Record<string, unknown> } | { tun: 'knopf'; titel: string };
+  | { art: 'eintrag'; eintrag: string } | { art: 'felder'; objekt: string } | { art: 'bildschirm' } | { art: 'katalog'; text: string } | { art: 'baukasten'; text: string }
+  | { art: 'termine'; projekt?: string } | { art: 'netz'; frage: string };
+/** `eintraege`: dieselbe Änderung an vielen – „überall außer in den Bädern“ ist ein Schritt mit den Einträgen, die gemeint sind. */
+export type Betrifft = { eintrag?: string; eintraege?: string[] };
+export type RohSchritt = { tun: 'anlegen'; objekt: string; neu?: string; werte: Record<string, unknown> } | ({ tun: 'aendern'; werte: Record<string, unknown> } & Betrifft)
+  | ({ tun: 'loeschen' | 'wiederherstellen' } & Betrifft) | { tun: 'aktion'; aktion: string; angaben: Record<string, unknown> } | { tun: 'knopf'; titel: string };
 export interface Antwort { antwort: string; nachsehen: Nachsehen[]; oeffnen: { seite?: string; eintrag?: string } | null; vorschlag: { titel: string; schritte: RohSchritt[] } | null }
 
 const objektAus = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {});
 const text = (x: unknown): string => (typeof x === 'string' ? x.trim() : typeof x === 'number' ? String(x) : '');
-const ARTEN = new Set(['suche', 'liste', 'eintrag', 'felder', 'bildschirm', 'katalog', 'netz']), TUN = new Set(['anlegen', 'aendern', 'loeschen', 'wiederherstellen', 'aktion', 'knopf']);
-/** So viel auf einmal: Nachsehen je Runde, Schritte je Vorschlag. */
-export const NACHSEHEN = 5, SCHRITTE = 60;
+const ARTEN = new Set(['suche', 'liste', 'eintrag', 'felder', 'bildschirm', 'katalog', 'baukasten', 'termine', 'netz']), TUN = new Set(['anlegen', 'aendern', 'loeschen', 'wiederherstellen', 'aktion', 'knopf']);
+/** So viel auf einmal: Nachsehen je Runde, Schritte je Vorschlag, Einträge je Schritt. */
+export const NACHSEHEN = 5, SCHRITTE = 60, EINTRAEGE = 300;
+/** Kennungen, wie die KI sie nennt: eine, eine Liste oder mit Komma – jede einmal. */
+export const kennungenLesen = (x: unknown): string[] => [...new Set((Array.isArray(x) ? x.map(text) : text(x).split(/\s*[,;]\s*/)).map((y) => y.toLowerCase()).filter(Boolean))];
+export const betroffene = (x: Betrifft): string[] => kennungenLesen(x.eintraege ?? x.eintrag);
+/** Namen zu einem Satzteil: gleiche einmal mit Anzahl, viele gekürzt mit der Zahl der übrigen. */
+export function namenText(namen: string[], hoechstens = 15): string {
+  const je = new Map<string, number>(); for (const n of namen) je.set(n, (je.get(n) ?? 0) + 1);
+  const l = [...je], mehr = l.slice(hoechstens).reduce((s, [, n]) => s + n, 0);
+  return `${l.slice(0, hoechstens).map(([n, z]) => (z > 1 ? `${n} (${z} mal)` : n)).join(', ')}${mehr ? ` und ${mehr} weitere` : ''}`;
+}
 
 /** Die Antwort der KI lesen – ist es kein JSON, wirft es; Unbekanntes fällt heraus und steht in `fremd` (die KI bekommt es gesagt). */
 export function antwortLesen(roh: string): Antwort & { fremd: string[] } {

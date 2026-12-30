@@ -51,3 +51,15 @@ test('KI-Gespräch: ein langer Verlauf verliert zuerst alte Ergebnisse, sichtbar
   const t = verlaufKuerzen([{ text: 'Person: a' }, { text: 'x'.repeat(500), ergebnis: true }, { text: 'KI: b' }, { text: 'y'.repeat(300), ergebnis: true }], 450);
   assert.match(t, /Person: a/); assert.match(t, /ausgelassen/); assert.match(t, /y{300}/); assert.doesNotMatch(t, /x{500}/);
 });
+
+test('dieselbe Änderung an vielen: Kennungen als Liste oder mit Komma, jede einmal; Namen zu einem Satzteil', async () => {
+  const { betroffene, namenText } = await import('../src/kern/kigespraech');
+  assert.deepEqual(betroffene({ eintraege: ['e1', 'E2', 'e1', ''] }), ['e1', 'e2']);
+  assert.deepEqual(betroffene({ eintrag: 'e3' }), ['e3']);
+  assert.deepEqual(betroffene({ eintrag: 'e3, e4' }), ['e3', 'e4']);
+  assert.deepEqual(betroffene({}), []);
+  assert.equal(namenText(['Bad', 'Flur', 'Bad']), 'Bad (2 mal), Flur');
+  assert.equal(namenText(['a', 'b', 'c', 'c'], 2), 'a, b und 2 weitere');
+  const a = antwortLesen('{"nachsehen":[{"art":"baukasten","text":"Parkett"},{"art":"termine"}],"vorschlag":{"titel":"T","schritte":[{"tun":"aendern","eintraege":["e1","e2"],"werte":{"gewerk":"Maler"}}]}}');
+  assert.equal(a.nachsehen.length, 2); assert.deepEqual(a.fremd, []); assert.equal(a.vorschlag?.schritte.length, 1);
+});

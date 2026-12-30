@@ -3,13 +3,20 @@
 // Was ein Eintrag ist, legt die KI über das Modell an (ui/kivorschlag.ts) – dafür steht hier nichts.
 import { ZUTUN_REGELN } from '../module/post/zutun';
 import { datumText } from '../kern/datum';
-import type { Kennungen } from '../kern/kigespraech';
+import { kennungenLesen, namenText, type Kennungen } from '../kern/kigespraech';
+import type { Vorlage } from '../kern/befehl';
+import { optionText, standardWahl, vorlageLesen } from '../module/gebaeudemodell/baukasten';
+import { RAUMFLAECHEN, raumFlaeche } from '../module/gebaeudemodell/raumbuch';
+import type { Zustand } from '../module/gebaeudewissen/aussagen';
+import { mengeText } from '../kern/werttext';
+import { aufbauAusVorlage } from './baukastenwahl';
+import { vorlagenSuchen } from './raumhinzu';
 import { eigeneRegelSetzen } from './allesoffen';
 import { kiModusSetzen } from './baukasten/ki';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { mailSchreiben } from './versand';
 import { regelnSichtbar } from './regeln';
-import { ausfuehren, lebende, letzteSchritte, rueckgaengigBis, verweisname } from './unterbau/abgleich';
+import { ausfuehren, lebende, lebendeMit, letzteSchritte, rueckgaengigBis, sicht, verweisname } from './unterbau/abgleich';
 import { darf, kontoSetzen, neueKennung } from './unterbau/api';
 import type { Seite } from './suche';
 import type { Steuerung } from './kisteuerung';
@@ -17,7 +24,10 @@ import type { Steuerung } from './kisteuerung';
 type Angaben = Record<string, unknown>;
 export interface Aktion { id: string; /** für die Person, in der Vorschau */ titel: string; /** für die KI */ was: string; angaben: string;
   /** prüft die Angaben und sagt, was geschehen wird – oder wirft mit einem Satz für die KI */
-  bereit: (a: Angaben, s: Steuerung, k: Kennungen) => { bild: { feld: string; neu: string }[]; tun: () => Promise<string> | string } }
+  bereit: (a: Angaben, s: Steuerung, k: Kennungen) => Bereit | Promise<Bereit> }
+/** Was geschehen wird: etwas tun – oder Einträge, die für einen Zustand des Gebäudes gelten (sie gehen als ein Schritt ins Protokoll). */
+interface Bereit { bild: { feld: string; neu: string }[]; tun?: () => Promise<string> | string; eintraege?: Paket }
+export interface Paket { befehle: Vorlage[]; zustand: Zustand; projekt: string }
 
 const text = (w: unknown) => String(w ?? '').trim();
 const an = (a: Angaben) => a.an !== false && a.an !== 'false';
@@ -26,7 +36,37 @@ export const seiteVon = (kennung: unknown, s: Steuerung): Seite => { const x = s
 /** Kennung aus den Angaben → Eintrag dieses Objekts (leer: keiner). */
 const eintrag = (w: unknown, objekt: string, k: Kennungen): string => { if (!text(w)) return ''; const o = k.ort(w); if (o?.objekt !== objekt) throw new Error(`„${text(w)}“ ist kein Eintrag von ${objekt}`); return o.id; };
 
+/** Welche Vorlagen des Baukastens zu welcher Raumfläche passen (Kostengruppe; ein Anstrich ist an Wand und Decke derselbe). */
+const PASST: Record<string, RegExp> = { boden: /^353/, wand: /^(345|336)/, wand_rest: /^(345|336)/, decke: /^(354|345)/ };
+const raumname = (r: { werte: Record<string, unknown> }) => { const g = verweisname('geschoss', String(r.werte.geschoss ?? '')); return `${String(r.werte.name ?? 'Raum')}${g ? ` (${g})` : ''}`; };
+/** Boden, Wand oder Decke vieler Räume aus einer Vorlage des Baukastens – dieselben Einträge wie „Hinzufügen“ in „Nach Raum“. */
+async function raumflaeche(a: Angaben, k: Kennungen): Promise<Bereit> {
+  const flaeche = RAUMFLAECHEN.find((x) => x.teil === text(a.flaeche)); if (!flaeche) throw new Error(`„flaeche“ ist eins aus ${RAUMFLAECHEN.map((x) => x.teil).join(', ')}`);
+  if (!darf('raum', 'schreiben') || !darf('aufbau', 'schreiben')) throw new Error('Das Gebäudemodell darf die Person nicht ändern');
+  const raeume = kennungenLesen(a.raeume).map((x) => { const r = sicht.raum?.[eintrag(x, 'raum', k)]; if (!r || r.geloescht) throw new Error(`Den Raum „${x}“ gibt es nicht`); return r; });
+  if (!raeume.length) throw new Error('Nenn unter „raeume“ die Kennungen der Räume');
+  const version = raeume[0]!.werte.version, projekt = String(raeume[0]!.werte.projekt ?? ''); if (raeume.some((r) => r.werte.version !== version)) throw new Error('Alle Räume müssen zu einer Version des Gebäudemodells gehören');
+  if (flaeche.teil === 'wand_rest') { const ohne = raeume.filter((r) => raumFlaeche(r.werte, 'wand_rest') === 0); if (ohne.length) throw new Error(`Eine übrige Wand gibt es nur über Fliesen, nicht in: ${namenText(ohne.map(raumname))}`); }
+  const code = text(a.vorlage), v = (code ? await vorlagenSuchen(code) : []).find((x) => x.werte.code === code)?.werte;
+  if (!v) throw new Error(`Die Vorlage „${code}“ gibt es im Baukasten nicht – sieh mit „baukasten“ nach`);
+  if (!PASST[flaeche.teil]!.test(code) || !/^m(²|2)$/.test(String(v.einheit))) throw new Error(`Die Vorlage ${code} „${String(v.name)}“ passt nicht zur Fläche „${flaeche.teil}“`);
+  const d = vorlageLesen(v.aufbau), wahl = standardWahl(d);
+  for (const [name, nr] of Object.entries((a.schichten ?? {}) as Record<string, unknown>)) {
+    const i = d.schichten.findIndex((s) => s.name.toLowerCase() === name.toLowerCase()); if (i < 0) throw new Error(`Die Vorlage ${code} hat keine Schicht „${name}“, nur ${d.schichten.map((s) => s.name).join(', ')}`);
+    if (!d.schichten[i]!.optionen[Number(nr)] || text(nr) === '') throw new Error(`Für „${name}“ gibt es die Möglichkeit ${text(nr) || '(leer)'} nicht – nenn ihre Nummer`);
+    wahl[i] = Number(nr);
+  }
+  const zustand: Zustand = text(a.zustand) === 'bestand' ? 'bestand' : 'ziel', bau = aufbauAusVorlage({ projekt, version: version ?? null }, v, d, wahl, flaeche.art);
+  const dabei = new Set(raeume.map((r) => r.id)), uebrig = lebendeMit('raum', 'version', version).filter((r) => !dabei.has(r.id)), groessen = raeume.map((r) => raumFlaeche(r.werte, flaeche.teil)), summe = groessen.reduce<number>((s, x) => s + (x ?? 0), 0), ohneMass = groessen.filter((x) => x === null).length;
+  return { bild: [{ feld: 'Aufbau', neu: `${code} ${String(v.name)}` }, ...d.schichten.map((s, i) => ({ feld: s.name, neu: optionText(s.optionen[wahl[i]!]!) })), { feld: 'Gilt für', neu: zustand === 'bestand' ? 'Bestand heute' : 'Geplant' },
+    { feld: raeume.length === 1 ? 'Raum' : `${raeume.length} Räume`, neu: namenText(raeume.map(raumname), 40) }, ...(uebrig.length ? [{ feld: 'Bleibt, wie es ist', neu: namenText(uebrig.map(raumname), 40) }] : []),
+    ...(summe ? [{ feld: 'Fläche zusammen', neu: `${mengeText(summe)} m²${ohneMass ? `, ${ohneMass === 1 ? 'ein Raum' : `${ohneMass} Räume`} ohne Maße` : ''}` }] : [])],
+    eintraege: { zustand, projekt, befehle: [...bau.befehle, ...raeume.map((r): Vorlage => ({ objekt: 'raum', art: 'aendern', objektId: r.id, werte: { [flaeche.teil]: bau.id } }))] } };
+}
+
 export const AKTIONEN: Aktion[] = [
+  { id: 'raumflaeche', titel: 'Räume neu ausstatten', was: 'Boden, Wand oder Decke vieler Räume auf einmal aus einer Vorlage des Baukastens planen (Parkett, Fliesen, Anstrich …); Räume, die du nicht nennst, bleiben, wie sie sind', angaben: 'flaeche: boden, wand, wand_rest (über den Fliesen) oder decke; vorlage: Nummer der Vorlage aus „baukasten“, z. B. "353.02"; schichten: {"Name der Schicht": Nummer der Möglichkeit}, nur was vom Üblichen abweicht; raeume: Kennungen der Räume; zustand: geplant (ohne Angabe) oder bestand',
+    bereit: (a, _s, k) => raumflaeche(a, k) },
   { id: 'meldungen', titel: 'Benachrichtigungen umstellen', was: 'meine Benachrichtigungen aus „Alles offen“ an- oder abschalten – alle, eine Regel oder nur für ein Projekt', angaben: 'an: true oder false; regel: Kennung aus der Liste der Regeln (leer: alle); projekt: Kennung eines Projekts (leer: überall)',
     bereit: (a, _s, k) => {
       const projekt = eintrag(a.projekt, 'projekt', k), regel = text(a.regel), ja = an(a);

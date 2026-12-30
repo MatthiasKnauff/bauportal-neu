@@ -1,5 +1,5 @@
 // Der Bauzeitenplan eines Projekts, wie ihn andere Apps lesen (Startseite, Bautagebuch): aus den Einträgen im Gerät gerechnet.
-import type { Zeile } from '../kern/befehl';
+import type { Vorlage, Zeile } from '../kern/befehl';
 import { planAus, type Plan } from '../module/bauzeitenplan/plan';
 import type { L, VM } from '../module/bauzeitenplan/bearbeiten';
 import type { Art } from '../module/bauzeitenplan/rechnung';
@@ -15,10 +15,21 @@ export const planVersionen = (projekt: string): Zeile[] => lebende('version').fi
 export const aktuelleVersion = (projekt: string): Zeile | undefined => geltendeVersion(projekt, 'bauzeitenplan');
 /** Der Plan einer Version – je Version gemerkt, bis sich Leistungen, Verknüpfungen oder Kalender ändern (oder das Bundesland der Baustelle). */
 export const planDerVersion = (version: string): Plan =>
-  gemerkt(['vorgang', 'verknuepfung', 'zeitplan', 'freier_tag', 'version', 'projekt'], `plan:${version}`, () => {
-    const in_ = (o: string) => lebende(o).filter((x) => x.werte.version === version);
-    return planAus({ vorgaenge: in_('vorgang'), links: in_('verknuepfung'), zeitplan: in_('zeitplan')[0]?.werte, frei: in_('freier_tag'), land: bundeslandVon(String(sicht.version?.[version]?.werte.projekt ?? '')), heute: heuteIso() });
-  });
+  gemerkt([...PLANOBJEKTE, 'version', 'projekt'], `plan:${version}`, () => planMit(version, []));
+export const PLANOBJEKTE = ['vorgang', 'verknuepfung', 'zeitplan', 'freier_tag'];
+/** Derselbe Plan, wie er mit diesen Befehlen wäre – um eine Änderung zu zeigen, bevor sie gilt. */
+export function planMit(version: string, befehle: Vorlage[]): Plan {
+  const in_ = (o: string) => {
+    const l = new Map(lebende(o).filter((x) => x.werte.version === version).map((x) => [x.id, { id: x.id, werte: x.werte }]));
+    for (const b of befehle) if (b.objekt === o) {
+      if (b.art === 'loeschen') l.delete(b.objektId);
+      else if (b.art === 'aendern') { const da = l.get(b.objektId); if (da) l.set(b.objektId, { id: da.id, werte: { ...da.werte, ...b.werte } }); }
+      else { const werte = b.art === 'wiederherstellen' ? sicht[o]?.[b.objektId]?.werte : b.werte; if (werte?.version === version) l.set(b.objektId, { id: b.objektId, werte }); }
+    }
+    return [...l.values()];
+  };
+  return planAus({ vorgaenge: in_('vorgang'), links: in_('verknuepfung'), zeitplan: in_('zeitplan')[0]?.werte, frei: in_('freier_tag'), land: bundeslandVon(String(sicht.version?.[version]?.werte.projekt ?? '')), heute: heuteIso() });
+}
 
 /** Ein Vorgang bzw. eine Verknüpfung in der Form, die module/bauzeitenplan/bearbeiten rechnet (Balkenplan, Karte, Leistungsfenster). */
 export const alsVM = (v: Zeile): VM => ({ id: v.id, reihe: Number(v.werte.reihe ?? 0), ebene: Number(v.werte.ebene ?? 0), master: v.werte.master === true, kopieVon: (v.werte.kopie_von as string | null) || null });

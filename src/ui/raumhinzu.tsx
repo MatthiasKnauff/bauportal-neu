@@ -29,14 +29,17 @@ const kostengruppe = (nummer: string): string | null => (nummer ? lebendeMit('ko
 /** Im Katalog suchen: zuerst nach den ganzen Wörtern, das Passendste zuerst (wie „ähnliche Positionen“); findet das nichts (halb getipptes
  *  Wort, Nummer), nach dem Text, wie er dasteht. */
 async function suchen(name: 'bauteilvorlage' | 'position', text: string): Promise<{ werte: Werte }[]> {
-  const holen = async (q: Record<string, string>) => {
-    const r = await fetch(`/api/nachschlagen/${name}?${new URLSearchParams({ ...q, anzahl: '40' })}`, { credentials: 'same-origin' });
-    if (!r.ok) throw new Error(String(r.status));
-    return ((await r.json()) as { zeilen: { werte: Werte }[] }).zeilen;
-  };
-  const nachWort = await holen({ aehnlich: text });
-  return nachWort.length ? nachWort : holen({ suche: text });
+  const nachWort = await nachschlagen(name, { aehnlich: text });
+  return nachWort.length ? nachWort : nachschlagen(name, { suche: text });
 }
+async function nachschlagen(name: 'bauteilvorlage' | 'position', q: Record<string, string>): Promise<{ werte: Werte }[]> {
+  const r = await fetch(`/api/nachschlagen/${name}?${new URLSearchParams({ ...q, anzahl: '40' })}`, { credentials: 'same-origin' });
+  if (!r.ok) throw new Error(String(r.status));
+  return ((await r.json()) as { zeilen: { werte: Werte }[] }).zeilen;
+}
+/** Vorlagen des Baukastens nach Wörtern – oder nach dem Anfang ihrer Nummer („353“). */
+export const vorlagenSuchen = async (text: string): Promise<{ werte: Werte }[]> =>
+  (/^\d{3}/.test(text.trim()) ? (await nachschlagen('bauteilvorlage', { suche: text.trim() })).filter((x) => String(x.werte.code ?? '').startsWith(text.trim())) : suchen('bauteilvorlage', text));
 
 /** Die Beziehung „Raum hat den Aufbau“ für eine Rolle und einen Zustand – mit demselben Beleg dieselbe Zeile (Entscheidung 23.12.2026). */
 function flaecheSagen(raum: Zeile, teil: string, aufbau: string, zustand: Zustand, beleg: string): Vorlage {
