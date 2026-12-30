@@ -3,7 +3,8 @@
 // das Bild in der Verwaltung, die Schnittstelle /api/aufbau/… und die Tests – alle bekommen dieselben Antworten.
 import type { Beipackzettel } from './modul';
 
-export interface Datei { pfad: string; bereich: string; zeilen: number; beschreibung: string; bindetEin: string[]; stelltBereit: string[] }
+/** bindetEin: alles, auch nur Typen und was erst bei Bedarf geladen wird; bindetFest: was beim Laden da sein muss */
+export interface Datei { pfad: string; bereich: string; zeilen: number; beschreibung: string; bindetEin: string[]; bindetFest: string[]; stelltBereit: string[] }
 export interface Quelltext { erzeugt: string; bereiche: { id: string; titel: string; text: string }[]; bausteine: Datei[] }
 export interface Knoten { id: string; titel: string; gruppe: string; unter: string; lang: string }
 export interface Netz { gruppen: { id: string; titel: string; text: string }[]; knoten: Knoten[]; kanten: [string, string][]; herkunft: string; ziel: string }
@@ -82,17 +83,17 @@ export function pruefen(q: Quelltext | null, module: Beipackzettel[]): Befund[] 
     if (d.zeilen > 800) b.push({ regel: 'laenge', stufe: 'hinweis', baustein: d.pfad, text: `${d.zeilen} Zeilen – lässt sich vielleicht in Bausteine teilen` });
   }
   const gebraucht = new Set(q.bausteine.flatMap((d) => d.bindetEin));
-  for (const d of quelle) if (!EINSTIEG.has(d.pfad) && !gebraucht.has(d.pfad)) b.push({ regel: 'ungenutzt', stufe: 'hinweis', baustein: d.pfad, text: 'wird nirgends eingebunden' });
-  // Kreise: A bindet B ein, B (über andere) wieder A
+  for (const d of quelle) if (!EINSTIEG.has(d.pfad) && !gebraucht.has(d.pfad)) b.push({ regel: 'ungenutzt', stufe: 'fehler', baustein: d.pfad, text: 'wird nirgends eingebunden' });
+  // Kreise: A bindet B ein, B (über andere) wieder A – nur was beim Laden da sein muss (Typen und Nachgeladenes stören dabei nicht)
   const farbe = new Map<string, 1 | 2>(), stapel: string[] = [], gemeldet = new Set<string>();
   const besuch = (p: string) => {
     farbe.set(p, 1); stapel.push(p);
-    for (const z of nach.get(p)?.bindetEin ?? []) {
+    for (const z of nach.get(p)?.bindetFest ?? []) {
       if (!nach.has(z)) continue;
       if (farbe.get(z) === 1) {
         const kreis = stapel.slice(stapel.indexOf(z));
         const schluessel = [...kreis].sort().join('|');
-        if (!gemeldet.has(schluessel)) { gemeldet.add(schluessel); b.push({ regel: 'kreis', stufe: 'hinweis', baustein: z, text: `Kreis: ${[...kreis, z].map(kurzname).join(' → ')}` }); }
+        if (!gemeldet.has(schluessel)) { gemeldet.add(schluessel); b.push({ regel: 'kreis', stufe: 'fehler', baustein: z, text: `Kreis: ${[...kreis, z].map(kurzname).join(' → ')}` }); }
       } else if (!farbe.has(z)) besuch(z);
     }
     stapel.pop(); farbe.set(p, 2);
@@ -105,7 +106,7 @@ export const REGELN: Record<string, string> = {
   schicht: 'Schichten: Der Kern kennt niemanden, die Module nur den Kern, der Unterbau der Oberfläche nur den Kern, der Baukasten nur Kern, Unterbau und sich selbst – keine Ansichten; Server und Oberfläche kennen einander nie.',
   verweis: 'Verweise im Datenmodell zeigen auf ein vorhandenes Objekt.',
   beschreibung: 'Jede Datei sagt am Anfang, was sie ist.',
-  kreis: 'Dateien binden sich nicht im Kreis ein.',
+  kreis: 'Dateien binden sich nicht im Kreis ein (nur Typen und Nachgeladenes zählen nicht).',
   ungenutzt: 'Jede Datei wird gebraucht – sonst kann sie weg.',
   laenge: 'Sehr lange Dateien lassen sich oft in Bausteine teilen.',
 };

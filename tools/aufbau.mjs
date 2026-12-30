@@ -43,6 +43,16 @@ export function beschreibung(text, pfad) {
   return zeilen.join('\n').trim();
 }
 
+/** Was ein Text einbindet: mit Namen, auch über mehrere Zeilen, ohne Namen („import './x'“) und erst bei Bedarf („import('./x')“).
+ *  Art: „fest“ (beim Laden), „typ“ (nur Typen – im gebauten Programm weg) oder „spaeter“ (bei Bedarf). */
+export function einbindungen(text) {
+  const aus = [...text.matchAll(/(?:^|\n)\s*(?:import|export)\s+(type\s+)?(?:([\w$*\s,]*?)(?:\{([^}]*)\})?[\w$\s,]*?\s*from\s+)?['"](\.[^'"]+)['"]/g)].map((m) => {
+    const namen = (m[3] ?? '').replace(/\/\/.*$/gm, '').split(',').map((n) => n.trim()).filter(Boolean);
+    return { von: m[4], art: m[1] || (!m[2]?.trim() && namen.length && namen.every((n) => n.startsWith('type '))) ? 'typ' : 'fest' };
+  });
+  return [...aus, ...[...text.matchAll(/import\(\s*['"](\.[^'"]+)['"]\s*\)/g)].map((m) => ({ von: m[1], art: 'spaeter' }))];
+}
+
 export function aufbauLesen() {
   const alle = [...dateien('src'), ...dateien('dienste'), ...dateien('tools'), ...dateien('tests'), ...dateien('deploy'), ...dateien('public'), ...dateien('.github'), 'Dockerfile', 'README.md']
     .filter((p) => /\.(ts|tsx|mjs|js|py|yml|sh|css|md)$|Dockerfile$/.test(p));
@@ -50,13 +60,14 @@ export function aufbauLesen() {
     const text = readFileSync(path.join(WURZEL, pfad), 'utf8');
     const bereich = [...BEREICHE].sort((a, b) => b.ordner.length - a.ordner.length).find((b) => b.ordner && (pfad === b.ordner || pfad.startsWith(b.ordner + '/')))?.id ?? 'betrieb';
     // was die Datei einbindet (nur eigene Dateien) und was sie bereitstellt
-    // auch mehrzeilig („import {\n a,\n b } from …“): die geschweifte Klammer darf über Zeilen gehen
-    const bindetEin = [...text.matchAll(/(?:^|\n)\s*(?:import|export)\s+(?:type\s+)?(?:[\w$*\s,]*\{[^}]*\}[\w$\s,]*|[\w$*\s,]+?)\s*from\s+['"](\.[^'"]+)['"]/g)].map((m) => {
-      const ziel = path.posix.normalize(path.posix.join(path.posix.dirname(pfad), m[1]));
-      return alle.find((p) => p === ziel || p === ziel + '.ts' || p === ziel + '.tsx' || p === ziel + '.mjs' || p === ziel + '/index.ts');
+    const bindetEin = einbindungen(text).map((e) => {
+      const ziel = path.posix.normalize(path.posix.join(path.posix.dirname(pfad), e.von));
+      const datei = alle.find((p) => p === ziel || p === ziel + '.ts' || p === ziel + '.tsx' || p === ziel + '.mjs' || p === ziel + '/index.ts');
+      return datei && { datei, art: e.art };
     }).filter(Boolean);
     const stelltBereit = [...text.matchAll(/(?:^|\n)export\s+(?:async\s+)?(?:function|const|class|interface|type)\s+(\w+)/g)].map((m) => m[1]);
-    return { pfad, bereich, zeilen: text.split('\n').length, beschreibung: beschreibung(text, pfad), bindetEin: [...new Set(bindetEin)], stelltBereit };
+    return { pfad, bereich, zeilen: text.split('\n').length, beschreibung: beschreibung(text, pfad), bindetEin: [...new Set(bindetEin.map((e) => e.datei))],
+      bindetFest: [...new Set(bindetEin.filter((e) => e.art === 'fest').map((e) => e.datei))], stelltBereit };
   });
   return { erzeugt: new Date().toISOString(), bereiche: BEREICHE.map(({ id, titel, text }) => ({ id, titel, text })), bausteine };
 }
