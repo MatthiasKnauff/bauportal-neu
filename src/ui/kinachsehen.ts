@@ -17,6 +17,12 @@ import { geltendeVersion } from './unterbau/versionswahl';
 import { bundeslandVon, projektId } from './projekt';
 import { optionText, vorlageLesen } from '../module/gebaeudemodell/baukasten';
 import { BUNDESLAENDER } from '../module/bauzeitenplan/kalender';
+import { ZUSTAENDE, belegeAusZeilen, type Zustand } from '../module/gebaeudewissen/aussagen';
+import { eigeneZeilen } from '../module/gebaeudewissen/haus';
+import { NAME, wertText } from '../module/gebaeudewissen/namen';
+import { istNeubau } from '../module/gebaeudewissen/neubau';
+import { fehlendeAngaben } from '../module/gebaeudewissen/unterlagen';
+import { widersprueche } from '../module/gebaeudewissen/widerspruch';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { vorlagenSuchen } from './raumhinzu';
 import { katalogPreis } from './umrechnung';
@@ -139,6 +145,28 @@ async function baukasten(text: string): Promise<string> {
     ...l.slice(0, VORLAGEN).flatMap(({ werte: w }) => { const d = vorlageLesen(w.aufbau); return [`${String(w.code)} ${String(w.name)} | je ${String(w.einheit)}`,
       ...d.schichten.map((s) => { const ueblich = Math.max(0, s.optionen.findIndex((o) => o.std)); return `  ${s.name}: ${s.optionen.map((o, i) => `${i}${i === ueblich ? '*' : ''} ${optionText(o)}`).join(' | ')}`; })]; })].join('\n');
 }
+/** Was über die Gebäude eines Projekts gesagt ist, mit Belegstufe – dazu Widersprüche und Lücken. Alles gerechnet, die KI sagt es nur weiter. */
+async function haus(kennung: string | undefined, u: Umfang): Promise<string> {
+  const ort = kennung ? u.k.ort(kennung) : undefined, projekt = kennung ? (ort?.objekt === 'projekt' ? ort.id : '') : projektId(), m = modellNamens('gebaeude');
+  if (!projekt) return kennung ? `„${kennung}“ ist kein Projekt.` : 'Dafür brauche ich ein Projekt („projekt“).';
+  if (!m || !modellNamens('angabe') || !modellNamens('beleg')) return 'Das Gebäudemodell darf die Person nicht sehen.';
+  await holen(m, projekt);
+  const v = geltendeVersion(projekt, 'gebaeudemodell'), haeuser = v ? lebendeMit('gebaeude', 'version', v.id).filter((g) => zeigbar(m, g, u)) : [];
+  if (!haeuser.length) return 'Zu diesem Projekt ist noch kein Gebäude angelegt.';
+  u.projekte.add(projekt);
+  const belege = belegeAusZeilen(lebendeMit('beleg', 'projekt', projekt)), name = (e: string) => (NAME[e] ?? e).replace(/\?$/, '');
+  return haeuser.flatMap((g) => {
+    const zeilen = eigeneZeilen(lebendeMit('angabe', 'gebaeude', g.id).filter((z) => !z.werte.traeger), belege), gesagt = new Map<string, unknown>();
+    // was am Gebäude selbst eingetragen ist, ist auch gesagt
+    for (const [feld, eig] of [['geschosszahl', 'geschosszahl'], ['grundflaeche', 'haus_grundflaeche_m2'], ['nachbarn', 'nachbarn'], ['dach_oben', 'dach_oben'], ['dachform', 'dachform']] as const) if (g.werte[feld]) gesagt.set(eig, g.werte[feld]);
+    for (const z of zeilen) if (z.werte.zustand !== 'ziel') gesagt.set(String(z.werte.eigenschaft), z.werte.zahl ?? z.werte.wort);
+    const wider = widersprueche(zeilen, belege), fehlt = istNeubau(g.werte) ? [] : fehlendeAngaben(gesagt);
+    return [`${u.k.zu('gebaeude', g.id)} Gebäude „${objektname(m, g.werte)}“ (was in seinen Feldern steht, zeigt „eintrag“)`, 'Gesagt (Belegstufe A gemessen, B aus Plänen oder Auskunft, C aus Typologien, D geschätzt):',
+      ...zeilen.map((z) => { const b = belege.get(String(z.werte.beleg ?? '')), e = String(z.werte.eigenschaft); return `  ${name(e)}: ${wertText(e, z.werte.zahl != null ? Number(z.werte.zahl) : String(z.werte.wort ?? ''))} | ${ZUSTAENDE[String(z.werte.zustand) as Zustand] ?? ''} | ${b ? `${b.stufe}, ${b.quelle}` : 'ohne Beleg'}`; }),
+      `Widersprüche: ${wider.length ? wider.map((x) => `${name(x.eigenschaft)} (${ZUSTAENDE[x.zustand]}): ${x.aussagen.map((a, i) => `${wertText(a.eigenschaft, a.wert)} laut ${a.quelle}${i ? '' : ' (damit wird gerechnet)'}`).join(' gegen ')}`).join('; ') : 'keine'}`,
+      ...(fehlt.length ? [`Dazu hat noch niemand etwas gesagt: ${fehlt.map(name).join(', ')}. Welche Angabe am meisten bringt, rechnet der Assistent im Gebäudemodell unter „Rückfragen“.`] : [])];
+  }).join('\n');
+}
 /** Der Bauzeitenplan mit gerechneten Terminen – an den Leistungen selbst stehen nur Dauer und Vorgaben. */
 function termine(kennung: string | undefined, u: Umfang): string {
   const ort = kennung ? u.k.ort(kennung) : undefined, projekt = kennung ? (ort?.objekt === 'projekt' ? ort.id : '') : projektId();
@@ -177,6 +205,7 @@ export async function nachsehen(n: Nachsehen, u: Umfang): Promise<string> {
       case 'katalog': return await katalog(String(n.text ?? ''));
       case 'baukasten': return await baukasten(String(n.text ?? ''));
       case 'termine': return termine(n.projekt ? String(n.projekt) : undefined, u);
+      case 'haus': return await haus(n.projekt ? String(n.projekt) : undefined, u);
       case 'netz': return await netz(String(n.frage ?? ''), u);
     }
   } catch (e) { return `Das ging nicht: ${(e as Error).message}`; }
@@ -185,5 +214,5 @@ export async function nachsehen(n: Nachsehen, u: Umfang): Promise<string> {
 export function nachsehenText(n: Nachsehen): string {
   const titel = (x: string) => modellNamens(x)?.titelMehrzahl ?? x;
   switch (n.art) { case 'suche': return `sucht „${n.text}“`; case 'liste': return `sieht nach: ${titel(n.objekt)}`; case 'eintrag': return 'sieht sich einen Eintrag an'; case 'felder': return `sieht nach, was zu „${titel(n.objekt)}“ gehört`;
-    case 'bildschirm': return 'liest die Seite'; case 'katalog': return `sucht im Katalog „${n.text}“`; case 'baukasten': return `sucht im Baukasten „${n.text}“`; case 'termine': return 'sieht sich den Bauzeitenplan an'; case 'netz': return `sucht im Internet: „${n.frage}“`; }
+    case 'bildschirm': return 'liest die Seite'; case 'katalog': return `sucht im Katalog „${n.text}“`; case 'baukasten': return `sucht im Baukasten „${n.text}“`; case 'termine': return 'sieht sich den Bauzeitenplan an'; case 'haus': return 'sieht sich das Gebäude an'; case 'netz': return `sucht im Internet: „${n.frage}“`; }
 }

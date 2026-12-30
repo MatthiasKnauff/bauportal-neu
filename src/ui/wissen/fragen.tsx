@@ -13,7 +13,10 @@ import type { Durchstich, Zweck } from '../../module/gebaeudewissen/wand';
 import { kiAn, kiFragenJson } from '../baukasten/ki';
 import { belegWaehlen } from '../gebaeudeeingabe';
 import type { WissenRechnung } from './rechnung';
+import { Ueblich } from './ueblich';
 
+/** Das sieht man am Haus und seiner Umgebung – was üblich war, hilft dabei nicht. */
+const NICHT_UEBLICH = new Set(['nachbarn', 'dach_oben', 'unter_eg']);
 /** Folgen einer Antwort sind Mittelwerte vieler möglicher Häuser – drei Stellen genügen. */
 export const gerundet = (n: number): number => { const s = 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(n) || 1)) - 2); return Math.round(n / s) * s; };
 /** Übersprungene Fragen je Gebäude – sie stehen am Ende noch einmal da; gespeichert wird nichts: Es wurde ja nichts gesagt. */
@@ -69,6 +72,7 @@ export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }
           <b>{wertText(f.eigenschaft, m.wert)}</b><span>{zahlFest(m.gewicht * 100)} %</span><small>{f.je.flatMap((x) => { const y = x.anteil >= 0.005 ? x.folgen.find((z) => z.wert === m.wert) : undefined; return y ? [`→ ${MASS[x.mass].folge(y.mittel)}`] : []; }).join(' · ')}</small></button>}</For>
           <button type="button" class="as-antwort still" onClick={() => weissNicht(f)}><b>weiß ich nicht</b><small>bleibt offen, gerechnet wird mit allen Möglichkeiten</small></button></div>
         <Woher />
+        <Show when={!NICHT_UEBLICH.has(f.eigenschaft)}><Ueblich w={w} projekt={projekt()} frage={FRAGE[f.eigenschaft] ?? NAME[f.eigenschaft] ?? f.eigenschaft} antworten={f.moeglich.slice(0, 10).map((m) => wertText(f.eigenschaft, m.wert))} /></Show>
         <p class="still-text klein-text">Klärt {klaert(f)}. Etwas anderes als hier steht? Unten unter „Weitere Angaben“. Quelle der Häufigkeiten: {f.quelle}</p>
       </section>}</Show></Show>
     <Show when={danach().length || spaeter().length || formUnbekannt() || wenig().length}><section class="gw-kasten"><h4>{danach().length ? 'Was danach kommt' : 'Was offen bleibt'}</h4>

@@ -4053,6 +4053,11 @@ details.abschnitt summary .abschnitt-kurz { cursor: default; }
 .unterlage-funde { list-style: none; margin: calc(8 * var(--px)) 0; padding: 0; }
 .unterlage-funde li { padding: calc(7 * var(--px)) 0; border-top: 1px solid var(--rand); }
 .unterlage-funde small { display: block; font-size: calc(12 * var(--px)); margin-top: calc(2 * var(--px)); }
+.mailwahl button { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.mailwahl button:hover { background: var(--akzent-hell); }
+.mailwahl-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.widerspruch { margin: calc(4 * var(--px)) 0; padding-left: calc(18 * var(--px)); }
+.ueblich { white-space: pre-line; border-left: 3px solid var(--rand-stark); padding-left: calc(10 * var(--px)); margin: calc(6 * var(--px)) 0; }
 .gw-kasten .fb-zeile { margin-top: calc(8 * var(--px)); }
 .gw-masse { display: flex; flex-wrap: wrap; align-items: center; gap: calc(6 * var(--px)) calc(10 * var(--px)); }
 /* „Maße vom Land holen“: Umriss von oben neben den Werten */

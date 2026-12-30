@@ -8,7 +8,7 @@ import { feldtext } from './druck';
 // ---------- was die KI antwortet ----------
 export type Nachsehen = { art: 'suche'; text: string } | { art: 'liste'; objekt: string; projekt?: string; wo?: Record<string, unknown>; felder?: string[]; ab?: number; papierkorb?: boolean }
   | { art: 'eintrag'; eintrag: string } | { art: 'felder'; objekt: string } | { art: 'bildschirm' } | { art: 'katalog'; text: string } | { art: 'baukasten'; text: string }
-  | { art: 'termine'; projekt?: string } | { art: 'netz'; frage: string };
+  | { art: 'termine' | 'haus'; projekt?: string } | { art: 'netz'; frage: string };
 /** `eintraege`: dieselbe Änderung an vielen – „überall außer in den Bädern“ ist ein Schritt mit den Einträgen, die gemeint sind. */
 export type Betrifft = { eintrag?: string; eintraege?: string[] };
 export type RohSchritt = { tun: 'anlegen'; objekt: string; neu?: string; werte: Record<string, unknown> } | ({ tun: 'aendern'; werte: Record<string, unknown> } & Betrifft)
@@ -17,7 +17,7 @@ export interface Antwort { antwort: string; nachsehen: Nachsehen[]; oeffnen: { s
 
 const objektAus = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {});
 const text = (x: unknown): string => (typeof x === 'string' ? x.trim() : typeof x === 'number' ? String(x) : '');
-const ARTEN = new Set(['suche', 'liste', 'eintrag', 'felder', 'bildschirm', 'katalog', 'baukasten', 'termine', 'netz']), TUN = new Set(['anlegen', 'aendern', 'loeschen', 'wiederherstellen', 'aktion', 'knopf']);
+const ARTEN = new Set(['suche', 'liste', 'eintrag', 'felder', 'bildschirm', 'katalog', 'baukasten', 'termine', 'haus', 'netz']), TUN = new Set(['anlegen', 'aendern', 'loeschen', 'wiederherstellen', 'aktion', 'knopf']);
 /** So viel auf einmal: Nachsehen je Runde, Schritte je Vorschlag, Einträge je Schritt. */
 export const NACHSEHEN = 5, SCHRITTE = 60, EINTRAEGE = 300;
 /** Kennungen, wie die KI sie nennt: eine, eine Liste oder mit Komma – jede einmal. */

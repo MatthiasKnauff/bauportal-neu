@@ -17,10 +17,11 @@ const JA = ['ja', 'nein'];
 export const FOLGT: Record<string, string> = { daemmung_cm: 'gedaemmt', dach_daemmung_cm: 'dach_gedaemmt', ogd_daemmung_cm: 'ogd_gedaemmt', kd_daemmung_cm: 'kd_gedaemmt' };
 
 /** Die Eigenschaften des Hauses, die eine Unterlage nennen kann – mit den Werten, die der Katalog für seine Bauzeit kennt. `jahr`: das laufende Jahr. */
-export function gesuchteAngaben(b: Bestandsbibliothek | null, jahr: number): Gesucht[] {
+export function gesuchteAngaben(b: Bestandsbibliothek | null, jahr: number): Gesucht[] { return alleAngaben(b, jahr).filter((g) => !g.werte || g.werte.length > 0); }
+function alleAngaben(b: Bestandsbibliothek | null, jahr: number): Gesucht[] {
   const worte = (l: { optionen: { w: string }[] }[] | undefined) => [...new Set((l ?? []).slice(0, 1).flatMap((s) => s.optionen.map((o) => o.w)))];
   const steine = Object.values(b?.wand ?? {}).flatMap((s) => s.filter((x) => x.eig === 'wandbaustoff')), rahmen = Object.values(b?.fenster ?? {}).flat();
-  const alle: Gesucht[] = [
+  return [
     { eigenschaft: 'baujahr', von: 1500, bis: jahr }, { eigenschaft: 'geschosszahl', von: 1, bis: 30 }, { eigenschaft: 'haus_grundflaeche_m2', von: 20, bis: 20000 }, { eigenschaft: 'nachbarn', werte: [...NACHBARSCHAFT] },
     { eigenschaft: 'bauart', werte: Object.keys(b?.wand ?? {}) }, { eigenschaft: 'wandbaustoff', werte: [...new Set(steine.flatMap((s) => s.optionen.map((o) => o.w)))] }, { eigenschaft: 'dicke_cm', von: 8, bis: 120 }, { eigenschaft: 'luftschicht_cm', von: 1, bis: 20 },
     { eigenschaft: 'gedaemmt', werte: JA }, { eigenschaft: 'daemmung_cm', von: 1, bis: 40 },
@@ -31,8 +32,13 @@ export function gesuchteAngaben(b: Bestandsbibliothek | null, jahr: number): Ges
     { eigenschaft: 'unter_eg', werte: ['keller_kalt', 'keller_warm', 'kein_keller'] }, { eigenschaft: 'kellerdecke', werte: worte(b?.unten?.kellerdecke) }, { eigenschaft: 'kd_gedaemmt', werte: JA }, { eigenschaft: 'kd_daemmung_cm', von: 1, bis: 30 },
     ...(Object.keys(ANLAGEN) as Anlage[]).map((a) => ({ eigenschaft: a, werte: ANLAGEN[a].heute })),
   ];
-  return alle.filter((g) => !g.werte || g.werte.length > 0);
 }
+
+/** Wozu noch niemand etwas gesagt hat (`gesagt`: Eigenschaft → Wert). Wie dick gedämmt ist, fehlt nur, wo gedämmt ist. */
+export const fehlendeAngaben = (gesagt: ReadonlyMap<string, unknown>): string[] => alleAngaben(null, 0).map((g) => g.eigenschaft).filter((e) => !gesagt.has(e) && (!FOLGT[e] || gesagt.get(FOLGT[e]) === 'ja'));
+
+/** „Was war üblich?“: die Frage ans Internet zu einer Rückfrage – ohne Anschrift, ohne Projekt. */
+export const ueblichFrage = (o: { frage: string; antworten: string[]; bauzeit: string; art?: string; land?: string }): string => [`Frage: ${o.frage}`, o.art ? `Gebäudeart: ${o.art}` : '', `Bauzeit: ${o.bauzeit}`, o.land ? `Bundesland: ${o.land}` : '', `Mögliche Antworten: ${o.antworten.join('; ')}`].filter(Boolean).join('\n');
 
 /** Die Unterlage in Teilen, die auf einmal gelesen werden können – getrennt nur zwischen Zeilen. */
 export function inTeilen(zeilen: string[], laenge: number): string[] {

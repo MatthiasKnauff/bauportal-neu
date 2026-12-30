@@ -3,7 +3,8 @@
 import type { Vorschlag } from '../module/ava/lvlesen';
 import { base64 } from './baukasten/dateiwahl';
 import { kiAn, kiFragenJson } from './baukasten/ki';
-import { ruf } from './unterbau/api';
+import { heuteIso } from '../kern/datum';
+import { neueKennung, ruf } from './unterbau/api';
 import { fehlerMelden, kiFehlerMelden } from './unterbau/meldungen';
 
 /** Was „LV aus einer Datei“ annimmt (GAEB und Excel haben ihr eigenes Einlesen). */
@@ -34,4 +35,10 @@ export async function positionenMitKi(g: Gelesen, projekt?: string): Promise<Vor
     return j && (j.items ?? []).filter((x) => String(x.kurz ?? '').trim()).map((x) => ({ art: x.typ === 'titel' ? 'titel' : 'normal', oz: String(x.oz ?? '').replace(/\.$/, ''), kurztext: String(x.kurz).trim().slice(0, 250),
       langtext: String(x.lang ?? ''), menge: typeof x.menge === 'number' ? x.menge : null, einheit: String(x.einheit ?? ''), ep: typeof x.ep === 'number' ? x.ep : null, gp: null, zeilen: [] }));
   } catch (e) { kiFehlerMelden(e); return null; }
+}
+/** Eine Datei ohne Fenster im Projekt ablegen: PDF und Bilder mit Vorschaubild, Word, Excel und Text ohne. Der Ordner folgt wie beim Ablegen der erkannten
+ *  Art, sonst „Eingang“ (Entscheidung 07.12.2026) – das rechnet der Server aus dem Text. `bezug`: der Eintrag, zu dem sie gehört. */
+export async function dateiAblegen(d: File, projekt: string, art: string, bezug?: { objekt: string; id: string }): Promise<{ id: string; name: string }> {
+  const inhalt = await base64(d), g = /\.(pdf|jpe?g|png|webp|tiff?)$/i.test(d.name) ? await ruf<{ vorschau: string; seiten: string[] }>('/api/dokument/lesen', { name: d.name, inhalt }) : { vorschau: '', seiten: [] };
+  return ruf<{ id: string; name: string }>('/api/dokument/ablegen', { id: neueKennung(), projekt, art, name: d.name, ordner_erkennen: 'ja', text: g.seiten.join('\n').slice(0, 100000), inhalt, vorschau: g.vorschau, eingang: heuteIso(), ...(bezug ? { bezug_objekt: bezug.objekt, bezug: bezug.id } : {}) });
 }
