@@ -7,7 +7,7 @@ import { dateienVomRechner } from './baukasten/dateienziehen';
 import { nachreichenAus } from '../module/post/quellen';
 import { For, Index, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import { einVorgang, type Zeile } from '../kern/befehl';
-import { gilt, type Feld, type Wert } from '../kern/modell';
+import { gilt, type Feld, type Wert, zahlLesen } from '../kern/modell';
 import { BERECHNUNGEN, kennzahlen, modelldaten } from '../module/bauantrag/berechnungen';
 import { ANTRAG_FELDER, AUSDRUCK_VORLAGEN, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, PUNKT_ARTEN, WEGE } from '../module/bauantrag/beipackzettel';
@@ -418,7 +418,7 @@ function Platzieren(p: { vordruck: Zeile; onZu: () => void }): JSX.Element {
           <Show when={was() === 'frei' || was() === 'angabe'}>
             <FeldEingabe sofort feld={{ name: 'text', titel: was() === 'frei' ? 'Text' : 'Bezeichnung der Angabe', art: 'text' }} wert={text()} onWert={(w) => setText(String(w ?? ''))} />
           </Show>
-          <FeldEingabe feld={{ name: 'groesse', titel: 'Schriftgröße (pt)', art: 'zahl' }} wert={groesse()} onWert={(w) => setGroesse(Math.min(30, Math.max(5, Number(String(w ?? '').replace(',', '.')) || 10)))} />
+          <FeldEingabe feld={{ name: 'groesse', titel: 'Schriftgröße (pt)', art: 'zahl' }} wert={groesse()} onWert={(w) => setGroesse(Math.min(30, Math.max(5, (zahlLesen(w) ?? 10) || 10)))} />
           <p class="still-text klein-text">Dann auf die Stelle im Vordruck klicken (links unten am Text). {liste().length} platziert.</p>
         </div>
         <div class="ba-platz-pdf" onClick={setzen}>

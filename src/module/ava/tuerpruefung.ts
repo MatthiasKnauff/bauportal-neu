@@ -1,6 +1,7 @@
 // Plausibilität der Fenster- & Türliste (wie im bisherigen Bauportal, neu gebaut): je Zeile Warnungen (⚠: vermutlich falsch,
 // etwa fehlende Maße, doppelte Nummer, Absturzsicherung, 2. Rettungsweg, Brandschutztür ohne Türschließer) und Hinweise
 // (ℹ: bitte ansehen, etwa fehlende Öffnungsrichtung). Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
+import { zahlLesen } from '../../kern/modell';
 import type { Werte } from '../../kern/modell';
 import { TUER_WERTE } from './tueren';
 import { aufbauVon, blaetter } from './fensterbau';
@@ -10,7 +11,7 @@ import { geld, kommaText } from '../../kern/werttext';
 export interface Befund { stufe: 'warnung' | 'hinweis'; text: string }
 
 /** Maß in m – eingetragen in m oder mm (ab 10 gilt es als mm). */
-const meter = (w: unknown): number | null => { const n = typeof w === 'number' ? w : Number(String(w ?? '').replace(',', '.')); return w === null || w === undefined || w === '' || !Number.isFinite(n) ? null : n >= 10 ? n / 1000 : n; };
+const meter = (w: unknown): number | null => { const n = zahlLesen(w) ?? NaN; return w === null || w === undefined || w === '' || !Number.isFinite(n) ? null : n >= 10 ? n / 1000 : n; };
 
 /** Die Befunde einer Zeile; alle: die Zeilen der Liste (für doppelte Nummern). */
 export function tuerPruefen(t: Werte, alle: Werte[]): Befund[] {

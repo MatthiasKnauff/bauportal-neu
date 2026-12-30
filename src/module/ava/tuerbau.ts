@@ -5,6 +5,7 @@
 // Normmaß nach DIN 18101 / DIN 18100 aus dem Rohbaumaß: Wandöffnung = Baurichtmaß + 10 mm (Breite) bzw. + 5 mm (Höhe),
 // Zargenfalzmaß = Baurichtmaß − 34 / − 17, Türblatt gefälzt − 15 / − 15, stumpf − 41 / − 28.
 // Zubehör (Obentürschließer, Türstopper …) wird im LV zu eigenen Positionen. Reine Rechnung: Browser, Server und Tests gleich.
+import { zahlLesen } from '../../kern/modell';
 import type { Werte } from '../../kern/modell';
 import { htmlText } from '../../kern/xml';
 import { aufbauVon, blaetter, inMm } from './fensterbau';
@@ -70,7 +71,7 @@ export function normEinzel(roh: unknown, art: 'b' | 'h', flg?: unknown): number 
 /** Zeile für LV und Karte: „Baurichtmaß 875 × 2125 mm (DIN 18101), Türblatt gefälzt 860 × 2110 mm“. */
 export const normText = (n: Normmass, kante: Tuerbau['kante'] = 'gefaelzt') => `Baurichtmaß ${n.brm.b} × ${n.brm.h} mm (DIN 18101), Türblatt ${kante === 'stumpf' ? 'stumpf' : 'gefälzt'} ${n.blatt.b} × ${n.blatt.h} mm`;
 /** Maulweite der Zarge zur Wanddicke (Wand + Putz/Beplankung ist im Maß der Liste schon enthalten). */
-export const maulweite = (wand: unknown) => { const n = Number(String(wand ?? '').replace(',', '.')); if (!Number.isFinite(n) || n <= 0) return 0; return Math.round(n < 3 ? n * 1000 : n < 100 ? n * 10 : n); };
+export const maulweite = (wand: unknown) => { const n = zahlLesen(wand) ?? NaN; if (!Number.isFinite(n) || n <= 0) return 0; return Math.round(n < 3 ? n * 1000 : n < 100 ? n * 10 : n); };
 
 // ---------- Auswahl je Bauer ----------
 export interface Wahl { wert: string; titel?: string; hilfe?: string }

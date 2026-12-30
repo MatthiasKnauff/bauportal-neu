@@ -3,6 +3,7 @@
 // Kataloge (Nummer, Kurztext, Einheit, Preis). Je Fenster wird nur gewählt: nein oder welche Ausführung. Daraus entstehen im LV die
 // Zeilen der Systembeschreibung und je Ausführung eine Position mit der Menge aus den Fenstern (Meter aus den Breiten oder Stück).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
+import { zahlLesen } from '../../kern/modell';
 import type { Werte } from '../../kern/modell';
 import { inMm } from './fensterbau';
 import { jsonAus, rund2, kommaText } from '../../kern/werttext';
@@ -35,7 +36,7 @@ export const zubehoerDerListe = (liste: Werte | undefined): ZubehoerArt[] => { c
 export const zubehoerDesFensters = (w: Werte): Record<string, number> => jsonAus<Record<string, number>>(w.zubehoer, {});
 
 /** Wanddicke eines Elements in mm (eingegeben in m, cm oder mm). */
-export const wandMm = (v: unknown): number => { const n = Number(String(v ?? '').replace(',', '.')); return !Number.isFinite(n) || n <= 0 ? 0 : n < 2 ? n * 1000 : n < 100 ? n * 10 : n; };
+export const wandMm = (v: unknown): number => { const n = zahlLesen(v) ?? NaN; return !Number.isFinite(n) || n <= 0 ? 0 : n < 2 ? n * 1000 : n < 100 ? n * 10 : n; };
 /** Nötige Tiefe der Fensterbank aus der Wanddicke: Fenster in der Wandmitte (Rahmen 70 mm), innen 20 mm, außen 40 mm Überstand. */
 export const fensterbankTiefe = (k: string, wand: number): number | null => (wand > 0 && (k === 'fbi' || k === 'fba') ? Math.round((wand - 70) / 2 + (k === 'fbi' ? 20 : 40)) : null);
 

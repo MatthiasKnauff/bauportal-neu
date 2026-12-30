@@ -3,6 +3,7 @@
 // Außentüren, Innentüren) ein Titel und davor eine Textposition „Systembeschreibung“ mit allem, was für alle gleich ist.
 // Die Positionen tragen einen Schlüssel (Liste | Gruppe | Ausführung) – so bleiben LV und Liste abgleichbar (module/ava/lvplan.ts).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
+import { zahlLesen } from '../../kern/modell';
 import { zahlBis } from '../../kern/werttext';
 import type { Werte } from '../../kern/modell';
 import { abdruck, type LvZeilePlan } from './lvplan';
@@ -79,7 +80,7 @@ export const ROHBAU = 'Alle Maße sind Rohbaumaße (Maueröffnung). Die Fensterm
 const t = (w: Werte, k: string) => String(w[k] ?? '').trim();
 const ausstattung = (w: Werte) => new Set(t(w, 'ausstattung').split(',').map((x) => x.trim()).filter(Boolean));
 /** Maß in m oder mm → Text in m („1,01“). */
-const mass = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n ? zahlBis(n > 20 ? n / 1000 : n, 3) : String(v ?? ''); };
+const mass = (v: unknown) => { const n = zahlLesen(v) ?? NaN; return Number.isFinite(n) && n ? zahlBis(n > 20 ? n / 1000 : n, 3) : String(v ?? ''); };
 
 /** Titel im LV: Fenster, Außentüren, Innentüren. */
 export function tuerGruppe(w: Werte): (typeof GRUPPEN)[number] {
