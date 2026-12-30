@@ -1,6 +1,6 @@
 // Baustein „KI“: ein Fenster für alle langen Textfelder (der Baustein „Feld“ ruft es auf) und die Einrichtung
 // einer Anbindung in der Verwaltung. Die KI schlägt nur vor – übernommen wird erst nach Bestätigung.
-import { merkmalSetzen } from '../../kern/modell';
+import { merkmalSetzen, type Werte } from '../../kern/modell';
 import { vomServer } from '../unterbau/vomserver';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
@@ -81,6 +81,11 @@ export function Netzquellen(p: { netz: Netzfund }): JSX.Element {
 interface Auftrag { titel: string; text: string; projekt?: string /* Projekt des Eintrags (Keine externe KI) */; aufgaben?: string[] /* Stellschraube „ki“ des Felds: nur diese Aufgaben */; onUebernehmen: (text: string) => void }
 const [auftrag, setAuftrag] = createSignal<Auftrag | null>(null);
 export const kiOeffnen = (a: Auftrag) => setAuftrag(a);
+/** Was eine App zu einem langen Text noch weiß und der KI als Grundlage mitgibt (z. B. die Schichten des Gebäudemodells zum Langtext einer LV-Position) –
+ *  angemeldet je Objekt und Feld, gerechnet erst beim Klick; leer: nichts dazu. */
+const GRUNDLAGEN = new Map<string, (werte: Werte) => string>();
+export const kiGrundlageAnmelden = (objekt: string, feld: string, aus: (werte: Werte) => string) => void GRUNDLAGEN.set(`${objekt}.${feld}`, aus);
+export const kiGrundlage = (objekt: string | undefined, feld: string, werte: Werte | undefined): string => (objekt && werte ? GRUNDLAGEN.get(`${objekt}.${feld}`)?.(werte) ?? '' : '');
 const MERKER = 'bp_ki';
 const [aufgaben] = vomServer(() => (auftrag() ? true : undefined), () => ruf<{ wert: string; titel: string; eigen?: boolean }[]>('/api/ki/aufgaben'), [] as { wert: string; titel: string; eigen?: boolean }[]);
 

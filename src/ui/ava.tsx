@@ -21,7 +21,9 @@ import { schwaechsteStufe } from '../module/gebaeudewissen/gefuehrt';
 import { Stufe } from './baukasten/belegstufe';
 import { mengeZeigen, mengenstufe } from './gebaeudeeingabe';
 import { PositionAusModell } from './lvfolge';
-import { modellQuelle } from './lvquelle';
+import { lvVersion, modellPosten, modellQuelle } from './lvquelle';
+import { kiGrundlageAnmelden } from './baukasten/ki';
+import { schichtenGrundlage } from '../module/ava/langtextgrund';
 import { listeWaehlen } from './tuerliste';
 import { Tabelle } from './baukasten/tabelle';
 import { auswahlAnlegen } from './baukasten/auswahl';
@@ -348,6 +350,17 @@ export function PreisImNetz(p: { pos: Zeile }): JSX.Element {
     onClick={() => window.open(`https://www.google.com/search?q=${encodeURIComponent(suche())}`, '_blank', 'noopener')}>Materialpreis im Netz nachsehen ↗</button></div></Show>;
 }
 
+/** Die Bauteile und Leistungen des Gebäudemodells, aus denen eine Position ihre Menge hat – live aus dem Plan; null: Sie kommt nicht aus dem Modell. */
+function postenAusModell(w: Werte): Zeile[] | null {
+  if (quelleVon({ id: '', werte: w }) !== MODELL) return null; const lv = sicht.lv?.[String(w.lv ?? '')]; if (!lv) return [];
+  return (modellQuelle(String(w.projekt ?? '')).plan(lv).find((x) => x.schluessel === w.quelle)?.herkunft ?? []).flatMap((id) => { const b = sicht.bauteil?.[id] ?? sicht.leistung?.[id]; return b ? [b] : []; });
+}
+// die Schichten des Modells gehen als Grundlage mit, wenn die KI den Langtext vorschlägt (Plan zur KI-Schicht, Schritt 4)
+kiGrundlageAnmelden('lv_position', 'langtext', (w) => { const posten = postenAusModell(w); if (!posten?.length) return '';
+  // dieselben Posten wie im LV: Eine Leistung trägt dort nur die Schichten mit Position
+  const da = new Set(posten.map((b) => b.id));
+  return schichtenGrundlage(modellPosten(String(w.projekt ?? ''), lvVersion(String(w.projekt ?? ''))).filter((b) => da.has(b.id)), sicht.aufbau ?? {}, lebende('aufbau_schicht'), { katalog: String(w.katalog ?? ''), kurztext: String(w.kurztext ?? '') }); });
+
 /** Woher die Position stammt (wie bisher „Quellverweis“, nur zum Lesen): Kostenermittlung, GAEB, Gebäudemodell, Türliste … */
 /** Quellverweis (Wunsch 09.12.2026): woher die Position kam – Klick öffnet die Quelle im Fenster; gibt es sie nicht mehr (oder eine ORCA-Datei,
  *  die nie gespeichert wird), steht der Name von damals da. Positionen aus der Fenster- & Türliste nennen die Liste und springen hin. */
@@ -357,9 +370,7 @@ export function Quellverweis(p: { pos: Zeile }): JSX.Element {
   const baustein = (id: string) => sicht.bauteil?.[id] ?? sicht.leistung?.[id];
   /** das Bauteil mit der schwächsten Belegstufe – dort steht, was die Menge genauer machen würde */
   const schwach = (ids: string[]) => { const l = ids.map((id) => ({ id, stufe: mengenstufe(baustein(id)!) })), s = schwaechsteStufe(l.map((x) => x.stufe)); return s ? l.find((x) => x.stufe === s) : undefined; };
-  const modell = createMemo(() => { if (quelleVon(p.pos) !== MODELL) return null; const lv = sicht.lv?.[String(p.pos.werte.lv ?? '')]; if (!lv) return [];
-    const z = modellQuelle(String(p.pos.werte.projekt ?? '')).plan(lv).find((x) => x.schluessel === p.pos.werte.quelle);
-    return z ? herkunftImModell(z.herkunft, baustein, sicht.aufbau ?? {}) : []; });
+  const modell = createMemo(() => { const l = postenAusModell(p.pos.werte); return l && herkunftImModell(l.map((b) => b.id), baustein, sicht.aufbau ?? {}); });
   const liste = () => { const q = quelleVon(p.pos); if (!q || q === MODELL) return null; const { liste: id, gattung } = quelleLesen(q); const l = sicht.tuerliste?.[id];
     return { id, gattung, name: l && !l.geloescht ? `${gattung === 'fenster' ? 'Fensterliste' : 'Türliste'} ${String(l.werte.name ?? '')}` : 'Fenster- & Türliste (nicht mehr vorhanden)', da: !!l && !l.geloescht }; };
   const [offen, setOffen] = createSignal<{ titel: string; zeile: Zeile | null; quelle: string; zusatz?: string } | null>(null);

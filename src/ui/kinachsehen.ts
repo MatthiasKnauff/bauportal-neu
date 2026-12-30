@@ -8,7 +8,7 @@ import type { Feld, ObjektModell } from '../kern/modell';
 import { feldZeile, wertFuerKi, type Kennungen, type Nachsehen } from '../kern/kigespraech';
 import { anzahlText, geld } from '../kern/werttext';
 import { datumText, heuteIso } from '../kern/datum';
-import { externAus, kiFrage, kiFuersNetz } from './baukasten/ki';
+import { externAus, kiFrage, kiFuersNetz, kiGrundlage } from './baukasten/ki';
 import type { Netzfund } from '../kern/preisrecherche';
 import { anzeige } from './baukasten/feld';
 import { lebende, lebendeMit, objektname, projektDa, projektOeffnen, sicht, verweisname } from './unterbau/abgleich';
@@ -106,6 +106,7 @@ function eintrag(kennung: string, u: Umfang): string {
     return l.length ? `${anzahlText(l.length, x.titel, x.titelMehrzahl)} (${x.name}, Feld ${f.name}): ${l.slice(0, 5).map((y) => { merke(x, y, u); return `${u.k.zu(x.name, y.id)} „${objektname(x, y.werte)}“`; }).join(', ')}${l.length > 5 ? ' …' : ''}` : ''; })).filter(Boolean);
   return [`${kennung} ${m.titel} (${m.name}) „${objektname(m, z.werte)}“${z.geloescht ? ' – im Papierkorb' : ''}`,
     ...m.felder.filter(lesbar).map((f) => { const t = wertFuerKi(f, z.werte[f.name], u.k, verweisname); return t ? `${f.name} (${f.titel}): ${t}` : ''; }).filter(Boolean),
+    ...m.felder.filter((f) => f.art === 'langtext' && lesbar(f)).map((f) => kiGrundlage(m.name, f.name, z.werte)).filter(Boolean),
     ...(daran.length ? ['Dazu gehören:', ...daran] : [])].join('\n');
 }
 

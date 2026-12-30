@@ -13,7 +13,7 @@ import { PersonenWahl } from './personenwahl';
 import { Datumsfeld } from './datum';
 import { geltendeVersion } from '../unterbau/versionswahl';
 import { vorschlagsliste } from './vorschlagsliste';
-import { kiAn, kiOeffnen } from './ki';
+import { kiAn, kiGrundlage, kiOeffnen } from './ki';
 import { setNeuAuftrag } from './neuimfenster';
 import { fokus } from './fokus';
 import { Knopfreihe } from './knopfreihe';
@@ -250,7 +250,7 @@ export function FeldEingabe(p: {
     onFocus={(e) => { if (p.feld.geld) { setImFeld(true); e.currentTarget.value = text(); e.currentTarget.select(); } }}   /* der neue Text ist markiert – Tippen ersetzt ihn (16.12.2026: vorher hing es sich an den alten an) */ onBlur={() => setImFeld(false)} />;
   // Stellschraube „ki“: die Felder, die als Grundlage mitgehen (z. B. Kurztext und Einheit), vor dem eigenen Text
   const projektDes = () => String(p.zusammenhang?.projekt ?? '') || undefined;   // Projekt des Eintrags (Keine externe KI)
-  const kiText = () => [...(p.objekt ? p.feld.ki?.aus ?? [] : []).map((n) => [n, String(p.zusammenhang?.[n] ?? '').trim()]).filter(([, w]) => w).map(([n, w]) => `${modell(p.objekt!).felder.find((f) => f.name === n)?.titel ?? n}: ${w}`), text()].filter(Boolean).join('\n\n');
+  const kiText = () => [...(p.objekt ? p.feld.ki?.aus ?? [] : []).map((n) => [n, String(p.zusammenhang?.[n] ?? '').trim()]).filter(([, w]) => w).map(([n, w]) => `${modell(p.objekt!).felder.find((f) => f.name === n)?.titel ?? n}: ${w}`), kiGrundlage(p.objekt, p.feld.name, p.zusammenhang), text()].filter(Boolean).join('\n\n');
   /** Auswahl als Knöpfe nebeneinander (nicht als Liste) – in einer schmalen Karte braucht sie die ganze Zeile, sonst brechen die Knöpfe um (breiter gesetzte wie der Projektstatus bleiben). */
   const knoepfe = () => p.feld.art === 'auswahl' && !p.feld.eigeneWerte && (p.feld.kartenBreite ?? 3) === 3 && (!!p.feld.alsKnoepfe || !(p.feld.alsListe || p.feld.optionen!.length > 4));
   const typ = () => (p.feld.art === 'email' ? 'email' : p.feld.art === 'telefon' ? 'tel' : 'text');
