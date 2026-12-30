@@ -17,9 +17,10 @@ export function schichtenGrundlage(posten: E[], aufbauten: Record<string, E | un
     const S = schichten.filter((s) => s.werte.aufbau === id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0)); if (!S.length) return [];
     // eine Leistung nennt ihre Positionen selbst: Eine Schicht ohne Position ist da und bleibt
     const bleibt = bts.every((b) => b.werte.nur_positionen === true), arten = [...new Set(bts.map((b) => BAUTEILARTEN.find((a) => a.wert === b.werte.art)?.titel).filter((x) => x && x !== 'Sonstiges'))];
-    return [[`Aufbau „${String(aufbauten[id]!.werte.name ?? '')}“${arten.length ? ` (${arten.join(', ')})` : ''}, von außen nach innen, bei Decken, Böden und Dächern von oben nach unten:`,
+    return [[`Aufbau „${String(aufbauten[id]!.werte.name ?? '')}“${arten.length ? ` (${arten.join(', ')})` : ''}:`,
       ...S.map((s, i) => { const teile = teileLesen(s.werte.teile), hier = teile.length ? teile.some(([code]) => code === position.katalog) : !position.katalog && schichtText(s) === position.kurztext, lambda = Number(s.werte.lambda);
         return `${i + 1}. ${schichtText(s)}${lambda > 0 ? `, λ ${zahlBis(lambda, 3)} W/(m·K)` : ''}${hier ? ' ← gehört zu dieser Position' : bleibt && !teile.length ? ' (vorhanden, bleibt)' : ''}`; })].join('\n')];
   });
-  return bloecke.length ? [`Aus dem Gebäudemodell:`, ...bloecke.slice(0, AUFBAUTEN), ...(bloecke.length > AUFBAUTEN ? [`und ${bloecke.length - AUFBAUTEN} weitere Aufbauten`] : [])].join('\n') : '';
+  // Wände und Dächer stehen von außen nach innen, Flächen eines Raums aus dem Baukasten enden an der Raumseite: Die Richtung sagt deshalb der Aufbau selbst nicht
+  return bloecke.length ? ['Aus dem Gebäudemodell (Schichten der Reihe nach, an Wänden und Dächern meist von außen nach innen, an Fußböden meist von unten nach oben):', ...bloecke.slice(0, AUFBAUTEN), ...(bloecke.length > AUFBAUTEN ? [`und ${bloecke.length - AUFBAUTEN} weitere Aufbauten`] : [])].join('\n') : '';
 }

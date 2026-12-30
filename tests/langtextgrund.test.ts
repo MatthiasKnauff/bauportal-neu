@@ -10,7 +10,7 @@ const teil = (id: string, aufbau: string, dazu: Record<string, unknown> = {}) =>
 
 test('die Schichten stehen in ihrer Reihenfolge, die eigene ist gezeigt, was da ist, bleibt', () => {
   const t = schichtenGrundlage([teil('b1', 'a1', { nur_positionen: true }), teil('b2', 'a1', { nur_positionen: true })], A, S, { katalog: 'D16', kurztext: 'WDVS EPS 032, 16 cm' });
-  const z = t.split('\n'); assert.equal(z[0], 'Aus dem Gebäudemodell:'); assert.match(z[1]!, /^Aufbau „WDVS auf Bestand“/);
+  const z = t.split('\n'); assert.match(z[0]!, /^Aus dem Gebäudemodell \(.*an Fußböden meist von unten nach oben\):$/); assert.match(z[1]!, /^Aufbau „WDVS auf Bestand“/);
   assert.deepEqual(z.slice(2), ['1. Oberputz, d = 0,3 cm', '2. EPS-Dämmung, d = 16 cm, λ 0,032 W/(m·K) ← gehört zu dieser Position', '3. Mauerwerk, d = 24 cm (vorhanden, bleibt)']);
   assert.ok(!/Beispiel/.test(t), 'Namen von Bauteilen gehen nicht mit');
 });
