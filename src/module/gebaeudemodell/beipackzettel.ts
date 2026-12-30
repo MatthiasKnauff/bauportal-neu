@@ -4,19 +4,12 @@ import { ZWECKE } from '../gebaeudewissen/fragen';
 import { FEST_GEFUEHRT } from '../gebaeudewissen/gefuehrt';
 import type { Beipackzettel } from '../../kern/modul';
 import type { Feld, ObjektModell } from '../../kern/modell';
-import { PROJEKTARBEIT } from '../../kern/rechte';
-import { GEHOERT_ZU, GRENZT_AN, WISSEN_OBJEKTE } from './wissenmodell';
+import { basis, GEHOERT_ZU, GRENZT_AN, WISSEN_OBJEKTE, zusammenhang } from './wissenmodell';
 
 // Das Gebäudemodell: Gebäude → Geschosse → Räume und Bauteile.
 // Es darf ungenau beginnen oder leer bleiben. Jeder Wert trägt seine Herkunft (von Hand, aus IFC, geschätzt …) –
 // das führt der Kern für alle Objekte, hier wird es zuerst gebraucht.
 // Quellen (IFC, 2D-Pläne, Listen) und Abnehmer (Termine, Kosten, AVA) hängen sich später an diese Objekte.
-const rechte = PROJEKTARBEIT;
-const zusammenhang: Feld[] = [
-  { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
-  { name: 'version', titel: 'Version', art: 'verweis', ziel: 'version', pflicht: true },
-];
-const basis = { projektFeld: 'projekt', jeProjekt: true, versionsBereich: 'gebaeudemodell', rechte };
 
 const wahl = (...paare: [string, string][]) => [{ wert: '', titel: 'noch offen' }, ...paare.map(([wert, titel]) => ({ wert, titel }))];
 // Hierarchie der Fragen (Wunsch 20.12.2026): Was frühere Antworten ausschließen, erscheint gar nicht – Stellschraube „wenn“ am Feld
