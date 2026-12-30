@@ -3,6 +3,7 @@
 // Produktivität ist der Zeitansatz ihrer Positionen, die Abhängigkeiten stehen im Katalog „Leistungen für den Bauzeitenplan“. Ein Balken ist die Arbeit eines
 // Gewerks; Haus und Anbau stehen getrennt, wo sie zu verschiedenen Zeiten dran sind. Was nicht im Modell steht (Trocknung, Abnahmen, Übergabe), kommt aus dem
 // Katalog dazu. Reine Rechnung: im Browser und auf dem Server gleich.
+import { rundAuf } from '../../kern/werttext';
 import type { Werte } from '../../kern/modell';
 import { einheitGleich } from '../../kern/einheiten';
 import { teileLesen } from '../gebaeudemodell/baukasten';
@@ -17,7 +18,7 @@ type E = { id: string; werte: Werte };
 /** Der Ort „das Haus selbst“: Er steht in keiner Kennung. */
 const HAUS = '';
 const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
-const rund1 = (n: number) => Math.round(n * 10) / 10;
+const rund1 = (n: number) => rundAuf(n, 1);
 
 /** Eine Leistung des Katalogs, wie sie hier gebraucht wird. */
 export interface KatalogLeistung { id: string; name: string; gewerk: string; phase: string; dauer: number; meilenstein: boolean; wartezeit: boolean; reihe: number; vor: string[]; ohneBruecke: boolean }

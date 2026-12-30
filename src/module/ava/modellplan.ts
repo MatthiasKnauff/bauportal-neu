@@ -93,7 +93,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
     for (const b of B) { const w = arbeitAn(b), a = w ? arbeit.get(w)! : String(b.werte.aufbau); (jeAufbau.get(a) ?? jeAufbau.set(a, []).get(a)!).push(b); }
     for (const [aid, bts] of [...jeAufbau].sort((x, y) => t(aufbauten[x[0]]?.werte, 'name').localeCompare(t(aufbauten[y[0]]?.werte, 'name'), 'de'))) {
       const a = aufbauten[aid]!, alle = [aid, ...new Set(bts.map((b) => String(b.werte.aufbau)).filter((x) => x !== aid))], je = new Map(alle.map((id) => [id, schichten.filter((s) => s.werte.aufbau === id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0))])), S = je.get(aid)!;
-      const dicken = new Set([...je.values()].map((l) => Math.round(l.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0) * 10) / 10)), dicke = dicken.size === 1 ? [...dicken][0]! : 0, an = gemeinsamerName(alle.map((id) => t(aufbauten[id]!.werte, 'name')));
+      const dicken = new Set([...je.values()].map((l) => rundAuf(l.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0), 1))), dicke = dicken.size === 1 ? [...dicken][0]! : 0, an = gemeinsamerName(alle.map((id) => t(aufbauten[id]!.werte, 'name')));
       const blk: Block = { kg, kgTitel, aufbau: aid, pos: [], ...(S.length ? { hinweis: { schluessel: `${k0}|${aid}`, art: 'hinweis' as const, kurztext: `Aufbau ${an}`, menge: null, einheit: '', herkunft: [],
         langtext: [...schichtfolge([...je.values()].map((l) => l.map(schichtText))).map((s, i) => `${i + 1}. ${s}`), ...(dicke ? [`Gesamtdicke ${zahlBis(dicke, 1)} cm`] : [])].join('\n') } } : {}) };
       bloecke.push(blk);

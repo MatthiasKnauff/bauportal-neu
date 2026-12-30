@@ -5,6 +5,7 @@
 // Fünf Arten der Veränderung je Schicht: bleibt, neu, ersetzt, entfällt, erneuert (liegt vor einer geänderten Schicht und muss
 // deshalb weg und wieder neu). Ein Bauteil ohne Bestand ist neu (Neubau, Ausbau), eines ohne Ziel entfällt (Abbruch).
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
+import { rundAuf } from '../../kern/werttext';
 import { optionText, type Option, type Teil, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { zeichenSchicht } from '../gebaeudemodell/schichtangaben';
 import type { Schichtart } from './schichtarten';
@@ -75,7 +76,7 @@ export type Befundfrage<L> = (l: L) => { material?: string; verdacht: string[] }
  *  diese Schichtart ist keine zuständig. `befund` (Stellschraube): der festgestellte Schadstoff einer Lage – dann zählt die Variante dafür (schadstoffe.ts). */
 export function rueckbauJeLage<L extends Lage & { d?: number }>(vorlagen: VorlageDaten[], weg: L[], befund?: Befundfrage<L>): { teile: { lage: L; variante: string; teile: Teil[]; deckt: string[] }[]; ohneVariante: L[]; ohneVorlage: L[] } {
   const suche = (l: L): { v: VorlageDaten; r: Rueckbau | null } | undefined => { const b = befund?.(l), material = b?.material ?? l.material;
-    if (l.art) for (const v of vorlagen) { const r = rueckbauAus(v, { art: l.art, ...(material ? { material } : {}), ...(l.d != null ? { mass: Math.round(l.d * 1000) / 10 } : {}) }, b?.verdacht); if (r !== undefined) return { v, r }; } return undefined; };
+    if (l.art) for (const v of vorlagen) { const r = rueckbauAus(v, { art: l.art, ...(material ? { material } : {}), ...(l.d != null ? { mass: rundAuf(l.d * 100, 1) } : {}) }, b?.verdacht); if (r !== undefined) return { v, r }; } return undefined; };
   const funde = weg.filter((l) => !l.hohl).map((l) => ({ l, f: suche(l) })), mit = new Set(funde.flatMap((x) => x.f?.r?.deckt.slice(1) ?? [])), eigen = funde.filter((x, i) => (!x.l.art || !mit.has(x.l.art))
     && !funde.slice(0, i).some((y) => y.f?.r && y.f.v === x.f?.v && y.f.r.variante === x.f.r?.variante));   // zwei Lagen derselben Bekleidung (Schale und Platten) gehen in einem Arbeitsgang
   const schon = new Set<VorlageDaten>();

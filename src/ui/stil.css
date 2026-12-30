@@ -381,6 +381,8 @@ main { flex: 1; min-height: 0; display: flex; }
 .blatt.frei { padding: 0; border: 0; background: transparent; }   /* Seiten aus Karten ohne eigenen Rahmen: volle Breite und Höhe, rollt selbst */
 .blatt.frei .karte { width: auto; }
 .blatt.frei > .karte, .blatt.frei > .karte > .karte-inhalt { flex: none; overflow: visible; }   /* die Seite rollt selbst – die Karten darin wachsen mit, kein zweiter Rollbalken (05.12.2026) */
+.blatt.frei > .karte.fuellt { flex: 1 0 calc(220 * var(--px)); display: flex; flex-direction: column; }   /* Stellschraube „fuellt“ */
+.blatt.frei > .karte.fuellt > .karte-inhalt { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
 .blatt > .tabelle-rollen { flex: none; }
 .matrix { border-collapse: collapse; }
 .matrix th, .matrix td { border-bottom: 1px solid var(--rand); padding: calc(6 * var(--px)) calc(8 * var(--px)); text-align: center; }
@@ -777,8 +779,8 @@ td.herkunft-ifc, td.herkunft-plan { box-shadow: inset 2px 0 0 color-mix(in srgb,
   .handyleiste button.an { color: var(--akzent); }
 }
 /* Bauzeitenplan auf dem Handy: Jetzt / Ablauf / Gewerke */
-.ph-umschalter { display: flex; gap: calc(4 * var(--px)); margin: calc(8 * var(--px)) calc(10 * var(--px)) calc(4 * var(--px)); padding: calc(4 * var(--px)); border-radius: calc(999 * var(--px)); background: var(--still); }
-.ph-umschalter button { flex: 1; min-height: calc(36 * var(--px)); border: 0; border-radius: calc(999 * var(--px)); background: transparent; font-weight: 600; color: var(--text-still); }
+.ph-umschalter { display: flex; gap: calc(4 * var(--px)); margin: 2px 0 calc(4 * var(--px)); padding: calc(4 * var(--px)); border-radius: calc(999 * var(--px)); background: var(--still); }
+.ph-umschalter button { display: inline-flex; align-items: center; justify-content: center; gap: calc(6 * var(--px)); flex: 1; min-height: calc(36 * var(--px)); border: 0; border-radius: calc(999 * var(--px)); background: transparent; font-weight: 600; color: var(--text-still); }
 .ph-umschalter button.an { background: var(--akzent); color: var(--auf-akzent); }
 .ph { flex: 1; min-height: 0; overflow: auto; padding: 0 calc(10 * var(--px)); border-block: solid transparent; border-width: calc(4 * var(--px)) 0 calc(16 * var(--px)); }
 .ph-kopf { margin: calc(4 * var(--px)) 2px calc(6 * var(--px)); font-size: calc(13 * var(--px)); display: flex; flex-wrap: wrap; gap: calc(4 * var(--px)) calc(16 * var(--px)); }
@@ -1650,7 +1652,7 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 .bt-kachel .gefahr-text { color: var(--gefahr); }
 .bt-zurueck { align-self: flex-start; margin-bottom: calc(8 * var(--px)); display: inline-flex; align-items: center; gap: calc(6 * var(--px)); border-radius: calc(99 * var(--px)); background: color-mix(in srgb, var(--akzent) 32%, var(--flaeche)); color: color-mix(in srgb, var(--akzent) 55%, var(--text)); border-color: transparent; font-weight: 600; }
 .unterliste-hinzu { display: flex; width: fit-content; align-items: center; gap: calc(6 * var(--px)); margin: calc(6 * var(--px)) auto 0; color: var(--akzent); font-weight: 600; }
-.bt-reiter { margin: 0 0 calc(10 * var(--px)); } .bt-reiter button { display: inline-flex; align-items: center; justify-content: center; gap: calc(6 * var(--px)); }
+.bt-reiter { margin: 0 0 calc(10 * var(--px)); }
 .bt-kopf-knopf { flex: none; width: calc(30 * var(--px)); height: calc(30 * var(--px)); min-height: calc(30 * var(--px)); padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--akzent); }
 
 .ph-gewerk-kopf.vorbei { opacity: .6; }
@@ -2028,7 +2030,6 @@ html[data-scrollbalken="glas"] ::-webkit-scrollbar-thumb { background: color-mix
 /* AVA auf dem Handy (wie bisher: nur ansehen) – Karten zum Lesen mit dem Daumen */
 .mv { padding: 0 calc(10 * var(--px)) calc(90 * var(--px)); max-width: calc(720 * var(--px)); width: 100%; box-sizing: border-box; margin: 0 auto; }
 .mv-oben { position: sticky; top: 0; z-index: 2; background: var(--grund); padding: calc(8 * var(--px)) 0 2px; display: flex; flex-direction: column; gap: calc(6 * var(--px)); }
-.mv-oben .ph-umschalter { margin: 2px 0 calc(4 * var(--px)); }
 .mv-suche { width: 100%; min-height: calc(40 * var(--px)); padding: 0 calc(12 * var(--px)); border: 1px solid var(--rand-stark); border-radius: calc(calc(10 * var(--px)) * var(--rund)); background: var(--flaeche); font: inherit; }
 .mv-liste { display: flex; flex-direction: column; gap: calc(8 * var(--px)); }
 .mv > .mv-liste:first-child { padding-top: calc(10 * var(--px)); }
@@ -3240,9 +3241,7 @@ tr.pl-alt td { opacity: .7; font-size: .95em; }
 /* Verwaltung → Office: Platzhalter als eine durchsuchbare Liste */
 .office-platzhalter { display: flex; flex-direction: column; height: calc(460 * var(--px)); margin-top: calc(6 * var(--px)); }   /* Tabelle wie überall (05.12.2026) – rollt in sich */
 /* Verwaltung → Office: die Platzhalter nehmen den Rest der Seite, nur ihre Tabelle rollt (29.12.2026) */
-.blatt.office-seite > .karte:last-child { flex: 1 0 calc(220 * var(--px)); display: flex; flex-direction: column; }
-.blatt.office-seite > .karte:last-child > .karte-inhalt { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
-.office-seite .office-platzhalter { flex: 1 1 0; height: auto; min-height: 0; }
+.karte.fuellt .office-platzhalter { flex: 1 1 0; height: auto; min-height: 0; }
 
 /* Startseite: Ordner (Wunsch 05.12.2026) – Kachel mit bis zu vier kleinen Symbolen, geöffnet unter der Kachel */
 .st-ordner-symbole { flex: none; width: calc(40 * var(--px)); height: calc(40 * var(--px)); display: grid; grid-template-columns: 1fr 1fr; gap: 2px; place-items: center; }
@@ -3447,7 +3446,6 @@ mark { background: color-mix(in srgb, var(--akzent) 22%, transparent); color: in
 .filterkaesten.einzeilig { flex: 1 1 0; min-width: 0; flex-wrap: nowrap; justify-content: flex-end; overflow: hidden; padding: 0 calc(4 * var(--px)); }
 .filterkaesten.einzeilig > .filterkasten { flex: none; }
 .filterkaesten.einzeilig.alle { flex-wrap: wrap; overflow: visible; }
-.spaltensaetze .filter-mehr { flex: none; align-self: center; }
 
 /* Quelle über dem Katalogbaum: feste, ziehbare Breite – die Kapsel füllt sie, langer Name mit … */
 .kq-quelle { display: inline-flex; align-items: center; flex: none; min-width: 0; max-width: 100%; }

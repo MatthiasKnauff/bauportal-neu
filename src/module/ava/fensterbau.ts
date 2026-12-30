@@ -4,7 +4,7 @@
 // Griffseite, „+“ = Festverglasung), die Kurzbeschreibung für die Liste und der Text der LV-Position.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import { htmlText } from '../../kern/xml';
-import { jsonAus, zahlBis } from '../../kern/werttext';
+import { jsonAus, zahlBis, rundAuf } from '../../kern/werttext';
 
 export type Art = 'fest' | 'dk_l' | 'dk_r' | 'd_l' | 'd_r' | 'k' | 'klapp' | 's_l' | 's_r' | 'hs_l' | 'hs_r' | 'tuer_l' | 'tuer_r';
 export type Typ = 'fenster' | 'schwelle' | 'tuer' | 'hst' | 'schiebe' | 'haustuer';
@@ -199,7 +199,7 @@ export interface Zeichnung {
   laengen: Record<string, number>;   // je Teilung die verfügbare Länge in mm (für das Maß eines Felds)
   massstab: number;
 }
-const r1 = (x: number) => Math.round(x * 10) / 10;
+const r1 = (x: number) => rundAuf(x, 1);
 const zahl = (x: number) => zahlBis(x, 0);
 
 // ---------------------------------------------------------------- Form: Umriss als Vieleck (mm), alles innen folgt ihm

@@ -2,7 +2,7 @@
 // mehr nicht. Daraus schreibt der Generator am Server Geschosse und typische Bauteile. Wer einen Plan hat, liest ihn ein; die Maße vom Land lassen sich
 // ansehen und übernehmen. Ein Gebäude, das schon dasteht, wird hier mit denselben Feldern geändert. Ein Neubau (Entwurf „Neubau: derselbe Assistent, andere
 // Fragen“) hat statt Baujahr und Fläche sein Flächenprogramm (neubau.tsx).
-import { zahlBis } from '../../kern/werttext';
+import { zahlBis, rundAuf } from '../../kern/werttext';
 import { WOHNBAU } from '../../module/gebaeudewissen/neubau';
 import { Haken } from '../baukasten/haken';
 import { For, Show, createEffect, createSignal, untrack } from 'solid-js';
@@ -30,7 +30,7 @@ export function Anlegen({ w, projekt, version, onFertig, onNeubau }: { w: Wissen
   // was ein Plan oder das Land am Haus gemessen hat, steht schon da; wer hier etwas anderes einträgt, sagt es als eigene Angabe daneben
   // … zeigt ein Plan das Haus nur für „Geplant“ (zum Bestand ist nichts gesagt), wird es neu gebaut: Geschosse und Fläche der Räume stehen aus dem Plan da
   const planNeu = () => w.nurGeplant(), volle = () => (w.neubau() || planNeu() ? w.gemessen('geschosszahl', 'ziel') : w.gemessen('geschosszahl')), flaeche = () => (w.neubau() || planNeu() ? null : w.gemessen(HAUSMASS.grund));
-  const imPlan = () => { const keller = new Set(w.geschosse().filter((x) => Number(x.werte.ebene) < 0).map((x) => x.id)), l = w.raeume().filter((r) => !keller.has(String(r.werte.geschoss ?? ''))).map((r) => Number(r.werte.flaeche) || 0).filter((x) => x > 0); return planNeu() && l.length ? { raeume: l.length, flaeche: Math.round(l.reduce((s, x) => s + x, 0) * 10) / 10 } : null; };
+  const imPlan = () => { const keller = new Set(w.geschosse().filter((x) => Number(x.werte.ebene) < 0).map((x) => x.id)), l = w.raeume().filter((r) => !keller.has(String(r.werte.geschoss ?? ''))).map((r) => Number(r.werte.flaeche) || 0).filter((x) => x > 0); return planNeu() && l.length ? { raeume: l.length, flaeche: rundAuf(l.reduce((s, x) => s + x, 0), 1) } : null; };
   // ein genaues Jahr steht als Zahl da; „etwa“ meint die Baualtersklasse, in der es liegt – gespeichert ist dann nur sie, also zeigt das Feld sie (grau) und kein Jahr aus ihrer Mitte
   const genau = () => /^\d+$/.test(baujahr()), klasse = () => (!genau() && bauzeit(baujahr()) ? baujahr() : '');
   // Jedes Feld zeigt, was am Haus dasteht, bis jemand selbst etwas einträgt: Nach dem Einlesen kommt das Gebäude vor seinen Aussagen aufs Gerät

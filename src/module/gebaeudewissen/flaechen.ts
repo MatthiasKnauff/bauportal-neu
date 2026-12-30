@@ -2,6 +2,7 @@
 // Kurzverfahren Energieprofil, Teil I; Gleichungen 7 bis 15 und Tabelle 14). Statistisch abgeleitet aus 4.016 Wohngebäuden – eine Regel mit Quelle
 // (Stufe C). Für andere Gebäude gibt es keine solche Untersuchung; dort bleiben die eigenen Richtwerte der Größenschätzung (Stufe D).
 // Entscheidung von Matthias, 24.12.2026. Reine Rechnung ohne Datenbank und ohne KI.
+import { rundAuf } from '../../kern/werttext';
 import type { Aussage, Stufe } from './aussagen';
 
 export const QUELLE_FLAECHEN = 'IWU, Kurzverfahren Energieprofil 2005 (Flächenschätzverfahren, aus 4.016 Wohngebäuden)';
@@ -36,7 +37,7 @@ export function wohnhausFlaechen(h: Hausgroesse): Hausflaechen | null {
     fassade: Object.fromEntries(NACHBARSCHAFT.map((n) => [n, (KOMPAKT * jeGeschoss + ZUSCHLAG[n]) * hoch])) as Record<Nachbarschaft, number> };   // Gleichung 12
 }
 
-const m2 = (x: number) => Math.round(x * 10) / 10;
+const m2 = (x: number) => rundAuf(x, 1);
 /** Die Flächen als Annahmen am Gebäude: die Fassade je nach Nachbarhäusern, Fenster, Boden (auch oberste Geschossdecke), das geneigte Dach. */
 export function flaechenAnnahmen(huelle: string, f: Hausflaechen, stufe: Stufe, quelle: string): Aussage[] {
   const a = (eigenschaft: string, wert: number, dazu: Partial<Aussage> = {}): Aussage => ({ id: `${huelle}.${eigenschaft}`, element: huelle, eigenschaft, wert: m2(wert), stufe, quelle, zustand: 'bestand', ...dazu });

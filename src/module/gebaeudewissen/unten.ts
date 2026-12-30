@@ -3,6 +3,7 @@
 // Bestandsaufbauten, verbessert um eine nachträgliche Dämmung (Bekanntmachung 8.10.2020, 3.3: 1/U = 1/U₀ + d/λ). Welche Decke es ist, bleibt
 // offen, bis jemand nachgesehen hat; ob sie gedämmt ist, sagt die Erhebung des IWU. Gedämmt wird die Kellerdecke von unten, aus der Vorlage
 // „Kellerdeckendämmung“ des Baukastens; eine vorhandene Dämmung geht vorher (Vorlage „Dämmung ausbauen“). Reine Rechnung.
+import { rundAuf } from '../../kern/werttext';
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { komma, wandUrsprung, type Wandlage } from './bestand';
 import type { Regel } from './netz';
@@ -31,7 +32,7 @@ export function kellerweg(k: Katalog, bestand: Wandlage[], u: number, wie: strin
   const dazu = v.schichten.flatMap((s, i): Wandlage[] => { const x = s.optionen[wahl[i] ?? 0]; return DAEMMUNG.test(s.name) || !x?.teile.length ? [] : [{ id: `keller:${s.name}`, name: s.name, text: optionText(x), teile: x.teile, schicht: false }]; });
   // das Material der alten Dämmung ist nicht bekannt: die kleinste Variante, die ihre Dicke fasst
   const b = alt && befundAn(k.schadstoffe ?? [], k.befunde?.unten)(alt);
-  const ab = alt && k.vorlagen.daemmungRueckbau ? rueckbauAus(k.vorlagen.daemmungRueckbau, { art: 'daemmung', ...(b?.material ? { material: b.material } : {}), mass: Math.round((alt.d ?? 0) * 1000) / 10 }, b?.verdacht) : null;
+  const ab = alt && k.vorlagen.daemmungRueckbau ? rueckbauAus(k.vorlagen.daemmungRueckbau, { art: 'daemmung', ...(b?.material ? { material: b.material } : {}), mass: rundAuf((alt.d ?? 0) * 100, 1) }, b?.verdacht) : null;
   if (alt && !ab) { k.luecke?.(`Rückbau „${alt.text}“: Der Katalog hat dafür keine Variante`); return null; }
   return { ziel: [decke, ...dazu, { id: 'daemmung', name: 'Dämmung unter der Decke', text: w.text, teile: [...o.teile, ...v.fest], schicht: true, d: w.cm / 100, r: w.cm / 100 / w.lambda, art: 'daemmung' }],
     u: mitDaemmung(decke.uAmtlich!, w.cm, w.lambda), rueckbau: alt && ab ? [{ lage: alt.id, text: alt.text, variante: ab.variante, teile: ab.teile }] : [] };

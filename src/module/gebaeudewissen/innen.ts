@@ -10,7 +10,7 @@ import { geltung, type Aussage, type Stufe } from './aussagen';
 import { ab, eins, mit, neuEigenschaft, neuelement, type Menge, type Neuteil, type Neuvorlage, type Neuweg, type Vorlagenteil } from './neubau';
 import type { Raumstand } from './raumvergleich';
 import type { Element } from './wand';
-import { rund2 } from '../../kern/werttext';
+import { rund2, rundAuf } from '../../kern/werttext';
 
 /** Ein Raum, an dem gearbeitet wird. `bekannt`: die Flächen (boden, wand, decke), deren heutiger Aufbau gesagt ist – ihr Rückbau folgt aus dem Vergleich.
  *  `gesagt`: die Flächen, deren geplanten Aufbau jemand selbst am Raum gewählt hat – dort gilt das, nicht das Ziel des Bereichs. */
@@ -107,7 +107,7 @@ export function raeumeVorschlag(flaeche: number, zimmer: number, geschosse: { id
   for (let i = 1; i < n; i++) l.push({ name: `Zimmer ${i}`, geschoss: oben[(i - 1) % oben.length]!.id, gewicht: 1 });
   // je Geschoss die Fläche nach den Gewichten seiner Räume; was beim Runden übrig bleibt, bekommt der größte
   return geschosse.flatMap((g) => { const hier = l.filter((x) => x.geschoss === g.id), ganz = hier.reduce((s, x) => s + x.gewicht, 0), soll = (flaeche * g.anteil) / summe, aus = hier.map((x) => ({ name: x.name, geschoss: g.id, flaeche: Math.round((soll * x.gewicht) / ganz * 2) / 2 }));
-    const groesster = aus.reduce((x, y) => (y.flaeche > x.flaeche ? y : x), aus[0]!); if (groesster) groesster.flaeche = Math.round((groesster.flaeche + soll - aus.reduce((s, x) => s + x.flaeche, 0)) * 10) / 10; return aus; });
+    const groesster = aus.reduce((x, y) => (y.flaeche > x.flaeche ? y : x), aus[0]!); if (groesster) groesster.flaeche = rundAuf(groesster.flaeche + soll - aus.reduce((s, x) => s + x.flaeche, 0), 1); return aus; });
 }
 /** Der Umfang eines Raums dieser Fläche, als Rechteck 1,25 : 1 (eigener Richtwert). */
 export const umfangAus = (flaeche: number): number => rund2(4.5 * Math.sqrt(flaeche / 1.25));

@@ -8,7 +8,7 @@
 import type { Werte } from '../../kern/modell';
 import { htmlText } from '../../kern/xml';
 import { aufbauVon, blaetter, inMm } from './fensterbau';
-import { jsonAus } from '../../kern/werttext';
+import { jsonAus, rundAuf } from '../../kern/werttext';
 
 export type Bauer = 'innen' | 'aussen';
 /** Was nur die Ansicht und der Text brauchen (Feld „tuerbau“). */
@@ -233,7 +233,7 @@ const FARBE = (oberfl: string, blatt: string): string => {
   if (/pulver|ral|grundiert|stahl/.test(o)) return '#b9c1c8';
   return '#f6f5f1';
 };
-const r = (n: number) => Math.round(n * 10) / 10;
+const r = (n: number) => rundAuf(n, 1);
 /** Ansicht der Tür von der Bandseite (die Seite, zu der sie aufgeht): Zarge, Blatt, Bänder, Griff, Lichtausschnitt, Seitenteil, Oberlicht – mit Maßen. */
 export function tuerSvg(werte: Werte, platz = 260, mitMass = true, kennung = 't'): string {
   const B = inMm(werte.b) || 885, H = inMm(werte.h) || 2130, bau = tuerbauVon(werte), bauer = bauerVon(werte.art) ?? 'innen';

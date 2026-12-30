@@ -187,7 +187,7 @@ export function PlatzhalterListe() {
 }
 export function OfficeEinstellungen() {
   const [v] = vomServer(() => true, () => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen'), { ordner: '', vorlagen: [] as { name: string }[] });
-  return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei office-seite">
+  return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei">
     <Kartenrahmen label="Office" titel="Office">
       <p class="still-text">Word-, Excel- und PowerPoint-Dateien direkt im Bauportal öffnen und bearbeiten. Neue Dateien entstehen in jeder App mit Dateien über „Neu ▸ aus Vorlage“ – aus den Büro-Vorlagen, dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
       </Kartenrahmen>
@@ -197,6 +197,6 @@ export function OfficeEinstellungen() {
         <p class="still-text klein-text">Im Ordner „{v()!.ordner}“: {v()!.vorlagen.map((x) => x.name).join(' · ')}</p>
       </Show>
       </Kartenrahmen>
-      <Kartenrahmen label="Platzhalter" titel="Platzhalter"><PlatzhalterListe /></Kartenrahmen>
+      <Kartenrahmen label="Platzhalter" titel="Platzhalter" fuellt><PlatzhalterListe /></Kartenrahmen>
   </section>} />;
 }

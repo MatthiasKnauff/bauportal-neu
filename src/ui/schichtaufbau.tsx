@@ -3,6 +3,7 @@
 // · Querschnitt im Maßstab (innen links): Fuge ziehen = Dicke der Schicht davor, Schicht ziehen = umsortieren, ＋ an der Fuge = neue Schicht
 //   an dieser Stelle, dazu „innen ↔ außen tauschen“. Jede Änderung ist ein Befehl (ein Rückgängig); während des Ziehens zeichnet er nur.
 // Die Schichten stehen am Aufbau wie im Plan (außen → innen, Decken oben → unten); gerechnet und gezeigt wird innen → außen (regeln.ts).
+import { rundAuf } from '../kern/werttext';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
@@ -26,7 +27,7 @@ export function Ergebnisleiste(p: { z: WsZeile; schichten: Zeile[]; schreiben: b
   // die Dämmschicht im Rechenmodell → ihre Zeile am Aufbau (das Rechenmodell lässt Schichten ohne Dicke weg)
   const zeile = () => { const f = fehlt(); return f ? innenZuerst(p.z.typ, p.schichten.filter((s) => cm(s) > 0))[f.index] : undefined; };
   const dicker = () => { const f = fehlt(), s = zeile(); if (!f || !s) return;
-    ausfuehren({ objekt: 'aufbau_schicht', art: 'aendern', objektId: s.id, werte: { dicke: Math.round((cm(s) + f.cm) * 10) / 10 } }, `${f.name} um ${de(f.cm, 1)} cm dicker`); };
+    ausfuehren({ objekt: 'aufbau_schicht', art: 'aendern', objektId: s.id, werte: { dicke: rundAuf(cm(s) + f.cm, 1) } }, `${f.name} um ${de(f.cm, 1)} cm dicker`); };
   return (
     <div class="ws-leiste" aria-label="Ergebnis gegen das Soll">
       <b class="ws-leiste-u">U = {p.z.u == null ? '–' : de(p.z.u, 3)}</b><span class="still-text"> W/(m²K){p.z.umax != null ? ` · Soll ≤ ${de(p.z.umax)}` : ''}</span>

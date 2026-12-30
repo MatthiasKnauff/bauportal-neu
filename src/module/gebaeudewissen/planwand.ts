@@ -110,7 +110,7 @@ const DACHTEILE: ['daemmung' | 'deckung' | 'innen' | 'sonst', RegExp][] = [['dae
  *  eine Schicht unbekannt ist. */
 export function dachLesen(schichten: PlanSchicht[]): Record<string, Wert> {
   const l = schichten.map((s) => ({ d: s.dicke, k: DACHTEILE.find(([, rx]) => rx.test(lesbar(s.material)))?.[0] })); if (l.some((s) => !s.k)) return {};
-  const daemmung = l.filter((s) => s.k === 'daemmung'); if (daemmung.length) return { dach_gedaemmt: 'ja', ...(daemmung.every((s) => s.d) ? { dach_daemmung_cm: Math.round(daemmung.reduce((m, s) => m + s.d!, 0) * 10) / 10 } : {}) };
+  const daemmung = l.filter((s) => s.k === 'daemmung'); if (daemmung.length) return { dach_gedaemmt: 'ja', ...(daemmung.every((s) => s.d) ? { dach_daemmung_cm: rundAuf(daemmung.reduce((m, s) => m + s.d!, 0), 1) } : {}) };
   return l.some((s) => s.k === 'deckung') && l.some((s) => s.k === 'innen') ? { dach_gedaemmt: 'nein' } : {};
 }
 export const dachHuelleLesen = (flaechen: PlanWand[]): Gelesen => uebereinstimmend(flaechen, 'dach_gedaemmt', dachLesen);

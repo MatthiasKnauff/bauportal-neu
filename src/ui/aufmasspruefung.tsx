@@ -68,11 +68,11 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
     const f = ziel; if (f == null || !schreiben()) return null;
     const Z = a.eigene(q.id), st = a.stand().get(q.id) ?? 0, rechnung = a.r() && ketteVon(a.r()!) === null ? a.r()!.id : null;
     if (!Z.length) { const neu = zeileAus(mengeText(f), st); return neu ? { objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung, ort: 'lt. Firma', quelle: 'firma', rechenweg: neu.rechenweg, basis: neu.basis } } : null; }
-    const d = Math.round((f - st) * 10000) / 10000; if (!d) return null;
+    const d = rundAuf(f - st, 4); if (!d) return null;
     // zurück auf „nichts“: die eine Zeile „lt. Firma“, die der Pfeil angelegt hat, geht wieder weg
     if (!f && Z.length === 1 && Z[0]!.werte.quelle === 'firma') return { objekt: 'aufmass', art: 'loeschen', objektId: Z[0]!.id };
     const alt = Z.find((z) => z.werte.quelle === 'firma' && z.werte.basis == null), plus = (x: number) => `${x > 0 ? '+' : '−'} ${mengeText(Math.abs(x))}`;
-    if (alt) { const n = Math.round(((beitrag(alt) ?? 0) + d) * 10000) / 10000; return n ? { objekt: 'aufmass', art: 'aendern', objektId: alt.id, werte: { rechenweg: plus(n) } } : { objekt: 'aufmass', art: 'loeschen', objektId: alt.id }; }
+    if (alt) { const n = rundAuf((beitrag(alt) ?? 0) + d, 4); return n ? { objekt: 'aufmass', art: 'aendern', objektId: alt.id, werte: { rechenweg: plus(n) } } : { objekt: 'aufmass', art: 'loeschen', objektId: alt.id }; }
     return { objekt: 'aufmass', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), lv: lvId(), position: q.id, rechnung, ort: 'lt. Firma', rechenweg: plus(d), quelle: 'firma' } };
   };
   // Hin und her (Wunsch 11.12.2026): nach → oder ← steht an derselben Stelle ↩ – ein Tipp nimmt genau diesen Schritt zurück (der Wert von
@@ -98,7 +98,7 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
         // „+ 30“ / „− 30“ (16.12.2026): Zuwachs dieser Rechnung – der Stand laut Firma ist dann der vorige Stand plus der Zuwachs
         const zw = /^\s*([+−-])\s*(.+)$/.exec(t), r = zw ? rechenweg(zw[2]!) : null;
         if (zw && r?.summe == null) return 'Den Zuwachs verstehe ich nicht – z. B. „+ 30“ oder „+ 4,5*5“.';
-        const n = zw ? Math.round(((kum() ? a.vor().get(q.id) ?? 0 : firmaVon(q) ?? 0) + (zw[1] === '+' ? 1 : -1) * r!.summe!) * 10000) / 10000 : zahlAus(t);
+        const n = zw ? rundAuf((kum() ? a.vor().get(q.id) ?? 0 : firmaVon(q) ?? 0) + (zw[1] === '+' ? 1 : -1) * r!.summe!, 4) : zahlAus(t);
         if (typeof n === 'string') return n; const alt = a.firma().get(q.id);
         if (alt) ausfuehren(n == null ? { objekt: 'rechnungsmenge', art: 'loeschen', objektId: alt.id } : { objekt: 'rechnungsmenge', art: 'aendern', objektId: alt.id, werte: { menge: n } }, 'Menge laut Firma');
         else if (n != null) ausfuehren({ objekt: 'rechnungsmenge', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), rechnung: a.r()!.id, position: q.id, menge: n } }, 'Menge laut Firma');

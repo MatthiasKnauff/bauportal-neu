@@ -6,6 +6,7 @@
 // Was neu entsteht, sind Schichten mit ihren Positionen: von innen aus der Vorlage „Dachausbau Schräge kompakt“ des Baukastens (Dämmung,
 // Dampfbremse und Bekleidung in einer Position, dazu Anschlüsse und Oberfläche). Was zu tun ist, ist der Unterschied der beiden Zustände.
 // Reine Rechnung ohne Datenbank und ohne KI.
+import { rundAuf } from '../../kern/werttext';
 import { optionText, standardWahl, type Teil as Position, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { wandUrsprung, type Wandlage } from './bestand';
 import { dach, trauflaenge, type Dachform } from './dach';
@@ -50,7 +51,7 @@ export function dachweg(k: Katalog, bestand: Wandlage[], wie: string): Dachweg |
   }
   const v = k.vorlagen.dachschraege, w = vonInnen(v, wie), alt = bestand.find((l) => l.id === 'bekleidung'), daemmung = bestand.find((l) => l.id === 'zwischen' && !l.hohl);
   // ist in der alten Dämmung ein Schadstoff nachgewiesen, kommt ihr Ausbau nach der Rückbau-Vorlage dazu (die gewöhnliche Position fasst Bekleidung und Dämmung zusammen)
-  const befund = daemmung && befundAn(k.schadstoffe ?? [], k.befunde?.dach)(daemmung), r = befund?.verdacht.length && k.vorlagen.dachRueckbau ? rueckbauAus(k.vorlagen.dachRueckbau, { art: daemmung!.art!, ...(befund.material ? { material: befund.material } : {}), mass: Math.round((daemmung!.d ?? 0) * 1000) / 10 }, befund.verdacht) : null;
+  const befund = daemmung && befundAn(k.schadstoffe ?? [], k.befunde?.dach)(daemmung), r = befund?.verdacht.length && k.vorlagen.dachRueckbau ? rueckbauAus(k.vorlagen.dachRueckbau, { art: daemmung!.art!, ...(befund.material ? { material: befund.material } : {}), mass: rundAuf((daemmung!.d ?? 0) * 100, 1) }, befund.verdacht) : null;
   if (!v || !w || (alt && !k.dach)) return null;
   const wahl = standardWahl(v), paket = v.schichten.find((s) => PAKET.test(s.name))!.optionen.find((o) => o.k === w.wert)!;
   // was schwerer ist als Luft oder Dämmung, nennt die Position der alten Bekleidung nicht

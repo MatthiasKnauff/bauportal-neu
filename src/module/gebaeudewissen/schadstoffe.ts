@@ -3,6 +3,7 @@
 // nur der Verdacht. Eine Häufigkeit dafür nennt keine der gelesenen Quellen – deshalb geht er nicht in die Mitte der Kosten ein: Er steht daneben, mit dem,
 // was die Analyse kostet, und dem, was der Rückbau mehr kostet, wenn sie ihn bestätigt. Beides kommt aus den Rückbau-Vorlagen des Baukastens (Varianten
 // mit `schadstoff`). Die Regeln sind Daten – sie kommen aus dem Katalog. Reine Rechnung.
+import { rundAuf } from '../../kern/werttext';
 import type { Teil, VorlageDaten } from '../gebaeudemodell/baukasten';
 import type { Bauzeit } from './haeufigkeiten';
 import { SCHADSTOFFE, type Schadstoff } from './schichtarten';
@@ -25,7 +26,7 @@ export interface Verdacht { schadstoff: Schadstoff; lage: string; text: string; 
 export function verdachtAn<L extends Lage & { d?: number }>(regeln: Verdachtsregel[], vorlagen: VorlageDaten[], lagen: L[], gebaut: Bauzeit, spaeter: ReadonlySet<string> = new Set()): Verdacht[] {
   return lagen.flatMap((l) => (l.art && !l.hohl ? regeln.filter((r) => r.arten.includes(l.art!) && (!r.material || !l.material || r.material === l.material) && gebaut.von < r.vor) : []).map((r): Verdacht => {
     const material = l.material ?? r.material, offen = !l.material && !!r.material;
-    const lage: Rueckbaulage = { art: l.art!, ...(material ? { material } : {}), ...(l.d != null ? { mass: Math.round(l.d * 1000) / 10 } : {}) };
+    const lage: Rueckbaulage = { art: l.art!, ...(material ? { material } : {}), ...(l.d != null ? { mass: rundAuf(l.d * 100, 1) } : {}) };
     const v = vorlagen.find((x) => rueckbauAus(x, lage) !== undefined), ohne = v ? rueckbauAus(v, lage) : null, mit = v ? rueckbauAus(v, { ...lage, ...(r.wird ? { material: r.wird } : {}) }, [r.schadstoff]) : null;
     // die Analyse ist die Zulage der Vorlage, die für den Schadstoff da ist, gleich welches Material: Sie fällt an, damit man es weiß
     const analyse = v?.schichten.filter((s) => !s.optionen.some((o) => o.deckt)).flatMap((s) => s.optionen.find((o) => o.schadstoff === r.schadstoff && !o.material)?.teile ?? []) ?? [];

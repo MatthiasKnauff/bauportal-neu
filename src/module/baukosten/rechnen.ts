@@ -6,7 +6,7 @@ import { aufbauPreis } from '../gebaeudemodell/baukasten';
 import { GW } from '../gebaeudewissen/gefuehrt';
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
 import { netzpreisLesen } from '../../kern/preisrecherche';
-import { rund2, jsonAus, zahlOderNull } from '../../kern/werttext';
+import { rund2, jsonAus, zahlOderNull, rundAuf } from '../../kern/werttext';
 import { einheitGleich } from '../../kern/einheiten';
 
 /** Ziel-Band je Stufe (± %, von – bis): OLG Hamm, Beschluss vom 17.09.2020 – 17 U 75/19 (Kostenschätzung 30–40 %, Kostenberechnung 20–25 %,
@@ -155,7 +155,7 @@ export function genau(zeilen: Kostenzeile[], stufe: string, summe: number): Gena
     vp += p; vm += m; beitrag.push([p + m, z.name]);
   }
   const vmarkt = (summe * MARKT) ** 2, s = Math.sqrt(vp + vm + vmarkt);
-  const unten = summe - 1.645 * s, oben = summe + 1.645 * s, pz = (v: number) => Math.round(1000 * v / summe) / 10;
+  const unten = summe - 1.645 * s, oben = summe + 1.645 * s, pz = (v: number) => rundAuf(100 * v / summe, 1);
   const ziel = ZIEL[stufe] ?? [20, 25], weit = Math.max(pz(summe - unten), pz(oben - summe));
   const besser = [...new Set(offen.map((z) => `„${z.name}“: ${z.aufbau ? 'Preis eintragen' : 'Aufbau wählen'}`))].slice(0, 3);
   for (const [, name] of beitrag.sort((a, b) => b[0] - a[0]).slice(0, Math.max(0, 3 - besser.length))) besser.push(`„${name}“ genauer fassen (Menge prüfen, Preis anfragen)`);
