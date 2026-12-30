@@ -9,7 +9,7 @@ import type { Werte } from '../../kern/modell';
 import { geltung, type Aussage } from './aussagen';
 import { rueckbauJeLage, vergleicheLagen, type Aenderung, type Befundfrage, type Lage } from './vergleich';
 import type { Schadstoff, Schichtart } from './schichtarten';
-import { rund2 } from '../../kern/werttext';
+import { rund2, zahlBis } from '../../kern/werttext';
 
 /** Vorlagen des Baukastens für den Rückbau an Raumflächen: Bodenaufbau, Putz, Wandbelag, Unterdecke, Dämmung. */
 export const VORLAGEN_RUECKBAU_RAUM = ['394.03', '394.10', '394.11', '394.13', '394.16'];
@@ -148,7 +148,7 @@ export function raumleistungen(raeume: Raum[], aufbau: (id: string) => Vergleich
     const k = `${t.teil}:${w.von ?? 'neu'}>${w.nach ?? 'weg'}${massnahme ? `@${massnahme}` : ''}${w.von ? wahlText(wahl) : ''}`, g = je.get(k) ?? { teil: t, massnahme, ...w, wahl, menge: 0, fehlt: false, raeume: [], belege: [] };
     const name = [r.werte.nummer, r.werte.name].map((x) => String(x ?? '').trim()).filter(Boolean).join(' ') || 'Raum';
     if (f == null) g.fehlt = true; else { g.menge += f; g.belege.push(...mengeAus(r.werte, t.teil).map((x) => r.beleg?.[x] ?? null)); }
-    g.raeume.push({ id: r.id, text: `${name} ${f == null ? '(Maß fehlt)' : `${f.toLocaleString('de-DE', { maximumFractionDigits: 2 })} m²`}` });
+    g.raeume.push({ id: r.id, text: `${name} ${f == null ? '(Maß fehlt)' : `${zahlBis(f, 2)} m²`}` });
     if (w.von && w.nach) mitBestand.add(`${t.teil}:${w.nach}`);
     je.set(k, g);
   }

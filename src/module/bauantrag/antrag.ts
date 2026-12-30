@@ -2,7 +2,7 @@
 // was die Quellen vorschlagen (Gebäudemodell, Projektdaten, Büro, Konto), welche Bauvorlagen dazugehören, woran ihre Dateien erkannt
 // werden, bis wann Nachgereichtes kommen muss und was vor dem Einreichen noch fehlt. Im Browser und in den Tests gleich.
 import type { Wert, Werte } from '../../kern/modell';
-import { nurZeichen } from '../../kern/werttext';
+import { nurZeichen, rundAuf } from '../../kern/werttext';
 
 export type SchrittId = 'verfahren' | 'beteiligte' | 'grundstueck' | 'vorhaben' | 'berechnungen' | 'vordrucke' | 'statistik' | 'bauvorlagen' | 'pruefen';
 export const SCHRITTE: { id: SchrittId; titel: string }[] = [
@@ -106,7 +106,7 @@ export interface Quellen {
   berechnet?: { bri: number | null; wohnflaeche: number | null; bgf: number | null; vollgeschosse: number | null };
 }
 const MASSNAHME_ART: Record<string, string> = { Neubau: 'Errichtung', Umbau: 'Änderung', Erweiterung: 'Erweiterung', 'Sanierung / Modernisierung': 'Änderung', Instandsetzung: 'Änderung', Abbruch: 'Abbruch' };
-const summe = (g: Werte[], n: string): number | null => { const z = g.map((x) => Number(x[n])).filter((x) => Number.isFinite(x) && x > 0); return z.length ? Math.round(z.reduce((a, b) => a + b, 0) * 10) / 10 : null; };
+const summe = (g: Werte[], n: string): number | null => { const z = g.map((x) => Number(x[n])).filter((x) => Number.isFinite(x) && x > 0); return z.length ? rundAuf(z.reduce((a, b) => a + b, 0), 1) : null; };
 
 /** Vorschläge je „ziel.feld“: Wert und woher – gilt, bis jemand selbst etwas einträgt (wie das Erben). */
 export function vorschlaege(q: Quellen): Record<string, { wert: Wert; von: string }> {

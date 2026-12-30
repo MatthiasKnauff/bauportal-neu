@@ -4,7 +4,8 @@
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Vorlage } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { euro0 } from '../kern/werttext';
+import { euro0, zahlBis } from '../kern/werttext';
+import { einheitGleich } from '../kern/einheiten';
 import { alleCodes, vorlageLesen, type VorlageDaten } from '../module/gebaeudemodell/baukasten';
 import { VORLAGEN_ABBRUCH, abbruchlagen } from '../module/gebaeudewissen/abbruch';
 import { belegeAusZeilen } from '../module/gebaeudewissen/aussagen';
@@ -71,7 +72,7 @@ export function RaumSchadstoffe(p: { version: string }) {
       alt ? { objekt: 'angabe', art: 'aendern', objektId: alt.id, werte: { wort, beleg } } : { objekt: 'angabe', art: 'anlegen', objektId: neueKennung(), werte: { projekt: projekt(), version: p.version, traeger: x.traeger, traeger_art: x.art, eigenschaft, wort, zustand: 'bestand', beleg } }];
     ausfuehrenMehrere(befehle, `Befund ${SCHADSTOFFE[x.schadstoff]} setzen`);
   };
-  const menge = (x: Flaechenverdacht) => `${x.menge.toLocaleString('de-DE', { maximumFractionDigits: 1 })} ${({ m2: 'm²', m3: 'm³', stk: 'St' } as Record<string, string>)[x.einheit] ?? x.einheit}`;
+  const menge = (x: Flaechenverdacht) => `${zahlBis(x.menge, 1)} ${einheitGleich(x.einheit)}`;
   return <Show when={verdacht().length || ohneJahr()}><SchadstoffKasten geprueft="Geprüft wird, was in Räumen zurückgebaut und an Bauteilen abgebrochen wird – die Hülle prüft der Assistent. Ein Befund gilt für alle Flächen mit demselben heutigen Aufbau."
     zeilen={<><For each={verdacht()}>{(x) => <Verdachtzeile titel={`${x.titel} (${menge(x)})`} x={x} onBefund={(w) => setze(x, w)} />}</For>
       <Show when={ohneJahr()}><p class="gw-zeile klein-text">Zu einem Teil der Flächen fehlt das Baujahr des Gebäudes (Assistent, Schritt 1) – ohne es lässt sich kein Verdacht ableiten.</p></Show></>} /></Show>;

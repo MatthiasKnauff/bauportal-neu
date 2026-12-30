@@ -83,7 +83,7 @@ export async function wetterFuer(db: Db, wer: Benutzer, projektId: string, datum
   const h = d.hourly;
   const stunde = Math.min(23, Math.max(0, Number(/^(\d{1,2}):/.exec(uhrzeit)?.[1] ?? 12)));
   if (!h || h.temperature_2m?.[stunde] == null) throw new Ablehnung('Für diesen Tag liefert der Wetterdienst keine Werte');
-  const rund = (x: number) => Math.round(x * 10) / 10;
+  const rund = (x: number) => rundAuf(x, 1);
   return {
     wetter: wetterlage(h.weather_code[stunde] ?? 0, h.wind_speed_10m[stunde] ?? 0, h.temperature_2m[stunde]!),
     temperatur: rund(h.temperature_2m[stunde]!), luftfeuchte: Math.round(h.relative_humidity_2m[stunde] ?? 0), wind: Math.round(h.wind_speed_10m[stunde] ?? 0),

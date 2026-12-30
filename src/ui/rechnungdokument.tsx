@@ -7,7 +7,7 @@ import { For, Show, createMemo, createResource, createSignal, type JSX } from 's
 import type { Zeile } from '../kern/befehl';
 import { ausleseVon, hakenSchluessel, hakenVon, hakenWeiter, notizRahmen, ohneAuto, pruefMarken, summenKarte } from '../module/ava/belegpruefung';
 import type { Rahmen } from '../module/ava/rechnungimport';
-import { geld } from '../kern/werttext';
+import { geld, kommaText } from '../kern/werttext';
 import { abrechnungAus } from '../module/ava/freigabe';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { ocrZuUnsicher } from './dateilesen';
@@ -84,7 +84,7 @@ export function RechnungImDokument(p: { r: Zeile }): JSX.Element {
   // Zahlen der Firma in den Rechenweg (wie bisher): steht der Cursor in einem Rechenweg (Aufmaß), nimmt ein Klick auf eine Zahl sie auf – sonst wird abgehakt
   const zahlenAuf = (n: number) => <Show when={zahlZiel()}><For each={ausleseVon(p.r)?.zahlen?.[String(n)] ?? []}>{(z) =>
     <button type="button" class="re-dok-zahl" style={{ left: prozent(z[0]), top: prozent(z[1]), width: prozent(z[2] - z[0]), height: prozent(z[3] - z[1]) }}
-      title={`${String(z[4]).replace('.', ',')} in den Rechenweg übernehmen`} aria-label={`${String(z[4]).replace('.', ',')} in den Rechenweg`}
+      title={`${kommaText(z[4])} in den Rechenweg übernehmen`} aria-label={`${kommaText(z[4])} in den Rechenweg`}
       onMouseDown={(e) => e.preventDefault()} onPointerDown={(e) => e.stopPropagation()} onClick={(e) => { e.stopPropagation(); zahlAufnehmen(z[4]); }} />}</For></Show>;
   // Summen-Karte (wie bisher): Netto, Umsatzsteuer, Brutto laut Firma gegen die Prüfung – Klick zeigt die Zahl im Dokument
   const summen = createMemo(() => summenKarte(abrechnungAus(hole, p.r), p.r));

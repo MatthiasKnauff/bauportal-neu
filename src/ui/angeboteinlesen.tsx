@@ -10,7 +10,8 @@ import { angebotEinlesen as kette, preisZeilen, vorschau } from '../module/ava/a
 import { alsTabelle } from '../module/ava/lvlesen';
 import { angebotPruefen, type Befund } from '../module/ava/angebotpruefen';
 import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
-import { kiAn, kiGewerk } from './baukasten/ki';
+import { kiGewerk } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';
@@ -19,7 +20,7 @@ import { ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './un
 import { modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { lvName } from './avadaten';
-import { nachNummer, rund2 } from '../kern/werttext';
+import { nachNummer, rund2, zahlBis, euro } from '../kern/werttext';
 
 /** datei: gleich diese lesen (z. B. aus „Ablegen“ – „Neues LV aus diesem Angebot“) */
 interface Auftrag { projekt: string; lv: string | null; bieter: string | null; onFertig?: (lv: string) => void; datei?: File }
@@ -94,7 +95,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
     hinweis([lv() === NEU ? `LV „${name().trim()}“ angelegt` : '', e.neuePositionen || e.titel ? `${e.titel} Titel und ${e.neuePositionen} Positionen ins LV` : '',
       mitAngebot() ? `${e.preise} Preise von ${verweisname('kontakt', bieter()!)}${vergeben() ? ', vergeben' : ''}` : ''].filter(Boolean).join(', ') + ' – rückgängig mit Strg+Z.');
   };
-  const eur = (n: number) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
+  const eur = (n: number) => euro(n);
   return (
     <Dialog titel="Angebot einlesen" breit onAbbrechen={p.onZu}
       knoepfe={<><button type="button" class="knopf" onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!!fehlt()} title={fehlt() || undefined} onClick={uebernehmen}>{mitAngebot() && vergeben() ? 'Übernehmen und vergeben' : 'Übernehmen'}</button></>}>
@@ -143,7 +144,7 @@ function Fenster(p: { a: Auftrag; onZu: () => void }): JSX.Element {
         </div>
         <Show when={mitAngebot() && vergeben() && zeilen().length}>
           <table class="tabelle schmal ae-preise" aria-label="Preise prüfen"><thead><tr><th>OZ</th><th>Kurztext</th><th class="zahl">Menge</th><th>EH</th><th class="zahl">EP €</th><th class="zahl">GP €</th></tr></thead>
-            <tbody><For each={zeilen()}>{(z) => <tr classList={{ geaendert: z.oz in ep() }}><td>{z.oz}</td><td>{z.kurztext}</td><td class="zahl">{z.menge == null ? '' : z.menge.toLocaleString('de-DE')}</td><td>{z.einheit}</td>
+            <tbody><For each={zeilen()}>{(z) => <tr classList={{ geaendert: z.oz in ep() }}><td>{z.oz}</td><td>{z.kurztext}</td><td class="zahl">{z.menge == null ? '' : zahlBis(z.menge, 3)}</td><td>{z.einheit}</td>
               <td class="zahl"><FeldEingabe ohneBeschriftung feld={{ ...EP, titel: `EP ${z.oz}` }} wert={epVon(z)} onWert={(w) => { try { const x = pruefeFeld(EP, w); setEp({ ...ep(), [z.oz]: typeof x === 'number' ? x : null }); } catch (e) { hinweis((e as Error).message, { art: 'fehler' }); } }} /></td>
               <td class="zahl">{eur((epVon(z) ?? 0) * (z.menge ?? 0))}</td></tr>}</For></tbody>
             <tfoot><tr><td colspan="5">Auftragssumme netto</td><td class="zahl"><b>{eur(auftragssumme())}</b></td></tr></tfoot></table>

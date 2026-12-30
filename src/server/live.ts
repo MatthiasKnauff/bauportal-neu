@@ -5,10 +5,11 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
-import { minuteBerlin } from '../kern/datum';
+import { uhrText } from '../kern/datum';
 import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
+import { meldungAnlegen } from './meldung';
 
 const JPEG = 'data:image/jpeg;base64,';
 const BILD_HOECHSTENS = 1024 * 1024;
@@ -42,7 +43,7 @@ export function liveRouten(app: FastifyInstance, e: { db: Db; register: Modulreg
   };
   const eigene = (req: FastifyRequest) => { const s = sitzung(req); if (s.von !== req.benutzer!.id) throw new Ablehnung('Diese Live-Hilfe ist nicht deine'); return s; };
   const helfend = async (req: FastifyRequest) => { await pruefeBereich(e.db, req, 'system', 'lesen'); return sitzung(req); };
-  const zeit = () => new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const zeit = () => uhrText(new Date());
   const seit = (s: Sitzung, n: unknown) => s.nachrichten.filter((m) => m.n > Number(n ?? 0));
 
   // wer seit einer Minute kein Bild mehr schickt (Fenster zu, Netz weg), dessen Sitzung endet
@@ -54,11 +55,7 @@ export function liveRouten(app: FastifyInstance, e: { db: Db; register: Modulreg
     const b = (req.body ?? {}) as { text?: string; kontext?: string; app?: string; projekt?: string };
     const text = String(b.text ?? '').trim().slice(0, 2000) || 'Bitte einmal auf meinen Bildschirm schauen.';
     for (const s of SITZUNGEN.values()) if (s.von === req.benutzer!.id) await beenden(s, 'beendet');   // höchstens eine je Person
-    const id = randomUUID();
-    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
-      art: 'live', kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von: req.benutzer!.id, zeit: minuteBerlin(new Date()),
-      app: String(b.app ?? '').slice(0, 80), projekt: String(b.projekt ?? '').slice(0, 160), kontext: String(b.kontext ?? '').slice(0, 8000), bild: false, gelesen: true,
-    } });
+    const id = await meldungAnlegen(e, req.benutzer!.id, 'live', text, b, { bild: false, gelesen: true });
     e.nachBefehlen();
     SITZUNGEN.set(id, { id, von: req.benutzer!.id, name: req.benutzer!.name, app: String(b.app ?? ''), projekt: String(b.projekt ?? ''), text, seit: Date.now(),
       bild: null, bildSeq: 0, bildZeit: 0, takt: Date.now(), zeiger: null, zseq: 0, nachrichten: [], helfer: null });

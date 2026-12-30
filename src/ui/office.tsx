@@ -7,7 +7,7 @@ import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
 import { Tabelle } from './baukasten/tabelle';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
-import { Einzeln } from './meldungen';
+import { Einzeln } from './einzelneinstellung';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createSignal } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
@@ -15,7 +15,7 @@ import { Rahmen } from './baukasten/rahmen';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { ruf } from './unterbau/api';
 import { sicht } from './unterbau/abgleich';
-import { OrdnerFeld } from './dateien';
+import { OrdnerFeld } from './ordnerfeld';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
 import { BUERO_DOKUMENTE, OFFICE_NEU, PAPIERE, bearbeitbar, type Papier } from '../module/dateien/office';
@@ -187,7 +187,7 @@ export function PlatzhalterListe() {
 }
 export function OfficeEinstellungen() {
   const [v] = vomServer(() => true, () => ruf<{ ordner: string; vorlagen: { name: string }[] }>('/api/office/vorlagen'), { ordner: '', vorlagen: [] as { name: string }[] });
-  return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei office-seite">
+  return <Rahmen schluessel="verwaltung.app_office" inhalt={<section class="blatt frei">
     <Kartenrahmen label="Office" titel="Office">
       <p class="still-text">Word-, Excel- und PowerPoint-Dateien direkt im Bauportal öffnen und bearbeiten. Neue Dateien entstehen in jeder App mit Dateien über „Neu ▸ aus Vorlage“ – aus den Büro-Vorlagen, dazu „Kopfbogen“ und „Geschäftsbrief“ aus dem Briefbogen des Büros.</p>
       </Kartenrahmen>
@@ -197,6 +197,6 @@ export function OfficeEinstellungen() {
         <p class="still-text klein-text">Im Ordner „{v()!.ordner}“: {v()!.vorlagen.map((x) => x.name).join(' · ')}</p>
       </Show>
       </Kartenrahmen>
-      <Kartenrahmen label="Platzhalter" titel="Platzhalter"><PlatzhalterListe /></Kartenrahmen>
+      <Kartenrahmen label="Platzhalter" titel="Platzhalter" fuellt><PlatzhalterListe /></Kartenrahmen>
   </section>} />;
 }

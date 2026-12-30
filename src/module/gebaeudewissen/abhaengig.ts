@@ -2,6 +2,7 @@
 // übertragen“; Merkmal „Auswirkungen“ je Eigenschaft). Woraus folgt ein errechneter Wert, und worauf wirkt ein Wert? Beides wird aus den
 // Zeilen abgelesen, die ohnehin dastehen – Räume und Raumbuch, Bauteile und Leistungen, Aufbauten und Wärmeschutz –, mit denselben
 // Rechnungen, die sie führen. Hier steht keine zweite Liste von Abhängigkeiten. Reine Rechnung für die Eigenschaftskarte und die Tests.
+import { zahlBis } from '../../kern/werttext';
 import type { Werte } from '../../kern/modell';
 import { RAUMBUCH, RAUMFLAECHEN, mengeAus, raumFlaeche, raumbuchBauteile, type RaumTeile } from '../gebaeudemodell/raumbuch';
 import { GW, istGefuehrt } from './gefuehrt';
@@ -14,7 +15,7 @@ export interface Bezug { text: string; belege?: (string | null)[]; ziel?: { obje
 /** Was die Rechnung vom Modell braucht: die lebenden Zeilen einer Objektart in der Version, und was je Raum im Bestand und geplant gilt. */
 export interface Modellsicht { alle: (objekt: string) => Teil[]; raumTeile: (raum: string) => RaumTeile }
 
-const zahl = (x: unknown) => Number(x).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+const zahl = (x: unknown) => zahlBis(Number(x), 2);
 const name = (z: Teil | undefined) => String(z?.werte.name ?? '').trim();
 const raumName = (r: Teil | undefined) => [r?.werte.nummer, r?.werte.name].map((x) => String(x ?? '').trim()).filter(Boolean).join(' ') || 'Raum';
 /** Die Sammelzeilen des Raumbuchs, wie der Server sie rechnet – mit den Räumen, aus denen jede kommt. */

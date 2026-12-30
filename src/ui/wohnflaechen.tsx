@@ -14,7 +14,7 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiWaehlen } from './baukasten/dateiwahl';
 import { Dialog } from './baukasten/dialog';
 import { Kartenwahl } from './baukasten/optionen';
-import { kiAn } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { DOKUMENTE } from './dateilesen';
 import { alleAussagen, eingabeFuerZustand } from './gebaeudeeingabe';
 import { unterlageLesen } from './kiunterlage';

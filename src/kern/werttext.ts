@@ -117,6 +117,10 @@ export const geld = (n: number | null | undefined, leer = ''): string => (n == n
 /** Einheitspreis als Text: zwei Stellen wie jeder Betrag, drei, wenn der Preis welche hat („0,125“ je kg, 28.12.2026) – mit „0,13“ ging Menge × EP
  *  nicht auf, und aus dem Eingabefeld der Firma wurde der gerundete Preis wieder gespeichert. */
 export const epText = (n: number | null | undefined, leer = ''): string => (n == null || !Number.isFinite(n) ? leer : zahlFest(n, rundAuf(n, 3) === rund2(n) ? 2 : 3));
+/** Zahl, wie sie gespeichert ist, mit Komma und ohne Tausenderpunkt („1500,5“) – für Eingabefelder und Rechenwege; leer bleibt leer */
+export const kommaText = (n: unknown): string => String(n ?? '').replace('.', ',');
+/** Größe einer Datei: „512 B“, „48 KB“, „3,2 MB“ */
+export const groesseText = (b: number): string => (b >= 1048576 ? `${zahlBis(b / 1048576, 1)} MB` : b >= 1024 ? `${zahlBis(b / 1024, 0)} KB` : `${b} B`);
 /** Menge als Text, bis drei Nachkommastellen; leer bleibt leer */
 export const mengeText = (n: unknown): string => (n == null || n === '' ? '' : zahlBis(Number(n), 3));
 /** Zahl aus einem Wert – null, wenn leer oder keine Zahl */

@@ -15,9 +15,9 @@ import { ich, neueKennung, ruf } from './unterbau/api';
 import { freigabeSenden, partnerLink } from './freigaben';
 import { neuerSchluessel, skizzeDatei } from '../module/projekte/freigabe';
 import { FeldEingabe } from './baukasten/feld';
-import { datumText, heuteIso } from '../kern/datum';
+import { datumText, heuteIso, isoVon } from '../kern/datum';
 import { ansehen } from './baukasten/ansehen';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { setEinladenBeimSkizzieren } from './baukasten/ansehen';
@@ -70,7 +70,7 @@ export function SkizzeEinladenFenster() {
  *  Schnellwahl 7 · 14 · 30 Tage, das Datum frei änderbar. Per E-Mail einladen (über den einen Mail-Dialog) oder nur den Link erzeugen;
  *  darunter die gültigen Links, einzeln oder alle zurückziehbar. Neue Striche von außen melden sich als To-do bei der Person, die den Link anlegt. */
 const TAGE = [7, 14, 30];
-const inTagen = (t: number) => { const d = new Date(); d.setDate(d.getDate() + t); return d.toLocaleDateString('sv'); };
+const inTagen = (t: number) => { const d = new Date(); d.setDate(d.getDate() + t); return isoVon(d); };
 function Externe(p: { projekt: string; pfad: string; name: string }) {
   const [kontakt, setKontakt] = createSignal<string | null>(null), [frei, setFrei] = createSignal(''), [bis, setBis] = createSignal(inTagen(14));
   const [neu, setNeu] = createSignal<{ url: string; bis: string } | null>(null);

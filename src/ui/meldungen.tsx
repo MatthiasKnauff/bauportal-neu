@@ -4,26 +4,18 @@
 // meine Regeln (Assistent, Bausteine, Mails an/aus), an wen Fristen erinnern, Zurückgestelltes.
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, type JSX } from 'solid-js';
-import type { Wert } from '../kern/modell';
 import { MAILSERVER_ID } from '../module/verwaltung/beipackzettel';
 import { POST_EINSTELLUNG_ID } from '../module/post/beipackzettel';
 import { FeldEingabe } from './baukasten/feld';
+import { Einzeln } from './einzelneinstellung';
 import { Rahmen } from './baukasten/rahmen';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
-import { darf, feldVon, ich } from './unterbau/api';
+import { feldVon, ich } from './unterbau/api';
 import { kontoSpeichern } from './unterbau/meldungen';
 import { heuteIso, datumText } from '../kern/datum';
 import { RegelnUebersicht, eingerichtetAm, regelAssistent } from './regeln';
 
 const feld = feldVon;
-/** Eine Einstellung eines einzelnen Eintrags des Büros (Mailserver, Post & Vorgänge) – gespeichert als Befehl wie überall. */
-export function Einzeln(p: { objekt: string; id: string; felder: string[] }): JSX.Element {
-  const z = () => sicht[p.objekt]?.[p.id];
-  const setzen = (name: string, w: Wert) => ausfuehren({ objekt: p.objekt, art: 'aendern', objektId: p.id, werte: { [name]: w } }, feld(p.objekt, name).titel);
-  return <Show when={z()}>{(zeile) => <div class="meld-felder"><For each={p.felder}>{(n) =>
-    <FeldEingabe feld={feld(p.objekt, n)} wert={zeile().werte[n] ?? null} gesperrt={!darf(p.objekt, 'schreiben')} onWert={(w) => setzen(n, w)} />}</For></div>}</Show>;
-}
-
 /** Verwaltung → Meldungen: fürs ganze Büro. */
 export function MeldungenBuero(): JSX.Element {
   const mail = () => sicht.mailserver?.[MAILSERVER_ID]?.werte;

@@ -1,16 +1,18 @@
 // Baukosten → „KI prüft die Kostenberechnung“ (21.12.2026, KI-Schicht): die Berechnung aus dem Gebäudemodell mit Vergleichswerten
 // (NHK 2010, eigene Projekte) an den KI-Ausgang – zurück kommen Befunde (fehlende Bauteile, Mengen, Preise, Summen, Angaben)
 // als Hinweise; ein Preis- oder Mengenvorschlag lässt sich je Bauteil als Ansatz übernehmen. Ohne KI rechnet alles genauso.
+import { zahlBis } from '../kern/werttext';
 import { Show, createSignal, type JSX } from 'solid-js';
 import type { Ergebnis, Kostenzeile } from '../module/baukosten/rechnen';
 import type { Wert } from '../kern/modell';
-import { KiBefunde, kiAn, kiFragenJson, type KiBefund } from './baukasten/ki';
-import { groessenHolen, kennwerteVon } from './baukosten';
+import { KiBefunde, kiFragenJson, type KiBefund } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
+import { groessenHolen, kennwerteVon } from './kennwerte';
 import { beschrieben, gebaeudeAngabe } from './kostenrahmen';
 import { inTeilen } from '../module/gebaeudewissen/unterlagen';
 
-const z = (v: number | null | undefined) => (v == null ? '–' : v.toLocaleString('de-DE', { maximumFractionDigits: 2 }));
-const z0 = (v: number) => Math.round(v).toLocaleString('de-DE');
+const z = (v: number | null | undefined) => (v == null ? '–' : zahlBis(v, 2));
+const z0 = (v: number) => zahlBis(v, 0);
 interface Befund { schluessel: string; art: string; text: string; p: number; ep: number | null; menge: number | null }
 const ART: Record<string, string> = { fehlt: 'fehlt', menge: 'Menge', preis: 'Preis', summe: 'Summe', angabe: 'Angabe', ok: 'nichts auffällig' };
 

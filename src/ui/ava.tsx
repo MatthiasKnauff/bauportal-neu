@@ -22,7 +22,7 @@ import { Stufe } from './baukasten/belegstufe';
 import { mengeZeigen, mengenstufe } from './gebaeudeeingabe';
 import { PositionAusModell } from './lvfolge';
 import { lvVersion, modellPosten, modellQuelle } from './lvquelle';
-import { kiGrundlageAnmelden } from './baukasten/ki';
+import { kiGrundlageAnmelden } from './baukasten/kistand';
 import { schichtenGrundlage } from '../module/ava/langtextgrund';
 import { listeWaehlen } from './tuerliste';
 import { Tabelle } from './baukasten/tabelle';
@@ -44,7 +44,7 @@ import { xlsxSchreiben } from '../kern/xlsx';
 import { FeldEingabe } from './baukasten/feld';
 import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
-import { druckOeffnen, verzeichnisDrucken } from './druck';
+import { druckOeffnen, verzeichnisDrucken } from './druckauftrag';
 import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gpMit, lvStandVon, lvZahlen, nachtragStandSetzen, nachtragUmschalten, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { PositionElement } from './lvelement';
@@ -55,9 +55,8 @@ import { netzHerkunft } from '../module/kataloge/schaetzpreis';
 import { NetzpreisHerkunft, kannPreisSuchen, preisSuchen } from './preisrecherche';
 import { UST, lvEp } from '../module/ava/rechnung';
 import { positionZeigen } from './lvzeigen';
-import { zahlText } from './lvbearbeiten';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
-import { groesse } from './ordnerfenster';
+import { groesseText as groesse, epText, geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2, mengeText, zahlBis, kommaText } from '../kern/werttext';
 import { bezuege, bezugMoeglich, istHinweis, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { verweisNur } from './baukasten/feld';
@@ -72,7 +71,6 @@ import { datumText, heuteIso as heute } from '../kern/datum';
 import { rechnungAnlegen } from './rechnungpruefen';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
-import { epText, geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2 } from '../kern/werttext';
 import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
@@ -138,7 +136,7 @@ export function ProjektUeberblick(p: { projekt: Zeile }): JSX.Element {
       for (const w of lage.warnungen) if (w.startsWith('Abgabe')) warn.push(`${w.replace('Abgabe', `Abgabe „${nummerUndName(l.werte)}“`)}`);
     }
     const rahmen = zahl(p.projekt.werte.kostenrahmen) / (1 + UST);
-    if (rahmen && prognose > rahmen) warn.push(`Prognose ${Math.round(prognose - rahmen).toLocaleString('de-DE')} € über dem Kostenrahmen`);
+    if (rahmen && prognose > rahmen) warn.push(`Prognose ${zahlBis(prognose - rahmen, 0)} € über dem Kostenrahmen`);
     const ids = new Set(lvs().map((l) => l.id));
     const offen = lebende('rechnung').filter((r) => ids.has(String(r.werte.lv)) && !sicht.lv?.[String(r.werte.lv)]?.werte.auftrag_ruht && (r.werte.status ?? 'offen') === 'offen');
     return { prognose, auftrag, leistung, abgerechnet, stufen, warn, rahmen, zuPruefen: offen.length, erste: offen[0]?.id };
@@ -283,7 +281,7 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'geschaetzt' | 'auftrag' | 
     <Show when={(!p.nur || p.nur === 'auftrag') && epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b> · GP Auftrag: <b>{eur(gpAuftrag())} €</b>
       <Show when={gpMit(p.pos)}>{' '}({abweichung()})</Show></p></Show>
     {/* Aufmaß nur, wenn es eins gibt (21.12.2026: „Aufmaß: noch keins“ im LV war eine Zeile ohne Aussage, die das Fenster zum Rollen brachte) */}
-    <Show when={(!p.nur || p.nur === 'aufmass') && aufmass()}><p class="ava-gp">Aufmaß bisher: <b>{zahlText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</p></Show>
+    <Show when={(!p.nur || p.nur === 'aufmass') && aufmass()}><p class="ava-gp">Aufmaß bisher: <b>{mengeText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</p></Show>
   </Show>;
 }
 
@@ -378,14 +376,14 @@ export function Quellverweis(p: { pos: Zeile }): JSX.Element {
     const x = h(); if (!x) return;
     if (x.art === 'lv') { const q = x.id ? sicht.lv_position?.[x.id] : undefined;
       setOffen({ titel: x.name, quelle: 'lv_position', zeile: q && !q.geloescht ? { id: q.id, geloescht: false, werte: { code: q.werte.oz ?? '', kurz: q.werte.kurztext ?? '', langtext: q.werte.langtext ?? '', einheit: q.werte.einheit ?? '', katalog: 'LV' } } : null,
-        zusatz: q && !q.geloescht ? `Menge ${q.werte.menge == null ? '–' : `${String(q.werte.menge).replace('.', ',')} ${String(q.werte.einheit ?? '')}`} · EP ${q.werte.ep == null || q.werte.ep === '' ? '–' : epText(Number(q.werte.ep))}` : '' }); return; }
+        zusatz: q && !q.geloescht ? `Menge ${q.werte.menge == null ? '–' : `${kommaText(q.werte.menge)} ${String(q.werte.einheit ?? '')}`} · EP ${q.werte.ep == null || q.werte.ep === '' ? '–' : epText(Number(q.werte.ep))}` : '' }); return; }
     if (x.art === 'katalog' && x.id) { const r = await fetch(`/api/nachschlagen/katalogposition?anzahl=1&ids=${encodeURIComponent(JSON.stringify([x.id]))}`, { credentials: 'same-origin' }).then((a) => (a.ok ? a.json() as Promise<{ zeilen: { id: string; werte: Werte }[] }> : { zeilen: [] }), () => ({ zeilen: [] }));
       const z = r.zeilen[0]; setOffen({ titel: x.name, quelle: 'katalogposition', zeile: z ? { id: z.id, geloescht: false, werte: z.werte } : null }); return; }
     setOffen({ titel: x.name, quelle: '', zeile: null });
   };
   return <div class="feld quellverweis"><label>Quellverweis</label>
     <Show when={modell()}>{(m) => <span class="quell-modell">Gebäudemodell{m().length ? ':' : ' – nicht mehr im Modell'} <For each={m()}>{(x, i) => <>{i() ? ' · ' : ''}<button type="button" class="verweis" title="Den Aufbau im Gebäudemodell öffnen"
-      onClick={() => springeZu('aufbau', x.aufbau, { modul: 'gebaeudemodell', ansicht: 'aufbauten' })}>{x.name}</button> ({zahlText(x.menge)} {x.einheit}<Show when={schwach(x.ids)}>{(s) => <Stufe stufe={s().stufe!} woher="zum Bauteil im Gebäudemodell" onKlick={() => mengeZeigen(s().id)} />}</Show>)</>}</For></span>}</Show>
+      onClick={() => springeZu('aufbau', x.aufbau, { modul: 'gebaeudemodell', ansicht: 'aufbauten' })}>{x.name}</button> ({mengeText(x.menge)} {x.einheit}<Show when={schwach(x.ids)}>{(s) => <Stufe stufe={s().stufe!} woher="zum Bauteil im Gebäudemodell" onKlick={() => mengeZeigen(s().id)} />}</Show>)</>}</For></span>}</Show>
     <Show when={!modell() && (h() || liste())} fallback={<Show when={!modell()}><span class="still-text">eingegeben (ohne Quelle)</span></Show>}>
       <Show when={h()} fallback={<Show when={liste()}>{(l) => <button type="button" class="verweis" disabled={!l().da} title="Zur Liste springen"
         onClick={() => { listeWaehlen(String(p.pos.werte.projekt ?? ''), l().id); springeZu('tuerliste', l().id, { modul: 'ava', ansicht: l().gattung === 'fenster' ? 'fenster' : 'tueren' }); }}>{l().name}</button>}</Show>}>
@@ -427,7 +425,7 @@ export function MengeAusRechenweg(p: { pos: Zeile }): JSX.Element {
   const text = () => String(p.pos.werte.mengen_rechenweg ?? '').trim();
   const gleich = () => r().summe != null && r().summe === zahl(p.pos.werte.menge);
   return <Show when={text()}>
-    <p class="ava-gp">{r().summe == null ? <span class="feld-fehler">Rechenweg nicht lesbar</span> : <>= <b>{zahlText(r().summe!)} {String(p.pos.werte.einheit ?? '')}</b></>}
+    <p class="ava-gp">{r().summe == null ? <span class="feld-fehler">Rechenweg nicht lesbar</span> : <>= <b>{mengeText(r().summe!)} {String(p.pos.werte.einheit ?? '')}</b></>}
       <Show when={r().summe != null && !gleich() && darf('lv_position', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { menge: r().summe } }, 'Menge aus dem Rechenweg')}>= übernehmen</button></Show>
     </p>
   </Show>;
@@ -460,7 +458,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
             <table ref={spaltenZiehbar('ava.auftragsliste')} class="preisspiegel auftraege">
               <thead><tr><th>Nr.</th><th>Bezeichnung</th><th>Stand</th><th class="zahl">netto{nachlass() ? ' nach Nachlass' : ''}</th></tr></thead>
               <tbody>
-                <tr class="ps-titel"><td>HA</td><td>Hauptauftrag · {name(auftrag()!.werte.bieter)}{nachlass() ? ` · Nachlass ${String(auftrag()!.werte.nachlass).replace('.', ',')} %` : ''}</td><td>beauftragt{auftrag()!.werte.auftragsdatum ? ` am ${new Date(String(auftrag()!.werte.auftragsdatum)).toLocaleDateString('de-DE')}` : ''}</td><td class="zahl">{eur(haupt())}</td></tr>
+                <tr class="ps-titel"><td>HA</td><td>Hauptauftrag · {name(auftrag()!.werte.bieter)}{nachlass() ? ` · Nachlass ${kommaText(auftrag()!.werte.nachlass)} %` : ''}</td><td>beauftragt{auftrag()!.werte.auftragsdatum ? ` am ${datumText(auftrag()!.werte.auftragsdatum)}` : ''}</td><td class="zahl">{eur(haupt())}</td></tr>
                 <For each={nachtraege()}>{(n) => (<>
                   <tr classList={{ 'nt-ab': n.werte.stand === 'abgelehnt' }}>
                     <td>{String(n.werte.nummer ?? '')}</td>
@@ -471,7 +469,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
                       <Auswahlliste titel={`Stand ${String(n.werte.nummer ?? '')}`} voll wert={String(n.werte.stand ?? '')} optionen={NACHTRAGSSTAENDE} onWert={(w) => nachtragStandSetzen(n, w)} /></Show></td>
                     <td class="zahl">{eur(rund2(nachtragNetto(n, alle()) * (1 - nachlass() / 100)))}</td>
                   </tr>
-                  <For each={posVon(n)}>{(q) => <tr class="nt-pos"><td>{String(q.werte.oz ?? '')}</td><td colSpan={2}>{String(q.werte.kurztext ?? '')} · {String(q.werte.menge ?? '').replace('.', ',')} {String(q.werte.einheit ?? '')} × {q.werte.ep != null ? epText(zahl(q.werte.ep)) : '–'} €</td><td class="zahl still-text">{eur(gpMit(q))}</td></tr>}</For>
+                  <For each={posVon(n)}>{(q) => <tr class="nt-pos"><td>{String(q.werte.oz ?? '')}</td><td colSpan={2}>{String(q.werte.kurztext ?? '')} · {kommaText(q.werte.menge)} {String(q.werte.einheit ?? '')} × {q.werte.ep != null ? epText(zahl(q.werte.ep)) : '–'} €</td><td class="zahl still-text">{eur(gpMit(q))}</td></tr>}</For>
                 </>)}</For>
               </tbody>
               <tfoot>
@@ -496,9 +494,9 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
 function Sicherheiten(p: { lv: Zeile }): JSX.Element {
   const w = () => wirksameWerte(modell('lv'), p.lv.werte), b = () => bedingungenVon(p.lv.id);
   const stand = () => sicherheitStand(lebendeMit('rechnung', 'lv', p.lv.id), b());
-  const de = (d: unknown) => (d ? new Date(`${String(d)}T12:00:00`).toLocaleDateString('de-DE') : '');
+  const de = (d: unknown) => datumText(d);
   const art = (form: unknown, satz: number | undefined, eingang: unknown, rueckgabe: unknown, standard: number) => {
-    const s = `${String(satz ?? standard).replace('.', ',')} %`;
+    const s = `${kommaText(satz ?? standard)} %`;
     if (form !== 'buergschaft') return `${s} Einbehalt`;
     return `${s} als Bürgschaft – ${rueckgabe ? `zurückgegeben am ${de(rueckgabe)}` : eingang ? `eingegangen am ${de(eingang)}` : 'noch nicht eingegangen (bis dahin Einbehalt)'}`;
   };

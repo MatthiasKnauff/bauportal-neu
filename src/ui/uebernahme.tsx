@@ -1,5 +1,7 @@
 // Übernahme – ein Fenster für alle Quellen: IFC-Datei, GAEB oder Katalog → Vorschau, was sich ändern
 // würde → Übernehmen. Nichts ändert sich ohne Bestätigung; die Übernahme ist ein Vorgang (alles oder nichts).
+import { zahlBis } from '../kern/werttext';
+import { einheitGleich } from '../kern/einheiten';
 import { For, Show, createSignal } from 'solid-js';
 import { modell, ruf } from './unterbau/api';
 import { Dialog } from './baukasten/dialog';
@@ -48,7 +50,7 @@ function GeloeschtesFenster(p: { g: { name: string; wahl: Einlesewahl; liste: Ge
       <Show when={p.g.liste.length > 1}><p><button type="button" class="knopf klein" onClick={() => alle('weg')}>Alle bleiben weg</button> <button type="button" class="knopf klein" onClick={() => alle('holen')}>Alle wieder holen</button></p></Show>
       <table ref={spaltenZiehbar('uebernahme.geloescht')} class="matrix vorschau-tabelle">
         <thead><tr><th>Eintrag</th><th>Geschoss</th><th>Menge</th><th>Was soll gelten?</th></tr></thead>
-        <tbody><For each={p.g.liste}>{(x) => <tr><th scope="row">{x.name}<Show when={x.objekt === 'raum'}> <small>Raum</small></Show></th><td>{x.geschoss || '–'}</td><td>{x.menge == null ? '–' : `${x.menge.toLocaleString('de-DE', { maximumFractionDigits: 2 })} ${x.einheit === 'm2' ? 'm²' : x.einheit === 'm3' ? 'm³' : x.einheit}`}</td>
+        <tbody><For each={p.g.liste}>{(x) => <tr><th scope="row">{x.name}<Show when={x.objekt === 'raum'}> <small>Raum</small></Show></th><td>{x.geschoss || '–'}</td><td>{x.menge == null ? '–' : `${zahlBis(x.menge, 2)} ${einheitGleich(x.einheit)}`}</td>
           <td><div class="wahl-chips" role="radiogroup" aria-label={x.name}><For each={[['weg', 'bleibt weg'], ['holen', 'wieder holen']] as const}>{([w, titel]) => <button type="button" role="radio" classList={{ aktiv: antwort()[x.kennung] === w }} aria-checked={antwort()[x.kennung] === w} onClick={() => setAntwort({ ...antwort(), [x.kennung]: w })}>{titel}</button>}</For></div></td></tr>}</For></tbody>
       </table>
     </Dialog>);

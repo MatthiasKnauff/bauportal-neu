@@ -3,7 +3,9 @@
 // Produktivität ist der Zeitansatz ihrer Positionen, die Abhängigkeiten stehen im Katalog „Leistungen für den Bauzeitenplan“. Ein Balken ist die Arbeit eines
 // Gewerks; Haus und Anbau stehen getrennt, wo sie zu verschiedenen Zeiten dran sind. Was nicht im Modell steht (Trocknung, Abnahmen, Übergabe), kommt aus dem
 // Katalog dazu. Reine Rechnung: im Browser und auf dem Server gleich.
+import { rundAuf } from '../../kern/werttext';
 import type { Werte } from '../../kern/modell';
+import { einheitGleich } from '../../kern/einheiten';
 import { teileLesen } from '../gebaeudemodell/baukasten';
 import { postenAus } from '../baukosten/rechnen';
 import { RAUMBUCH } from '../gebaeudemodell/raumbuch';
@@ -16,7 +18,7 @@ type E = { id: string; werte: Werte };
 /** Der Ort „das Haus selbst“: Er steht in keiner Kennung. */
 const HAUS = '';
 const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
-const rund1 = (n: number) => Math.round(n * 10) / 10;
+const rund1 = (n: number) => rundAuf(n, 1);
 
 /** Eine Leistung des Katalogs, wie sie hier gebraucht wird. */
 export interface KatalogLeistung { id: string; name: string; gewerk: string; phase: string; dauer: number; meilenstein: boolean; wartezeit: boolean; reihe: number; vor: string[]; ohneBruecke: boolean }
@@ -61,7 +63,6 @@ export const istAusModell = (kennung: unknown): boolean => String(kennung ?? '')
 export const tageAus = (stunden: number, leute: number): number => Math.max(1, Math.ceil(stunden / (Math.max(1, leute) * STUNDEN_JE_TAG) - 1e-6));
 
 const ORT: Record<string, Ort> = { aussenwand: 'fassade', fenster: 'fenster', dach: 'dach', technik: 'anlage' };
-const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 
 /** Die Kostengruppe eines Postens – wo keine eingetragen ist, die der Vorlage, aus der er kommt, sonst die zu seiner Bauteilart. */
 const KG_ZUR_ART: Record<string, string> = { bodenplatte: '32', fundament: '32', aussenwand: '33', fenster: '334', innenwand: '34', stuetze: '34', tuer: '344', decke: '35', treppe: '35', dach: '36', sanitaer: '41', heizung: '42', lueftung: '43', elektro: '44' };
@@ -93,7 +94,7 @@ function stundenJeArbeit(q: Planquelle): { je: Map<string, Map<string, Menge>>; 
         const T = je.get(arbeit) ?? je.set(arbeit, new Map()).get(arbeit)!, m = T.get(teil) ?? T.set(teil, { stunden: 0, quellen: new Map(), ab: false, auf: false, dicken: new Set() }).get(teil)!;
         m.stunden += h * anteil; if (ort) m.ab = true; else m.auf = true;
         if (dicke && !ort) m.dicken.add(dicke);
-        const x = m.quellen.get(p.id) ?? m.quellen.set(p.id, { id: p.id, name: t(p.werte, 'name'), menge, einheit: EINHEIT[t(p.werte, 'einheit') || 'm2'] ?? t(p.werte, 'einheit'), stunden: 0 }).get(p.id)!;
+        const x = m.quellen.get(p.id) ?? m.quellen.set(p.id, { id: p.id, name: t(p.werte, 'name'), menge, einheit: einheitGleich(t(p.werte, 'einheit') || 'm2'), stunden: 0 }).get(p.id)!;
         x.stunden += h * anteil;
       }
     }

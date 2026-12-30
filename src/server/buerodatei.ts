@@ -10,7 +10,7 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { dienst } from './ablage';
 import type { Db } from './db';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
-import { ortText } from '../kern/werttext';
+import { ortText, groesseText } from '../kern/werttext';
 
 interface Art { typ: string; kopf: Buffer; groesse: number; fehler: string }
 const ARTEN: Record<string, Art> = {
@@ -51,7 +51,7 @@ const ablegen = (db: Db, name: string, inhalt: Buffer) => db.query('insert into 
 export async function buerodateiSpeichern(db: Db, n: string, daten: unknown, vorher?: () => Promise<unknown>): Promise<void> {
   const a = ARTEN[n]; if (!a) throw new Ablehnung('Diese Bürodatei gibt es nicht');
   if (!Buffer.isBuffer(daten) || daten.length < 100 || !daten.subarray(0, a.kopf.length).equals(a.kopf)) throw new Ablehnung(a.fehler);
-  if (daten.length > a.groesse) throw new Ablehnung(`Die Datei ist zu groß (höchstens ${Math.round(a.groesse / 1024 / 1024 * 10) / 10} MB)`);
+  if (daten.length > a.groesse) throw new Ablehnung(`Die Datei ist zu groß (höchstens ${groesseText(a.groesse)})`);
   const dazu: [string, Buffer][] = [];
   if (n === 'briefbogen') {
     const b = (await db.query('select name, strasse, plz, ort from o_buero where id = $1', [BUERO_ID])).rows[0] as Record<string, unknown> | undefined;

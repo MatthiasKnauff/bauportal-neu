@@ -6,10 +6,9 @@ import { einVorgang, type Zeile } from '../kern/befehl';
 import { alsFreie, eigenerStimmt, entfallenLesen, folgtVonSelbst, gesehen, lvFolgen, modellNehmen, sagtLesen, vorherLesen, type Folge, type LvStand, type Sagt } from '../module/ava/lvfolgen';
 import { quelleVon, type LvZeilePlan } from '../module/ava/lvplan';
 import { MODELL } from '../module/ava/modellplan';
-import { geld, anzahlText } from '../kern/werttext';
+import { geld, anzahlText, mengeText } from '../kern/werttext';
 import { Dialog } from './baukasten/dialog';
 import { Zeichen } from './baukasten/zeichen';
-import { zahlText } from './lvbearbeiten';
 import { lvStandVon, lvVersandt } from './avadaten';
 import { lvName, lvOffen, modellQuelle, positionenVon } from './lvquelle';
 import { ModellAufteilen, aufteilenAnlegen } from './modellaufteilen';
@@ -32,7 +31,7 @@ function gegenModell(projekt: () => string): () => ReturnType<typeof lvFolgen> {
     return lvFolgen(lvs().map((lv): LvStand => ({ lv, positionen: positionenVon(lv.id), geloescht: Object.values(sicht.lv_position ?? {}).filter((p) => p.geloescht && p.werte.lv === lv.id && quelleVon(p) === MODELL && !p.werte.nachtrag), plan: P.get(gliederung(lv)) ?? [] }))); });
 }
 
-const menge = (n: unknown, e: unknown) => (n == null || n === '' ? '–' : `${zahlText(Number(n))} ${String(e ?? '')}`), preis = (n: unknown) => (n == null || n === '' ? '–' : geld(Number(n)));
+const menge = (n: unknown, e: unknown) => (n == null || n === '' ? '–' : `${mengeText(Number(n))} ${String(e ?? '')}`), preis = (n: unknown) => (n == null || n === '' ? '–' : geld(Number(n)));
 /** Was schon gefolgt ist – aus dem, was an den Positionen gemerkt ist. */
 function gefolgt(lv: Zeile, positionen: Zeile[]): Aenderung[] {
   return [...positionen.flatMap((p): Aenderung[] => { const v = vorherLesen(p.werte); if (!v) return []; const w = p.werte, kopf = { nummer: String(w.oz ?? ''), name: String(w.kurztext ?? '') };

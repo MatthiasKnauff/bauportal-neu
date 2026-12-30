@@ -1,6 +1,6 @@
 // Kataloge → Einlesen (wie bisher „Import“): GAEB-Datei (X81–X86), sirAdos-Katalogdatei (*.ava) oder ein LV der
 // Ausschreibung als Katalog des Büros. Gelesen wird am Server (server/baudatenimport.ts); gleicher Name ersetzt den Katalog.
-import { projektNummer } from '../kern/werttext';
+import { projektNummer, zahlBis } from '../kern/werttext';
 import { Show, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { Dialog } from './baukasten/dialog';
@@ -38,7 +38,7 @@ function Einlesen(p: { katalog?: Zeile }) {
       const f = datei();
       const r = await ruf<{ anzahl: number; ersetzt: boolean }>('/api/baudaten/import', { name: name(), art: art(), lv: art() === 'lv' ? lv() : undefined,
         inhalt: art() !== 'lv' && f ? await base64(f) : undefined, dateiname: f?.name, preisstand: stand() || undefined, lizenz: lizenz() || undefined });
-      hinweis(`${r.anzahl.toLocaleString('de-DE')} Positionen in „${name()}“ eingelesen${r.ersetzt ? ' – der bisherige Stand ist ersetzt' : ''}. Zu finden unter Kataloge → Eingelesene Kataloge und in der Kopierquelle.`);
+      hinweis(`${zahlBis(r.anzahl, 0)} Positionen in „${name()}“ eingelesen${r.ersetzt ? ' – der bisherige Stand ist ersetzt' : ''}. Zu finden unter Kataloge → Eingelesene Kataloge und in der Kopierquelle.`);
       setEinlesenOffen(null);
     } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };
@@ -75,7 +75,7 @@ export function ImportKatalogKarte(p: { katalog: Zeile }) {
       <Show when={frage()}>
         <Dialog titel="Katalog löschen?" onAbbrechen={() => setFrage(false)}
           knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={() => setFrage(false)}>Abbrechen</button><button type="button" class="knopf gefahr" onClick={() => void loeschen()}>Löschen</button></>}>
-          <p>„{String(p.katalog.werte.name)}“ mit {Number(p.katalog.werte.anzahl ?? 0).toLocaleString('de-DE')} Positionen löschen? Das lässt sich nicht rückgängig machen – nur neu einlesen. Positionen, die schon in LVs stehen, bleiben dort.</p>
+          <p>„{String(p.katalog.werte.name)}“ mit {zahlBis(Number(p.katalog.werte.anzahl ?? 0), 3)} Positionen löschen? Das lässt sich nicht rückgängig machen – nur neu einlesen. Positionen, die schon in LVs stehen, bleiben dort.</p>
         </Dialog>
       </Show>
     </div>

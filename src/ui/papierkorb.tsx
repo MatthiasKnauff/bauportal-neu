@@ -1,6 +1,7 @@
 // Papierkorb (wie bisher eine Seite für alle Apps, Kachel im Apps-Menü): was gelöscht ist – je Schritt mit allem, was dabei mitging
 // (z. B. ein Bericht mit seinen Fotos). „Wiederherstellen“ holt den ganzen Schritt zurück (Befehle, Rückgängig wie überall).
 // Filter wie bisher: App, Person (Administration), Suche. Endgültig gelöscht wird nach der Frist im Büro (Vorgabe 30 Tage).
+import { datumText, tagBerlin, uhrText } from '../kern/datum';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { vomServer } from './unterbau/vomserver';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
@@ -13,7 +14,7 @@ import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
 import { projektTitel } from '../kern/werttext';
 
-const wann = (t: string) => { const d = new Date(t); return `${d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' })} ${d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`; };
+const wann = (t: string) => { const d = new Date(t); return `${datumText(tagBerlin(d))} ${uhrText(d)}`; };
 const tagGruppe = (t: string) => { const d = new Date(t), h = new Date(), tage = Math.floor((new Date(h.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 864e5);
   return tage <= 0 ? 'Heute' : tage === 1 ? 'Gestern' : tage < 7 ? 'Diese Woche' : tage < 31 ? 'Diesen Monat' : 'Älter'; };
 

@@ -1,6 +1,7 @@
 // Rückfrage beim Hochladen von Fotos ins Bautagebuch (Wunsch 10.12.2026): Passen Datum, Uhrzeit oder Ort der Fotos (EXIF) nicht zum
 // Bericht, fragt ein kleines Fenster, ob Datum und Uhrzeit der Fotos übernommen werden – der Ort wird genannt (mehr als 300 m von der
 // Baustelle). Ein Fenster für alle Wege, auf denen Fotos in einen Bericht kommen; es hängt einmal in der App (App.tsx).
+import { zahlBis } from '../kern/werttext';
 import { Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { exifLesen, zeitWeicht, type FotoDaten } from '../kern/exif';
@@ -16,8 +17,9 @@ const EINE_STUNDE = 60; // min – mehr Abstand zur Uhrzeit des Berichts gilt al
 interface Frage { text: string[]; zeit?: { datum: string; uhrzeit: string }; fertig: (weiter: boolean) => void; bericht: string }
 const [frage, setFrage] = createSignal<Frage | null>(null);
 const orte = new Map<string, Promise<{ e: number; n: number } | null>>();
+/** Lage der Baustelle; eine Störung des Kartendienstes wird nicht gemerkt – die nächsten Fotos fragen neu */
 const baustelle = (projekt: string) => {
-  if (!orte.has(projekt)) orte.set(projekt, ruf<{ e: number; n: number }>('/api/grundstueck/ort', { projekt }).catch(() => null));
+  if (!orte.has(projekt)) orte.set(projekt, ruf<{ e: number; n: number }>('/api/grundstueck/ort', { projekt }).catch(() => { orte.delete(projekt); return null; }));
   return orte.get(projekt)!;
 };
 const viertelstunde = (hm: string) => { const [h, m] = hm.split(':').map(Number); const t = Math.round(((h ?? 0) * 60 + (m ?? 0)) / 15) * 15; return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
@@ -42,7 +44,7 @@ export async function fotosAbgleichen(bericht: Zeile, dateien: File[]): Promise<
     const b = await baustelle(projekt);
     if (b) {
       const weit = Math.max(...mitOrt.map((x) => { const p = utm32(x.lat!, x.lon!); return Math.hypot(p.e - b.e, p.n - b.n); }));
-      if (weit > ENTFERNT) text.push(`Aufgenommen etwa ${weit >= 1000 ? `${(weit / 1000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} km` : `${Math.round(weit)} m`} von der Baustelle „${String(sicht.projekt?.[projekt]?.werte.name ?? '')}“ entfernt – gehören die Fotos zu diesem Bericht?`);
+      if (weit > ENTFERNT) text.push(`Aufgenommen etwa ${weit >= 1000 ? `${zahlBis(weit / 1000, 1)} km` : `${Math.round(weit)} m`} von der Baustelle „${String(sicht.projekt?.[projekt]?.werte.name ?? '')}“ entfernt – gehören die Fotos zu diesem Bericht?`);
     }
   }
   if (!text.length) return true;

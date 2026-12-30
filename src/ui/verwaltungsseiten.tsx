@@ -1,5 +1,6 @@
 // Seiten der Verwaltung und „Für mich“ (aus ansichten.tsx gelöst, Ratschlag Prüf-KI 01.12.2026): Ablage und Projektordner,
 // Ablageordner je Rolle, Kennwort eines Benutzers, Mein Konto, Darstellung.
+import { datumText, tagBerlin, zeitBerlin } from '../kern/datum';
 import { kopiere } from './baukasten/zwischenablage';
 import { MeineAblage } from './ablagefrage';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
@@ -176,7 +177,7 @@ function AblageRollen() {
 // ---------- Verwaltung: Anmeldung eines Benutzers (wie bisher): Startkennwort, Überall abmelden, wo angemeldet ----------
 export interface Sitzung { kurz: string; benutzer: string; name: string; geraet: string; adresse: string; erstellt: string; zuletzt: string; dieses: boolean }
 const wann = (iso: string) => { const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 24 * 60 ? `vor ${Math.round(m / 60)} Std.` : new Date(iso).toLocaleDateString('de-DE'); };
+  return m < 2 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 24 * 60 ? `vor ${Math.round(m / 60)} Std.` : datumText(tagBerlin(iso)); };
 
 /** Angemeldet (wie bisher): Gerät, Adresse, zuletzt aktiv, Beenden – für eine Person (Karte, Mein Konto) oder alle (Verwaltung → System). */
 export function Sitzungen(p: { benutzer?: string; mitName?: boolean }) {
@@ -192,7 +193,7 @@ export function Sitzungen(p: { benutzer?: string; mitName?: boolean }) {
             <Show when={p.mitName}><th scope="row">{x.name}</th></Show>
             {/* die erste Spalte ist die Kopfzelle der Zeile – der Baustein „matrix“ setzt sie links, die übrigen mittig */}
             <Show when={p.mitName} fallback={<th scope="row">{x.geraet || '–'}<Show when={x.dieses}> <span class="pille">dieses Gerät</span></Show></th>}>
-              <td>{x.geraet || '–'}<Show when={x.dieses}> <span class="pille">dieses Gerät</span></Show></td></Show><td>{x.adresse || '–'}</td><td title={new Date(x.zuletzt).toLocaleString('de-DE')}>{wann(x.zuletzt)}</td>
+              <td>{x.geraet || '–'}<Show when={x.dieses}> <span class="pille">dieses Gerät</span></Show></td></Show><td>{x.adresse || '–'}</td><td title={zeitBerlin(x.zuletzt, true)}>{wann(x.zuletzt)}</td>
             <td><Show when={!x.dieses}><button type="button" class="knopf klein" onClick={() => void beenden(x)}>Beenden</button></Show></td></tr>}</For></tbody></table>
       </Show>)}
     </Show>

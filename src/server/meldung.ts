@@ -18,6 +18,16 @@ const BILD_HOECHSTENS = 1024 * 1024;
 import type { MeineFrage } from '../kern/antworten';
 export type { MeineFrage };
 
+/** Eine Meldung im Namen des Systems anlegen (Fehler, Frage, Live-Hilfe) – die Kennung zurück. */
+export async function meldungAnlegen(e: { db: Db; register: Modulregister }, von: string, art: 'fehler' | 'frage' | 'live', text: string, wo: { kontext?: string; app?: string; projekt?: string }, stand: { bild: boolean; gelesen: boolean }): Promise<string> {
+  const id = randomUUID();
+  await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
+    art, kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von, zeit: minuteBerlin(new Date()),
+    app: String(wo.app ?? '').slice(0, 80), projekt: String(wo.projekt ?? '').slice(0, 160), kontext: String(wo.kontext ?? '').slice(0, 8000), ...stand,
+  } });
+  return id;
+}
+
 export function meldungRouten(app: FastifyInstance, e: { db: Db; register: Modulregister; nurAngemeldet: (req: FastifyRequest, reply: FastifyReply) => Promise<unknown>; nachBefehlen: () => void }): void {
   app.post('/api/meldung', { preHandler: e.nurAngemeldet, bodyLimit: 2 * BILD_HOECHSTENS }, async (req) => {
     const b = (req.body ?? {}) as { art?: string; text?: string; bild?: string; kontext?: string; app?: string; projekt?: string };
@@ -30,11 +40,7 @@ export function meldungRouten(app: FastifyInstance, e: { db: Db; register: Modul
       bild = Buffer.from(b.bild.slice(JPEG.length), 'base64');
       if (bild.length > BILD_HOECHSTENS || bild[0] !== 0xff || bild[1] !== 0xd8) throw new Ablehnung('Das Bild ließ sich nicht lesen.');
     }
-    const id = randomUUID();
-    await befehlAusfuehren(e.db, e.register, SYSTEM, { id: randomUUID(), objekt: 'meldung', art: 'anlegen', objektId: id, werte: {
-      art, kurz: text.split('\n')[0]!.slice(0, 120), text, stand: 'neu', antwort: '', von: req.benutzer!.id, zeit: minuteBerlin(new Date()),
-      app: String(b.app ?? '').slice(0, 80), projekt: String(b.projekt ?? '').slice(0, 160), kontext: String(b.kontext ?? '').slice(0, 8000), bild: !!bild, gelesen: false,
-    } });
+    const id = await meldungAnlegen(e, req.benutzer!.id, art, text, b, { bild: !!bild, gelesen: false });
     if (bild) await e.db.query('insert into kern_meldung_bild (id, bild) values ($1, $2)', [id, bild]);
     e.nachBefehlen();
     return { id };

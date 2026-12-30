@@ -41,7 +41,7 @@ import { AusBaukosten } from './baukosten';
 import { sprung } from './sprung';
 import { lvFolge, lvReiter, lvVon, lvWaehlen, setLvBefehle, setLvReiter } from './avakopf';
 import { lvTeilWahl } from '../kern/druck';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { positionZeigen, setZuZeigen, zuZeigen } from './lvzeigen';
 import { allePositionenVon, LV_STAND, epVon, gaebAusgeben, gaebPlanungAusgeben, gaebX86Ausgeben, gpMit, lvStandVon, lvVersandt, nachtragAnlegen, nachtragUmschalten } from './avadaten';
 import { LvExcelFenster, lvExcelAusgeben } from './lvexcel';
@@ -62,12 +62,12 @@ import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { SchaetzpreisFenster, schaetzpreiseSuchen, type Gesetzt, type Offen, ohnePreis } from './schaetzpreis';
 import { spanneText } from '../kern/preisrecherche';
-import { datumText } from '../kern/datum';
+import { datumText, heuteIso } from '../kern/datum';
 import { netzHerkunft, schaetzHerkunft, schaetzText } from '../module/kataloge/schaetzpreis';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { spalteFilterPasst } from '../kern/filterbedingung';
-import { epText, geld, nummerUndName, projektTitel, rundAuf } from '../kern/werttext';
+import { epText, geld, nummerUndName, projektTitel, rundAuf, mengeText } from '../kern/werttext';
 import { merken, holen } from './unterbau/speicher';
 import { positionsfenster } from './unterbau/kartendialog';
 import { LeereSeite } from './baukasten/leereseite';
@@ -114,7 +114,6 @@ export interface FussZeile { titel: string; wert: (s: BaumSpalte, positionen: Ze
 export const ART_KURZ: Record<string, string> = { normal: 'N', bedarf: 'E', alternativ: 'A', pauschal: 'P', stundenlohn: 'S', hinweis: 'H', vorbemerkung: 'V', zuschlag: 'Z', titel: '' };
 const ARTEN_MENUE: [string, string][] = [['normal', 'Normal'], ['bedarf', 'Bedarf'], ['alternativ', 'Wahl'], ['pauschal', 'Pauschal'], ['stundenlohn', 'Stundenlohn'], ['hinweis', 'Hinweistext'], ['vorbemerkung', 'Vorbemerkung'], ['zuschlag', 'Zuschlag']];
 const ART_AUS = Object.fromEntries(Object.entries(ART_KURZ).filter(([, k]) => k).map(([w, k]) => [k, w]));
-export const zahlText = (w: unknown) => (w === null || w === undefined || w === '' ? '' : zahl(w).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
 /** Zahl aus einer Eingabe – null bei leer, Fehlertext, wenn es keine Zahl ist. */
 export const zahlAus = (t: string): number | null | string => { const n = zahlLesen(t); return Number.isFinite(n ?? 0) ? n : 'Bitte eine Zahl eintragen, z. B. 12,5'; };
 /** LV, auf das gerade Zeilen gezogen werden – im Baum hervorgehoben. */
@@ -164,7 +163,7 @@ export function lvDateiKnoepfe(l: Zeile): Knopf[] {
 // Nachfrage erfahren – mit „Heute nicht mehr zeigen“ (bis Tagesende, je Gerät)
 const HEUTE_STILL = 'lv.versandt.hinweis';
 nachEigenemSchritt.add(({ wieder }) => {
-  const heute = new Date().toLocaleDateString('sv');
+  const heute = heuteIso();
   try { if (localStorage.getItem(HEUTE_STILL) === heute) return; } catch { /* ohne Speicher: Hinweis jedes Mal */ }
   const lvIds = new Set(wieder.filter((v) => v.objekt === 'lv_position').map((v) => String(v.werte?.lv ?? sicht.lv_position?.[v.objektId]?.werte.lv ?? '')));
   const lv = [...lvIds].map((id) => sicht.lv?.[id]).find((l) => l && lvVersandt(l));
@@ -213,10 +212,10 @@ export const LV_SPALTEN: BaumSpalte[] = [
       if (!bezugMoeglich(q.werte, ziel, (z) => lvVergleich(z, q) < 0)) return 'Als Bezug geht nur eine vollständig beschriebene Position davor mit derselben Einheit.';
       aendern(q.id, { bezug: ziel.id }, 'Bezug auf Position');
     } },
-  { id: 'menge', titel: 'Menge', breite: 88, rechts: true, wert: (q) => zahlText(q.werte.menge), klasse: (q) => (ausModell(q) ? 'aus-modell' : undefined), stufe: (q) => (ausModell(q) ? String(q.werte.quelle_stufe ?? '') || undefined : undefined),
+  { id: 'menge', titel: 'Menge', breite: 88, rechts: true, wert: (q) => mengeText(q.werte.menge), klasse: (q) => (ausModell(q) ? 'aus-modell' : undefined), stufe: (q) => (ausModell(q) ? String(q.werte.quelle_stufe ?? '') || undefined : undefined),
     // Rechenweg direkt in der Zelle (16.12.2026, wie im Aufmaß): „4,5*5 + 2*16,25“ wird Rechenweg der Position, die Menge sein Ergebnis;
     // eine Zahl ist die Menge (ein alter Rechenweg passt dann nicht mehr und geht weg)
-    roh: (q) => String(q.werte.mengen_rechenweg ?? '').trim() || zahlText(q.werte.menge),
+    roh: (q) => String(q.werte.mengen_rechenweg ?? '').trim() || mengeText(q.werte.menge),
     setzen: (q, t) => { const n = zahlAus(t);
       if (typeof n !== 'string') { aendern(q.id, { menge: n, ...(q.werte.mengen_rechenweg ? { mengen_rechenweg: null } : {}) }, 'Menge'); return; }
       const r = rechenweg(t); if (r.summe == null) return 'Bitte eine Zahl oder einen Rechenweg eintragen, z. B. 12,5 oder 4,5*5 + 2*16,25';
@@ -232,7 +231,7 @@ export const LV_SPALTEN: BaumSpalte[] = [
       if (!kg) return `Kostengruppe ${t} gibt es nicht (DIN 276, z. B. 330).`;
       aendern(q.id, { kostengruppe: kg.id }, 'Kostengruppe');
     } },
-  { id: 'ep', titel: 'EP (Schätzung)', breite: 110, rechts: true, wert: (q) => (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : `${epText(zahl(q.werte.ep))}${istZuschlag(q.werte.art) ? ' %' : ''}`), roh: (q) => zahlText(q.werte.ep),
+  { id: 'ep', titel: 'EP (Schätzung)', breite: 110, rechts: true, wert: (q) => (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : `${epText(zahl(q.werte.ep))}${istZuschlag(q.werte.art) ? ' %' : ''}`), roh: (q) => mengeText(q.werte.ep),
     hinweis: (q) => ((h, n) => (h ? schaetzText(h) : n ? `Preis aus dem Internet vom ${datumText(n.am)}, Spanne netto ${spanneText(n)} – bitte prüfen. Fundstellen in den Eigenschaften.` : undefined))(schaetzHerkunft(q.werte), netzHerkunft(q.werte)),   // Schätzpreis aus den Baudaten (18.12.2026): unsicher, mit Herkunft
     setzen: (q, t) => { const n = zahlAus(t); if (typeof n === 'string') return n; aendern(q.id, { ep: n }, 'Einheitspreis'); } },
   { id: 'gp', titel: 'GP', breite: 108, rechts: true, wert: (q) => (zaehlt(q) ? (q.werte.ep === null || q.werte.ep === undefined || q.werte.ep === '' ? '' : geld(gpMit(q))) : istHinweis(q.werte.art) ? '' : q.werte.entfaellt === true ? 'entfällt' : 'ohne GP'),

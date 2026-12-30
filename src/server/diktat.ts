@@ -10,7 +10,7 @@ import { Ablehnung } from './protokoll';
 import { kiText } from './ki';
 import { EINTRAGSARTEN } from '../module/bautagebuch/beipackzettel';
 import { merken, type Vorschau, type Zahl } from './uebernahme';
-import { textVon } from '../kern/werttext';
+import { textVon, rundAuf } from '../kern/werttext';
 
 interface Geordnet {
   wetter?: string; temperatur?: number | null;
@@ -49,7 +49,7 @@ export function diktatBefehle(g: Geordnet, bericht: { id: string; projekt: strin
   for (const x of g.weisungen ?? []) if (textVon(x.text)) { const f = firma(x.firma); eintrag('weisung', { text: textVon(x.text) + (!f && textVon(x.firma) ? ` (${textVon(x.firma)})` : ''), firma: f }); }
   const w: Werte = {};
   if (!bericht.wetter && WETTER.has(textVon(g.wetter))) w.wetter = textVon(g.wetter);
-  if (bericht.temperatur == null && typeof g.temperatur === 'number' && Number.isFinite(g.temperatur)) w.temperatur = Math.round(g.temperatur * 10) / 10;
+  if (bericht.temperatur == null && typeof g.temperatur === 'number' && Number.isFinite(g.temperatur)) w.temperatur = rundAuf(g.temperatur, 1);
   if (Object.keys(w).length) { liste.push({ id: randomUUID(), herkunft: 'ki', objekt: 'tagesbericht', art: 'aendern', objektId: bericht.id, werte: w }); je.tagesbericht = { neu: 0, geaendert: 1, entfernt: 0, unveraendert: 0, behalten: 0 }; }
   return { liste, je };
 }

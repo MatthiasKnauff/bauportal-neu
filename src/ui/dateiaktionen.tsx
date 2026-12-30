@@ -7,7 +7,7 @@ import { PAPIERKORB, aehnlicheOrdner, projektKuerzel } from '../kern/ablageordne
 import { Dialog } from './baukasten/dialog';
 import type { Menuepunkt } from './baukasten/kontextmenue';
 import type { AuswahlBefehl } from './baukasten/auswahl';
-import { OrdnerBaum, ordnerInhalt } from './dateien';
+import { OrdnerBaum, ordnerInhalt } from './ordnerbaum';
 import { lebende, schrittExtern, sicht } from './unterbau/abgleich';
 import { darf, ruf, zustand } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';

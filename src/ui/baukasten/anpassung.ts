@@ -29,6 +29,10 @@ export interface Mitte {
   setNeu: (f: () => void) => void;      // „Neu“ in der Menüleiste legt so an (z. B. Balkenplan: unterhalb der markierten Leistung)     // Befehle der Mitte für die Menüleiste (z. B. Kritischer Weg, Zoom im Balkenplan)
 }
 
+/** Was ein Objekt in jeder Karte bringt, als Eigenschaften der Detailkarte – für Ansichten, die ihre Karte selbst zeichnen. */
+export type Kartenteile = (objekt: string) => { zusatz: (z: Zeile) => JSX.Element; gesperrtWenn: Anpassung['kartenGesperrt']; oben: Anpassung['kartenOben']; seite: Anpassung['kartenSeite'];
+  einschub: Anpassung['kartenEinschub']; reiter: Anpassung['kartenReiter']; angabenTitel: Anpassung['kartenAngabenTitel']; feldKontext: Anpassung['kartenFeldKontext'] };
+
 export interface Anpassung {
   /** Was am Handy auf der Standardkarte steht (Feldnamen) – ohne: die ersten vier Spalten der Liste, die etwas zeigen */
   karteFelder?: string[];

@@ -3,9 +3,8 @@
 // Gleiche Bausteine wie „Besprechung & Vergabe“ (Liste .bv-bieter, Detailkarte mit Stellschraube „breit“).
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import type { Mitte } from './baukasten/anpassung';
+import type { Mitte, Kartenteile } from './baukasten/anpassung';
 import { Detailkarte } from './baukasten/detailkarte';
-import { karteVon } from './ansichten';
 import { gewaehltesLv } from './avakopf';
 import { name } from './avadaten';
 import { bauvertragVon } from './besprechung';
@@ -16,7 +15,8 @@ import { datumText } from '../kern/datum';
 
 const STAND = { kein: '○ kein Vertrag', da: '◐ angelegt', papier: '● unterschrieben eingelesen' };
 
-export function Bauvertraege(m: Mitte): JSX.Element {
+/** karte: was das Objekt in jeder Karte bringt (Stellschrauben aus ansichten.tsx) */
+export function Bauvertraege(m: Mitte & { karte: Kartenteile }): JSX.Element {
   const projekt = () => projektId();
   // die vergebenen Aufträge – mit gewähltem LV nur dessen, sonst alle des Projekts
   const auftraege = createMemo(() => lebende('angebot').filter((a) => a.werte.beauftragt === true && a.werte.projekt === projekt() && (!gewaehltesLv() || a.werte.lv === gewaehltesLv()!.id))
@@ -50,7 +50,7 @@ export function Bauvertraege(m: Mitte): JSX.Element {
           <Show when={vertrag(a())} fallback={
             <div class="bv-wege"><div><b>Noch kein Vertrag</b><span>Aus Auftrag, Protokoll der Angebotsbesprechung und Projekt vorausgefüllt – jeder Text bleibt änderbar.</span>
               <Show when={darf('bauvertrag', 'schreiben')}><button type="button" class="knopf haupt" onClick={() => bauvertragVon(a())}>Vertrag anlegen</button></Show></div></div>}>
-            {(v) => <Detailkarte modell={modell('bauvertrag')} zeile={sicht.bauvertrag?.[v().id] ?? v()} {...karteVon('bauvertrag')} breit
+            {(v) => <Detailkarte modell={modell('bauvertrag')} zeile={sicht.bauvertrag?.[v().id] ?? v()} {...m.karte('bauvertrag')} breit
               kopfTitel={() => `Bauvertrag · ${name(a().werte.bieter)}`} verborgen={['projekt', 'lv', 'angebot']} />}
           </Show>
         )}</Show>

@@ -3,6 +3,7 @@
 // Langtext), Aufträge (Summen und Balken Leistung/abgerechnet), Aufmaß je Position und Rechnungen. Gerechnet wird nichts Eigenes:
 // die Zahlen kommen aus denselben Bausteinen wie am Computer (lvZahlen, Aufmaß, Rechenleiter).
 import { datumText } from '../kern/datum';
+import { Umschalter } from './baukasten/umschalter';
 import { sobaldDa } from './unterbau/sobald';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -17,9 +18,9 @@ import { leistungJetzt, rechnungenVon } from './rechnungpruefen';
 import { lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { istHinweis, istText } from '../kern/lvarten';
 import { lvName } from './lvquelle';
-import { epText, euro, euro0 } from '../kern/werttext';
+import { epText, euro, euro0, zahlBis } from '../kern/werttext';
 
-const zt = (n: unknown) => (n == null || n === '' ? '' : zahl(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
+const zt = (n: unknown) => (n == null || n === '' ? '' : zahlBis(zahl(n), 3));
 const pct = (a: number, b: number) => (b ? Math.max(0, Math.min(100, Math.round(a / b * 100))) : 0);
 const NT: Record<string, string> = Object.fromEntries(NACHTRAGSSTAENDE.map((x) => [x.wert, x.titel]));
 
@@ -47,10 +48,8 @@ export function AvaHandy(): JSX.Element {
       <div class="mv-oben">
         <input type="search" class="mv-suche" placeholder="🔍 Suchen – Text, OZ, Firma …" value={suche()} onInput={(e) => setSuche(e.currentTarget.value)} enterkeyhint="search" aria-label="Suchen" />
         <Show when={lvs().length}><Auswahlliste titel="Leistungsverzeichnis" wert={lv()?.id ?? null} optionen={lvs().map((l) => ({ wert: l.id, titel: lvName(l) }))} onWert={(id) => oeffne(id)} /></Show>
-        <div class="ph-umschalter" role="tablist">
-          <For each={[['lvs', 'LVs'], ['auftraege', 'Aufträge'], ['aufmass', 'Aufmaß'], ['rechnungen', 'Rechnungen']] as const}>{([k, t]) =>
-            <button role="tab" aria-selected={bereich() === k} classList={{ an: bereich() === k }} onClick={() => { setBereich(k); setLvOffen(false); setSuche(''); }}>{t}</button>}</For>
-        </div>
+        <Umschalter bereiche={[{ wert: 'lvs', titel: 'LVs' }, { wert: 'auftraege', titel: 'Aufträge' }, { wert: 'aufmass', titel: 'Aufmaß' }, { wert: 'rechnungen', titel: 'Rechnungen' }] as const}
+          wert={bereich()} onWert={(k) => { setBereich(k); setLvOffen(false); setSuche(''); }} />
       </div>
       <Show when={!treffer().length && suche().trim().length < 2} fallback={
         <div class="mv-liste"><For each={treffer()} fallback={<p class="still-text">Nichts gefunden zu „{suche()}“.</p>}>{(t) => {

@@ -10,10 +10,10 @@ import type { Feld, ObjektModell, Wert, Werte } from './modell';
 import { nachOz } from './oz';
 import { skizzenEinsetzen, type Angeheftet, type BildAdresse } from './skizze';
 import { ansichtImDruck, bezuege, elementGattung, istHinweis, istZuschlag, lvMenge, mengeVon, merktext, nachKennung, zaehltZurSumme, zuschlagAuf } from './lvarten';
-import { epText, geld, mitProjektnummer, jsonAus, anschriftText, rund2, vergleich } from './werttext';
+import { epText, geld, mitProjektnummer, jsonAus, anschriftText, rund2, vergleich, zahlBis } from './werttext';
 import { htmlText as sicher } from './xml';
 import { KARTE_CSS, karteHtml, kartenMass, angabenAn, legendeWo, type KartenDruck } from './kartendruck';
-import { datumText, minuteText } from './datum';
+import { datumText, minuteText, zeitBerlin, heuteIso } from './datum';
 
 /** Jeder Block kann nurMit haben: die Kennung eines Listenblocks – der Block steht nur da, wenn diese Liste Einträge hat (z. B. das Blatt
  *  „Mängelliste“ hinter der Abnahme nur mit Mängeln, 15.12.2026). */
@@ -434,9 +434,9 @@ export function feldtext(f: Feld, w: Wert | undefined, verweis: (ziel: string, i
   if (f.art === 'ja_nein') return w ? 'Ja' : '';
   if (f.art === 'datum') { const t = String(w); return t ? datumText(t) : ''; }
   if (f.minute) return minuteText(w);
-  if (f.art === 'zeitpunkt') { const d = new Date(String(w)); return String(w) && !Number.isNaN(d.getTime()) ? d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', ' ·') : ''; }
+  if (f.art === 'zeitpunkt') { const d = new Date(String(w)); return String(w) && !Number.isNaN(d.getTime()) ? zeitBerlin(d, true).replace(',', ' ·') : ''; }
   if (f.art === 'verweis') return verweis(f.ziel!, String(w));
-  if (typeof w === 'number') return f.geld ? w.toLocaleString('de', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : w.toLocaleString('de', { maximumFractionDigits: 3, useGrouping: f.name !== 'nummer' });
+  if (typeof w === 'number') return f.geld ? geld(w) : w.toLocaleString('de', { maximumFractionDigits: 3, useGrouping: f.name !== 'nummer' });
   return String(w);
 }
 /** Womit eine Spalte sortiert wird: Zahlen, Daten und Uhrzeiten nach ihrem Wert – „28.12.2026“ stünde als Text hinter „01.01.2027“,
@@ -461,7 +461,7 @@ export function einsetzen(vorlage: string, m: ObjektModell, d: Druckdaten, werte
     if (name === 'buero') return String(d.buero.name ?? '');
     if (name === 'projekt') return d.projekt;
     if (d.extra && name in d.extra) return d.extra[name]!;
-    if (name === 'heute') return new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Berlin' });   // Datum des Ausdrucks (z. B. im Briefkopf)
+    if (name === 'heute') return datumText(heuteIso());   // Datum des Ausdrucks (z. B. im Briefkopf)
     const [ebene, feldname] = name.includes('.') ? name.split('.') as [string, string] : ['', name];
     if (ebene === 'buero') return String(d.buero[feldname] ?? '');
     // {block.<id>}: der Text eines berechneten Blocks (z. B. die Anschrift im Fenster des Briefs, Stellschraube anschrift)
@@ -902,7 +902,7 @@ function lvTabelle(b: { id: string; titel: string; objekt: string }, alleEintrae
     const ep = zahlVon(w.ep), gp = rund2(menge * ep), zaehlt = zaehltZurSumme(w), merk = merktext(w);
     if (zaehlt) { if (offen.length) offen[offen.length - 1]!.summe += gp; else gesamt += gp; }
     zeilen.push(`<tr${zaehlt && gp ? ` data-gp="${gp}"` : ''} data-ziel="${b.objekt}:${id}"><td class="oz">${sicher(oz)}</td><td><div class="kurz" data-feld="kurztext">${kurz}${w.schwerpunkt === true ? ' [S]' : ''}</div>${!nurKurz && bez.kennzeichen(id) ? `<div class="lv-bezug">${sicher(bez.kennzeichen(id))}</div>` : ''}${lang ? `<div class="lang" data-feld="langtext">${sicher(lang)}</div>` : ''}${!nurKurz && (fotos(id).length || ansicht(w)) ? `<div class="lv-bilder">${ansicht(w)}${fotos(id).join('')}</div>` : ''}${merk ? `<div class="merk">${merk}</div>` : ''}</td>`
-      + `<td class="zahl"${zu ? '' : ' data-feld="menge"'}>${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(menge.toLocaleString('de', { maximumFractionDigits: 3 })) : ''}</td><td${zu ? '' : ' data-feld="einheit"'}>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
+      + `<td class="zahl"${zu ? '' : ' data-feld="menge"'}>${zu ? `auf ${zuschlagAuf(w).length} Pos.` : w.menge != null && w.menge !== '' ? sicher(zahlBis(menge, 3)) : ''}</td><td${zu ? '' : ' data-feld="einheit"'}>${zu ? '%' : sicher(String(w.einheit ?? ''))}</td>`
       + `<td class="betrag">${preise ? (ep ? epText(ep) : '') : leer}</td><td class="betrag">${zaehlt ? (preise ? geld(gp) : leer) : ''}</td></tr>`);
   }
   schliessen(1);

@@ -12,7 +12,7 @@ import { modell } from './unterbau/api';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { heuteIso as tag } from '../kern/datum';
+import { heuteIso as tag, datumText, tagBerlin } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { euro, projektTitel } from '../kern/werttext';
 
@@ -57,7 +57,7 @@ export function EigenePreise(p: { zeile: Zeile; katalog?: boolean; ohneHeute?: b
           <table ref={spaltenZiehbar('eigenepreise')} class="eigene-preise-tabelle">
             <tbody><For each={liste()}>{(e) => (
               <tr classList={{ notiert: !!e.id, unsicher: !!e.aehnlich }} title={warnung(e)} onClick={() => e.id && karteOeffnen({ objekt: 'erfahrungspreis', id: e.id, titel: `Eigener Preis · ${code()}` })}>
-                <td>{e.datum ? new Date(e.datum).toLocaleDateString('de-DE') : ''}</td><td>{e.aehnlich ? `ähnlich: ${e.aehnlich.oz}` : ART[e.art]}</td>
+                <td>{e.datum ? datumText(tagBerlin(e.datum)) : ''}</td><td>{e.aehnlich ? `ähnlich: ${e.aehnlich.oz}` : ART[e.art]}</td>
                 <td>{e.firma ? name('kontakt', e.firma, ['name']) : ''}{e.projekt ? <span class="still-text"> · {projektTitel(sicht.projekt?.[e.projekt]?.werte)}</span> : ''}</td>
                 <td class="zahl" title={e.damals ? `damals ${euro(e.damals.ep)} – auf heute hochgerechnet: ${e.damals.text}` : undefined}>{euro(e.ep)}<Show when={e.damals}><span class="still-text klein-text"> ↗</span></Show></td></tr>)}</For></tbody>
           </table>

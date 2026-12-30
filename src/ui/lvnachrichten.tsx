@@ -2,6 +2,7 @@
 // eingegangen ist – Angebot, Rechnung, Nachtrag, Bieterfrage, Fristbitte, Unterlagen (zentraler Eingang, server/onlineeingang.ts).
 // Der Reiter ist rot, solange Ungesehenes da ist, und blinkt bei frisch Eingegangenem. Ein Klick auf die Zeile führt in die Ansicht, in der
 // man damit arbeitet, und hakt sie für mich ab („gesehen“ je Person).
+import { datumText, tagBerlin, uhrText } from '../kern/datum';
 import { For, Show, createRoot, createSignal, type JSX } from 'solid-js';
 import { vomServer } from './unterbau/vomserver';
 import type { OnlineEingang } from '../module/post/online';
@@ -29,7 +30,7 @@ const gesehen = (ids: string[], an = true) => { if (!ids.length) return;
   mutate((stand() ?? []).map((x) => (ids.includes(x.id) ? { ...x, gesehen: an } : x)));
   void ruf('/api/online/gesehen', { ids, gesehen: an }).catch((e) => { fehlerMelden(e); refetch(); }); };
 const zeitText = (z: string) => { const d = new Date(z), heute = new Date().toDateString() === d.toDateString();
-  return heute ? d.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }); };
+  return heute ? uhrText(d) : datumText(tagBerlin(d)); };
 
 export function LvNachrichten(p: { lv: Zeile }): JSX.Element {
   nachrichtenFuer(p.lv);

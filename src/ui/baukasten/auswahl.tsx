@@ -101,7 +101,6 @@ export interface AuswahlBefehl {
   menue?: (ids: string[]) => Menuepunkt[];
   gesperrt?: (ids: string[]) => string | undefined;   // Grund, warum es gerade nicht geht (steht als Hinweis am Knopf)
   gefahr?: boolean;
-  nurMenue?: boolean;                                   // nicht in der Leiste, nur im Kontextmenü
 }
 
 const ausfuehren = (b: AuswahlBefehl, ids: string[], ort: { clientX: number; clientY: number }) => {
@@ -139,7 +138,7 @@ export function Auswahlleiste(p: { auswahl: Auswahl; reihe: () => string[]; befe
         <Show when={sichtbar() < p.reihe().length}><button type="button" class="verweis-knopf" onClick={() => p.auswahl.alle(p.reihe(), true)}>alle wählen</button></Show>
         <button type="button" class="verweis-knopf" onClick={() => p.auswahl.leeren()}>Auswahl aufheben</button>
         <span class="auswahlleiste-platz" />
-        <For each={p.befehle.filter((b) => !b.nurMenue)}>{(b) => {
+        <For each={p.befehle}>{(b) => {
           const grund = () => b.gesperrt?.(ids());
           return <button type="button" class="knopf" classList={{ gefahr: b.gefahr }} disabled={!!grund()} title={grund() ?? b.titel}
             onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); ausfuehren(b, ids(), { clientX: r.left, clientY: r.top - 8 - (b.menue ? Math.min(6, b.menue(ids()).length) * 38 : 0) }); }}>

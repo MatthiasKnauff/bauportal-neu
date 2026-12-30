@@ -4,6 +4,7 @@
 // WDVS, monolithisch, zweischalig, Holzrahmen …), ist der Weg nicht unbekannt, sondern noch nicht entschieden: Gerechnet wird mit allen, gezeigt wird der
 // erste – sichtbar als „noch nicht entschieden“ (Stufe D, N6). Hier steht, welche Teile es gibt, welche Vorlagen sie bauen und woher ihre Menge
 // kommt. Reine Rechnung ohne Datenbank und ohne KI.
+import { kommaText } from '../../kern/werttext';
 import { optionText, standardWahl, type Option, type Teil, type VorlageDaten, type VorlageSchicht } from '../gebaeudemodell/baukasten';
 import type { Werte } from '../../kern/modell';
 import type { Aussage } from './aussagen';
@@ -66,7 +67,7 @@ export const koerperArt = (koerper: string) => KOERPER[koerper.split(/[.@]/)[0]!
 export const UEBERSTAND = 1.1;
 const ARBEITSRAUM = 0.5, HEIZLAST = 45 /* W je m² Wohnfläche */, M2_JE_HEIZKOERPER = 15, M2_JE_TUER = 20;
 /** … in Worten, für den Hinweis am Ergebnis. */
-export const RICHTWERTE = `Dachüberstand ${Math.round((UEBERSTAND - 1) * 100)} %, Arbeitsraum ${String(ARBEITSRAUM).replace('.', ',')} m, Sockel ${String(HOEHE).replace('.', ',')} m hoch, Heizlast ${HEIZLAST} W je m² Wohnfläche, ein Heizkörper je ${M2_JE_HEIZKOERPER} m², je Zimmer, Küche und Bad eine Innentür, ein Bad je Wohnung`;
+export const RICHTWERTE = `Dachüberstand ${Math.round((UEBERSTAND - 1) * 100)} %, Arbeitsraum ${kommaText(ARBEITSRAUM)} m, Sockel ${kommaText(HOEHE)} m hoch, Heizlast ${HEIZLAST} W je m² Wohnfläche, ein Heizkörper je ${M2_JE_HEIZKOERPER} m², je Zimmer, Küche und Bad eine Innentür, ein Bad je Wohnung`;
 /** Was die Rechnung noch nicht kennt – es fehlt in den Kosten und steht am Ergebnis dabei. */
 const FEHLT = ['Außenanlagen (KG 500)', 'Baunebenkosten (KG 700)', 'Grund- und Fallleitungen', 'Sonnenschutz', 'Balkone und Terrassen', 'Beleuchtung', 'Aufzug'];
 /** … beim Anbau dazu das, was am Haus selbst zu tun ist. */

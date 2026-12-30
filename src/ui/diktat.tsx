@@ -5,7 +5,7 @@ import type { Zeile } from '../kern/befehl';
 import { ruf } from './unterbau/api';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
-import { kiAn, kiAnbindungen, kiGewaehlt } from './baukasten/ki';
+import { kiAn, kiAnbindungen, kiGewaehlt } from './baukasten/kistand';
 import { vorschauZeigen, type Vorschau } from './uebernahme';
 
 export function Diktieren(p: { bericht: Zeile; steuer?: (oeffnen: () => void) => void }) {   // mit steuer: Knopf steht woanders (Menüleiste)

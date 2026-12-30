@@ -11,11 +11,12 @@ import { PROJEKTARBEIT } from '../../kern/rechte';
  *  zum Gebäude, die Schicht zu ihrem Aufbau. Das Pflichtfeld am Baustein wird daraus errechnet. */
 export const GEHOERT_ZU = { beziehung: 'gehoert_zu' } as const;
 
-const zusammenhang: Feld[] = [
+/** jeder Baustein des Gebäudemodells: Projekt und Version, und was für alle gilt */
+export const zusammenhang: Feld[] = [
   { name: 'projekt', titel: 'Projekt', art: 'verweis', ziel: 'projekt', pflicht: true },
   { name: 'version', titel: 'Version', art: 'verweis', ziel: 'version', pflicht: true },
 ];
-const basis = { projektFeld: 'projekt', jeProjekt: true, versionsBereich: 'gebaeudemodell', rechte: PROJEKTARBEIT };
+export const basis = { projektFeld: 'projekt', jeProjekt: true, versionsBereich: 'gebaeudemodell', rechte: PROJEKTARBEIT };
 const wahl = (...paare: [string, string][]) => paare.map(([wert, titel]) => ({ wert, titel }));
 
 /** Wohnung oder Nutzungseinheit (Entscheidung 23 vom 22.12.2026): eine Zone wie in IFC – Räume „gehören zu“ ihr, ohne neue Ebene der Hierarchie.

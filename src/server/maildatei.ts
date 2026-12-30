@@ -2,6 +2,7 @@
 // mit (auf Wunsch auch als Link), darüber fragt der Mailclient: Link oder Anhang. Ein Link zeigt auf das Partnerportal – dort liegt die
 // Datei so lange, wie das Büro es eingestellt hat (Verwaltung → Mail & Versand, „Links zu Dateien gelten“), dann ist sie weg.
 // Die Dateien liegen im Speicher des Bauportals (DATEN_PFAD/maildateien), nicht im Projektordner – der Testserver darf ihn nur lesen.
+import { groesseText } from '../kern/werttext';
 import type { FastifyInstance } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -64,7 +65,7 @@ export const mailLinkPfad = (id: string, name: string) => `/partner/d/${id}/${en
 /** Die Links unter der Mail, als Text und als HTML. */
 export function linkBlock(l: { id: string; name: string; groesse: number }[], basis: string, tage: number, heute = new Date()): { text: string; html: string } {
   const bis = datumText(letzterTag(tage, heute));
-  const mb = (b: number) => `${(b / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
+  const mb = groesseText;
   const kopf = `Zum Herunterladen (bis ${bis}):`;
   return { text: [kopf, ...l.map((d) => `• ${d.name} (${mb(d.groesse)}): ${basis}${mailLinkPfad(d.id, d.name)}`)].join('\n'),
     html: `<p>${esc(kopf)}</p><ul>${l.map((d) => `<li><a href="${esc(basis + mailLinkPfad(d.id, d.name))}">${esc(d.name)}</a> (${mb(d.groesse)})</li>`).join('')}</ul>` };

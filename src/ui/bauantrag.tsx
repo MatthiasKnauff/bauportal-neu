@@ -7,7 +7,7 @@ import { dateienVomRechner } from './baukasten/dateienziehen';
 import { nachreichenAus } from '../module/post/quellen';
 import { For, Index, Show, createEffect, createMemo, createResource, createRoot, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
 import { einVorgang, type Zeile } from '../kern/befehl';
-import { gilt, type Feld, type Wert } from '../kern/modell';
+import { gilt, type Feld, type Wert, zahlLesen } from '../kern/modell';
 import { BERECHNUNGEN, kennzahlen, modelldaten } from '../module/bauantrag/berechnungen';
 import { ANTRAG_FELDER, AUSDRUCK_VORLAGEN, BAUVORLAGEN, HAUPTSCHRITTE, SCHRITTE, hauptschrittVon, ZIEL_OBJEKT, bvStand, erkennen, fehlt, giltFeld, nachFrist, vorschlaege, type AntragFeld, type Datei, type SchrittId, type Ziel } from '../module/bauantrag/antrag';
 import { BAUANTRAG_EINSTELLUNG_ID, BV_STAENDE, PUNKT_ARTEN, WEGE } from '../module/bauantrag/beipackzettel';
@@ -16,7 +16,8 @@ import { PLATZ_FELDER, vordruckQuellen, anlageFuer, ausfuellen, falt, kreuze, pl
 import { wertAusText, jsonAus } from '../kern/werttext';
 import { ProjektDateiWahl, type Gewaehlt } from './projektdateiwahl';
 import { Dialog } from './baukasten/dialog';
-import { datenVon, kostenVersionen } from './baukosten';
+import { datenVon } from './baukosten';
+import { kostenVersionen } from './kostenstand';
 import { beschrieben, gebaeudeAngabe } from './kostenrahmen';
 import { PdfAnsicht } from './baukasten/pdfansicht';
 import { dateiWaehlen, dateienWaehlen, FOTOS } from './baukasten/dateiwahl';
@@ -40,7 +41,8 @@ import { ausfertigungen } from '../module/bauantrag/anschreiben';
 import { TRENNBLAETTER, istTrenner, paketFolge, paketReihe, schluesselListe, trennListe, trennTitel, type Stueck } from '../module/bauantrag/paket';
 import { Reihenliste } from './baukasten/reihenliste';
 import { FRAGEN, RAUMZAHLEN, SCHLUESSEL as ST_SCHLUESSEL, altNeuLesen, antwortText, geltende, kiFrage, raeumeLesen, raeumeText, vorschlaege as statVorschlaege, type Antworten, type StatFrage } from '../module/bauantrag/statistik';
-import { kiAn, kiFragenJson } from './baukasten/ki';
+import { kiFragenJson } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { DOKUMENTE, ocrText, vorschlagAus } from './dateilesen';
 import { dokumenteAblegen } from './dokumentablage';
 
@@ -49,7 +51,8 @@ import { appOeffnen } from './sprung';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { Unterschreiben, alsAnfrage, type Signatur } from './baukasten/signieren';
-import { druckOeffnen, signMeAn } from './druck';
+import { signMeAn } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { antwortPruefen } from './unterbau/api';
 import { Knopfreihe } from './baukasten/knopfreihe';
 
@@ -415,7 +418,7 @@ function Platzieren(p: { vordruck: Zeile; onZu: () => void }): JSX.Element {
           <Show when={was() === 'frei' || was() === 'angabe'}>
             <FeldEingabe sofort feld={{ name: 'text', titel: was() === 'frei' ? 'Text' : 'Bezeichnung der Angabe', art: 'text' }} wert={text()} onWert={(w) => setText(String(w ?? ''))} />
           </Show>
-          <FeldEingabe feld={{ name: 'groesse', titel: 'Schriftgröße (pt)', art: 'zahl' }} wert={groesse()} onWert={(w) => setGroesse(Math.min(30, Math.max(5, Number(String(w ?? '').replace(',', '.')) || 10)))} />
+          <FeldEingabe feld={{ name: 'groesse', titel: 'Schriftgröße (pt)', art: 'zahl' }} wert={groesse()} onWert={(w) => setGroesse(Math.min(30, Math.max(5, (zahlLesen(w) ?? 10) || 10)))} />
           <p class="still-text klein-text">Dann auf die Stelle im Vordruck klicken (links unten am Text). {liste().length} platziert.</p>
         </div>
         <div class="ba-platz-pdf" onClick={setzen}>

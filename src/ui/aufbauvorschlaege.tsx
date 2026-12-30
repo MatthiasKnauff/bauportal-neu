@@ -2,6 +2,7 @@
 // Plan (nur Schichten, kein Preis), bekommen je einen Vorschlag aus dem Bauteil-Baukasten – zuerst nach Baustoff und Dicke ihrer Schichten (vorlagenwahl.ts), für
 // den Rest fragt das Programm die KI, wenn sie an ist. Bauteile, von denen der Plan nur die Größe nennt (Fenster, Türen, Dach), bekommen die übliche Ausführung vorgeschlagen
 // (26.12.2026) – ohne sie fehlten sie in den Kosten. Nichts gilt, bevor es jemand übernimmt; dann wie „Aus dem Baukasten …“ von Hand, ein Schritt im Protokoll.
+import { zahlBis } from '../kern/werttext';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
@@ -11,7 +12,8 @@ import { istGefuehrt } from '../module/gebaeudewissen/gefuehrt';
 import { BAUTEILARTEN, kostengruppeNummer } from '../module/gebaeudemodell/beipackzettel';
 import { Dialog } from './baukasten/dialog';
 import { Haken } from './baukasten/haken';
-import { kiAn, kiFragenJson } from './baukasten/ki';
+import { kiFragenJson } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { aufbauAusVorlagen, vorlageBefehle, vorlagenBefehle } from './baukastenwahl';
 import { beschrieben } from './kostenrahmen';
 import { vorlageHolen } from './raumbuch';
@@ -82,7 +84,7 @@ async function vonKi(projekt: string, aufbauten: Zeile[], vorlagen: Werte[]): Pr
 export function AufbauVorschlaegeFenster(): JSX.Element {
   const schalten = (i: number) => setOffen((o) => (o ? { ...o, vorschlaege: o.vorschlaege.map((v, k) => (k === i ? { ...v, an: !v.an } : v)) } : o));
   const teilSchalten = (i: number) => setOffen((o) => (o ? { ...o, teile: o.teile.map((v, k) => (k === i ? { ...v, an: !v.an } : v)) } : o));
-  const flaeche = (t: Teilvorschlag) => (t.vorlagen[0]?.einheit === 'St' ? `${t.teile.length} Stück` : `${Math.round(t.teile.reduce((s, b) => s + (Number(b.werte.menge) || 0), 0)).toLocaleString('de-DE')} m²`);
+  const flaeche = (t: Teilvorschlag) => (t.vorlagen[0]?.einheit === 'St' ? `${t.teile.length} Stück` : `${zahlBis(t.teile.reduce((s, b) => s + (Number(b.werte.menge) || 0), 0), 0)} m²`);
   const uebernehmen = async () => {
     const o = offen(); if (!o) return;
     const gewaehlt = o.vorschlaege.filter((v) => v.an), teile = o.teile.filter((v) => v.an), n = gewaehlt.length + teile.length; if (!n) return;

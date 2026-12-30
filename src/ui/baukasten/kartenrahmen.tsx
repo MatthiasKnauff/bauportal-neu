@@ -33,6 +33,8 @@ export function Kartenrahmen(p: {
   breit?: boolean;
   /** Stellschrauben (10.12.2026, statt Überschreiben von außen): höchstens so breit (px) · Inhalt untereinander mit Abstand (Karten einer Seite, z. B. die Schritte im Bauantrag) */
   maxBreite?: number; untereinander?: boolean;
+  /** Stellschraube (auf einer Seite aus Karten): die Karte nimmt den Rest der Höhe, ihr Inhalt rollt in sich */
+  fuellt?: boolean;
   ref?: (el: HTMLElement) => void;
   onKeyDown?: (e: KeyboardEvent) => void;
   children?: JSX.Element;
@@ -43,7 +45,7 @@ export function Kartenrahmen(p: {
   // rechte Seite mit Reitern (Heftzwecke vom Rahmen): keine Überschrift – oben stehen gleich die Reiter, rechts daneben die Knöpfe (Wunsch 12.12.2026)
   const kopf = () => !p.ohneKopf && p.titel !== undefined && !eigen() && !(reiter().length && p.heftzwecke);
   return (
-    <aside class={`karte ${p.klasse ?? ''}`} classList={{ 'ohne-rahmen': !!p.ohneRahmen, 'karte-breit': !!p.breit, untereinander: !!p.untereinander }} style={p.maxBreite ? { 'max-width': `calc(${p.maxBreite} * var(--px))` } : undefined} aria-label={p.label} ref={p.ref} tabindex={p.onKeyDown ? -1 : undefined} onKeyDown={p.onKeyDown}>
+    <aside class={`karte ${p.klasse ?? ''}`} classList={{ 'ohne-rahmen': !!p.ohneRahmen, 'karte-breit': !!p.breit, untereinander: !!p.untereinander, fuellt: !!p.fuellt }} style={p.maxBreite ? { 'max-width': `calc(${p.maxBreite} * var(--px))` } : undefined} aria-label={p.label} ref={p.ref} tabindex={p.onKeyDown ? -1 : undefined} onKeyDown={p.onKeyDown}>
       <Show when={kopf()}>
         <div class="karte-kopf">
           <Show when={p.onZu}><button class="knopf still nur-schmal" onClick={p.onZu}>‹ Liste</button></Show>

@@ -12,7 +12,7 @@ import { mengeText } from '../kern/werttext';
 import { aufbauAusVorlage } from './baukastenwahl';
 import { vorlagenSuchen } from './raumhinzu';
 import { eigeneRegelSetzen } from './allesoffen';
-import { kiModusSetzen } from './baukasten/ki';
+import { kiModusSetzen } from './baukasten/kistand';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { mailSchreiben } from './versand';
 import { regelnSichtbar } from './regeln';

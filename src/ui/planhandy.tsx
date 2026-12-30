@@ -8,6 +8,7 @@ import type { Plan } from '../module/bauzeitenplan/plan';
 import type { Druckzeile } from '../module/bauzeitenplan/druck';
 import { isoAus, tagAus, wochentag } from '../module/bauzeitenplan/kalender';
 import { planJetzt } from '../module/bauzeitenplan/jetzt';
+import { Umschalter } from './baukasten/umschalter';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { firmaDesGewerks } from './gewerke';
@@ -94,10 +95,7 @@ export function PlanHandy(p: { plan: Plan; heute: string; onOeffnen: (id: string
       <div class="mv-oben">
         {p.version}
         <Show when={span()}>{(s) => <p class="still-text ph-kopf"><span>{datumKurzJahr(s().a)} – {datumKurzJahr(s().e)}</span><span>{lage()}</span><span>{s().pct} % erledigt</span></p>}</Show>
-        <div class="ph-umschalter" role="tablist">
-          <For each={[['jetzt', 'Jetzt'], ['ablauf', 'Ablauf'], ['gewerke', 'Gewerke']] as const}>{([k, t]) =>
-            <button role="tab" aria-selected={p.ansicht === k} classList={{ an: p.ansicht === k }} onClick={() => p.onModus(k)}>{t}</button>}</For>
-        </div>
+        <Umschalter bereiche={[{ wert: 'jetzt', titel: 'Jetzt' }, { wert: 'ablauf', titel: 'Ablauf' }, { wert: 'gewerke', titel: 'Gewerke' }] as const} wert={p.ansicht} onWert={p.onModus} />
       </div>
       <Show when={span()} fallback={<p class="still-text">Noch keine Leistungen im Plan.</p>}>
         <Show when={p.ansicht === 'jetzt'}>

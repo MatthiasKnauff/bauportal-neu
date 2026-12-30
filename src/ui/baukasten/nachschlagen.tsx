@@ -1,6 +1,7 @@
 // Baustein „Nachschlagen“: große Kataloge (Positionsdatenbank …) durchsuchen, ohne sie auf das Gerät zu laden.
 // Dieselben Bausteine wie jede Liste – Rahmen, Baum links, Tabelle, Detailkarte rechts –, nur kommen die Zeilen
 // seitenweise vom Server: Suche und Ast links fragen neu, beim Rollen ans Ende kommt die nächste Seite. Nur lesen.
+import { zahlBis } from '../../kern/werttext';
 import { Show, createEffect, createMemo, createSignal, on, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
 import { keineVon, type Feld, type ObjektModell } from '../../kern/modell';
@@ -153,7 +154,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
       const sp = n.felder.filter((f) => !f.verborgen);
       const tab = [sp.map((f) => f.titel), ...r.zeilen.map((w) => sp.map((f) => { const v = w[f.name]; return v == null || v === '' ? null : f.art === 'zahl' ? Number(v) : String(v); }))];
       herunterladen(new Blob([xlsxSchreiben(tab, n.titelMehrzahl)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), `${n.titelMehrzahl} ${heuteIso()}.xlsx`);
-      if (r.abgeschnitten) hinweis(`Nur die ersten ${r.zeilen.length.toLocaleString('de-DE')} Einträge – genauer suchen oder links einen Ast wählen.`);
+      if (r.abgeschnitten) hinweis(`Nur die ersten ${zahlBis(r.zeilen.length, 0)} Einträge – genauer suchen oder links einen Ast wählen.`);
     } catch { hinweis('Die Einträge ließen sich nicht holen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
   const hinweisRechts = `Eine ${n.titel} anklicken, um sie hier zu sehen.`;
@@ -172,7 +173,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
     ? <button type="button" class="fav-stern" classList={{ an: favorit(z.id) }} disabled={!favDarf()} aria-label={favorit(z.id) ? 'Favorit – nicht mehr' : 'Als Favorit'} title={favorit(z.id) ? 'Favorit des Büros – Klick: kein Favorit mehr' : 'Als Favorit des Büros'}
         onClick={(e) => { e.stopPropagation(); favoritUmschalten(z); }}>{favorit(z.id) ? '★' : '☆'}</button> : undefined);
   const menue = (z: Zeile): Menuepunkt[] => [...(p.zeilenMenue?.(z) ?? []), ...(favDarf() ? [{ titel: favorit(z.id) ? '☆ Kein Favorit mehr' : '★ Als Favorit', tun: () => favoritUmschalten(z) }] : [])];
-  const zaehler = () => (gesamt() === null ? 'lädt …' : `${gesamt()!.toLocaleString('de-DE')} ${gesamt() === 1 ? n.titel : n.titelMehrzahl}`);
+  const zaehler = () => (gesamt() === null ? 'lädt …' : `${zahlBis(gesamt()!, 0)} ${gesamt() === 1 ? n.titel : n.titelMehrzahl}`);
   return (<>
     <Rahmen schluessel={p.schluessel} baumZuerst={p.linksZuerst} steuer={(st) => (rahmen = st)}
       knoepfe={[...(p.knoepfe ?? []), { titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => void excel() }]}
@@ -197,7 +198,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
           sort={() => sortierung() ?? { feld: '', ab: false }} onSort={(x) => setSortierung(x.feld ? x : null)} zelle={zelle} zeilenKlasse={p.zeilenKlasse} onDoppelklick={(z) => { setGewaehlt(z.id); p.detailsReiter?.onWahl(null); setSchwebend(z.id); }}
           filter={p.filtern ? entwurf() : undefined} onFilter={p.filtern ? (f, t) => setEntwurf({ ...entwurf(), [f]: t }) : undefined} onFilterFest={p.filtern ? spalteFest : undefined}
           leer={gesamt() === 0 ? (aeste().length ? 'Kein Treffer.' : `Noch ${keineVon(n)} – sie kommen über Verwaltung → Updates.`) : 'lädt …'} />
-        <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={() => zeilen().map((z) => z.id)} befehle={befehle().filter((x) => !x.nurMenue)} />}</Show>
+        <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={() => zeilen().map((z) => z.id)} befehle={befehle()} />}</Show>
       </>}
       details={zeile() ? <Show when={zeile()}>{(z) => <Detailkarte modell={m} zeile={z()} onZu={() => setGewaehlt(null)} heftzwecke={rahmen?.heftzweckeRechts()} {...kartenTeile}
         reiter={p.detailsReiter ? () => p.detailsReiter!.reiter : undefined} reiterGewaehlt={p.detailsReiter?.wahl()} onReiterGewaehlt={p.detailsReiter?.onWahl} />}</Show>

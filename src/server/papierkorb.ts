@@ -3,6 +3,7 @@
 // Administration alles. Endgültig gelöscht wird nach einer Frist (Entscheidung 04.12.2026: 30 Tage, im Büro einstellbar, 0 = nie):
 // dann gehen der Eintrag und seine Befehle im Protokoll – danach lässt er sich nicht mehr wiederherstellen.
 // Ein Schritt = gleiche Person und gleicher Zeitpunkt (ein Vorgang läuft in einer Transaktion – die Zeit ist dieselbe).
+import { minuteBerlin } from '../kern/datum';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
 import { alsBenutzer, spalte, tabelle, type Db } from './db';
@@ -46,7 +47,7 @@ export function papierkorbRouten(app: FastifyInstance, e: { db: Db; register: Mo
   // einmal am Tag um 3 Uhr (Berlin) endgültig löschen, was über der Frist liegt
   let zuletzt = '';
   const takt = setInterval(() => {
-    const jetzt = new Date().toLocaleString('sv', { timeZone: 'Europe/Berlin' }), tag = jetzt.slice(0, 10);
+    const jetzt = minuteBerlin(new Date()), tag = jetzt.slice(0, 10);
     if (jetzt.slice(11, 13) !== '03' || zuletzt === tag) return;
     zuletzt = tag;
     void papierkorbLeeren(e.db, e.register).then((n) => { if (n) console.log(`Papierkorb: ${n} Einträge endgültig gelöscht`); }, (err) => console.error('Papierkorb:', err));

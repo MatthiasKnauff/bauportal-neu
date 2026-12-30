@@ -10,7 +10,7 @@ import type { Werte } from '../kern/modell';
 import type { Zeile } from '../kern/befehl';
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, type JSX } from 'solid-js';
 import type { OnlineEingang } from '../module/post/online';
-import { verzeichnisDrucken } from './druck';
+import { verzeichnisDrucken } from './druckauftrag';
 import { allesOffen, nachZeit, naechste, passtFilter, OFFEN_FILTER, OFFEN_WORT, type OffenPunkt } from '../module/post/offen';
 import { punktWie, spaeterBis, ZUTUN_REGELN, type RegelStand } from '../module/post/zutun';
 import { ausPlaenen, budgetAus, offenFuer, planversandAus, regelnVon, kontextVon, eingerichtetVon, type OffenDaten } from '../module/post/quellen';

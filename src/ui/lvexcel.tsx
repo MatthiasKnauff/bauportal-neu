@@ -12,7 +12,7 @@ import { herunterladen } from './unterbau/herunterladen';
 import { ausfuehrenMehrere } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, zahlBis } from '../kern/werttext';
 import { positionenVon } from './lvquelle';
 
 const lvName = (lv: Zeile) => nummerUndName(lv.werte) || 'LV';
@@ -44,7 +44,7 @@ export function LvExcelFenster(): JSX.Element {
         knoepfe={<><button type="button" class="knopf" onClick={() => setEinlesen(null)}>Abbrechen</button><button type="button" class="knopf haupt" disabled={!x().e.zeilen.length} onClick={uebernehmen}>Übernehmen ({x().e.zeilen.length})</button></>}>
         <p>Ins LV <b>{lvName(x().lv)}</b>: {x().e.titel} Titel, {x().e.positionen} Positionen{x().e.zeilen.length - x().e.titel - x().e.positionen ? `, ${x().e.zeilen.length - x().e.titel - x().e.positionen} Hinweise` : ''}.</p>
         <Show when={x().e.doppelt.length}><p class="still-text">Schon im LV, nicht noch einmal ({x().e.doppelt.length}): {x().e.doppelt.slice(0, 12).join(', ')}{x().e.doppelt.length > 12 ? ' …' : ''}</p></Show>
-        <ul class="still-text klein-text"><For each={x().e.zeilen.slice(0, 8)}>{(z) => <li>{z.oz} {z.kurztext}{z.menge != null ? ` · ${z.menge.toLocaleString('de-DE')} ${z.einheit}` : ''}</li>}</For>{x().e.zeilen.length > 8 ? <li>…</li> : null}</ul>
+        <ul class="still-text klein-text"><For each={x().e.zeilen.slice(0, 8)}>{(z) => <li>{z.oz} {z.kurztext}{z.menge != null ? ` · ${zahlBis(z.menge, 3)} ${z.einheit}` : ''}</li>}</For>{x().e.zeilen.length > 8 ? <li>…</li> : null}</ul>
       </Dialog>)}</Show>
   );
 }

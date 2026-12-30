@@ -6,7 +6,7 @@ import './gebaeudeloeschen';
 import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { zeitBerlin, datumKurz } from '../kern/datum';
-import { projektnummerVerwenden } from '../kern/werttext';
+import { projektnummerVerwenden, projektTitel } from '../kern/werttext';
 import { KopfLogo } from './kopflogo';
 import { DateiFrageFenster } from './dateifrage';
 import { MiniListe } from './allesoffen';
@@ -87,7 +87,8 @@ import { KorbNachUebernehmen } from './kopierquelle';
 import { Druck } from './druck';
 import { KostenlisteFenster } from './vergleichsprojekt';
 import { AufbauVorschlaegeFenster } from './aufbauvorschlaege';
-import { KiFenster, kiDa, kiModus, kiModusSetzen } from './baukasten/ki';
+import { KiFenster } from './baukasten/ki';
+import { kiDa, kiModus, kiModusSetzen } from './baukasten/kistand';
 import { ExcelVorschau } from './kostenexcel';
 import { Grundstueckskarte } from './grundstueckskarte';
 import { Auswahlliste } from './baukasten/auswahlliste';
@@ -102,7 +103,6 @@ import { MailAnAlleFenster } from './versand';
 import { holen, vergessen } from './unterbau/speicher';
 import { ansichtAnzahl } from './ansichtanzahl';
 import { Mittetext } from './baukasten/leereseite';
-import { projektTitel } from '../kern/werttext';
 
 /** Reihenfolge im Apps-Menü wie im bisherigen Bauportal (nach der Startseite) */
 const APPS_REIHE = ['bautagebuch', 'bauzeitenplan', 'adressen', 'baukosten', 'post', 'dateien', 'ava', 'kataloge', 'zeiten', 'bauantrag', 'waermeschutz', 'wiki', 'akquise', 'personal', 'gebaeudemodell', 'honorar', 'verwaltung'];

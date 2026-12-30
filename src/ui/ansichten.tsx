@@ -58,7 +58,7 @@ import type { Versionsweg } from '../kern/modul';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { VerwerfenFrage, Dialog } from './baukasten/dialog';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
-import type { Anpassung } from './baukasten/anpassung';
+import type { Anpassung, Kartenteile } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, gewaehltesLv, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
 import { ElementBau, ElementErgebnis } from './tuerbau';
@@ -80,7 +80,7 @@ import { BautagebuchSuche } from './btsuche';
 import { BauzeitenplanHandy } from './planhandy';
 import { ifcEinlesen } from './uebernahme';
 import { wohnflaechenEinlesen } from './wohnflaechen';
-import { druckOeffnen, layoutNeuOeffnen, layoutOeffnen } from './druck';
+import { druckOeffnen, layoutNeuOeffnen, layoutOeffnen } from './druckauftrag';
 import { PLAN_REITER, PlanAusModell, PlanAusModellAnlegen, PlanFolgeBand, VorgangAusModell, planReiter, setPlanReiter } from './planmodell';
 import { LayoutBearbeiten } from './layouteditor';
 import { handy, nurAnsehen } from './unterbau/geraet';
@@ -160,7 +160,8 @@ import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstellung, KontoAnmeldung, MeinKonto, ProjektAktionen, ProjektOrdnerWahl, m365Holen } from './verwaltungsseiten';
 import { LeereSeite } from './baukasten/leereseite';
-import { projektNummer, projektTitel, anschriftText, ortText } from '../kern/werttext';
+import { projektNummer, projektTitel, anschriftText, ortText, zahlBis } from '../kern/werttext';
+import { einheitGleich } from '../kern/einheiten';
 import { PartnerportalStand } from './freigaben';
 import { OzBloecke } from './ozbloecke';
 import { istHinweis } from '../kern/lvarten';
@@ -268,7 +269,6 @@ function Beteiligte(p: { projekt: Zeile }) {
   );
 }
 
-const EINHEIT_TEXT: Record<string, string> = { m2: 'm²', m3: 'm³', m: 'm', stk: 'St', psch: 'psch' };
 // ---------- Bautagebuch: was im Bericht steht – Anwesende, Notizen, Mängel, Aufgaben, Weisungen ----------
 // Aufbau: seine Schichten von innen nach außen, dazu Gesamtdicke, überschlägiger U-Wert und wer ihn verwendet
 function AufbauSchichten(p: { aufbau: Zeile }) {
@@ -277,7 +277,7 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
   const dicke = () => alle().reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0);
   const nutzer = () => lebendeMit('bauteil', 'aufbau', p.aufbau.id);
   const bauteile = () => nutzer().length;
-  const zahl = (x: number, n = 1) => x.toLocaleString('de', { maximumFractionDigits: n });
+  const zahl = (x: number, n = 1) => zahlBis(x, n);
   // Aus dem Baukasten: Preis je Einheit aus den Positionen der Schichten, Kosten = Preis × Menge der Bauteile
   const alle = () => lebendeMit('aufbau_schicht', 'aufbau', p.aufbau.id);
   const preis = createMemo(() => { const codes = [...teileLesen(p.aufbau.werte.teile), ...alle().flatMap((s) => teileLesen(s.werte.teile))].map((t) => t[0]); return codes.length ? aufbauPreis(p.aufbau, alle(), positionenZu(codes), faktorVon) : null; });
@@ -294,7 +294,7 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
         Gesamtdicke {zahl(dicke())} cm · U-Wert {u() == null ? '– (dafür braucht jede Schicht ein λ)' : `≈ ${zahl(u()!, 2)} W/(m²K)`} · verwendet von {bauteile()} {bauteile() === 1 ? 'Bauteil' : 'Bauteilen'}
       </p>
       <Show when={preis()}>{(pr) => <p class="still-text bk-preis">
-        {p.aufbau.werte.vorlage ? `Aus dem Baukasten (Vorlage ${String(p.aufbau.werte.vorlage)}) · ` : ''}Preis {preisText(pr(), EINHEIT_TEXT[einheit()] ?? einheit())}{menge() ? ` · Kosten ≈ ${Math.round(pr().mittel * menge()).toLocaleString('de-DE')} € netto für ${zahl(menge(), 2)} ${EINHEIT_TEXT[einheit()] ?? einheit()}` : ''}
+        {p.aufbau.werte.vorlage ? `Aus dem Baukasten (Vorlage ${String(p.aufbau.werte.vorlage)}) · ` : ''}Preis {preisText(pr(), einheitGleich(einheit()))}{menge() ? ` · Kosten ≈ ${zahlBis(pr().mittel * menge(), 0)} € netto für ${zahl(menge(), 2)} ${einheitGleich(einheit())}` : ''}
       </p>}</Show>
       <Show when={darf('aufbau_schicht', 'schreiben') && darf('aufbau', 'schreiben')}>
         <p><button type="button" class="knopf klein" onClick={() => setBaukasten(true)}>Aus dem Baukasten …</button></p>
@@ -812,8 +812,8 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
         zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen({ projekt: String(x.werte.projekt), lv: x })}>Eigenschaften …</button></div>} />;
     } },
   // Besprechung & Vergabe wie im alten Bauportal (Mock „Besprechung“): Bieter:innen mit Rang und Stand des Protokolls, Vergabe, Bauvertrag danach
-  'ava.bauvertraege': { mitte: (m) => <Bauvertraege {...m} />, ohneNeu: true, ohneDetails: true },   // Mock 10.12.2026: Aufträge links, der Vertrag groß daneben
-  'ava.besprechungen': { nur: (w) => !w.ohne_lv, mitte: (m) => <BesprechungVergabe {...m} />, ohneNeu: true, ohneDetails: true },   // das Protokoll steht groß in der Mitte (Mock 10.12.2026)
+  'ava.bauvertraege': { mitte: (m) => <Bauvertraege {...m} karte={karteVon} />, ohneNeu: true, ohneDetails: true },   // Mock 10.12.2026: Aufträge links, der Vertrag groß daneben
+  'ava.besprechungen': { nur: (w) => !w.ohne_lv, mitte: (m) => <BesprechungVergabe {...m} karte={karteVon} />, ohneNeu: true, ohneDetails: true },   // das Protokoll steht groß in der Mitte (Mock 10.12.2026)
   'ava.preisspiegel': { nur: (w) => !w.ohne_lv,   // LVs ohne Positionen (Auftrag ohne LV, Rechnungen ohne Auftrag) haben hier nichts zu suchen (15.12.2026)
      mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
@@ -900,7 +900,8 @@ export const vorgabeFuer = (objekt: string, vorhandene: Zeile[], schon: Werte): 
   const wo = zustand()!.module.flatMap((m) => m.ansichten.filter((a) => a.objekt === objekt).map((a) => `${m.id}.${a.id}`)).find((k) => ANSICHT_ANPASSUNG[k]?.neuVorgabe);
   return (wo ? ANSICHT_ANPASSUNG[wo] : ANPASSUNG[objekt])?.neuVorgabe?.(vorhandene, schon) ?? {};
 };
-export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), gesperrtWenn: ANPASSUNG[objekt]?.kartenGesperrt, oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
+/** Was das Objekt in jeder Karte bringt – als Eigenschaften der Detailkarte. */
+export const karteVon: Kartenteile = (objekt) => ({ zusatz: kartenZusatz(objekt), gesperrtWenn: ANPASSUNG[objekt]?.kartenGesperrt, oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {
   if (a.bereich && !darfBereich(a.bereich)) return false;
@@ -1041,8 +1042,8 @@ function PreiseLinks(): JSX.Element {
   return <div class="preise-links">
     <h3>Preise</h3>
     <p class="still-text klein-text">netto, umgerechnet auf heute<br />
-      {h() ? `Baupreisindex ${h()!.wohn.toLocaleString('de-DE', { maximumFractionDigits: 1 })} (${h()!.jahr} ${h()!.quartal}, 2021 = 100)` : 'noch kein Baupreisindex'}<br />
-      {`${String(b()?.regionalfaktor_name || 'Bundesdurchschnitt')} × ${(Number(b()?.regionalfaktor) || 1).toLocaleString('de-DE', { maximumFractionDigits: 3 })}`}<br />
+      {h() ? `Baupreisindex ${zahlBis(h()!.wohn, 1)} (${h()!.jahr} ${h()!.quartal}, 2021 = 100)` : 'noch kein Baupreisindex'}<br />
+      {`${String(b()?.regionalfaktor_name || 'Bundesdurchschnitt')} × ${zahlBis(Number(b()?.regionalfaktor) || 1, 3)}`}<br />
       {Object.keys(loehne()).length ? `eigene Verrechnungslöhne für ${Object.keys(loehne()).length} ${Object.keys(loehne()).length === 1 ? 'Gewerk' : 'Gewerke'}` : 'Verrechnungslöhne des Katalogs'}</p>
     <VerrechnungsloehneKnopf />
   </div>;

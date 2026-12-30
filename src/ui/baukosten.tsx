@@ -2,6 +2,7 @@
 // Gebäudemodells × Preis der Positionen ihres Aufbaus (Rechnung: module/baukosten/rechnen.ts). Hier nur Preise und Mengen überschreiben
 // (Kostenansatz), Zuschläge und Stufe (Kostenermittlung, angelegt beim ersten Eintragen). Mehrere Kostenermittlungen sind Versionen.
 import { ohneNeubaukosten } from '../module/gebaeudewissen/neubau';
+import { Umschalter } from './baukasten/umschalter';
 import { Zeichen } from './baukasten/zeichen';
 import { Objektlegende, Objektzeichen } from './baukasten/objektzeichen';
 import { For, Show, createMemo, createSignal, onMount } from 'solid-js';
@@ -12,30 +13,30 @@ import { heuteIso, datumText } from '../kern/datum';
 import { netzpreisLesen, type Netzpreis } from '../kern/preisrecherche';
 import { kannPreisSuchen, preisSuchen } from './preisrecherche';
 import { STUFEN } from '../module/baukosten/beipackzettel';
-import { ansaetzeAus, ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
+import { ansaetzeAus, ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Basiszeile, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
-import { ausKostenliste, mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
-import { indexHeute, indexZu } from '../module/kataloge/umrechnung';
-import { bgfVon, rahmenVon } from './kostenrahmen';
-import type { Projektgroesse } from '../module/gebaeudemodell/kosten';
+import { mitZuschlaegen } from '../module/baukosten/kennwerte';
+import { bgfVon } from './kostenrahmen';
 import { modellOeffnungen, lvAbgleichen, modellBauteile, modellPosten, modellVersion, type LvQuelle } from './lvquelle';
 import { Unterliste } from './baukasten/unterliste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
-import { fehlerMelden, hinweis } from './unterbau/meldungen';
+import { hinweis } from './unterbau/meldungen';
 import { positionenGeholt, positionenZu } from './positionen';
-import { faktorVon, katalogPreis, reihe } from './umrechnung';
+import { faktorVon, katalogPreis } from './umrechnung';
 import { GLIEDERUNG_AB_WERK, MODELL, bauteileInsLv, gliederungLesen, gliederungText, modellCodes, type LvGliederung } from '../module/ava/modellplan';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
-import { darf, modell, neueKennung, ruf } from './unterbau/api';
+import { darf, modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { feldAendern } from './baukasten/detailkarte';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { KostenPruefung } from './kostenpruefung';
+import { groessenHolen, kennwerteVon } from './kennwerte';
+import { kostenVersionen } from './kostenstand';
 import { GRADE, GRAD_QUELLE, gradVon, istBelegt, stufeImSatz, stufeNachGrad, urteilVon } from '../module/baukosten/grad';
 import { freigeben } from './freigaben';
 import { kostenTabelle } from '../module/baukosten/excel';
@@ -45,7 +46,7 @@ import type { Anpassung, Mitte } from './baukasten/anpassung';
 import { geltendeVersion, projektId } from './projekt';
 import { excelMetaLesen, type Befund } from '../module/baukosten/exceleinlesen';
 import { Befunde, excelEinlesen, kgName } from './kostenexcel';
-import { euro0, projektTitel, prozentText as pz } from '../kern/werttext';
+import { euro0, projektTitel, prozentText as pz, zahlBis } from '../kern/werttext';
 import { Knopfreihe } from './baukasten/knopfreihe';
 import { Haken } from './baukasten/haken';
 import { Belegstufe } from './baukasten/belegstufe';
@@ -61,7 +62,7 @@ function kostenFreigeben(d: ReturnType<typeof datenVon>) {
   const zeilen: [string, string][] = [['300 Bauwerk – Baukonstruktionen', euro0(c.kg300)], ['400 Bauwerk – Technische Anlagen', euro0(c.kg400)],
     ...(c.extra ? [['weitere Kostengruppen', euro0(c.extra)] as [string, string]] : []), ['Unvorhergesehenes', euro0(c.risiko)], ['700 Baunebenkosten', euro0(c.nk)],
     ['Summe netto', euro0(c.total)], ['Umsatzsteuer', euro0(c.mwst)], ['Summe brutto', euro0(c.brutto)]];
-  const text = `${stufe}, Stand ${new Date().toLocaleDateString('de-DE')}.${m && !m.reicht ? ` Vorläufig: Für ${stufeImSatz(String(d.e().stufe)).fuer} reichen die Mengen noch nicht (${m.fehlt.join(', ')}).` : g ? ` Genauigkeit etwa −${pz(g.minus)} / +${pz(g.plus)}.` : ''}`;
+  const text = `${stufe}, Stand ${datumText(heuteIso())}.${m && !m.reicht ? ` Vorläufig: Für ${stufeImSatz(String(d.e().stufe)).fuer} reichen die Mengen noch nicht (${m.fehlt.join(', ')}).` : g ? ` Genauigkeit etwa −${pz(g.minus)} / +${pz(g.plus)}.` : ''}`;
   freigeben({ projekt: d.projekt(), inhalt: 'kosten', titel: `Kostenstand ${stufe}`, stand: () => ({ titel: `${stufe} – ${verweisname('projekt', d.projekt())}`, text, zeilen }) });
 }
 
@@ -260,7 +261,7 @@ function Uebersicht(p: Mitte) {
       <Knopfreihe titel="Stufe" optionen={STUFEN} wert={String(d.e().stufe ?? '')} gesperrt={!d.schreiben()} onWert={(w) => d.eintragen('stufe', w)} />
       <div class="kos-zwei">
         <section class="kos-karte"><h3>Kosten</h3><Kosten d={d} />
-          <p class="still-text klein-text">{d.excel() ? `${d.ergebnis().zeilen.length} Beträge aus „${d.excel()!.datei}“` : `${d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell`}{flaeche() ? ` · ${flaeche().toLocaleString('de-DE', { maximumFractionDigits: 2 })} m² Räume · ${Math.round(d.ergebnis().bauwerk / flaeche()).toLocaleString('de-DE')} €/m² Bauwerk` : ''}</p></section>
+          <p class="still-text klein-text">{d.excel() ? `${d.ergebnis().zeilen.length} Beträge aus „${d.excel()!.datei}“` : `${d.ergebnis().zeilen.length} Bauteile aus dem Gebäudemodell`}{flaeche() ? ` · ${zahlBis(flaeche(), 2)} m² Räume · ${zahlBis(d.ergebnis().bauwerk / flaeche(), 0)} €/m² Bauwerk` : ''}</p></section>
         <section class="kos-karte"><h3>Genauigkeit</h3><Genauigkeit d={d} /><Fertigstellung d={d} /></section>
       </div>
       <Show when={!d.excel()}><KostenPruefung projekt={d.projekt()} ergebnis={d.ergebnis()} stufe={STUFEN.find((t) => t.wert === d.e().stufe)?.titel ?? ''} schreiben={d.schreiben()} preis={(x, w) => d.preis(x, w, 'ki')} menge={d.menge} mengeAenderbar={d.mengeAenderbar} /></Show>
@@ -339,35 +340,10 @@ function Bauteile(p: Mitte) {
   );
 }
 
-/** Größe und Gebäudeart aller Projekte – vom Server, denn auf dem Gerät sind nur die Gebäudemodelle der geöffneten Projekte (Punkt 41). null: noch nicht da. */
-const [groessen, setGroessen] = createSignal<Record<string, Projektgroesse> | null>(null);
-export const groessenHolen = () => ruf<Record<string, Projektgroesse>>('/api/gebaeudemodell/groessen').then(setGroessen).catch(fehlerMelden);
-/** Kennwerte (Entscheidung 02.12.2026): Gegenprobe über NHK 2010 je Gebäude und über eigene Projekte des Büros als Vergleichswerte. */
-/** Kennwerte des Projekts – NHK 2010 je Gebäude und eigene Projekte als Vergleich; für die Ansicht Kennwerte und die Kostenprüfung der KI. */
-export function kennwerteVon(projekt: () => string) {
-  const version = () => modellVersion(projekt());
-  const gebaeude = () => lebendeMit('gebaeude', 'version', version()?.id);
-  const bgf = () => gebaeude().reduce((x, g) => x + bgfVon(g).m2, 0), bgfGeschaetzt = () => gebaeude().some((g) => bgfVon(g).geschaetzt);
-  const art = () => String(gebaeude()[0]?.werte.nutzung ?? '');
-  const artName = (a: string) => modell('gebaeude').felder.find((f) => f.name === 'nutzung')?.optionen?.find((o) => o.wert === a)?.titel ?? (a || '–');
-  const nhk = createMemo(() => gebaeude().map((g) => ({ g, r: rahmenVon(g) })));
-  const nhkSumme = () => { const ok = nhk().map((x) => x.r).filter((r): r is Exclude<typeof r, { fehlt: string }> => 'von' in r); return ok.length ? { von: ok.reduce((a, r) => a + r.summeVon, 0), bis: ok.reduce((a, r) => a + r.summeBis, 0) } : null; };
-  // eigene Projekte: gültige Kostenermittlung (festgehaltener Stand) und BGF der gültigen Version des Gebäudemodells (groessenHolen)
-  const eigene = createMemo(() => vergleichswerte(lebende('projekt').filter((pr) => pr.id !== projekt()).flatMap((pr) => {
-    const k = festerStand(pr.id), g = groessen()?.[pr.id];
-    if (!k || !g) return [];
-    return [{ projekt: pr.id, name: projektTitel(pr.werte), art: g.art, bgf: g.geschaetzt ? 0 /* ein geschätztes Maß ist kein Vergleichswert */ : g.m2,
-      bauwerk: k.ergebnis.bauwerk, stufe: STUFEN.find((t) => t.wert === k.e.stufe)?.titel ?? '' }];
-  }).concat(
-    // Vergleichsprojekte aus Kostenlisten (Kataloge → Eigene Projekte): netto, vom Jahr auf heute indexiert
-    lebende('vergleichsprojekt').map((v) => { const r = reihe(), h = indexHeute(r), b = v.werte.jahr ? indexZu(r, String(v.werte.jahr)) : null;
-      return ausKostenliste({ id: v.id, ...v.werte } as never, h && b && b.wohn > 0 ? h.wohn / b.wohn : 1); }).filter((x): x is NonNullable<typeof x> => !!x)), art()));
-  return { version, gebaeude, bgf, bgfGeschaetzt, art, artName, nhk, nhkSumme, eigene };
-}
 function Kennwerte(p: Mitte) {
   const d = daten(p);
   const { version, bgf, bgfGeschaetzt, art, artName, nhk, nhkSumme, eigene } = kennwerteVon(d.projekt);
-  const m2 = (v: number) => `${Math.round(v).toLocaleString('de-DE')} €/m²`;
+  const m2 = (v: number) => `${zahlBis(v, 0)} €/m²`;
   onMount(() => void groessenHolen());
   const z = () => d.e();
   return (
@@ -379,11 +355,11 @@ function Kennwerte(p: Mitte) {
             <tr><td>NHK 2010 (Standardstufe 3–4, mit Baunebenkosten)</td><td class="z">{nhkSumme() ? `${euro0(nhkSumme()!.von)} – ${euro0(nhkSumme()!.bis)}` : '–'}</td></tr>
             <tr><td>Eigene Projekte (mit den Zuschlägen dieser Kostenermittlung)</td><td class="z">{eigene() && bgf() ? (eigene()!.von != null ? `${euro0(mitZuschlaegen(eigene()!.von! * bgf(), z()))} – ${euro0(mitZuschlaegen(eigene()!.bis! * bgf(), z()))}` : euro0(mitZuschlaegen(eigene()!.mittel * bgf(), z()))) : '–'}</td></tr>
           </tbody></table>
-          <p class="still-text klein-text">Alles brutto. {bgf() ? `${bgf().toLocaleString('de-DE', { maximumFractionDigits: 1 })} m² BGF${bgfGeschaetzt() ? ' (geschätzt)' : ''}, Gebäudeart ${artName(art())}.` : 'Die Brutto-Grundfläche fehlt im Gebäudemodell.'}</p>
+          <p class="still-text klein-text">Alles brutto. {bgf() ? `${zahlBis(bgf(), 1)} m² BGF${bgfGeschaetzt() ? ' (geschätzt)' : ''}, Gebäudeart ${artName(art())}.` : 'Die Brutto-Grundfläche fehlt im Gebäudemodell.'}</p>
         </section>
         <div class="kos-zwei">
           <section class="kos-karte"><h3>NHK 2010 je Gebäude</h3>
-            <table class="kos-summen klein"><tbody><For each={nhk()}>{(x) => <tr><td>{String(x.g.werte.name ?? '')}<div class="still-text klein-text">{'von' in x.r ? `NHK Nr. ${x.r.kennwert.nummer} · ${m2(x.r.von)} – ${m2(x.r.bis)} · ${x.r.bgf.toLocaleString('de-DE')} m²` : x.r.fehlt}</div></td>
+            <table class="kos-summen klein"><tbody><For each={nhk()}>{(x) => <tr><td>{String(x.g.werte.name ?? '')}<div class="still-text klein-text">{'von' in x.r ? `NHK Nr. ${x.r.kennwert.nummer} · ${m2(x.r.von)} – ${m2(x.r.bis)} · ${zahlBis(x.r.bgf, 3)} m²` : x.r.fehlt}</div></td>
               <td class="z">{'von' in x.r ? `${euro0(x.r.summeVon)} – ${euro0(x.r.summeBis)}` : '–'}</td></tr>}</For></tbody></table>
             <p class="still-text klein-text">Normalherstellungskosten der ImmoWertV, Anlage 4 – mit dem Baupreisindex auf heute. Neubau; für Umbau und Sanierung gibt es keinen Kennwert.</p>
           </section>
@@ -391,7 +367,7 @@ function Kennwerte(p: Mitte) {
             <Show when={eigene()} fallback={<p class="still-text">Noch keine Vergleichsprojekte – sie entstehen aus den gültigen Kostenermittlungen anderer Projekte mit Brutto-Grundfläche im Gebäudemodell, oder aus alten Kostenlisten: Kataloge → Eigene Projekte → „Kostenliste einlesen …“.</p>}>{(v) => <>
               <p><b>{m2(v().mittel)}</b> Bauwerk netto im Mittel{v().s != null ? ` · Streuung ±${m2(v().s!)} · 90 % zwischen ${m2(v().von!)} und ${m2(v().bis!)}` : ''}</p>
               <p class="still-text klein-text">{v().n} {v().n === 1 ? 'Projekt' : 'Projekte'}{v().gleicheArt ? ` derselben Gebäudeart (${artName(art())})` : ' aller Gebäudearten (von derselben gibt es noch zu wenige)'}{v().n < 3 ? ' – noch wenig belastbar' : ''}.</p>
-              <table class="kos-summen klein"><tbody><For each={v().werte}>{(x) => <tr><td>{x.name}<div class="still-text klein-text">{artName(x.art)} · {x.bgf.toLocaleString('de-DE')} m² · {x.stufe}</div></td><td class="z">{m2(x.jeM2)}</td></tr>}</For></tbody></table>
+              <table class="kos-summen klein"><tbody><For each={v().werte}>{(x) => <tr><td>{x.name}<div class="still-text klein-text">{artName(x.art)} · {zahlBis(x.bgf, 3)} m² · {x.stufe}</div></td><td class="z">{m2(x.jeM2)}</td></tr>}</For></tbody></table>
             </>}</Show>
           </section>
         </div>
@@ -415,7 +391,7 @@ function Din(p: Mitte) {
           <Zeile kg="400" wert={c().kg400} haupt /><For each={unter('4')}>{([k, v]) => <Zeile kg={k} wert={v} />}</For>
           <For each={weitere(false)}>{([k, v]) => <Zeile kg={k} wert={v} haupt />}</For>
           <Show when={c().ohneKg}><tr class="kos-gruppe"><td /><td>ohne Kostengruppe</td><td class="z">{euro0(c().ohneKg)}</td></tr></Show>
-          <tr><td /><td>Unvorhergesehenes ({d.e().risiko.toLocaleString('de-DE')} %)</td><td class="z">{euro0(c().risiko)}</td></tr>
+          <tr><td /><td>Unvorhergesehenes ({zahlBis(d.e().risiko, 3)} %)</td><td class="z">{euro0(c().risiko)}</td></tr>
           <Zeile kg="700" wert={c().nk} haupt />
           <tr class="summe"><td /><td>Summe netto</td><td class="z">{euro0(c().total)}</td></tr>
         </tbody>
@@ -447,18 +423,6 @@ function Mittelabfluss(p: Mitte) {
     </div>
   );
 }
-
-/** Kostenermittlungen (Versionen) eines Projekts – die gültige zuerst. */
-/** Festgehaltener Stand der Kostenermittlung eines Projekts (gültige Version, sonst die erste): Kennwerte eigener Projekte, Budget in „Alles offen“. */
-export function festerStand(projekt: string): { id: string; ergebnis: Ergebnis; e: Einstellungen } | null {
-  const kv = kostenVersionen(projekt)[0], ke = kv && lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
-  if (!kv || !ke || !st) return null;
-  const e = einstellungen(ke.werte);
-  return { id: ke.id, ergebnis: rechnen(kostenzeilen(st, ansaetzeAus(lebendeMit('kostenansatz', 'version', kv.id))), e), e };
-}
-
-export const kostenVersionen = (projekt: string) => lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'baukosten')
-  .sort((a, b) => Number(b.werte.gueltig === true) - Number(a.werte.gueltig === true) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 
 /** „Aus der Kostenermittlung“ (Neues LV, wie bisher): ihre Bauteile mit den Mengen des Gebäudemodells (Positionen folgen dem Modell, Plan-Dokument Punkt 6), nur die gewählten
  *  Kostengruppen – ins LV wie aus dem Gebäudemodell (Titel je Kostengruppe, Aufbau als Hinweis, Positionen der Schichten), dazu je Position
@@ -539,10 +503,7 @@ export function BaukostenHandy() {
       <Show when={version()} fallback={<p class="still-text">Für das Projekt gibt es noch keine Kostenermittlung – angelegt wird am Computer.</p>}>
         <div class="mv-oben">
           <p class="mv-titel">{String(version()!.werte.name ?? '')} · {stufe()}</p>
-          <div class="ph-umschalter" role="tablist">
-            <For each={[['summe', 'Summe'], ['din', 'DIN 276'], ['bauteile', 'Bauteile']] as const}>{([k, t]) =>
-              <button role="tab" aria-selected={handyBereich() === k} classList={{ an: handyBereich() === k }} onClick={() => setHandyBereich(k)}>{t}</button>}</For>
-          </div>
+          <Umschalter bereiche={[{ wert: 'summe', titel: 'Summe' }, { wert: 'din', titel: 'DIN 276' }, { wert: 'bauteile', titel: 'Bauteile' }] as const} wert={handyBereich()} onWert={setHandyBereich} />
         </div>
         <Show when={handyBereich() === 'summe'}>
           <div class="mv-kz">
@@ -565,7 +526,7 @@ export function BaukostenHandy() {
         <Show when={handyBereich() === 'bauteile'}>
           <div class="mv-liste"><For each={c().zeilen} fallback={<p class="still-text">Noch keine Bauteile.</p>}>{(z) =>
             <div class="mv-karte" classList={{ warn: z.ep == null }}><span class="mv-kopf"><b>{z.name}</b><span>{z.ep == null ? 'offen' : euro0(z.betrag)}</span></span>
-              <small>{z.menge.toLocaleString('de-DE', { maximumFractionDigits: 2 })} {z.einheit}{z.ep != null ? ` × ${z.ep.toLocaleString('de-DE', { maximumFractionDigits: 2 })} €` : ''}{z.aufbau ? ` · ${z.aufbau}` : ''}</small></div>}</For></div>
+              <small>{zahlBis(z.menge, 2)} {z.einheit}{z.ep != null ? ` × ${zahlBis(z.ep, 2)} €` : ''}{z.aufbau ? ` · ${z.aufbau}` : ''}</small></div>}</For></div>
         </Show>
       </Show>
     </div>

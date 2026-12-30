@@ -549,18 +549,22 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     const d = l && m![1] === l.lvId ? await e.dateien.lvUnterlage(l.lvId, k) : null;
     return d ? dateiSenden(reply, d.name, d.daten) : antwort(reply, 404, UNGUELTIG);
   });
+  /** Das Angebot hinter dem Link, wenn die Firma angemeldet ist – sonst nichts */
+  const angebotOffen = async (req: FastifyRequest) => {
+    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
+    const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
+    return g && l ? { g, l } : null;
+  };
   // Datei für die Angebotssoftware der Bieter:in (Wunsch 10.12.2026): das LV als GAEB X83 – derselbe Weg wie beim Versand
   app.get('/partner/:s/x83', async (req, reply) => {
-    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
-    const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
-    if (!g || !l) return antwort(reply, 404, UNGUELTIG);
-    return x83Senden(reply, l, g.projektName);
+    const x = await angebotOffen(req);
+    if (!x) return antwort(reply, 404, UNGUELTIG);
+    return x83Senden(reply, x.l, x.g.projektName);
   });
   app.get('/partner/:s/quittung', async (req, reply) => {
-    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
-    const l = g && g.f.inhalt === 'angebot' && (await zugang(db, req, g.id)) === 'drin' ? await angebotLage(db, register, g) : null;
-    if (!g || !l) return antwort(reply, 404, UNGUELTIG);
-    return quittungSenden(reply, l, e.dateien, String(g.f.name ?? ''), g.buero);
+    const x = await angebotOffen(req);
+    if (!x) return antwort(reply, 404, UNGUELTIG);
+    return quittungSenden(reply, x.l, e.dateien, String(x.g.f.name ?? ''), x.g.buero);
   });
   // sieht das Büro gerade mit? (fragt das Skript der Angebotsseite alle paar Sekunden)
   app.get('/partner/:s/live', async (req, reply) => {
@@ -632,15 +636,19 @@ export function partnerRouten(app: FastifyInstance, e: { db: Db; register: Modul
     if (!pdf) return antwort(reply, 404, UNGUELTIG);
     return pdfSenden(reply, `Vergabevorschlag ${g.projektName}.pdf`.replace(/[\\/:*?"<>|]+/g, '-'), pdf);
   });
-  app.get('/partner/:s/plan', async (req, reply) => {
+  /** die Freigabe zum Link mit den Daten ihres Bauzeitenplans – null, wenn sie keinen zeigt */
+  const planZu = async (req: FastifyRequest) => {
     const g = await freigabeZu(db, register, (req.params as { s: string }).s);
     const d = g && g.f.inhalt === 'bauzeitenplan' ? await plandaten(db, register, g) : null;
+    return { g, d };
+  };
+  app.get('/partner/:s/plan', async (req, reply) => {
+    const { d } = await planZu(req);
     if (!d) return antwort(reply, 404, UNGUELTIG);
     return antwort(reply, 200, planDruck(d, OPTIONEN).html);
   });
   app.get('/partner/:s/pdf', async (req, reply) => {
-    const g = await freigabeZu(db, register, (req.params as { s: string }).s);
-    const d = g && g.f.inhalt === 'bauzeitenplan' ? await plandaten(db, register, g) : null;
+    const { g, d } = await planZu(req);
     if (!d) return antwort(reply, 404, UNGUELTIG);
     const pdf = await e.dateien.planPdf(g!.id, planDruck(d, OPTIONEN).html);
     const name = `Bauzeitenplan ${g!.projektName} ${heuteIso()}.pdf`.replace(/[\\/:*?"<>|]+/g, '-');

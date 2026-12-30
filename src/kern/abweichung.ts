@@ -3,6 +3,7 @@
 // links günstiger/weniger, rechts teurer/mehr; jenseits von ±50 % steht er am Rand und wird rot. Die genaue Abweichung steht als Zahl daneben.
 // Ein Stück HTML mit eigenen Stilen: dieselbe Zeichnung am Bildschirm (innerHTML) und im Ausdruck (Druckwerk).
 
+import { zahlBis } from './werttext';
 const STUFEN: [number, [number, number, number]][] = [[0, [58, 167, 109]], [35, [140, 201, 122]], [50, [246, 194, 122]], [65, [240, 138, 60]], [100, [217, 48, 37]]];
 const VERLAUF = `linear-gradient(90deg,${STUFEN.map(([p, c]) => `rgb(${c.join(',')}) ${p}%`).join(',')})`;
 const GRENZE = 50;   // ±50 % füllen den Balken; darüber steht der Strich am Rand
@@ -16,7 +17,7 @@ export function abweichungProzent(wert: number | null | undefined, bezug: number
 /** Die Abweichung als Text, z. B. „+12 %“, „−3 %“, „±0 %“. */
 export function abweichungText(prozent: number): string {
   const r = Math.round(prozent);
-  return r === 0 ? '±0 %' : `${r > 0 ? '+' : '−'}${Math.abs(r).toLocaleString('de-DE')} %`;
+  return r === 0 ? '±0 %' : `${r > 0 ? '+' : '−'}${zahlBis(Math.abs(r), 3)} %`;
 }
 
 /** Balken mit Zahl als HTML – gross: etwas größer (z. B. in einer Karte). */

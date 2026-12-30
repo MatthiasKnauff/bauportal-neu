@@ -7,16 +7,15 @@
 import { dateienWaehlen } from './baukasten/dateiwahl';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
-import type { Mitte } from './baukasten/anpassung';
+import type { Mitte, Kartenteile } from './baukasten/anpassung';
 import { lvVon } from './avakopf';
 import { angeboteVon, name, positionenVon, preiseVon } from './avadaten';
 import { wertung, zahl } from '../module/ava/rechnung';
 import { VergabeFenster } from './preisspiegel';
 import { vergabeAufheben } from './vergabeaufheben';
 import { Detailkarte } from './baukasten/detailkarte';
-import { karteVon } from './ansichten';
 import { Abschliessen, ProtokollFunde, bauvertragOeffnen, besprechungAnlegen, besprechungEinlesen, besprechungImOrdnerSuchen, besprechungLoeschen, besprechungUnterschreiben, besprechungWiederOeffnen } from './besprechung';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { mitProjektordner } from './projekt';
 import { lebende, sicht } from './unterbau/abgleich';
 import { darf, modell } from './unterbau/api';
@@ -26,7 +25,8 @@ import { datumText } from '../kern/datum';
 /** Stand des Protokolls einer Bieter:in: keins · Entwurf · abgeschlossen */
 const STAND = { kein: { zeichen: '○', titel: 'kein Protokoll' }, entwurf: { zeichen: '◐', titel: 'Entwurf' }, fertig: { zeichen: '●', titel: 'abgeschlossen' } };
 
-export function BesprechungVergabe(m: Mitte): JSX.Element {
+/** karte: was das Objekt in jeder Karte bringt (Stellschrauben aus ansichten.tsx) */
+export function BesprechungVergabe(m: Mitte & { karte: Kartenteile }): JSX.Element {
   const lv = () => lvVon(m);   // nur ein LV dieser Ansicht (keine Einträge „ohne LV“)
   const ang = createMemo(() => (lv() ? angeboteVon(lv()!.id) : []));
   const w = createMemo(() => {
@@ -122,7 +122,7 @@ export function BesprechungVergabe(m: Mitte): JSX.Element {
         <div class="bv-rechts">
         <Show when={gewaehlt()}>{(z) => <>
           <Show when={z().p && !wege()}><button type="button" class="knopf klein still bv-zu-wegen" onClick={() => setWege(true)}>Am Bildschirm · Auf Papier · Zurück in die Plattform …</button></Show>
-          <Show when={!wege() && z().p}>{(p) => <Detailkarte modell={modell('besprechung')} zeile={sicht.besprechung?.[p().id] ?? p()} {...karteVon('besprechung')} breit kopfTitel={() => `Angebotsbesprechung · ${name(z().a.werte.bieter)}`} verborgen={['projekt', 'lv', 'angebot']} />}</Show>
+          <Show when={!wege() && z().p}>{(p) => <Detailkarte modell={modell('besprechung')} zeile={sicht.besprechung?.[p().id] ?? p()} {...m.karte('besprechung')} breit kopfTitel={() => `Angebotsbesprechung · ${name(z().a.werte.bieter)}`} verborgen={['projekt', 'lv', 'angebot']} />}</Show>
           <Show when={(!z().p || wege()) && darf('besprechung', 'schreiben')}>
             <div class="bv-wege">
               <div><b>Am Bildschirm</b><span>Vorausgefüllt aus Projekt, Angebot und Preisspiegel – im Gespräch ergänzen, „Abschließen“ übernimmt Nachlass und Skonto.</span>

@@ -27,7 +27,8 @@ import { IFC_BELEG } from '../../module/gebaeudewissen/planhaus';
 import { geschossEbene } from '../../module/gebaeudemodell/wohnflaeche';
 import { BANK_SCHMAL, GERUEST, HAUSMASS, LANDESMODELL, VARIANTEN, bestandFuer, dachformUeblich, bestandsaufbautenAus, mitErfasstem, baustoffeVeraltet, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Haus, type Neubaustand, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
 import { prueffaelleAmHaus, type Prueffall } from '../../module/gebaeudewissen/pruefung';
-import { BRUTTO, FLAECHE, durchstich, merker, ortElement, type Durchstich, type Katalog } from '../../module/gebaeudewissen/wand';
+import { durchstich, merker, ortElement, type Durchstich, type Katalog } from '../../module/gebaeudewissen/wand';
+import { BRUTTO, FLAECHE } from '../../module/gebaeudewissen/groessen';
 import { stoffAus } from '../../module/waermeschutz/regeln';
 import type { Mitte } from '../baukasten/anpassung';
 

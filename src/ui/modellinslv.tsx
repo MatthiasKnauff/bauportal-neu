@@ -1,6 +1,7 @@
 // Reiter „Bauteile“ rechts im LV (wie bisher; Kontextmenü „Aus dem Gebäudemodell …“ öffnet ihn): die Bauteile mit Aufbau, je Kostengruppe und Aufbau mit ihren Schichten – anhaken,
 // was in dieses LV gehört (ein LV je Gewerk nimmt meist nur einen Teil). Übernommenes bleibt mit dem Modell verbunden
 // (Leiste über dem LV: Abgleichen). Die Rechnung steht in module/ava/modellplan.ts.
+import { zahlBis } from '../kern/werttext';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
@@ -23,7 +24,7 @@ export function ModellInsLv(p: { lv: Zeile }) {
       const a = aus[aus.length - 1]!.aufbauten, k = z.schluessel.split('|').slice(0, 3).join('|');   // Schlüssel des Aufbaus
       if (z.art === 'hinweis') { a.push({ titel: z.kurztext.replace(/^Aufbau /, ''), schluessel: k, pos: [] }); continue; }
       if (a[a.length - 1]?.schluessel !== k) a.push({ titel: z.kurztext, schluessel: k, pos: [] });   // Aufbau ohne Schichten: eine Position
-      a[a.length - 1]!.pos.push({ schluessel: z.schluessel, text: z.kurztext, menge: `${(z.menge ?? 0).toLocaleString('de-DE')} ${z.einheit}` });
+      a[a.length - 1]!.pos.push({ schluessel: z.schluessel, text: z.kurztext, menge: `${zahlBis(z.menge ?? 0, 3)} ${z.einheit}` });
     }
     return aus;
   });

@@ -7,7 +7,7 @@ import type { Werte } from '../../kern/modell';
 import { zip } from '../../kern/xlsx';
 import { optionText, preisVon, vorlageLesen, type Teil, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { SCHICHT_KATEGORIEN, dickenVon, type Familie } from './schichten';
-import { rundAuf } from '../../kern/werttext';
+import { rundAuf, kommaText } from '../../kern/werttext';
 
 export const MAX_STD = 96;   // höchstens so viele Standardelemente je Vorlage (wie bisher)
 
@@ -145,7 +145,7 @@ export function allplanZip(el: Element[], positionen: Record<string, Werte | und
           kat.push(zeile(f.schluessel, f.text));
           ktx.push(f.schluessel.padEnd(18));
           const Z = [...umbrechen(`${f.name}: ${f.text}`), ...umbrechen('Dicke kommt aus der Allplan-Schicht.'),
-            ...(dd.length ? umbrechen(`Im Baukasten: ${dd.map((d) => String(d).replace('.', ',')).join(', ')} cm`) : []), ...umbrechen(`KG ${[...f.kgs].sort().join(', ')}`)];
+            ...(dd.length ? umbrechen(`Im Baukasten: ${dd.map((d) => kommaText(d)).join(', ')} cm`) : []), ...umbrechen(`KG ${[...f.kgs].sort().join(', ')}`)];
           ktx.push(...Z.map((x) => ' '.repeat(18) + x.slice(0, 40)));
         }
         dateien.push([`${k.id}/${dn}.kat`, datei(kat)], [`${k.id}/${dn}.ktx`, datei(ktx)]);
@@ -167,7 +167,7 @@ export function allplanZip(el: Element[], positionen: Record<string, Werte | und
           kat.push(zeile(ref, `${e.code} ${txt}`));
           ktx.push(ref);
           const L = [...umbrechen(e.bez), ...e.lang.split('\n').flatMap((a) => umbrechen(a)), ers(`Einheit: ${e.einheit}, KG ${e.kg}`), ers(`Bestandteile je ${e.einheit}:`),
-            ...e.teile.flatMap(([c, f]) => umbrechen(`${String(rundAuf(f, 3)).replace('.', ',')} ${String(positionen[c]?.einheit ?? '')} ${String(positionen[c]?.kurz ?? c)}`))];
+            ...e.teile.flatMap(([c, f]) => umbrechen(`${kommaText(rundAuf(f, 3))} ${String(positionen[c]?.einheit ?? '')} ${String(positionen[c]?.kurz ?? c)}`))];
           ktx.push(...L.map((x) => ' '.repeat(18) + x.slice(0, 40)));
         }
         dateien.push([`${k.id}/${dn}.kat`, datei(kat)], [`${k.id}/${dn}.ktx`, datei(ktx)]);

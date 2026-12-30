@@ -17,9 +17,11 @@
 // (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Gebäude und ihrer Kennung.
 import type { Werte } from '../../kern/modell';
 import { pruefsumme } from '../../kern/pruefsumme';
-import { rundAuf } from '../../kern/werttext';
+import { rundAuf, zahlBis } from '../../kern/werttext';
+import { einheitGleich } from '../../kern/einheiten';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
 import type { PlanTeil } from './plan';
+import { wandText } from './bestand';
 import { anEigeneWand, stoffeZu, type PlanSchicht } from './planwand';
 import type { Haus } from './haus';
 import { schwaechster, type Stufe } from './aussagen';
@@ -73,11 +75,6 @@ function positionsZeilen(teile: Teilelement[], menge: number): SollSchicht[] {
   return [...je].map(([code, x], i) => schicht(code, x.kurz, i + 1, { teile: json([[code, menge > 0 ? rund(x.menge / menge, 4) : 1]]) }));
 }
 
-/** Der Aufbau einer Wand (oder eines Fensters: seine eine Schicht) in einem Satz: die tragende Schicht und was an Dämmung oder Luftschicht dazukommt. */
-export const wandText = (lagen: Wandlage[]): string => {
-  const trag = lagen.find((l) => l.id === 'trag' || l.id === 'zwischen') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
-  return [trag, ...lagen.filter((l) => l !== trag && (l.hohl || ['kerndaemmung', 'wdvs_daemmung', 'daemmung'].includes(String(l.art))))].map((l) => l?.text ?? '').filter(Boolean).join(' · ');
-};
 /** Offener Wert am Aufbau (Entscheidung von Matthias zum Entwurf, 23.12.2026): die Möglichkeiten mit ihrer Trefferchance – die gezeigte zuerst –
  *  und die Spanne der Wandstärke in cm, bei Fenstern die des U-Werts. Leer, wenn nur eine übrig ist: Dann ist nichts offen. */
 export interface Moeglichkeiten { /** nicht unbekannt, sondern noch nicht entschieden (Neubau): Die Wege haben keine Trefferchance */ entscheidung?: true; wahl: [text: string, chance: number][]; dicke?: [von: number, bis: number]; u?: [von: number, bis: number] }
@@ -97,7 +94,7 @@ export const folgtLesen = (text: unknown): Eingang[] => { if (typeof text !== 's
  *  `flaechenBeleg`: woher die Fläche eines Teils kommt, das der Generator selbst führt (3D-Gebäudemodell des Landes) – der Beleg steht an der Menge. */
 export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planTeile: Map<string, PlanTeil[]> = new Map(), wissen: Partial<Durchstich['bestand']> = {}, flaechenBeleg: Map<string, string> = new Map(), aufgestockt?: Haus['aufgestockt']): Soll {
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [], raumflaechen: SollRaumflaeche[] = [];
-  const de = (x: number) => rund(x).toLocaleString('de-DE');
+  const de = (x: number) => zahlBis(rund(x), 3);
   // … immer mit den Feldern, die nur manche Leistung hat: Was nicht (mehr) gilt, steht ausdrücklich leer da – sonst bliebe es nach einer Änderung stehen
   const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belege?: Belege; bauteilId?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { raeume: '', betrag: null, ...werte, gebaeude } });
   // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“
@@ -188,7 +185,7 @@ export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle,
       if (!erstes || !(menge > 0)) continue;
       aufbau(k(art), { name: erstes.preis.kurz, art: 'sonstiges', einheit }, [schicht(erstes.preis.code, erstes.preis.kurz, 1, { teile: json([[erstes.preis.code, 1]]) })]);
       leistung(k(art), k(art), kg, null, { name, art: art === 'geruest' ? 'geruest' : 'anschluss', teil: 'aussenwand', menge: rund(menge), einheit,
-        rechenweg: `Summe über ${waende.length === 1 ? 'die Außenwand' : `${waende.length} Außenwände`}: ${teile.map((t) => de(t.menge)).join(' + ')} ${einheit === 'm2' ? 'm²' : einheit}` }, { belege: art === 'geruest' ? belegt([...waende, ...oeffnungen]) : (art === 'leibung' ? hoehen : breiten) ? belegt(oeffnungen) : { menge: null } });
+        rechenweg: `Summe über ${waende.length === 1 ? 'die Außenwand' : `${waende.length} Außenwände`}: ${teile.map((t) => de(t.menge)).join(' + ')} ${einheitGleich(einheit)}` }, { belege: art === 'geruest' ? belegt([...waende, ...oeffnungen]) : (art === 'leibung' ? hoehen : breiten) ? belegt(oeffnungen) : { menge: null } });
     }
   }
 

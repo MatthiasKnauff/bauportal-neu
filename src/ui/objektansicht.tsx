@@ -15,7 +15,7 @@ import { Filterkaesten, Filtersuche } from './baukasten/filterkaesten';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { ausfuehrenMehrere, geaendert, lebende, objektname, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { ausdrucke, darf, neueKennung, zustand } from './unterbau/api';
-import { druckOeffnen, verzeichnisDrucken } from './druck';
+import { druckOeffnen, verzeichnisDrucken } from './druckauftrag';
 import type { Anpassung } from './baukasten/anpassung';
 import type { Knopf } from './baukasten/menueleiste';
 import { Baum, type Knoten } from './baukasten/baum';
@@ -432,7 +432,7 @@ export function ObjektAnsicht(p: {
       <Show when={schwebZeile()}>{(z) => <Schwebefenster titel={objektname(m, z().werte) || m.titel} onZu={() => { setSchwebend(null); tabelle?.fokus(); }}>
         <Detailkarte modell={m} zeile={z()} ohneKopf ohneRahmen onZu={() => setSchwebend(null)} zusatz={a.kartenZusatz} oben={a.kartenOben} seite={a.kartenSeite} einschub={a.kartenEinschub} gesperrtWenn={a.kartenGesperrt} reiter={a.kartenReiter} angabenTitel={a.kartenAngabenTitel} verborgen={Object.keys(fest())} />
       </Schwebefenster>}</Show>
-      <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={reiheJetzt} befehle={auswahlBefehle().filter((x) => !x.nurMenue)} />}</Show>
+      <Show when={auswahl}>{(aw) => <Auswahlleiste auswahl={aw()} reihe={reiheJetzt} befehle={auswahlBefehle()} />}</Show>
       <Show when={wegFrage()}>{(w) => (
         <Dialog titel="In den Papierkorb" onAbbrechen={() => setWegFrage(null)} knoepfe={<>
           <button class="knopf" onClick={() => setWegFrage(null)}>Abbrechen</button>

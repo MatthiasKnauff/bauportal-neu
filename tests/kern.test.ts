@@ -1218,6 +1218,11 @@ test('Aufbau: jede Datei ist ein Baustein mit Beschreibung, die Prüfregeln find
   // Fremde Schicht wird erkannt
   const kaputt = { ...q, bausteine: q.bausteine.map((b) => (b.pfad === 'src/kern/modell.ts' ? { ...b, bindetEin: [...b.bindetEin, 'src/server/db.ts'] } : b)) };
   assert.ok(pruefen(kaputt, register.module).some((b) => b.regel === 'schicht' && b.baustein === 'src/kern/modell.ts'));
+  // Ein Kreis und eine ungenutzte Datei auch
+  const kreis = pruefen({ ...q, bausteine: q.bausteine.map((b) => (b.pfad === 'src/kern/werttext.ts' ? { ...b, bindetFest: [...b.bindetFest, 'src/kern/druck.ts'] } : b)) }, register.module);
+  assert.ok(kreis.some((b) => b.regel === 'kreis' && b.stufe === 'fehler' && b.text.includes('druck.ts')));
+  const allein = pruefen({ ...q, bausteine: [...q.bausteine, { ...d, pfad: 'src/server/allein.ts' }] }, register.module);
+  assert.ok(allein.some((b) => b.regel === 'ungenutzt' && b.baustein === 'src/server/allein.ts'));
   // Umfeld: links, wer auf den Bericht verweist, rechts, worauf er verweist; Stufe 2 schließt an
   const u = umfeld(datenNetz(register.module), 'tagesbericht', 2);
   assert.deepEqual(u.map((s) => s.seite), ['herkunft', 'herkunft', 'mitte', 'ziel', 'ziel']);

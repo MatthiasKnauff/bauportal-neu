@@ -11,13 +11,13 @@ import { NACHTRAGSSTAENDE } from '../module/ava/beipackzettel';
 import type { Menuepunkt } from './baukasten/kontextmenue';
 import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
-import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, lvZeiger, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
-import { epText, geld as eur } from '../kern/werttext';
+import { LV_SPALTEN, LvBaum, lvDateiKnoepfe, lvSpalteLesen, lvZeiger, setLvZeiger, zahlAus, type BaumSpalte, type FussZeile } from './lvbearbeiten';
+import { epText, geld as eur, mengeText, kommaText } from '../kern/werttext';
 import { bauvertragOeffnen, bauvertragVon, besprechungOeffnen } from './besprechung';
 import { AuftragWegHinweis, RuhtHinweis, geloeschterAuftrag, ruhenderAuftrag, vergabeAufheben } from './vergabeaufheben';
 import { avaLoeschenKnopf } from './avaloeschen';
 import { lvWiederherstellen } from './lvloeschen';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { NachtragsangebotFenster, nachtragsangebotEinlesen } from './nachtragsangebot';
 import { pruefablaufFuer } from './nachtragsakte';
 import { FreiVergebenFenster, freiVergebenKnopf } from './rechnungen';
@@ -49,7 +49,7 @@ export function Auftraege(m: Mitte): JSX.Element {
     nurNachtrag(LV_SPALTEN.find((s) => s.id === 'menge')!), nurNachtrag(LV_SPALTEN.find((s) => s.id === 'einheit')!), lvSpalteLesen('art'),
     { ...nurNachtrag(LV_SPALTEN.find((s) => s.id === 'kg')!), aus: true },
     { id: 'ep_auftrag', titel: 'EP Auftrag', breite: 94, rechts: true, hilfe: 'Einheitspreis des Auftrags – bei Nachtragspositionen der Nachtragspreis (hier änderbar)',
-      wert: (q) => { const e = epAuftrag(q); return e == null ? '' : eur(e); }, roh: (q) => zahlText(epAuftrag(q)),
+      wert: (q) => { const e = epAuftrag(q); return e == null ? '' : eur(e); }, roh: (q) => mengeText(epAuftrag(q)),
       setzen: (q, t) => { if (q.werte.nachtrag && ntBeauftragt(q)) return GESPERRT; if (!nt(q)) return 'Der EP des Auftrags kommt aus dem beauftragten Angebot – Änderungen als Nachtrag.'; const n = zahlAus(t); if (typeof n === 'string') return n; aendern(q, { ep: n }, 'Nachtragspreis'); } },
     { id: 'ep_schaetz', titel: 'EP Schätz.', aus: true, breite: 84, rechts: true, wert: (q) => (q.werte.nachtrag || q.werte.ep == null || q.werte.ep === '' ? '' : epText(zahl(q.werte.ep))) },
     { id: 'gp_auftrag', titel: 'GP', breite: 98, rechts: true, wert: (q) => { const e = epAuftrag(q); return e == null || !zaehlt(q) ? '' : eur(gpMit(q, lvMenge, epAuftrag)); },
@@ -65,7 +65,7 @@ export function Auftraege(m: Mitte): JSX.Element {
   const zeile = (titel: string, n: () => number | null | undefined, klasse?: string): FussZeile => ({ titel, klasse, wert: (s) => (s.id === 'gp_auftrag' && n() != null ? eur(n()!) : '') });
   const fuss = (): FussZeile[] => [
     { titel: 'Summe netto', wert: (s, pos) => { const n = s.summe?.(pos); return n == null ? '' : eur(n); } },
-    ...(z()?.nachlass ? [zeile(`Hauptauftrag nach Nachlass ${String(z()!.nachlass).replace('.', ',')} %`, () => z()?.haupt)] : []),
+    ...(z()?.nachlass ? [zeile(`Hauptauftrag nach Nachlass ${kommaText(z()!.nachlass)} %`, () => z()?.haupt)] : []),
     zeile('Auftrag aktuell (mit beauftragten Nachträgen)', () => z()?.stand.aktuell, 'stark'),
     zeile('Prognose (dazu offene Nachträge)', () => z()?.stand.prognose),
   ];

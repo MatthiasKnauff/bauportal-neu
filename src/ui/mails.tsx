@@ -1,6 +1,7 @@
 // Mailclient in Post & Vorgänge (Mock „Mailclient im Bauportal“, MC-1 … MC-6 vom 10.12.2026): links die Postfächer (das allgemeine vorn,
 // Posteingang und Gesendet) und was im Postausgang noch zurückholbar ist, in der Mitte die Mails, rechts die gewählte zum Lesen und das
 // Schreiben. Text und Anhänge holt der Server beim Öffnen (server/mailclient.ts); gelesen/ungelesen gilt je Person.
+import { groesseText } from '../kern/werttext';
 import { htmlBereinigen } from '../kern/signatur';
 import { Haken } from './baukasten/haken';
 import { dateienWaehlen } from './baukasten/dateiwahl';
@@ -48,7 +49,7 @@ export interface MailDatei { id: string; name: string; groesse: number; link: bo
 export interface Entwurf { an: string; cc: string; betreff: string; text: string; html?: string; von: string; projekt?: string; bezug?: string; dateien?: MailDatei[] }
 /** ab hier fragt der Mailclient: Link oder Anhang (wie server/maildatei.ts) */
 const ANHANG_GRENZE = 25 * 1024 * 1024, DATEI_HOECHSTENS = 250 * 1024 * 1024;
-const mb = (b: number) => `${(b / 1024 / 1024).toLocaleString('de-DE', { maximumFractionDigits: b < 10 * 1024 * 1024 ? 1 : 0 })} MB`;
+const mb = groesseText;
 
 // erst, wenn jemand angemeldet ist (je Anmeldung neu)
 const [postfaecher] = createResource(() => zustand()?.benutzer?.id, () => ruf<{ postfaecher: Postfach[] }>('/api/mail/postfaecher').then((r) => r.postfaecher, (e) => { fehlerMelden(e); return [] as Postfach[]; }));
@@ -386,7 +387,7 @@ export function MailLesen(p: { z: Zeile; heftzwecke: () => JSX.Element; imFenste
       <Show when={i()?.nurVorschau}><p class="still-text klein-text">Nur die Vorschau – der ganze Text kommt bei Mails, die ab jetzt eingehen.</p></Show>
       <Show when={i()?.anhaenge.length}><div class="ml-anhaenge"><For each={i()!.anhaenge}>{(a) => { const url = `/api/mail/anhang?id=${encodeURIComponent(p.z.id)}&a=${encodeURIComponent(a.id)}`;
         return <span class="ml-anhang">
-          <a class="knopf klein" href={url} download={a.name}>📎 {a.name} <small>({Math.max(1, Math.round(a.groesse / 1024))} KB)</small></a>
+          <a class="knopf klein" href={url} download={a.name}>📎 {a.name} <small>({groesseText(a.groesse)})</small></a>
           {/* Wunsch 10.12.2026: den Anhang gleich in den Projektordner – derselbe Weg wie beim Hineinziehen (Ordner vor dem Ablegen zu sehen) */}
           <Show when={ABLEGBAR.test(a.name) && darf('dokument', 'schreiben')}><button type="button" class="knopf klein still" title="In den Projektordner ablegen" aria-label={`${a.name} in den Projektordner`}
             onClick={() => void imProjektordner(url, a.name, p.z)}><Zeichen name="dateien" groesse={15} /></button></Show>

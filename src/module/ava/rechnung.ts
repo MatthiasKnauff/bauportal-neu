@@ -6,7 +6,7 @@ import { lvMenge, mengeVon, nachKennung } from '../../kern/lvarten';
 export { istZuschlag, lvMenge, mengeVon, nachKennung, zuschlagAuf } from '../../kern/lvarten';
 import { zaehltZurSumme } from '../../kern/lvarten';
 import { zahlLesen } from '../../kern/modell';
-import { rund2 } from '../../kern/werttext';
+import { rund2, kommaText } from '../../kern/werttext';
 export { nachOz, ozVergleich } from '../../kern/oz';
 
 type E = { id: string; werte: Werte };
@@ -102,7 +102,7 @@ export const bedingungenAus = (lv: Werte = {}, auftrag: Werte = {}, zahlungen: W
   bauabzug: lv.bauabzug === true, freistellungBis: String(lv.freistellung_bis ?? ''),
   strafe: zahl(lv.strafe_prozent), strafeMax: zahl(lv.strafe_max), strafeTagart: String(lv.strafe_tagart ?? 'wt'), fertigstellung: String(lv.ausfuehrung_ende ?? ''),
 });
-const prozent = (x: number) => String(x).replace('.', ',');
+const prozent = (x: number) => kommaText(x);
 /** Rechnungen, die für sich stehen (keine Kette, kein Aufmaß, kein „bisher“): Stundenlohn, Einzelrechnung ohne LV und die Freigabe der
  *  Sicherheit (VOB/B § 17, wie bisher: Austausch gegen Bürgschaft oder Rückgabe nach Ablauf der Verjährung – eigene Rechnung über den
  *  freigegebenen Einbehalt, ohne Nachlass, ohne Einbehalt, ohne Skonto). */

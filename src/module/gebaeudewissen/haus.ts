@@ -26,7 +26,8 @@ import { schadstoffregelnAus, type Befunde, type Verdachtsregel } from './schads
 import type { Preisstreuung } from './preisstreuung';
 import { BAUSTOFF, waermeleitstufe } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
-import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, KERNDAEMMUNG, ortElement, type Element, type Katalog, type Preis, type Zielort } from './wand';
+import { KERNDAEMMUNG, ortElement, type Element, type Katalog, type Preis, type Zielort } from './wand';
+import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN } from './groessen';
 import type { PlanTeil, Planmasse } from './plan';
 import { ABGESCHALTET, ALTES_DACH, imHaus, istAufstockung, mitAufstockung, ohneHinfaelliges, teilAlsNeubau, type Anbau, type Unterbau } from './anbau';
 import { innenElemente, ortsziele, type Huellteil, type Innenstand, type Ortsziel } from './innen';
@@ -245,7 +246,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
     ...(unten.startsWith('keller') && !s.geschosse.some((x) => x.ebene < 0) ? [{ schluessel: 'geschoss:-1', name: 'Keller', ebene: -1, hoehe: KELLERHOEHE, flaeche: geschaetzt }] : []),
     ...(flaechen ? s.geschosse.map((x) => ({ ...x, flaeche: geschaetzt * (mitDg && x.ebene === oberstes ? DACHGESCHOSS_ANTEIL : 1) })) : s.geschosse),
     ...(ausbau ? [{ schluessel: '', name: 'Dachgeschoss', ebene: oberstes + 1, hoehe: s.geschosse.at(-1)!.hoehe, flaeche: geschaetzt * (flaechen ? DACHGESCHOSS_ANTEIL : DG_ANTEIL), neu: true }] : [])]
-    .map((x) => { const voll = Math.abs(x.flaeche - geschaetzt) < 0.05; return { ebene: x.ebene, name: x.name, hoehe: x.hoehe, flaeche: Math.round((x.flaeche * grund) / geschaetzt * 10) / 10, ...('neu' in x ? { neu: true } : {}), ...(voll && belegGrund ? { beleg: belegGrund } : {}) }; });
+    .map((x) => { const voll = Math.abs(x.flaeche - geschaetzt) < 0.05; return { ebene: x.ebene, name: x.name, hoehe: x.hoehe, flaeche: rundAuf((x.flaeche * grund) / geschaetzt, 1), ...('neu' in x ? { neu: true } : {}), ...(voll && belegGrund ? { beleg: belegGrund } : {}) }; });
   // kaltes Dach: die oberste Geschossdecke ist die Grenze nach oben
   // das geneigte Dach: nach der festgestellten Neigung über der Grundfläche – sonst nach dem Flächenschätzverfahren, bei anderen Gebäuden nach den Richtwerten
   const neigung = Number(eigene('dachneigung')?.werte.zahl) || 0, dachflaeche = flaechen ? (neigung ? grund / Math.cos((neigung * Math.PI) / 180) : flaechen.schraege) : s.flaechen.filter((t) => t.art === 'dach').reduce((m, t) => m + t.m2, 0);
@@ -414,7 +415,7 @@ export function hausAus(g: Werte, huelle: string, zeilen: { id: string; werte: W
   if (l.neu) return neuHaus(l, g, huelle, zeilen, eigen, belege, h, neubau);
   const { eigene, waende, geneigt, kalt, ausbau, form, hausLaenge, hausBreite, dachflaeche, geschaetzt } = l;
   const a = (el: string, eig: string, wert: string | number, stufe: Stufe, quelle: string, zustand: 'bestand' | 'ziel' = 'bestand'): Aussage => ({ id: `${el}.${eig}.${quelle}`, element: el, eigenschaft: eig, wert, stufe, quelle, zustand });
-  const { stufe, schaetz } = l, runde = (n: number) => Math.round(n * 10) / 10;
+  const { stufe, schaetz } = l, runde = (n: number) => rundAuf(n, 1);
   const rechteck = 'Grundriss als Rechteck 1,5 : 1 angenommen';
   // die Annahmen: in der Reihenfolge der Bibliothek, mit der gespeicherten Zeile und ihrem Beleg – was noch nicht gespeichert ist, fehlt
   const teil = annahmenJeTeil(l, huelle, bibliothek, h), { zeilen: gespeichert, fehlend } = gespeicherte(gruppiert(Object.values(teil).flat(), h), zeilen, eigen, belege);

@@ -5,7 +5,7 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { alleDateienLaden } from './alledateien';
 import { projektPlaene } from './planliste';
-import { groesse } from './ordnerfenster';
+import { groesseText as groesse } from '../kern/werttext';
 import { holen, merken } from './unterbau/speicher';
 import type { Datei } from '../module/dateien/planname';
 import { Knopfreihe } from './baukasten/knopfreihe';

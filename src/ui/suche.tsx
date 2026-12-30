@@ -9,7 +9,7 @@ import { darf, darfBereich, zustand } from './unterbau/api';
 import { anzeige } from './baukasten/feld';
 import { Dialog } from './baukasten/dialog';
 import { kiGespraechOeffnen } from './kigespraech';
-import { kiAn } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 
 /** Seite einer App (auch Einstellungen): aus dem Beipackzettel – Titel, Abschnitt, Hilfe; bei Einstellungsobjekten die Felder. */
 export interface Seite { modul: string; ansicht: string; titel: string; unter: string; worte: string; stelle?: string }

@@ -12,14 +12,14 @@ import { befundAn, type Befunde, type Befundteil, type Verdachtsregel } from './
 import { BAUSTOFF, baustoffVon, lambdaAus, schichtenU } from './stoffe';
 import { rueckbauJeLage, vergleicheLagen, type Bauteilvergleich } from './vergleich';
 import { geltung, NUR_WENN, schwaechster, type Aussage, type Stufe, type Wert } from './aussagen';
-import { bestandEigenschaften, komma, wandUrsprung, type Bestandsbauart, type Bestandsbibliothek, type Wandlage } from './bestand';
+import { bestandEigenschaften, komma, wandText, wandUrsprung, type Bestandsbauart, type Bestandsbibliothek, type Wandlage } from './bestand';
 import { schichtAngaben } from '../gebaeudemodell/schichtangaben';
 import { DAEMMSTOFF, DAEMMSTOFF_UEBLICH, FASSADENSTOFFE, ZIEL_DAEMMSTOFF } from './fassadenstoff';
 import { fensterRegeln, tauschName, type Fensterlos, type Fenstertausch } from './fenster';
 import { FASSADE, GESCHOSSANTEIL, WOHNUNGSANTEIL, NACHBARN, NACHBARSCHAFT, type Nachbarschaft } from './flaechen';
+import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, beiOrt, flaecheRegel } from './groessen';
 import { Netz, type Regel } from './netz';
 import type { Preisstreuung } from './preisstreuung';
-import { wandText } from './generator';
 import { LUFT_MIN } from './planwand';
 import { dach, type Dachform } from './dach';
 import { dachRegeln, type Dachweg } from './dachbau';
@@ -29,14 +29,11 @@ import { anHuelle, huellverlust, neuhuelle, type Huellteil } from './neuhuelle';
 import { neuEigenschaft, neuName, neuRegeln, type Neubaustueck, type Neuelement, type Neuvorlage } from './neubau';
 import { mitDaemmung, untenRegeln, type Kellerweg } from './unten';
 import { alsOffen, bandAus, falte, loese, mittelwert, varianten, varianz, varianzNach, verdichte, type Band, type Moeglich, type OffeneEigenschaft, type Rueckfrage, type Variante, type Verteilung } from './varianten';
-import { LEIBUNG_M } from './sockel';
-import { GESCHOSSHOEHE, SOCKEL, SOCKEL_HOEHE, SOCKEL_LAGE, sockelLagen, type Sockellage } from './sockel';
+import { GESCHOSSHOEHE, LEIBUNG_M, SOCKEL, SOCKEL_HOEHE, SOCKEL_LAGE, sockelLagen, type Sockellage } from './sockel';
 export type { Wandlage } from './bestand';
 
 /** Wo ein Ziel nur für einen Teil des Hauses gilt (innen.ts): das Geschoss oder die Wohnung, für die es gesagt ist, mit dem Beleg der Entscheidung. */
 export interface Zielort { id: string; name: string; beleg: string | null; /** eine Wohnung: ihre Räume auf dieser Ebene */ raeume?: string[] }
-/** Der Name einer Größe, die es je Zielort gibt – ohne Ort die des übrigen Hauses. */
-export const beiOrt = (name: string, ort?: string): string => (ort ? `${name}@${ort}` : name);
 /** Woran die Aussagen eines Zielorts in der Rechnung hängen. */
 export const ortElement = (id: string): string => `ort:${id}`;
 export interface Element { id: string; /** Außenwand an einem unbeheizten Raum (Giebel am kalten Dachraum): zählt in Kosten und Dauer, nicht im Wärmeverlust */ ungeheizt?: boolean; /** Außenwand und Fenster: Hier gilt ein eigenes Ziel, nicht das des ganzen Hauses */ ort?: Zielort; art: 'huelle' | 'aussenwand' | 'dachwand' | 'decke_oben' | 'dach' | 'fenster' | 'kellerdecke' | 'boden' | 'neu' | Anlage; teilVon?: string; /** Neubau: ein Teil des Hauses mit den Wegen, ihn zu bauen (neubau.ts) */ neu?: Neuelement; /** Photovoltaik: Das Haus hat ein Flachdach */ flachdach?: boolean; /** Fenster: die Wand, in der sie sitzen */ an?: string; /** das Geschoss, zu dem es gehört (0 = Erdgeschoss, −1 = Keller) */ ebene?: number; name: string; /** Dach: heute unbeheizt, das Dachgeschoss wird ausgebaut */ kalt?: boolean }   // dachwand: die Wand des Dachgeschosses – Giebel und Drempel aus der Dachgeometrie
@@ -77,19 +74,10 @@ export interface WandErgebnis { flaeche: number; uBestand: number; uZiel: number
 /** Kerndämmung einblasen: die Position der Baudaten. */
 export const KERNDAEMMUNG = '012.06.090.01001';
 const EIGEN_WAND = ['laenge', 'hoehe', 'oeffnungen_m2', 'fensterbank_m'];
-/** Eine Wand oder ein Dach aus dem Plan: Die Nettofläche steht fest (`flaeche_m2`, aus den Bauteilen des Gebäudemodells) – dann fragt die
- *  Rechnung nicht nach Länge, Höhe, Hausmaßen oder Drempel. Die geschätzte Fläche steht als `flaeche_m2` der Stufe C daneben (überholt). */
-export const FLAECHE = 'flaeche_m2';
-/** Dachfläche mit Überstand, wenn der Plan ihn zeigt: So viel wird gedeckt – gedämmt wird nur, was über dem Haus liegt. */
-export const GEDECKT = 'gedeckt_m2';
 const EIGEN_PLANWAND = [FLAECHE, 'oeffnungen_m2', 'fensterbank_m'];
-/** Eine Wand, deren Fläche mit Öffnungen feststeht (Fassade und Giebel aus dem 3D-Gebäudemodell des Landes) – was davon Fenster ist, bleibt geschätzt. */
-export const BRUTTO = 'brutto_m2';
 const EIGEN_BRUTTOWAND = [BRUTTO, 'oeffnungen_m2', 'fensterbank_m'];
 /** Eine Wand eines Wohngebäudes ohne Maße: der Teil ihres Geschosses an der Fassade eines Vollgeschosses (flaechen.ts) – die hängt an den Nachbarhäusern. */
 const EIGEN_FASSADE = [GESCHOSSANTEIL, 'oeffnungen_m2', 'fensterbank_m'];
-/** Der Rest eines Geschosses, von dem ein Plan nur einen Teil zeigt: was dessen Wände mit ihren Öffnungen schon ausmachen. */
-export const IM_PLAN = 'im_plan_m2';
 const EIGEN_DACHWAND = ['haus_laenge', 'haus_breite', 'oeffnungen_m2', 'fensterbank_m'];
 const EIGEN_DACH = ['dachform', 'dachneigung', 'drempel_m'];   // an der Hülle – nur gefragt, wenn es eine Dachwand gibt
 const EIGEN_DECKE = ['haus_laenge', 'haus_breite'];
@@ -266,10 +254,6 @@ export function huelleRegeln(h: string, k: Katalog, waende: string[] = [], dachw
     ...(orte.length ? zusammen : []),
   ];
 }
-
-/** Die Fläche einer Decke oder des Bodens: wie sie belegt ist (`gemessen`: die Aussage `flaeche_m2`), sonst aus den Hausmaßen. */
-export const flaecheRegel = (d: string, gemessen: boolean): Regel<unknown> => (gemessen ? { ziel: `${d}.flaeche`, aus: [`${d}.${FLAECHE}`], rechne: (v) => Number(v[`${d}.${FLAECHE}`]), text: 'Grundfläche des Hauses' }
-  : { ziel: `${d}.flaeche`, aus: [`${d}.haus_laenge`, `${d}.haus_breite`], rechne: (v) => Number(v[`${d}.haus_laenge`]) * Number(v[`${d}.haus_breite`]), text: 'Hauslänge × Hausbreite' });
 
 /** Oberste Geschossdecke unter kaltem Dach: welche es ist, sagt der Katalog der Bestandsaufbauten (Holzbalken, Stahlbeton …), gerechnet wird mit ihrem amtlichen
  *  Pauschalwert ohne Dämmung; was darauf liegt oder dazukommt, verbessert ihn (Bekanntmachung vom 8.10.2020, 3.3). Das Ziel ist die Dämmstärke insgesamt. */

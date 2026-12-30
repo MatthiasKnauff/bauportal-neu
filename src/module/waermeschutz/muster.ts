@@ -2,6 +2,7 @@
 // Ein Muster wird zu einem Aufbau des Gebäudemodells mit Schichten in dessen Reihenfolge (außen → innen, Decken oben → unten); die
 // Baustoffe kommen aus dem Baustoff-Katalog (Kennung „bs-<schlüssel>“). Hier nur die Daten und die Umrechnung, ohne Oberfläche.
 
+import { kommaText } from '../../kern/werttext';
 /** Eine Schicht: Baustoff, Dicke in cm, optional Gefach (Holz) mit Breite und Abstand in cm. */
 export interface MusterSchicht { b: string; d: number; gefach?: { b: string; breite: number; abstand: number } }
 /** typ: wie ws_bauteil.typ. Schichten hier von der warmen Seite aus (innen → außen bzw. bei Böden und Kellerdecken oben → unten) – „aufbauSchichten“ dreht sie, wo das Modell andersherum zählt. */
@@ -9,7 +10,7 @@ export interface Muster { gruppe: string; typ: string; name: string; schichten: 
 
 const s = (b: string, d: number): MusterSchicht => ({ b, d });
 const g = (b: string, d: number, breite: number, abstand: number, holz = 'holz_nadel'): MusterSchicht => ({ b, d, gefach: { b: holz, breite, abstand } });
-const cm = (d: number) => String(d).replace('.', ',');
+const cm = (d: number) => kommaText(d);
 const je = <T>(L: T[], f: (x: T) => void) => L.forEach(f);
 
 /** Typen, deren Schichten im Gebäudemodell andersherum stehen als hier (Wände außen → innen, Dächer und oberste Decke oben → unten). */

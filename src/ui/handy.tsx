@@ -1,5 +1,6 @@
 // Handy-Anmeldung (server/handy.ts): am PC der QR-Code nach dem Kennwort bzw. zum Einrichten, am Handy die Seite, die der QR-Code
 // öffnet (Face ID oder Fingerabdruck), dazu die eigenen Geräte unter „Mein Konto“ und die Geräte einer Person in der Verwaltung.
+import { datumText, tagBerlin } from '../kern/datum';
 import { For, Show, createResource, createSignal, type JSX } from 'solid-js';
 import { vomServer } from './unterbau/vomserver';
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser';
@@ -74,7 +75,7 @@ export function HandyEinrichten(p: { token: string }): JSX.Element {
 }
 
 interface Geraet { id: string; name: string; angelegt: string; zuletzt: string | null; gesperrt: boolean }
-const tag = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('de-DE') : '–');
+const tag = (iso: string | null) => (iso ? datumText(tagBerlin(iso)) : '–');
 
 /** Geräte einer Person – unter „Mein Konto“ (eigene, mit „Handy einrichten“) und an der Karte der Person in der Verwaltung. */
 export function HandyGeraete(p: { benutzer?: string; einrichten?: boolean }): JSX.Element {

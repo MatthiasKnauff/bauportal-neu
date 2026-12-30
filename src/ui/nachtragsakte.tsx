@@ -9,14 +9,15 @@ import { mitPruefablauf, strittigerAbschlag } from '../module/ava/nachtragsablau
 import { nachtragNetto, zahl } from '../module/ava/rechnung';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { allePositionenVon, epVon, lvZahlen } from './avadaten';
-import { KiBefunde, kiAn, kiFragenJson } from './baukasten/ki';
+import { KiBefunde, kiFragenJson } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { NACHTRAGSGRUENDE } from '../module/ava/beipackzettel';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { sicht, wirksameWerte } from './unterbau/abgleich';
 import { modell } from './unterbau/api';
-import { euro } from '../kern/werttext';
+import { euro, zahlBis } from '../kern/werttext';
 
 /** Gilt für dieses LV der Prüfablauf? */
 export function pruefablaufFuer(lvId: string): boolean {
@@ -41,7 +42,7 @@ export function NachtragOben(p: { nachtrag: Zeile }): JSX.Element {
   const projekt = () => String(p.nachtrag.werte.projekt ?? '') || undefined;
   const pruefen = async () => {
     setKi('laeuft');
-    const alle = allePositionenVon(lvId()), ep = epVon(lvId()), z = (n: number | null) => (n == null ? '–' : n.toLocaleString('de-DE'));
+    const alle = allePositionenVon(lvId()), ep = epVon(lvId()), z = (n: number | null) => (n == null ? '–' : zahlBis(n, 3));
     const pos = alle.filter((q) => q.werte.nachtrag === p.nachtrag.id && q.werte.art !== 'titel'), auftrag = alle.filter((q) => !q.werte.nachtrag && q.werte.art !== 'titel');
     const text = [`Nachtrag ${String(p.nachtrag.werte.nummer ?? '')}: ${String(p.nachtrag.werte.name ?? '')}`,
       `Grund: ${NACHTRAGSGRUENDE.find((g) => g.wert === p.nachtrag.werte.grund)?.titel ?? String(p.nachtrag.werte.grund ?? '–')}`, `Begründung der Firma: ${String(p.nachtrag.werte.begruendung ?? '–')}`, '', 'Positionen des Nachtrags:',

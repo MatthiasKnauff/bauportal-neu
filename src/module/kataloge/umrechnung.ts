@@ -2,7 +2,7 @@
 // Baupreisindex zum Preisstand des Katalogs × Regionalfaktor des Büros. Index: Wohngebäude (Destatis, Basis 2021 = 100) aus den Katalogen.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Indexwert } from '../gebaeudemodell/kosten';
-import { jsonAus, rund2 } from '../../kern/werttext';
+import { jsonAus, rund2, zahlBis } from '../../kern/werttext';
 
 const Q: Record<string, number> = { I: 1, II: 2, III: 3, IV: 4 };
 const wann = (x: Indexwert) => x.jahr * 10 + (Q[x.quartal] ?? 0);
@@ -28,7 +28,7 @@ export interface Umrechnung { faktor: number; text: string }
 export function umrechnung(reihe: Indexwert[], stand: string, regional = 1, regionName = ''): Umrechnung {
   const heute = indexHeute(reihe), basis = indexZu(reihe, stand);
   const r = regional > 0 ? regional : 1;
-  const zahl = (n: number) => n.toLocaleString('de-DE', { maximumFractionDigits: 3 });
+  const zahl = (n: number) => zahlBis(n, 3);
   const teile: string[] = [];
   let f = r;
   if (heute && basis && basis.wohn > 0) {

@@ -37,10 +37,16 @@ export function einfuegen(v: V[], l: L[], i: number, werte: Record<string, Wert>
   return { befehle: b, id };
 }
 
+/** Die Kennungen dieser Vorgänge und von allem, was in ihnen steckt (Gruppen). */
+function mitAllemDarunter(v: V[], ids: string[]): Set<string> {
+  const alle = new Set<string>();
+  for (const id of ids) { const i = v.findIndex((x) => x.id === id); if (i >= 0) for (let k = i; k < block(v, i); k++) alle.add(v[k]!.id); }
+  return alle;
+}
+
 /** Vorgänge löschen (Gruppen mit allem darunter); die Kette wird überbrückt, Zeitabstände bleiben. */
 export function loeschen(v: V[], l: L[], ids: string[], z: Record<string, Wert>, neu: Neu, autom: boolean): Vorlage[] {
-  const weg = new Set<string>();
-  for (const id of ids) { const i = v.findIndex((x) => x.id === id); if (i >= 0) for (let k = i; k < block(v, i); k++) weg.add(v[k]!.id); }
+  const weg = mitAllemDarunter(v, ids);
   const b: Vorlage[] = [];
   if (autom) {
     const vorher = new Set(l.map((x) => `${x.von}>${x.nach}`));
@@ -465,8 +471,7 @@ export function teilAendern(ab: Abschnitt[], k: number, art: 'schieben' | 'anfan
  *  Vorschlag je gelöschter Leistung mit Dauer: gleiches Gewerk in derselben Gruppe (die nächste Zeile), sonst ein Vorgänger in der Gruppe. */
 export interface UmlegeV extends V { dauer: number; gewerk?: string; unterbrechung?: string | null }
 export function umlegenVorschlag(v: UmlegeV[], l: L[], ids: string[]): { id: string; dauer: number; ziel: string | null }[] {
-  const weg = new Set<string>();
-  for (const id of ids) { const i = v.findIndex((x) => x.id === id); if (i >= 0) for (let k = i; k < block(v, i); k++) weg.add(v[k]!.id); }
+  const weg = mitAllemDarunter(v, ids);
   const blatt = (j: number) => !istGruppe(v, j) && v[j]!.dauer > 0 && !weg.has(v[j]!.id);
   return v.map((x, k) => ({ x, k })).filter(({ x, k }) => weg.has(x.id) && !istGruppe(v, k) && x.dauer > 0).map(({ x, k }) => {
     let p = k - 1; while (p >= 0 && v[p]!.ebene >= x.ebene) p--;

@@ -17,7 +17,7 @@ import type { Schritt, SchritteAusfuehren } from './ablage';
 import { zeitBerlin } from '../kern/datum';
 import { vorlageFinden } from '../module/projekte/projektordner';
 import { ordnerInDerAblage } from './sicherung';
-import { jsonAus } from '../kern/werttext';
+import { jsonAus, zahlBis } from '../kern/werttext';
 
 interface Stand { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean }
 
@@ -103,7 +103,7 @@ async function durchfuehren(db: Db, wer: string, auf: Auftrag): Promise<void> {
   const summen = new Map<string, string>();
   const kandidaten = stand.halt ? [] : gleicheGroesse(dateien.filter((d) => mitzaehlen(d.pfad)), seit).flat();
   for (let i = 0; i < kandidaten.length && !stand.halt; i += 200) {
-    stand = { ...stand, prozent: 70 + Math.round((28 * i) / kandidaten.length), text: `Vergleiche Inhalte (${i.toLocaleString('de')} von ${kandidaten.length.toLocaleString('de')})` };
+    stand = { ...stand, prozent: 70 + Math.round((28 * i) / kandidaten.length), text: `Vergleiche Inhalte (${zahlBis(i, 3)} von ${zahlBis(kandidaten.length, 0)})` };
     try {
       const r = (await (await dienst('/pruefsummen', { zugang: z, pfad: '', pfade: kandidaten.slice(i, i + 200).map((d) => d.pfad) }, 600000)).json()) as { summen: Record<string, string> };
       for (const [k, v] of Object.entries(r.summen)) summen.set(k, v);
@@ -115,7 +115,7 @@ async function durchfuehren(db: Db, wer: string, auf: Auftrag): Promise<void> {
   if (auf.tief && !stand.halt) {
     const ab = seit ? Date.parse(seit) : 0, lesen = dateien.filter((d) => TEXT_ARTEN.test(d.pfad) && mitzaehlen(d.pfad) && (!ab || zeitVon(d) >= ab)).slice(0, 5000);
     for (let i = 0; i < lesen.length && !stand.halt; i += 50) {
-      stand = { ...stand, prozent: 70 + Math.round((14 * i) / lesen.length), text: `Lese Inhalte (${i.toLocaleString('de')} von ${lesen.length.toLocaleString('de')})` };
+      stand = { ...stand, prozent: 70 + Math.round((14 * i) / lesen.length), text: `Lese Inhalte (${zahlBis(i, 3)} von ${zahlBis(lesen.length, 0)})` };
       try {
         const r = (await (await dienst('/texte', { zugang: z, pfad: '', pfade: lesen.slice(i, i + 50).map((d) => d.pfad) }, 600000)).json()) as { texte: Record<string, string> };
         for (const [k, v] of Object.entries(r.texte)) texte.set(k, v);

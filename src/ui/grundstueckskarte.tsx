@@ -15,7 +15,7 @@ import { Dialog } from './baukasten/dialog';
 import { ruf } from './unterbau/api';
 import { sicht } from './unterbau/abgleich';
 import { holen, merken } from './unterbau/speicher';
-import { karteDrucken } from './druck';
+import { karteDrucken } from './druckauftrag';
 import { massstabAus } from '../kern/kartendruck';
 import { ziehenAmFenster } from './unterbau/ziehen';
 import { Haken } from './baukasten/haken';

@@ -1,6 +1,7 @@
 // Ansicht als … (Entscheidung 14.12.2026): Admins sehen das Bauportal als eine Person oder eine Rolle – nur ansehen, protokolliert.
 // Der Server sieht die Sitzung dann als diese Person bzw. Rolle (Rechte aus der Datenbank) und lehnt jede Änderung ab; oben steht rot,
 // als wen man gerade sieht, mit „Beenden“.
+import { zeitBerlin } from '../kern/datum';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import { Dialog } from './baukasten/dialog';
 import { lebende } from './unterbau/abgleich';
@@ -30,7 +31,7 @@ export function AnsichtAlsFenster(): JSX.Element {
     const [protokoll] = vomServer(() => true, () => ruf<{ von: string; bis: string | null; wer: string; als: string }[]>('/api/ansicht-als/protokoll'), [] as { von: string; bis: string | null; wer: string; als: string }[]);
     const personen = () => lebende('benutzer').filter((b) => b.id !== ich().id && b.werte.gesperrt !== true).map((b) => ({ wert: b.id, titel: String(b.werte.name ?? '') }));
     const rollen = () => lebende('rolle').map((r) => ({ wert: r.id, titel: String(r.werte.titel ?? '') }));
-    const zeit = (t: string | null) => (t ? new Date(t).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }) : 'läuft');
+    const zeit = (t: string | null) => (t ? zeitBerlin(t) : 'läuft');
     return <Dialog titel="Ansicht als …" onAbbrechen={() => setOffen(false)}
       knoepfe={<><button type="button" class="knopf" onClick={() => setOffen(false)}>Abbrechen</button>
         <button type="button" class="knopf haupt" disabled={!wahl()} onClick={() => void starten({ [art()]: wahl() })}>Ansehen</button></>}>

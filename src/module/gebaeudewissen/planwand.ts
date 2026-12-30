@@ -2,6 +2,7 @@
 // Übrige beantwortet ein Mensch – die KI darf dazu etwas vorschlagen): Aus den Schichten einer Wand folgen Bauart, Baustoff und Dicke der tragenden Schicht
 // und ob sie gedämmt ist. Die Worte dafür kommen aus dem Katalog „Bestandsaufbauten nach Baualter“: Nennt der Plan genau einen seiner Baustoffe, der in der
 // Bauzeit üblich war, ist es der. „Mauerwerk“ allein sagt nicht, woraus – das bleibt offen. Reine Rechnung ohne Datenbank und ohne KI.
+import { kommaText, rundAuf } from '../../kern/werttext';
 import { lesbar } from '../kataloge/schichten';
 import type { Werte } from '../../kern/modell';
 import type { Wert } from './aussagen';
@@ -79,7 +80,7 @@ export function anEigeneWand(plan: PlanSchicht[], heute: Wandlage[], danach: Wan
   const aus = { davor: danach.slice(0, von), dahinter: danach.slice(von + bleibt.length), ab: erste > 0 ? alte + 1 : 0 }; if (hohl < 0) return aus;
   const luft = k.flatMap((x, i) => (x === 'luft' && k.slice(0, i).some((y) => y === 'schale' || y === 'mauer') && k.slice(i + 1).includes('mauer') ? [i] : [])), cm = plan[luft[0]!]?.dicke ?? 0;
   if (luft.length !== 1 || cm < LUFT_MIN) return null;
-  return { ...aus, kern: { ...danach[von + hohl]!, d: cm / 100, text: danach[von + hohl]!.text.replace(/[\d.,]+ cm/, `${String(cm).replace('.', ',')} cm`) }, kernStelle: luft[0]! };
+  return { ...aus, kern: { ...danach[von + hohl]!, d: cm / 100, text: danach[von + hohl]!.text.replace(/[\d.,]+ cm/, `${kommaText(cm)} cm`) }, kernStelle: luft[0]! };
 }
 
 /** Eine Außenwand aus dem Plan mit dem, was er über ihre Schichten sagt. */
@@ -90,7 +91,7 @@ export interface Gelesen { werte: Record<string, Wert>; belege: (string | null)[
 export const NICHTS_IM_PLAN: Gelesen = { werte: {}, belege: [], texte: [] };
 /** `lesen`: was die Schichten eines Teils sagen. `art`: die Eigenschaft, ohne die alles andere nichts heißt (stimmt schon die Bauart nicht überein, gibt es nichts zu sagen). */
 function uebereinstimmend(teile: PlanWand[], art: string, lesen: (s: PlanSchicht[]) => Record<string, Wert>): Gelesen {
-  const komma = (n: number) => String(Math.round(n * 10) / 10).replace('.', ','), text = (w: PlanWand) => w.schichten.map((s) => `${s.material}${s.dicke && !/\d\s*cm/.test(s.material) ? ` ${komma(s.dicke)} cm` : ''}`).join(' · ');
+  const komma = (n: number) => kommaText(rundAuf(n, 1)), text = (w: PlanWand) => w.schichten.map((s) => `${s.material}${s.dicke && !/\d\s*cm/.test(s.material) ? ` ${komma(s.dicke)} cm` : ''}`).join(' · ');
   const je = new Map<string, { flaeche: number; waende: string[] }>();
   for (const w of teile) if (w.schichten.length) { const t = text(w), x = je.get(t) ?? je.set(t, { flaeche: 0, waende: [] }).get(t)!; x.flaeche += w.flaeche; x.waende.push(w.name); }
   const gelesen = teile.map((w) => (w.schichten.length ? lesen(w.schichten) : {})), erste = gelesen[0] ?? {};
@@ -109,7 +110,7 @@ const DACHTEILE: ['daemmung' | 'deckung' | 'innen' | 'sonst', RegExp][] = [['dae
  *  eine Schicht unbekannt ist. */
 export function dachLesen(schichten: PlanSchicht[]): Record<string, Wert> {
   const l = schichten.map((s) => ({ d: s.dicke, k: DACHTEILE.find(([, rx]) => rx.test(lesbar(s.material)))?.[0] })); if (l.some((s) => !s.k)) return {};
-  const daemmung = l.filter((s) => s.k === 'daemmung'); if (daemmung.length) return { dach_gedaemmt: 'ja', ...(daemmung.every((s) => s.d) ? { dach_daemmung_cm: Math.round(daemmung.reduce((m, s) => m + s.d!, 0) * 10) / 10 } : {}) };
+  const daemmung = l.filter((s) => s.k === 'daemmung'); if (daemmung.length) return { dach_gedaemmt: 'ja', ...(daemmung.every((s) => s.d) ? { dach_daemmung_cm: rundAuf(daemmung.reduce((m, s) => m + s.d!, 0), 1) } : {}) };
   return l.some((s) => s.k === 'deckung') && l.some((s) => s.k === 'innen') ? { dach_gedaemmt: 'nein' } : {};
 }
 export const dachHuelleLesen = (flaechen: PlanWand[]): Gelesen => uebereinstimmend(flaechen, 'dach_gedaemmt', dachLesen);

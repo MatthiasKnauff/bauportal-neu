@@ -16,9 +16,9 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { ausfuehren, ausfuehrenMehrere, fest, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { bauherrVon } from './projekt';
-import { datumText as de, heuteIso as heute } from '../kern/datum';
+import { datumText as de, heuteIso as heute, tagBerlin, isoVon, uhrText } from '../kern/datum';
 import { FeldEingabe } from './baukasten/feld';
 
 const [offen, setOffen] = createSignal<string | null>(null);   // die Abnahme, die gerade vor Ort bearbeitet wird
@@ -104,7 +104,7 @@ function Ablauf(p: { id: string }) {
       const jetzt = new Date();
       const inhalt = JSON.stringify({ w: w(), maengel: maengel().map((x) => x.werte.text) });
       const summe = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(inhalt)))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      setzen({ abgeschlossen: `${jetzt.toLocaleDateString('de-DE')} ${jetzt.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`, pruefsumme: summe }, 'Abnahme abschließen');
+      setzen({ abgeschlossen: `${de(tagBerlin(jetzt))} ${uhrText(jetzt)}`, pruefsumme: summe }, 'Abnahme abschließen');
       const folgen: string[] = [];
       // Folgen wie bisher: das Abnahmedatum (und die Gewährleistung) in die Ausschreibung – Sicherheiten, Schlussrechnung, Verjährung
       const lv = w().lv ? sicht.lv?.[String(w().lv)] : undefined;
@@ -124,7 +124,7 @@ function Ablauf(p: { id: string }) {
       const gw = gewaehrleistung(w());
       if (gw?.ende && darf('aufgabe', 'schreiben')) {
         const vor = new Date(`${gw.ende}T12:00:00`); vor.setDate(vor.getDate() - 90);
-        const tag = vor.toLocaleDateString('sv');
+        const tag = isoVon(vor);
         if (tag > heute()) {
           todo(`Gewährleistung ${firma} endet am ${de(gw.ende)} – Mängel vorher rügen`.replace('Gewährleistung  endet', 'Gewährleistung endet'), tag,
             `Abnahme vom ${de(w().abnahme_am)}, Gewährleistung ${Number(w().gw_jahre ?? 4)} Jahre`);

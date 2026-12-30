@@ -6,7 +6,7 @@
 // Bautagebuchs (Kennungen „alt:projekt:…“, „alt:kontakt:…“) – die alte Datenbank teilt sich diese Tabellen mit ihm.
 import type { PoolClient } from 'pg';
 import type { Werte } from '../kern/modell';
-import { jsonAus, textVon, tagAus } from '../kern/werttext';
+import { jsonAus, textVon, tagAus, kommaText } from '../kern/werttext';
 import { abgleicher, type Eintrag } from './uebernahme';
 import { altBereich, altTabellen, altZahl, type AltLesen } from './altdb';
 import { rechenweg } from '../kern/rechenweg';
@@ -131,7 +131,7 @@ const RE_ART: Record<string, string> = { abschlag: 'abschlag', schluss: 'schluss
 function rechenwegAlt(formel: string, menge: number): string {
   const f = formel.replace(/^=/, '').trim(), s = f ? rechenweg(f).summe : null;
   if (f && s != null && Math.abs(s - menge) < 0.0005) return /^[-−–]/.test(f) ? f : `+ ${f}`;
-  return menge < 0 ? `- ${String(-menge).replace('.', ',')}` : `+ ${String(menge).replace('.', ',')}`;
+  return menge < 0 ? `- ${kommaText(-menge)}` : `+ ${kommaText(menge)}`;
 }
 
 /** Aufmaß (ava_aufmass) und Rechnungen (ava_rechnung, Prüfdaten im JSON „data“) – nach den LVs und Positionen derselben Übernahme. */

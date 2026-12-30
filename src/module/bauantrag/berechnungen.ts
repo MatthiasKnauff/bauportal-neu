@@ -5,7 +5,7 @@
 // und das Grundstück des Projekts. Was fehlt, steht als Hinweis dabei – nichts wird geschätzt.
 import type { Druckquelle, DruckTabelle, Geholt, Hole } from '../../kern/druck';
 import type { Werte } from '../../kern/modell';
-import { anzahlText, epText, rund2, rundAuf, textVon as s, zahlFest } from '../../kern/werttext';
+import { anzahlText, epText, rund2, rundAuf, textVon as s, zahlFest, zahlBis } from '../../kern/werttext';
 import { nurGeschaetzt } from '../gebaeudewissen/gefuehrt';
 
 const n = (v: unknown): number | null => (v == null || v === '' || !Number.isFinite(Number(v)) ? null : Number(v));
@@ -84,7 +84,7 @@ export function wohnflaeche(d: Modelldaten): Berechnung {
         const rf = raumflaeche(r, x); if (!rf) { hinweise.push(`${s(r.name)} (${s(x.name)}): Fläche fehlt.`); continue; }
         const { f, faktor, grund, halb, niedrig, angerechnet } = rf;
         const abzug = faktor === 1 && (halb || niedrig) ? ` (davon ${halb ? `${zahlFest(halb, 2)} m² zur Hälfte` : ''}${halb && niedrig ? ', ' : ''}${niedrig ? `${zahlFest(niedrig, 2)} m² nicht` : ''})` : '';
-        zeilen.push({ zellen: [s(r.name), s(r.nutzung), zahlFest(f, 2), faktor === 0 ? 'Zubehör' : faktor < 1 ? `× ${faktor.toLocaleString('de-DE')}` : abzug ? 'Schräge' : 'voll', zahlFest(angerechnet, 2)] });
+        zeilen.push({ zellen: [s(r.name), s(r.nutzung), zahlFest(f, 2), faktor === 0 ? 'Zubehör' : faktor < 1 ? `× ${zahlBis(faktor, 3)}` : abzug ? 'Schräge' : 'voll', zahlFest(angerechnet, 2)] });
         if (abzug) zeilen.push({ zellen: [grund + abzug, '', '', '', ''], art: 'hinweis' });
         if (faktor === 0) gz += f; else gw += angerechnet;
       }
@@ -148,7 +148,7 @@ export function stellplaetze(d: Modelldaten): Berechnung {
   const we = summe(d.gebaeude.map((g) => n(g.einheiten) ?? 0)), schluessel = n(d.projekt.stellplatz_je_we) ?? 1, vorhanden = n(d.projekt.stellplaetze);
   const noetig = Math.ceil(rund2(we * schluessel)), zeilen: Zeile[] = [], hinweise: string[] = [];
   zeilen.push({ zellen: ['Wohnungen (Gebäudemodell)', String(we)] });
-  zeilen.push({ zellen: ['Stellplätze je Wohnung (örtliche Satzung)', schluessel.toLocaleString('de-DE')] });
+  zeilen.push({ zellen: ['Stellplätze je Wohnung (örtliche Satzung)', zahlBis(schluessel, 3)] });
   zeilen.push({ zellen: ['Notwendige Stellplätze', String(noetig)], art: 'summe' });
   if (vorhanden == null) hinweise.push('Vorhandene Stellplätze fehlen in den Projektdaten (Grundstück).');
   else { zeilen.push({ zellen: ['Nachgewiesene Stellplätze', String(vorhanden)] }); zeilen.push({ zellen: [vorhanden >= noetig ? 'Der Stellplatzbedarf ist gedeckt.' : `Es ${noetig - vorhanden === 1 ? 'fehlt' : 'fehlen'} ${anzahlText(noetig - vorhanden, 'Stellplatz', 'Stellplätze')}.`, ''], art: 'hinweis' }); }

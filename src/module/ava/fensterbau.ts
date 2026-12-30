@@ -3,8 +3,9 @@
 // (mit Pfosten bzw. Kämpfer, oder als Stulp ohne Pfosten). Daraus entstehen die Ansicht von innen (Öffnungszeichen mit der Spitze zur
 // Griffseite, „+“ = Festverglasung), die Kurzbeschreibung für die Liste und der Text der LV-Position.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
+import { zahlLesen } from '../../kern/modell';
 import { htmlText } from '../../kern/xml';
-import { jsonAus } from '../../kern/werttext';
+import { jsonAus, zahlBis, rundAuf } from '../../kern/werttext';
 
 export type Art = 'fest' | 'dk_l' | 'dk_r' | 'd_l' | 'd_r' | 'k' | 'klapp' | 's_l' | 's_r' | 'hs_l' | 'hs_r' | 'tuer_l' | 'tuer_r';
 export type Typ = 'fenster' | 'schwelle' | 'tuer' | 'hst' | 'schiebe' | 'haustuer';
@@ -89,7 +90,7 @@ export const vorlagenFuer = (typ: Typ) => (typ === 'haustuer' ? HAUSTUER_VORLAGE
 const istHaustuer = (art: unknown) => /^(außen|aussen|nebeneingang|haus|tor)/.test(String(art ?? '').trim().toLowerCase());
 
 /** Maß in m oder mm → mm (wie in der Türliste: bis 20 sind es Meter). */
-export const inMm = (v: unknown): number => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && n > 0 ? (n > 20 ? n : n * 1000) : 0; };
+export const inMm = (v: unknown): number => { const n = zahlLesen(v) ?? NaN; return Number.isFinite(n) && n > 0 ? (n > 20 ? n : n * 1000) : 0; };
 /** Breite und Höhe eines Fensters in mm – ohne eingetragene Maße die Vorgabe, mit der Fensterbau und LV-Ansicht zeichnen. */
 export const fensterMasse = (w: { b?: unknown; h?: unknown }): { b: number; h: number } => ({ b: inMm(w.b) || 1230, h: inMm(w.h) || 1480 });
 
@@ -199,8 +200,8 @@ export interface Zeichnung {
   laengen: Record<string, number>;   // je Teilung die verfügbare Länge in mm (für das Maß eines Felds)
   massstab: number;
 }
-const r1 = (x: number) => Math.round(x * 10) / 10;
-const zahl = (x: number) => Math.round(x).toLocaleString('de-DE');
+const r1 = (x: number) => rundAuf(x, 1);
+const zahl = (x: number) => zahlBis(x, 0);
 
 // ---------------------------------------------------------------- Form: Umriss als Vieleck (mm), alles innen folgt ihm
 // Rahmen, Felder, Flügel, Glas, Pfosten und Öffnungszeichen entstehen aus demselben Umriss: nach innen versetzt bzw. mit dem Rechteck

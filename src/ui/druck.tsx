@@ -1,9 +1,12 @@
 // Druckwerk in der Oberfläche: die Vorschau ist die Seite selbst (kern/druck.ts – dieselben Bausteine macht der
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
+import { zahlBis, kommaText } from '../kern/werttext';
+import { datumText, heuteIso } from '../kern/datum';
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { vomServer } from './unterbau/vomserver';
 import { ablegenFragen } from './ablagefrage';
+import { druckauftrag, setDruckauftrag, type Umfang } from './druckauftrag';
 import { skizzeEinladen } from './skizzeeinladen';
 import { uebertragSetzen } from '../kern/uebertrag';
 import { seitenSetzen } from './seiten';
@@ -42,31 +45,10 @@ import type { KartenAuftrag } from '../kern/kartendruck';
 import { Skizzenwerkzeug, WERKZEUG_AB_WERK, auswahl, gemeinsam, nachStrich, Skizzenebene, strichSpeichern, stricheAendern, striche, zeigerAlsStriche, type Dabei, type Zeiger } from './baukasten/skizze';
 import { Knopfreihe } from './baukasten/knopfreihe';
 
-/** Was ein Verzeichnis drucken kann: z. B. die Auswahl, die gefilterte Liste, alle – je mit Einträgen in ihrer Reihenfolge. */
 /** Das Büro-Logo in der Vorschau – die Adresse ändert sich mit seinem Stand (dann lädt der Browser es neu). */
 export const logoAdresse = (): string => bueroDateiAdresse('logo');
-export interface Umfang { titel: string; ids: string[]; filter: string }
-type Druckauftrag = { ausdruck: string; objekt: string; umfaenge?: Umfang[]; mehrere?: string[]; unterschreiben?: string[]; layout?: string; modus?: 'ansehen' | 'skizzieren' | 'layout'; karte?: KartenAuftrag;
-  /** von Anfang an weggelassen (z. B. „angebot:<Kennung>“: vor dem Druck abgewählte Bieter:innen im Preisspiegel) */ ohne?: string[];
-  /** was für „Nur Auswahl drucken“ wegfällt (Teil-LV: alles außer dem im Baum Markierten) – ab Werk wird alles gedruckt (17.12.2026) */ auswahl?: string[] };
-const [offen, setOffen] = createSignal<Druckauftrag | null>(null);
-/** Einen Eintrag drucken – oder mehrere (mehrere: alle Kennungen) nacheinander in einem PDF; die Vorschau zeigt den ersten. */
-export const druckOeffnen = (ausdruck: string, objekt: string, mehrere?: string[], modus?: Druckauftrag['modus'], ohne?: string[], auswahl?: string[]) =>
-  setOffen({ ausdruck, objekt, mehrere: mehrere && mehrere.length > 1 ? mehrere : undefined, modus, ...(ohne?.length ? { ohne } : {}), ...(auswahl?.length ? { auswahl } : {}) });
-/** Drucken mit der Möglichkeit zu unterschreiben (ein Knopf statt „PDF“ und „Digital“, 12.12.2026): öffnet zum Ansehen, im Skizzieren steht die Reihe der
- *  Unterschriften bereit – '' heißt ich, sonst der Name einer anderen Person am Gerät (z. B. die Bieter:in). */
-export const druckenMitUnterschrift = (ausdruck: string, objekt: string, reihe: string[]) => setOffen({ ausdruck, objekt, unterschreiben: reihe, modus: 'ansehen' });
 /** Andere Fassung desselben Eintrags (z. B. blanko statt ausgefüllt): dieselbe Vorschau mit dem anderen Ausdruck. */
-const fassungWechseln = (ausdruck: string) => setOffen((o) => (o ? { ...o, ausdruck, ohne: undefined } : o));
-/** Layout bearbeiten (aus Verwaltung → Vorlagen): die Druckvorschau eines Eintrags mit diesem Layout, gleich in der Art „Layout“. */
-export const layoutOeffnen = (ausdruck: string, objekt: string, layout: string) => setOffen({ ausdruck, objekt, layout });
-/** Neues Layout zu einem Ausdruck (aus Verwaltung → Vorlagen): die Vorschau eines Eintrags in der Art „Layout“, dort „Neu“. */
-export const layoutNeuOeffnen = (ausdruck: string, objekt: string) => setOffen({ ausdruck, objekt, modus: 'layout' });
-/** Grundstückskarte drucken (Wunsch 04.12.2026): die gewohnte Druckseite mit dem Ausschnitt von jetzt – mit Projekt oder frei (App „Karte“) */
-export const karteDrucken = (karte: KartenAuftrag, projekt?: string) => setOffen({ ausdruck: 'karte.grundstueck', objekt: projekt ?? '', karte });
-/** Verzeichnis drucken: gewählt ist der erste Umfang; im Fenster lässt sich ein anderer wählen. filter steht im Ausdruck. */
-export const verzeichnisDrucken = (ausdruck: string, umfaenge: Umfang[]) => setOffen({ ausdruck, objekt: '', umfaenge });
-
+const fassungWechseln = (ausdruck: string) => setDruckauftrag((o) => (o ? { ...o, ausdruck, ohne: undefined } : o));
 /** Die Einträge „druckeinstellung“ eines Ausdrucks, je Stelle einer (bei doppelten gilt überall die kleinste Kennung). */
 function eintraege(ausdruck: string) {
   const je: Record<string, { id: string; wert: string }> = {};
@@ -231,7 +213,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   // aus Verwaltung → Vorlagen: die Vorschau zeigt das Layout, das bearbeitet wird – gewählt bleibt, was das Büro eingestellt hat
   // im Layouteditor gezeigt/bearbeitet (Layout ▾): ohne Wahl das, was das Büro eingestellt hat
   const [bearbeitet, setBearbeitet] = createSignal<string | null>(p.layout ?? null);
-  const schliessen = () => setOffen(null);
+  const schliessen = () => setDruckauftrag(null);
   const ausVerwaltung = p.layout != null || p.modus === 'layout';
   const e = createMemo((): Einstellungen => (bearbeitet() && modus() === 'layout' ? { ...buero(), 'seite.vorlage': LAYOUT + bearbeitet() } : buero()));
   // „Was mitdrucken?“ (wie bisher „mit Fotos“): gilt nur für diesen Ausdruck, die Einstellungen des Büros bleiben
@@ -255,7 +237,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const [karte, setKarte] = createSignal(p.karte);
   const kartenWerte = kartenQuellen(karte);
   const kartenDaten = (): Pick<Druckdaten, 'karte' | 'extra'> => { const k = karte(); if (!k) return {};
-    return { extra: { kartentitel: k.titel, datum: new Date().toLocaleDateString('de-DE'), massstab: `1 : ${k.massstab.toLocaleString('de-DE')}` },
+    return { extra: { kartentitel: k.titel, datum: datumText(heuteIso()), massstab: `1 : ${zahlBis(k.massstab, 0)}` },
       karte: (_id, mm) => kartenImBrowser(k, mm, kartenWerte()) }; };
   const freieDaten = (): Druckdaten => ({ werte: {}, buero: { ...(sicht.buero?.[BUERO_ID]?.werte ?? {}) }, logo: logoAdresse(), projekt: '', verweis: verweisname, zielwerte: (o, id) => sicht[o]?.[id]?.werte, modell, bild: () => '', kinder: () => [] });
   const daten = createMemo((): Druckdaten | null => {
@@ -263,7 +245,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       const zeilen = (umfang()?.ids ?? []).map((id) => sicht[a.objekt]?.[id]).filter((z) => z && !z.geloescht).map((z) => ({ id: z!.id, werte: { ...z!.werte } }));
       return { ...layoutDaten(e()), werte: {}, buero: { ...(sicht.buero?.[BUERO_ID]?.werte ?? {}) }, logo: logoAdresse(), projekt: '', verweis: verweisname, zielwerte: (o, id) => sicht[o]?.[id]?.werte, modell, bild: () => '',
         kinder: (blockId) => (alleBloecke(a).find((x) => x.id === blockId)?.art === 'verzeichnis' ? zeilen : []),
-        extra: { anzahl: `${zeilen.length} ${zeilen.length === 1 ? m.titel : m.titelMehrzahl}`, filter: umfang()?.filter ?? '', datum: new Date().toLocaleDateString('de-DE') } };
+        extra: { anzahl: `${zeilen.length} ${zeilen.length === 1 ? m.titel : m.titelMehrzahl}`, filter: umfang()?.filter ?? '', datum: datumText(heuteIso()) } };
     }
     const d = a.frei && !p.objekt ? freieDaten() : objektDaten(a, m, p.objekt);
     const l = layoutDaten(e());
@@ -361,7 +343,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     const f = modell(objekt)?.felder.find((x) => x.name === name), z = sicht[objekt]?.[id];
     if (!f || !z || z.geloescht || f.nurLesen || !darf(objekt, 'schreiben')) return false;
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el), w = (el as HTMLElement).offsetWidth, mass = w ? r.width / w : 1, v = z.werte[name];
-    setInline({ objekt, id, feld: f, text: v === null || v === undefined ? '' : f.art === 'zahl' ? String(v).replace('.', ',') : String(v),
+    setInline({ objekt, id, feld: f, text: v === null || v === undefined ? '' : f.art === 'zahl' ? kommaText(v) : String(v),
       links: r.left, oben: r.top, breite: Math.max(r.width, f.art === 'langtext' ? 240 : 60), hoehe: r.height, schrift: `${parseFloat(cs.fontSize) * mass}px`, familie: cs.fontFamily });
     return true;
   };
@@ -452,7 +434,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     finally { setLaeuft(false); }
   };
   const projektId = () => (m.projektFeld === 'id' ? p.objekt : m.projektFeld ? String(sicht[a.objekt]?.[p.objekt]?.werte[m.projektFeld] ?? '') : '');
-  const perMail = () => { const id = p.objekt, teile = wegDamit(), k = karte(); setOffen(null); perMailSenden(a.id, id, teile, k); };
+  const perMail = () => { const id = p.objekt, teile = wegDamit(), k = karte(); setDruckauftrag(null); perMailSenden(a.id, id, teile, k); };
   const schrauben = createMemo(() => stellschrauben(a, m, stelle()));
   // Arten der Vorschau: Ansehen, Skizzieren (wo der Ausdruck es vorsieht); Layout bearbeiten gehört in die Verwaltung (Entscheidung 11.12.2026) –
   // die Art „Layout“ gibt es nur, wenn die Vorschau von dort als Layouteditor geöffnet wurde
@@ -499,7 +481,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             </Show>
             <Show when={karte() && modus() === 'ansehen'}>{(_) => <div class="druck-massstab">
               <span>Maßstab</span><button type="button" class="knopf klein" title="feiner (näher)" onClick={() => setKarte({ ...karte()!, massstab: massstabSchritt(karte()!.massstab, -1) })}>＋</button>
-              <b>1 : {karte()!.massstab.toLocaleString('de-DE')}</b>
+              <b>1 : {zahlBis(karte()!.massstab, 0)}</b>
               <button type="button" class="knopf klein" title="gröber (weiter weg)" onClick={() => setKarte({ ...karte()!, massstab: massstabSchritt(karte()!.massstab, 1) })}>−</button>
               <p class="still-text klein-text">Die Karte in der Vorschau ziehen verschiebt den Ausschnitt, das Mausrad ändert den Maßstab – nur für diesen Ausdruck.</p></div>}</Show>
             <Show when={einzeln && modus() === 'ansehen' && wertWahl() ? wertQuelle(wertWahl()!) : undefined}>{(q) => (
@@ -570,7 +552,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
           <Unterschreiben erklaerung="Das Schreiben, wie es jetzt ist, als PDF/A laden, bei sign-me qualifiziert unterschreiben und hier zurückgeben – geprüft wird die Unterschrift und ob der Text unverändert ist. Danach per Mail senden."
             pdfa={async () => holeDatei('/api/druck/pdf', { ausdruck: a.id, objekt: p.objekt, pdfa: true })} dokumente={signiertZurueck}
             zurueckgeben={async (f) => (await ruf<{ signaturen: Signatur[] }>('/api/druck/unterschrieben', { ausdruck: a.id, objekt: p.objekt, inhalt: (await alsAnfrage(f)).inhalt })).signaturen}
-            extra={(d) => <Show when={d === signiertZurueck()[0]}><button type="button" class="knopf klein" onClick={() => { setSignieren(false); setOffen(null); perMailSenden(a.id, p.objekt, [], undefined, d); }}>Per Mail senden …</button></Show>} />
+            extra={(d) => <Show when={d === signiertZurueck()[0]}><button type="button" class="knopf klein" onClick={() => { setSignieren(false); setDruckauftrag(null); perMailSenden(a.id, p.objekt, [], undefined, d); }}>Per Mail senden …</button></Show>} />
         </Dialog>
       </Show>
       <Show when={nachFormat()}>{(n) => <DruckNachFormat titel={a.titel} blob={n().blob} gruppen={n().gruppen} gedruckt={gedruckt}
@@ -631,7 +613,7 @@ export function DruckBlatt(p: { ausdruck: string; objekt: string }) {
 export function Druck() {
   // je geöffnetem Auftrag ein eigenes Fenster (keyed): beim Schließen liest nichts mehr den leeren Auftrag
   const finden = (id: string) => zustand()!.module.flatMap((x) => x.ausdrucke ?? []).find((x) => x.id === id);
-  return <Show when={offen()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} karte={o.karte} ohne={o.ohne} auswahl={o.auswahl} />}</Show>}</Show>;
+  return <Show when={druckauftrag()} keyed>{(o) => <Show when={finden(o.ausdruck)}>{(a) => <Druckfenster ausdruck={a()} objekt={o.objekt} umfaenge={o.umfaenge} mehrere={o.mehrere} unterschreiben={o.unterschreiben} layout={o.layout} modus={o.modus} karte={o.karte} ohne={o.ohne} auswahl={o.auswahl} />}</Show>}</Show>;
 }
 
 /** Ansichten & Fotos im LV (Wunsch 17.12.2026): eine Auswahlliste – Fenster und Türen je „wie Position / alle / keine“ und „mit Maßen“, dazu

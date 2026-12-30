@@ -2,7 +2,7 @@
 // Betrag brutto in einer der Spalten ROHBAU · AUSBAU · INSTALLATION · GERÄT · AUSSENANL. · NEBENKOSTEN. Ergebnis: Summen je Gewerk
 // (Spalte GEWERK, sonst der Firmenname ohne Rechnungsnummern), die Spaltensummen und die Nebenkosten getrennt – als Vergleichsprojekt.
 // Reine Rechnung: im Browser und in den Tests gleich; die Datei wird nur gelesen, nie gespeichert.
-import { rund2 } from '../../kern/werttext';
+import { rund2, geld } from '../../kern/werttext';
 /** Zahl aus einer Excel-Zelle: Excel liefert „14812.74“ (Punkt), von Hand getippt steht „14.812,74“ da. */
 export function zelleZahl(t: string): number | null {
   const x = t.trim().replace(/\s|€/g, ''); if (!x) return null;
@@ -62,10 +62,10 @@ export function kostenlisteLesen(zeilen: string[][]): Kostenliste {
   // Kontrolle gegen die Summenzeile der Liste (ZWISCHENSUMME/Summe in der Spalte GESAMT) – die Summenformel umfasst oft nicht alle Zeilen
   const summenzeile = zeilen.slice(kopfNr + 1).find((z) => /zwischensumme|^summe/i.test((z[iFirma] ?? '').trim()));
   const genannt = summenzeile && iGesamt >= 0 ? zelleZahl(summenzeile[iGesamt] ?? '') : null;
-  if (genannt != null && genannt > 0 && Math.abs(genannt - (brutto + nebenkosten)) > Math.max(5, (brutto + nebenkosten) * 0.01)) hinweise.push(`Die Summenzeile der Liste nennt ${genannt.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €, die ${n} Rechnungszeilen ergeben ${(brutto + nebenkosten).toLocaleString('de-DE', { minimumFractionDigits: 2 })} € – die Summenformel der Liste umfasst wohl nicht alle Zeilen; übernommen wird die Summe der Zeilen.`);
+  if (genannt != null && genannt > 0 && Math.abs(genannt - (brutto + nebenkosten)) > Math.max(5, (brutto + nebenkosten) * 0.01)) hinweise.push(`Die Summenzeile der Liste nennt ${geld(genannt)} €, die ${n} Rechnungszeilen ergeben ${geld(brutto + nebenkosten)} € – die Summenformel der Liste umfasst wohl nicht alle Zeilen; übernommen wird die Summe der Zeilen.`);
   const gewerke = [...je].map(([gewerk, b]) => ({ gewerk, brutto: rund2(b) })).sort((a, b) => b.brutto - a.brutto);
   return { projekt, nummer, gewerke, spalten, brutto: rund2(brutto), nebenkosten: rund2(nebenkosten), zeilen: n, hinweise };
 }
 
 /** Text für das Feld „Summen je Gewerk“ – eine Zeile je Gewerk. */
-export const gewerkeText = (k: Kostenliste) => k.gewerke.map((g) => `${g.gewerk}: ${g.brutto.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €`).join('\n');
+export const gewerkeText = (k: Kostenliste) => k.gewerke.map((g) => `${g.gewerk}: ${geld(g.brutto)} €`).join('\n');

@@ -7,7 +7,8 @@ import { wandUrsprung, type Wandlage } from './bestand';
 import type { Regel } from './netz';
 import { rueckbauAus, type Rueckbau } from './vergleich';
 import { WOHNUNGSANTEIL } from './flaechen';
-import { FLAECHE, beiOrt, type Katalog, type Teilelement } from './wand';
+import { type Katalog, type Teilelement } from './wand';
+import { FLAECHE, beiOrt } from './groessen';
 
 /** Ein neues Fenster der Vorlage, zwischen denen gewählt wird: ihr Kürzel, der Text und der U-Wert, den der Text nennt („Uw 0,95“). Eine
  *  Option ohne U-Wert im Text (Kastenfenster fürs Denkmal) lässt sich nicht rechnen und fehlt. */

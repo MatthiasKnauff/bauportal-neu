@@ -7,7 +7,6 @@ import { ruf } from './unterbau/api';
 import type { AblageEintrag } from '../kern/ablageordner';
 
 export type Eintrag = AblageEintrag;
-export const groesse = (b: number) => (b >= 1048576 ? `${(b / 1048576).toLocaleString('de', { maximumFractionDigits: 1 })} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`);
 
 /** Fenster zum Zuordnen: einen Ordner der Freigabe wählen (für alle, die Projekte ändern dürfen). */
 export function OrdnerFenster(p: { start: string; onWahl: (pfad: string) => void; onZu: () => void }) {

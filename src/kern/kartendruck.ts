@@ -7,7 +7,7 @@ import type { Ausschnitt } from './grundstueckskarte';
 import type { Flurstueck } from './kataster';
 import type { Richtwert } from './grundstueckskarte';
 import { htmlText } from './xml';
-import { zahlFest, rund2 } from './werttext';
+import { zahlFest, rund2, zahlBis } from './werttext';
 
 /** Was der Druckauftrag mitbringt: Ort und Ausschnitt der Karte zum Zeitpunkt von „Drucken“ */
 export interface KartenAuftrag {
@@ -105,7 +105,7 @@ export function massstabsleiste(massstab: number): { meter: number; mm: number }
   return { meter: massstab / 25, mm: 40 };
 }
 const leisteHtml = (massstab: number) => { const l = massstabsleiste(massstab);
-  return `<span class="kleiste" style="width:${l.mm.toFixed(2)}mm"><i></i><i></i></span><span class="kleiste-t">0 · ${l.meter.toLocaleString('de-DE')} m</span>`; };
+  return `<span class="kleiste" style="width:${l.mm.toFixed(2)}mm"><i></i><i></i></span><span class="kleiste-t">0 · ${zahlBis(l.meter, 3)} m</span>`; };
 
 export function karteHtml(id: string, k: KartenDruck | undefined, e: Record<string, string>, mm: { breite: number; hoehe: number }, huelle: (stelle: string, klasse: string, innen: string) => string): string {
   if (!k) return `<div class="karte-warten">Karte wird geladen …</div>`;
@@ -113,7 +113,7 @@ export function karteHtml(id: string, k: KartenDruck | undefined, e: Record<stri
   const lw = legendeWo(e, id), rechts = angabenAn(e, id);
   const legende = k.legenden.filter((l) => l.bilder.length || l.zeichen?.length).map((l) => `<div class="kl"><b>${htmlText(l.titel)}</b>${l.bilder.map((b) => `<img src="${htmlText(b)}" alt="">`).join('')}${(l.zeichen ?? []).map((z) => `<div class="kz"><span${z.linie ? ` style="border:0.5mm solid ${htmlText(z.linie)}"` : ''}>${z.zahl ? '123' : ''}</span>${htmlText(z.text)}</div>`).join('')}</div>`).join('');
   const angaben = k.angaben.length ? `<table class="ka">${k.angaben.map(([t, w]) => `<tr><td>${htmlText(t)}</td><td>${htmlText(w)}</td></tr>`).join('')}</table>` : '';
-  const bild = `<div class="kbild" data-karte="${id}" style="width:${mm.breite}mm;height:${mm.hoehe}mm">${k.bilder.map((b) => `<img src="${htmlText(b.src)}" alt=""${b.deckkraft < 100 ? ` style="opacity:${b.deckkraft / 100}"` : ''}>`).join('')}${mk ? `<span class="km" style="left:${mk.x.toFixed(2)}%;top:${mk.y.toFixed(2)}%"></span>` : ''}<span class="kmass">${leisteHtml(k.auftrag.massstab)}1 : ${k.auftrag.massstab.toLocaleString('de-DE')}</span><span class="knord" title="Norden">N</span></div>`;
+  const bild = `<div class="kbild" data-karte="${id}" style="width:${mm.breite}mm;height:${mm.hoehe}mm">${k.bilder.map((b) => `<img src="${htmlText(b.src)}" alt=""${b.deckkraft < 100 ? ` style="opacity:${b.deckkraft / 100}"` : ''}>`).join('')}${mk ? `<span class="km" style="left:${mk.x.toFixed(2)}%;top:${mk.y.toFixed(2)}%"></span>` : ''}<span class="kmass">${leisteHtml(k.auftrag.massstab)}1 : ${zahlBis(k.auftrag.massstab, 0)}</span><span class="knord" title="Norden">N</span></div>`;
   const spalte = rechts || lw === 'rechts'
     ? `<div class="kspalte">${huelle(`${id}.angaben`, 'kangaben', angaben)}${lw === 'rechts' ? huelle(`${id}.legende`, 'klegende', legende) : ''}<p class="kq">${htmlText(k.quellen)}</p></div>` : '';
   return `<div class="karte">${bild}${spalte}</div>${lw === 'unten' ? huelle(`${id}.legende`, 'klegende unten', legende) : ''}${spalte ? '' : `<p class="kq">${htmlText(k.quellen)}</p>`}`;

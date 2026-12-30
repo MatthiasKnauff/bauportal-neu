@@ -3,6 +3,7 @@
 // Ein Befehl im Bauportal wird daraus erst hier, beim Verarbeiten. So läuft dasselbe, ob das Partnerportal im Bauportal mitläuft
 // oder auf seinem eigenen Server: dort sammeln sich die Eingänge, und das Bauportal holt sie ab (server/partnerabgleich.ts) –
 // der Server des Partnerportals schreibt nie selbst ins Bauportal.
+import { geld } from '../kern/werttext';
 import { geheimMail } from './geheimmail';
 import { bueroName } from './buerodatei';
 import { skizzeDatei } from '../module/projekte/freigabe';
@@ -107,7 +108,7 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       await befehl('rechnung', 'anlegen', r.id, { projekt: String(freigabe.projekt), lv: ang.lv, firma: ang.bieter, art: r.art, nummer: r.nummer, datum: r.datum, eingang: heuteIso(),
         betrag: r.betrag, pruefweg: 'aufmass', status: 'offen' });
       for (const [position, menge] of Object.entries(r.mengen)) await befehl('rechnungsmenge', 'anlegen', randomUUID(), { projekt: String(freigabe.projekt), rechnung: r.id, position, menge });
-      await todo(`${titel} ${r.nummer} von ${freigabe.name} prüfen`, `Im Partnerportal eingereicht: ${titel} ${r.nummer} vom ${datumText(r.datum)}, Leistungsstand netto ${r.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €. Die Mengen laut Firma stehen schon an der Rechnung; Anlagen folgen an der Rechnung.`);
+      await todo(`${titel} ${r.nummer} von ${freigabe.name} prüfen`, `Im Partnerportal eingereicht: ${titel} ${r.nummer} vom ${datumText(r.datum)}, Leistungsstand netto ${geld(r.betrag)} €. Die Mengen laut Firma stehen schon an der Rechnung; Anlagen folgen an der Rechnung.`);
       return true;
     }
     case 'nachtrag': {
@@ -120,7 +121,7 @@ async function verarbeiten(db: Db, register: Modulregister, umgebung: string, e:
       let i = 0;
       for (const p of n.positionen) await befehl('lv_position', 'anlegen', randomUUID(), { projekt: String(freigabe.projekt), lv: ang.lv, nachtrag: n.id, reihe: 100000 + ++i,
         oz: `${nummer}.${String(i).padStart(2, '0')}`, art: 'normal', kurztext: p.kurztext, langtext: p.langtext, menge: p.menge, einheit: p.einheit, ep: p.ep });
-      await todo(`Nachtrag ${nummer} „${n.name}“ von ${freigabe.name} prüfen`, `Im Partnerportal eingereicht, angeboten netto ${n.betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €.${n.begruendung ? `\n\nBegründung: ${n.begruendung}` : ''}`);
+      await todo(`Nachtrag ${nummer} „${n.name}“ von ${freigabe.name} prüfen`, `Im Partnerportal eingereicht, angeboten netto ${geld(n.betrag)} €.${n.begruendung ? `\n\nBegründung: ${n.begruendung}` : ''}`);
       return true;
     }
     case 'angebot': {

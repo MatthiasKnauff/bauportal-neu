@@ -11,7 +11,7 @@ import { FOLGT, UNTERLAGE, gesuchteAngaben, unterlageFrage, unterlagePruefen, ty
 import { dateiZeigen } from '../baukasten/ansehen';
 import { dateiWaehlen } from '../baukasten/dateiwahl';
 import { Dialog } from '../baukasten/dialog';
-import { kiAn } from '../baukasten/ki';
+import { kiAn } from '../baukasten/kistand';
 import { DOKUMENTE, dateiAblegen } from '../dateilesen';
 import { textLesen, unterlageLesen, type KiUnterlage } from '../kiunterlage';
 import { ausfuehrenMehrere, lebendeMit } from '../unterbau/abgleich';

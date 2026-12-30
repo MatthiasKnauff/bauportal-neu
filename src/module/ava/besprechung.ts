@@ -7,7 +7,7 @@ import type { Werte } from '../../kern/modell';
 import { ZAHLUNGSPLAN_VORGABE, istPauschal, preisText, verguetungVon } from './verguetung';
 import { istText } from '../../kern/lvarten';
 import { datumText as de } from '../../kern/datum';
-import { geld as eur, nummerUndName, projektTitel, anschriftText, rund2 } from '../../kern/werttext';
+import { geld as eur, nummerUndName, projektTitel, anschriftText, rund2, kommaText } from '../../kern/werttext';
 
 /** Vertragsgrundlagen ab Werk: (Feld, Beschriftung, Vorgabe) – wie im Vordruck des bisherigen Bauportals. */
 export const GRUNDLAGEN: [string, string, string][] = [
@@ -78,8 +78,8 @@ export function ausDenDaten(q: Quellen): Werte {
     angebot_vom: String(a.eingang ?? '').slice(0, 10),
     gewerke: [q.gewerkName || l.name, q.kostengruppe ? `KG ${q.kostengruppe}` : ''].filter(Boolean).join(' · '),
     summe: q.netto ? `€ ${eur(q.netto)} netto zuzüglich MwSt. (brutto € ${eur(rund2(q.netto * (1 + UST)))})` : '',
-    nachlass: a.nachlass ? `${String(a.nachlass).replace('.', ',')} %` : '',
-    skonto: a.skonto ? `${String(a.skonto).replace('.', ',')} %${a.skonto_tage ? ` binnen ${String(a.skonto_tage)} ${FRIST_WORT[String(a.skonto_art ?? 'kt')] ?? 'Tagen'}` : ''}` : '',
+    nachlass: a.nachlass ? `${kommaText(a.nachlass)} %` : '',
+    skonto: a.skonto ? `${kommaText(a.skonto)} %${a.skonto_tage ? ` binnen ${String(a.skonto_tage)} ${FRIST_WORT[String(a.skonto_art ?? 'kt')] ?? 'Tagen'}` : ''}` : '',
     // Vergütung (16.12.2026): Vorgabe aus dem LV, Pauschalpreis = geprüfte Angebotssumme (verhandelt wird von Hand)
     verguetung: verguetungVon(l.verguetung),
     ...(istPauschal(l.verguetung) ? { pauschalsumme: q.netto ? rund2(q.netto) : '', abrechnung: String(l.abrechnung ?? '') || 'zahlungsplan', zahlungsplan: ZAHLUNGSPLAN_VORGABE } : {}),

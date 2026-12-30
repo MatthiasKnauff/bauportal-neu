@@ -7,7 +7,8 @@ import type { Netzfund } from '../../kern/preisrecherche';
 import { NUTZUNGEN } from '../../module/gebaeudemodell/beipackzettel';
 import { BUNDESLAENDER } from '../../module/bauzeitenplan/kalender';
 import { ueblichFrage } from '../../module/gebaeudewissen/unterlagen';
-import { Netzquellen, kiAn, kiFrage, kiFuersNetz } from '../baukasten/ki';
+import { Netzquellen, kiFrage, kiFuersNetz } from '../baukasten/ki';
+import { kiAn } from '../baukasten/kistand';
 import { bundeslandVon } from '../projekt';
 import type { WissenRechnung } from './rechnung';
 

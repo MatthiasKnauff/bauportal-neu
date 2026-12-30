@@ -16,7 +16,7 @@ import { DOKUMENTE, vorschlagAus } from './dateilesen';
 import { setLvZeiger } from './lvbearbeiten';
 import { hinweis } from './unterbau/meldungen';
 import { heuteIso } from '../kern/datum';
-import { epText, geld as eur } from '../kern/werttext';
+import { epText, geld as eur, zahlBis } from '../kern/werttext';
 import { FeldEingabe } from './baukasten/feld';
 
 interface Posten { an: boolean; kurztext: string; langtext: string; menge: number | null; einheit: string; ep: number | null }
@@ -65,7 +65,7 @@ function Fenster(p: { lv: Zeile; datei: string; posten: Posten[]; onZu: () => vo
       <FeldEingabe sofort feld={{ name: 'name', titel: 'Bezeichnung des Nachtrags', art: 'text' }} wert={name()} onWert={(w) => setName(String(w ?? ''))} />
       <ul class="nta-liste" role="list">
         <For each={liste()}>{(x, i) => <li classList={{ aus: !x.an }}><Haken text titel={x.kurztext} wert={x.an} onWert={() => umschalten(i())} />
-          <span>{x.menge != null ? `${x.menge.toLocaleString('de-DE')} ${x.einheit}` : ''}{x.ep != null ? ` × ${epText(x.ep)} €` : ' · ohne Preis'}</span></li>}</For>
+          <span>{x.menge != null ? `${zahlBis(x.menge, 3)} ${x.einheit}` : ''}{x.ep != null ? ` × ${epText(x.ep)} €` : ' · ohne Preis'}</span></li>}</For>
       </ul>
       <p>Summe netto laut Firma: <b>{eur(summe())} €</b>{gewaehlt().some((x) => x.ep == null) ? ' – Positionen ohne Preis zählen nicht' : ''}</p>
     </Dialog>

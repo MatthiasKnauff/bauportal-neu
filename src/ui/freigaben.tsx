@@ -12,7 +12,7 @@ import { darf, neueKennung, ruf, zustand } from './unterbau/api';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { BUERO_ID, PARTNERPORTAL_ID } from '../module/verwaltung/beipackzettel';
-import { datumPlus, datumText as datum, heuteIso } from '../kern/datum';
+import { datumPlus, datumText as datum, heuteIso, isoVon } from '../kern/datum';
 import { vomServer } from './unterbau/vomserver';
 
 export type FreigebenAuftrag = { projekt: string; inhalt: 'vergabe'; titel: string; lv: string; lvTitel: string }
@@ -110,7 +110,7 @@ function Freigeben(p: { a: FreigebenAuftrag; onZu: () => void }) {
               <div class="freigabe-kopf"><b>{String(f.werte.name ?? '')}</b>
                 <span class="pille">{a.inhalt === 'vergabe' ? 'mit Passwort' : f.werte.art === 'fest' ? `fest · ${datum(f.werte.erstellt)}` : 'mitlaufend'}</span>
                 <span class="still-text klein-text">{f.werte.zurueckgezogen === true ? 'zurückgezogen' : aus() ? `abgelaufen am ${datum(f.werte.gueltig_bis)}` : f.werte.gueltig_bis ? `gültig bis ${datum(f.werte.gueltig_bis)}` : 'ohne Ablauf'}
-                  {f.werte.geoeffnet ? ` · zuletzt geöffnet ${datum(new Date(String(f.werte.geoeffnet)).toLocaleDateString('sv'))}` : ' · noch nicht geöffnet'}</span></div>
+                  {f.werte.geoeffnet ? ` · zuletzt geöffnet ${datum(isoVon(new Date(String(f.werte.geoeffnet))))}` : ' · noch nicht geöffnet'}</span></div>
               <div class="knopf-reihe">
                 <button type="button" class="knopf klein" onClick={() => kopieren(String(f.werte.schluessel))}>Kopieren</button>
                 <button type="button" class="knopf klein" disabled={aus()} onClick={() => freigabeSenden(f, a.titel, a.projekt)}>Senden …</button>

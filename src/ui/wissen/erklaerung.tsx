@@ -8,7 +8,8 @@ import { GRENZE, ZWECKE, massVon, rangliste } from '../../module/gebaeudewissen/
 import { NAME, wertText } from '../../module/gebaeudewissen/namen';
 import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
 import type { Durchstich } from '../../module/gebaeudewissen/wand';
-import { kiAn, kiFragen } from '../baukasten/ki';
+import { kiFragen } from '../baukasten/ki';
+import { kiAn } from '../baukasten/kistand';
 import { hinweis } from '../unterbau/meldungen';
 import { MASS, gerundet } from './fragen';
 import { spanne, type WissenRechnung } from './rechnung';

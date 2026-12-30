@@ -11,7 +11,7 @@ import { ABW, NACHWEIS_KOPF, WIRKUNG, entscheider, kalenderVon, konto, nachweisZ
 import { SYSTEM, darf, type Absender, type Db } from './db';
 import { Ablehnung, regelAnmelden, vorgangAusfuehren } from './protokoll';
 import { zeitenSummen } from './honorar';
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, kommaText } from '../kern/werttext';
 import { heuteBerlin, minuteBerlin } from '../kern/datum';
 
 interface Antrag { id: string; benutzer: string; von: string; bis: string; art: string; tage: string; notiz: string; vertretung: string; status: string; antwort: string; entschieden_von: string; entschieden: string; rueckzug: boolean; name: string }
@@ -244,7 +244,7 @@ export function zeitenRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const bef = (objekt: string, art: Befehl['art'], objektId: string, werte?: Record<string, unknown>): Befehl => ({ id: randomUUID(), objekt, art, objektId, ...(werte ? { werte: werte as Befehl['werte'] } : {}) });
     const befehle: Befehl[] = [], rueck: Rueck[] = [];
     for (const t of wahl) { const z = x.T.get(t); if (z && z.abw) { befehle.push(bef('zeit_tag', 'aendern', z.id, { abw: '' })); rueck.push({ objekt: 'zeit_tag', id: z.id, art: 'aendern', werte: { abw: z.abw } }); } }
-    const a = x.antrag, halb = x.art === 'urlaub_halb' ? 0.5 : 1, n = String(wahl.length * halb).replace('.', ',');
+    const a = x.antrag, halb = x.art === 'urlaub_halb' ? 0.5 : 1, n = kommaText(wahl.length * halb);
     let text: string;
     if (aktion === 'loeschen') {
       if (a) { befehle.push(bef('zeit_antrag', 'loeschen', a.id)); rueck.push({ objekt: 'zeit_antrag', id: a.id, art: 'wiederherstellen' }); }

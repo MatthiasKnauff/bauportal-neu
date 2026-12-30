@@ -8,7 +8,7 @@ import { For, Show, createSignal } from 'solid-js';
 import { Rahmen } from './baukasten/rahmen';
 import { dateiZeigen } from './baukasten/ansehen';
 import { gewaehltesProjekt } from './projekt';
-import { groesse } from './ordnerfenster';
+import { groesseText as groesse } from '../kern/werttext';
 import { ruf } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
 

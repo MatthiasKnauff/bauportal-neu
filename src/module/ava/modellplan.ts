@@ -11,10 +11,10 @@ import { aufmessen, rechenwegText, regelFuer, type Aufgemessen, type Oeffnungen,
 import { teileLesen, type Teil } from '../gebaeudemodell/baukasten';
 import { arbeitVon, schwaechsteStufe } from '../gebaeudewissen/gefuehrt';
 import { zahlBis, rund2, rundAuf } from '../../kern/werttext';
+import { einheitGleich } from '../../kern/einheiten';
 
 type E = { id: string; werte: Werte };
 export const MODELL = 'modell';
-const EINHEIT: Record<string, string> = { m2: 'm²', m: 'm', stk: 'St', m3: 'm³' };
 const t = (w: Werte | undefined, k: string) => String(w?.[k] ?? '').trim();
 const nimmt = (b: E) => !!b.werte.aufbau && b.werte.art !== 'fenster' && b.werte.art !== 'tuer' && b.werte.zustand !== 'bestand';   // Bestand kommt nicht ins LV
 
@@ -22,7 +22,7 @@ const nimmt = (b: E) => !!b.werte.aufbau && b.werte.art !== 'fenster' && b.werte
  *  07.12.2026) – als Satz mit der Menge, damit niemand sie im LV vermisst. Leer, wenn es keine gibt. */
 export function ueberListen(posten: E[]): string {
   const neu = posten.filter((b) => (b.werte.art === 'fenster' || b.werte.art === 'tuer') && b.werte.zustand !== 'bestand' && b.werte.zustand !== 'abbruch');
-  const teil = (art: string, name: string) => { const je = new Map<string, number>(); for (const b of neu) if (b.werte.art === art) { const e = EINHEIT[t(b.werte, 'einheit') || 'm2'] ?? ''; je.set(e, (je.get(e) ?? 0) + (Number(b.werte.menge) || 0)); }
+  const teil = (art: string, name: string) => { const je = new Map<string, number>(); for (const b of neu) if (b.werte.art === art) { const e = einheitGleich(t(b.werte, 'einheit') || 'm2'); je.set(e, (je.get(e) ?? 0) + (Number(b.werte.menge) || 0)); }
     return je.size ? `${name} (${[...je].map(([e, m]) => `${zahlBis(m, 0)} ${e === 'St' ? 'Stück' : e}`).join(', ')})` : ''; };
   const l = [teil('fenster', 'Fenster'), teil('tuer', 'Türen')].filter(Boolean);
   return l.length ? `${l.join(' und ')} sind nicht dabei: Sie kommen über die Fensterliste und die Türliste ins LV, jedes Stück mit seinen Maßen.` : '';
@@ -93,7 +93,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
     for (const b of B) { const w = arbeitAn(b), a = w ? arbeit.get(w)! : String(b.werte.aufbau); (jeAufbau.get(a) ?? jeAufbau.set(a, []).get(a)!).push(b); }
     for (const [aid, bts] of [...jeAufbau].sort((x, y) => t(aufbauten[x[0]]?.werte, 'name').localeCompare(t(aufbauten[y[0]]?.werte, 'name'), 'de'))) {
       const a = aufbauten[aid]!, alle = [aid, ...new Set(bts.map((b) => String(b.werte.aufbau)).filter((x) => x !== aid))], je = new Map(alle.map((id) => [id, schichten.filter((s) => s.werte.aufbau === id).sort((x, y) => Number(x.werte.reihe ?? 0) - Number(y.werte.reihe ?? 0))])), S = je.get(aid)!;
-      const dicken = new Set([...je.values()].map((l) => Math.round(l.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0) * 10) / 10)), dicke = dicken.size === 1 ? [...dicken][0]! : 0, an = gemeinsamerName(alle.map((id) => t(aufbauten[id]!.werte, 'name')));
+      const dicken = new Set([...je.values()].map((l) => rundAuf(l.reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0), 1))), dicke = dicken.size === 1 ? [...dicken][0]! : 0, an = gemeinsamerName(alle.map((id) => t(aufbauten[id]!.werte, 'name')));
       const blk: Block = { kg, kgTitel, aufbau: aid, pos: [], ...(S.length ? { hinweis: { schluessel: `${k0}|${aid}`, art: 'hinweis' as const, kurztext: `Aufbau ${an}`, menge: null, einheit: '', herkunft: [],
         langtext: [...schichtfolge([...je.values()].map((l) => l.map(schichtText))).map((s, i) => `${i + 1}. ${s}`), ...(dicke ? [`Gesamtdicke ${zahlBis(dicke, 1)} cm`] : [])].join('\n') } } : {}) };
       bloecke.push(blk);
@@ -108,12 +108,12 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
         const bei = (b: string) => { const id = String(bts.find((x) => x.id === b)!.werte.aufbau); return kurz8((id !== aid && stelle && je.get(id)!.find((x) => x.werte.kennung === stelle)?.id) || s); };
         return z.herkunft.flatMap((b) => [`${kurz8(b)}.${bei(b)}`, ...(gruppe ? [`${kurz8(b)}~${abdruck(gruppe)}`] : [])]); };
       // weder Schichten noch Positionen: eine Position für den ganzen Aufbau (trägt er selbst Positionen, stehen die darunter – sonst käme dieselbe Leistung zweimal)
-      if (!S.length && !teileLesen(a.werte.teile).length) for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: an, einheit: EINHEIT[e] ?? e, menge: menge(be), langtext: '', herkunft: be.map((b) => b.id),
+      if (!S.length && !teileLesen(a.werte.teile).length) for (const [e, be] of jeEinheit) dazu({ schluessel: `${k0}|${aid}|-|${e}`, art: 'normal', kurztext: an, einheit: einheitGleich(e), menge: menge(be), langtext: '', herkunft: be.map((b) => b.id),
         ...(preis && be.length === 1 && Number(be[0]!.werte.betrag) > 0 ? { ep: Number(be[0]!.werte.betrag) } : {}) });
       // Positionen aus dem Baukasten: Menge = Bauteilmenge × Faktor, Text und Einheit von der Position
       const ausTeilen = (k: string, teile: Teil[], vor: string) => {
         for (const [code, f] of teile) for (const [e, be] of jeEinheit) {
-          const w = positionen[code], einheit = t(w, 'einheit') || (EINHEIT[e] ?? e), regel = e === 'm2' && einheit === 'm²' ? regelFuer(t(w, 'bereich')) : undefined;
+          const w = positionen[code], einheit = t(w, 'einheit') || einheitGleich(e), regel = e === 'm2' && einheit === 'm²' ? regelFuer(t(w, 'bereich')) : undefined;
           // eine Fläche wird nach der ATV des Gewerks aufgemessen: Öffnungen bis zu ihrer Grenze zählen mit (Entscheidung 24.12.2026)
           const teileMass = regel && be.some((b) => oeffnungen.has(b.id)) ? be.map((b) => aufmessen(Number(b.werte.menge) || 0, oeffnungen.get(b.id), regel)) : null;
           const mass = regel && teileMass ? { regel, netto: teileMass.reduce((x, y) => x + y.netto, 0) * f, ueber: teileMass.reduce((x, y) => x + y.ueber, 0) * f, anzahl: teileMass.reduce((x, y) => x + y.anzahl, 0) } : undefined;
@@ -126,7 +126,7 @@ export function bauteileInsLv(bauteile: E[], aufbauten: Record<string, E | undef
         const teile = teileLesen(s.werte.teile);
         if (teile.length) { ausTeilen(`${k0}|${aid}|${s.id}`, teile, `Gemäß vorangegangenem Aufbau „${an}“, ${schichtText(s)}.`); return; }
         // eine Schicht ohne Position: offen, also auszuschreiben – außer an einer Leistung, die ihre Positionen selbst nennt (die alte Wand hinter der neuen Dämmung bleibt)
-        for (const [e, alle] of jeEinheit) { const be = alle.filter((b) => !b.werte.nur_positionen); if (be.length) dazu({ schluessel: `${k0}|${aid}|${s.id}|${e}`, art: 'normal', kurztext: schichtText(s), einheit: EINHEIT[e] ?? e,
+        for (const [e, alle] of jeEinheit) { const be = alle.filter((b) => !b.werte.nur_positionen); if (be.length) dazu({ schluessel: `${k0}|${aid}|${s.id}|${e}`, art: 'normal', kurztext: schichtText(s), einheit: einheitGleich(e),
           menge: menge(be), langtext: `Gemäß vorangegangenem Aufbau „${an}“, Schicht ${i + 1} von ${S.length}.`, herkunft: be.map((b) => b.id) }); }
       });
       ausTeilen(`${k0}|${aid}|fest`, teileLesen(a.werte.teile), `Gehört zum Aufbau „${an}“.`);
@@ -184,7 +184,7 @@ export function herkunftImModell(ids: string[], baustein: (id: string) => (E & {
   const je = new Map<string, Mengenquelle>();
   for (const id of ids) { const b = baustein(id); if (!b || b.geloescht) continue;
     const a = String(b.werte.aufbau ?? ''), e = t(b.werte, 'einheit') || 'm2', k = `${a}|${e}`;
-    const x = je.get(k) ?? je.set(k, { aufbau: a, name: t(aufbauten[a]?.werte, 'name') || t(b.werte, 'name'), menge: 0, einheit: EINHEIT[e] ?? e, ids: [] }).get(k)!;
+    const x = je.get(k) ?? je.set(k, { aufbau: a, name: t(aufbauten[a]?.werte, 'name') || t(b.werte, 'name'), menge: 0, einheit: einheitGleich(e), ids: [] }).get(k)!;
     x.ids.push(id); x.menge = rund2(x.menge + (Number(b.werte.menge) || 0)); }
   return [...je.values()].sort((x, y) => x.name.localeCompare(y.name, 'de', { numeric: true }));
 }

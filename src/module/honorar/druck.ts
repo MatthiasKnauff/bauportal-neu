@@ -9,7 +9,7 @@ import { empfaenger } from '../bauantrag/anschreiben';
 import { ARTEN, MWST, auftragAus, rechne, satzText, tafelNachbarn, ZONEN, type abrechnung } from './rechnen';
 import { BUERO_ID } from '../verwaltung/beipackzettel';
 import { HONORAR_EINSTELLUNG_ID } from './beipackzettel';
-import { euro, projektTitel, jsonAus, anschriftText, ortText, prozentText, rund2 } from '../../kern/werttext';
+import { euro, projektTitel, jsonAus, anschriftText, ortText, prozentText, rund2, geld } from '../../kern/werttext';
 
 /** Werte einer Version (honorar_version.stand) – die Felder des Auftrags zur Zeit der Version */
 export function versionsStand(w: Werte): Werte { const x = jsonAus<Werte>(w.stand, {}); return typeof x === 'object' ? x : {}; }
@@ -189,7 +189,7 @@ export const DRUCKQUELLEN: Record<string, Druckquelle> = {
         zeilen: [...s.zeilen.map((z) => ({ zellen: [`${z.key.replace('lph', 'LPh ')} ${z.name}`, prozentText(z.p), euro(z.honorar), prozentText(z.erbracht), euro(z.betrag)] })), { zellen: ['Summe Leistungsphasen', '', '', s.anteil != null ? prozentText(s.anteil) : '', euro(s.lph)], art: 'summe' as const }] });
       else t.push(zwei([[s.art === 'pauschal' ? `Pauschalhonorar, erbracht ${prozentText(s.anteil ?? 0)}` : 'Leistungen nach Aufwand', euro(s.lph)]]));
       if (s.zusatz?.length) t.push({ titel: 'Zusätzliche Arbeiten', spalten: [{ titel: '' }, { titel: 'Menge', rechts: true }, { titel: 'Preis', rechts: true }, { titel: 'Betrag', rechts: true }],
-        zeilen: [...s.zusatz.map((x) => ({ zellen: x.ohne ? [x.text, '', '', 'ohne Berechnung'] : [x.text, `${x.menge.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${x.einheit ? ` ${x.einheit}` : ''}`, euro(x.ep), euro(x.betrag)] })),
+        zeilen: [...s.zusatz.map((x) => ({ zellen: x.ohne ? [x.text, '', '', 'ohne Berechnung'] : [x.text, `${geld(x.menge)}${x.einheit ? ` ${x.einheit}` : ''}`, euro(x.ep), euro(x.betrag)] })),
           { zellen: ['Summe zusätzliche Arbeiten', '', '', euro(s.zusatzSumme ?? 0)], art: 'summe' as const }] });
       const z: [string, string, ('summe' | undefined)?][] = [];
       if (s.umbau) z.push([`Umbauzuschlag ${prozentText(s.umbau_p)}`, euro(s.umbau)]);

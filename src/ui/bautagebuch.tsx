@@ -28,16 +28,18 @@ import { Zaehler } from './baukasten/zaehler';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Verlauf } from './baukasten/verlauf';
 import { Diktieren } from './diktat';
-import { druckOeffnen, perMailSenden } from './druck';
+import { perMailSenden } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { setAblageZiel } from './dokumentablage';
+import { Umschalter } from './baukasten/umschalter';
 import { Zeichen, type Zeichenname } from './baukasten/zeichen';
 import { Dialog } from './baukasten/dialog';
 import { handy } from './unterbau/geraet';
 import { bauherrVon, projektId, setProjektId } from './projekt';
-import { heuteIso as heute, datumKurz, datumText } from '../kern/datum';
+import { heuteIso as heute, datumKurz, datumText, monatText } from '../kern/datum';
 import { merkenText as merke, holenText as hole } from './unterbau/speicher';
 import { Knopfreihe } from './baukasten/knopfreihe';
-import { anschriftText, entfernungText } from '../kern/werttext';
+import { anschriftText, entfernungText, zahlBis, kommaText } from '../kern/werttext';
 
 /** Berichte nach Datum und Nummer – aufsteigend (Ausdruck mehrerer) oder neueste zuerst (Liste, Wahl, Aufschlagen). */
 const folge = (a: Zeile, b: Zeile) => String(a.werte.datum ?? '').localeCompare(String(b.werte.datum ?? '')) || Number(a.werte.nummer ?? 0) - Number(b.werte.nummer ?? 0);
@@ -115,7 +117,7 @@ export function BerichtLinks(p: Mitte) {
     return [...Array(versatz).fill(null), ...Array.from({ length: n }, (_, i) => `${monat()}-${String(i + 1).padStart(2, '0')}`)] as (string | null)[];
   });
   const blaettern = (s: number) => { const [j, mo] = monat().split('-').map(Number) as [number, number]; const d = new Date(j, mo - 1 + s, 1); setMonat(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); };
-  const titelMonat = () => new Date(`${monat()}-15T12:00`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' });
+  const titelMonat = () => monatText(monat());
   const waehle = (id: string) => { setEintrag(null); setBearbeiten(false); p.onWahl(id); };
   const liste = () => neuesteZuerst(p.zeilen());
   return (
@@ -177,7 +179,7 @@ function planZumBericht(b: Zeile) {
   const g = v.find((x) => x.werte.gueltig) ?? v[0];
   return g ? planDerVersion(g.id) : null;
 }
-const atText = (n: number) => `${String(n).replace('.', ',')} AT`;
+const atText = (n: number) => `${kommaText(n)} AT`;
 
 /** Fortschritt einer Firma: ihre laufenden Leistungen mit Balken, „laut Plan“ und Prozent zum Anklicken – geht direkt in den Bauzeitenplan. */
 function Fortschritt(p: { leistungen: Laufend[] }) {
@@ -424,7 +426,7 @@ function Kopf(p: { bericht: Zeile; werkzeuge: Werkzeuge; neu?: () => void; loesc
   const w = () => p.bericht.werte;
   const feld = (n: string) => m.felder.find((f) => f.name === n)!;
   const bauleitung = () => String(w().bauleitung ?? '').split(',').filter(Boolean).map((id) => String(sicht.benutzer?.[id]?.werte.name ?? '')).filter(Boolean).join(', ');
-  const zahl = (x: unknown, e: string) => (x == null || x === '' ? '' : `${Number(x).toLocaleString('de-DE')} ${e}`);
+  const zahl = (x: unknown, e: string) => (x == null || x === '' ? '' : `${zahlBis(Number(x), 3)} ${e}`);
   const wetter = () => [zahl(w().temperatur, '°C'), anzeige(feld('wetter'), w().wetter as never), w().niederschlag == null ? '' : Number(w().niederschlag) ? zahl(w().niederschlag, 'mm') : 'trocken', zahl(w().wind, 'km/h'), zahl(w().luftfeuchte, '%')].filter((x) => x && x !== 'keine Angabe');
   const kontrollen = () => m.felder.filter((f) => f.gruppe === 'Kontrollen' && f.art === 'ja_nein');
   const schreiben = () => darf('tagesbericht', 'schreiben');
@@ -524,11 +526,8 @@ function Abschnitt(p: { a: (typeof ABSCHNITTE)[number]; bericht: Zeile; inhalt: 
 
 /** Am Handy wie bisher oben: Bericht | Kontakte (die Kontakte des Projekts mit Anrufen, Mail, Route) – derselbe Umschalter wie in den Handyansichten. */
 export function BtReiter(p: { hier: 'berichte' | 'kontakte' }): JSX.Element {
-  return <div class="ph-umschalter bt-reiter" role="tablist">
-    <For each={[['berichte', 'Bericht', 'bericht'], ['kontakte', 'Kontakte', 'adressen']] as const}>{([id, titel, z]) =>
-      <button type="button" role="tab" aria-selected={p.hier === id} classList={{ an: p.hier === id }} onClick={() => { if (p.hier !== id) appOeffnen('bautagebuch', id); }}>
-        <Zeichen name={z} groesse={15} /> {titel}</button>}</For>
-  </div>;
+  return <Umschalter klasse="bt-reiter" bereiche={[{ wert: 'berichte', titel: 'Bericht', zeichen: 'bericht' }, { wert: 'kontakte', titel: 'Kontakte', zeichen: 'adressen' }]}
+    wert={p.hier} onWert={(id) => { if (p.hier !== id) appOeffnen('bautagebuch', id); }} />;
 }
 
 /** Ältere Berichte, die man in dieser Sitzung bewusst ändert (wie bisher: einmal je Bericht fragen). */

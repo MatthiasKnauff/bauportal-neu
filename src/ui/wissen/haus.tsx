@@ -1,6 +1,7 @@
 // Assistent, Schritt 2 „Das Haus“ (Konzept: „Das System erzeugt automatisch eine erste Gebäudekubatur und typische Bauteile“): was aus den Angaben schon
 // folgt – je Bauteil seine Größe und was es sein kann, mit Trefferchance und Belegstufe. Grau ist angenommen. Die Bauteile stehen im Gebäudemodell; hier
 // werden sie nur gezeigt.
+import { zahlBis } from '../../kern/werttext';
 import { For, Show } from 'solid-js';
 import { NAME, wertText } from '../../module/gebaeudewissen/namen';
 import type { Stufe } from '../../module/gebaeudewissen/aussagen';
@@ -9,7 +10,7 @@ import { appOeffnen } from '../sprung';
 import type { WissenRechnung } from './rechnung';
 import { HAUS, Teilzeichen } from './teile';
 
-const prozent = (g: number) => `${(g * 100).toLocaleString('de-DE', { maximumFractionDigits: 0 })} %`;
+const prozent = (g: number) => `${zahlBis(g * 100, 0)} %`;
 /** Welche Eigenschaften sagen, was ein Bauteil ist – die erste, zu der es etwas gibt, steht vorn. */
 const ZEILEN: { titel: string; arten: string[]; eig: string[] }[] = [
   { titel: 'Außenwände', arten: ['aussenwand', 'dachwand'], eig: ['bauart', 'wandbaustoff', 'gedaemmt'] }, { titel: 'Fenster', arten: ['fenster'], eig: ['verglasung', 'rahmen'] },
@@ -29,7 +30,7 @@ export function Haus({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
   };
   const zeilen = () => ZEILEN.flatMap((z) => { const b = e().bauteile.filter((x) => z.arten.includes(x.art)); if (!b.length) return [];
     const flaeche = b.reduce((s, x) => s + x.flaeche, 0), was = z.eig.flatMap((x) => zu(x) ?? []), anlage = !z.arten.some((x) => ['aussenwand', 'fenster', 'dach', 'decke_oben', 'kellerdecke', 'boden'].includes(x));
-    return [{ titel: z.titel, teile: b.map((x) => x.name), menge: anlage ? '' : `${flaeche.toLocaleString('de-DE', { maximumFractionDigits: 0 })} m²`, was }]; });
+    return [{ titel: z.titel, teile: b.map((x) => x.name), menge: anlage ? '' : `${zahlBis(flaeche, 0)} m²`, was }]; });
   return <section class="gw-kasten teil-tafel" data-teiltafel={HAUS}><h4><Teilzeichen w={w} id={HAUS} />Das Haus steht – so weit es sich sagen lässt</h4>
     <p class="still-text klein-text">{w.ausPlan() ? 'Größe und Kubatur kommen aus dem Plan; was er nicht zeigt, folgt aus deinen Angaben und dem, was' : 'Größe und Kubatur folgen aus deinen Angaben, die Bauteile aus dem, was'} {zeit() ? `bei Baujahr ${baujahr()}` : 'damals'} üblich war. Grau heißt angenommen. Gerechnet wird nicht nur ein Haus, sondern jedes, das nach diesen Angaben möglich ist.</p>
     <table class="tabelle nr-tabelle as-haus as-karten"><colgroup><col style={{ width: '24%' }} /><col style={{ width: '14%' }} /><col /></colgroup>

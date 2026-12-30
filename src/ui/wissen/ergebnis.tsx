@@ -4,6 +4,7 @@ import { HOEHE } from '../../module/gebaeudewissen/sockel';
 import { For, Match, Show, Switch } from 'solid-js';
 
 import { euro0, zahlFest } from '../../kern/werttext';
+import { einheitGleich } from '../../kern/einheiten';
 import { STUFE } from '../../module/gebaeudewissen/aussagen';
 import { vonInnen } from '../../module/gebaeudewissen/dachbau';
 import { ANLAGEN } from '../../module/gebaeudewissen/technik';
@@ -192,7 +193,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
             <Show when={e().lv.amBauteil.length} fallback={<p class="still-text klein-text">Ohne Maßnahme keine Positionen.</p>}>
               {/* mit Innenausbau oder Anbau sind es schnell hundert: Dann steht die Liste zugeklappt */}
               <details class="as-weitere" open={e().lv.amBauteil.length <= 60}><summary>{e().lv.amBauteil.length} Positionen</summary>
-              <For each={e().lv.amBauteil}>{(q) => <p class="gw-zeile">{zahlFest(q.menge, 1)} {q.einheit === 'm2' ? 'm²' : q.einheit} · {q.kurz} <span class="still-text klein-text">{q.code}{(() => { const k = preise()?.je.get(q.code); return k ? ` · ${zahlFest(k.von, 2)} / ${zahlFest(k.mittel, 2)} / ${zahlFest(k.bis, 2)} € · Genauigkeit ${k.genauigkeit}${GENAU[k.genauigkeit] ? ` (${GENAU[k.genauigkeit]})` : ''}` : ''; })()}</span></p>}</For>
+              <For each={e().lv.amBauteil}>{(q) => <p class="gw-zeile">{zahlFest(q.menge, 1)} {einheitGleich(q.einheit)} · {q.kurz} <span class="still-text klein-text">{q.code}{(() => { const k = preise()?.je.get(q.code); return k ? ` · ${zahlFest(k.von, 2)} / ${zahlFest(k.mittel, 2)} / ${zahlFest(k.bis, 2)} € · Genauigkeit ${k.genauigkeit}${GENAU[k.genauigkeit] ? ` (${GENAU[k.genauigkeit]})` : ''}` : ''; })()}</span></p>}</For>
               </details>
               <p class="still-text klein-text">Die Positionen gelten für das wahrscheinlichste Gebäude. Auf verputztem einschaligem Mauerwerk wird der Altputz geprüft und grundiert, ein vorhandenes WDVS wird vorher zurückgebaut.
                 Bei zweischaligem Mauerwerk mit Luftschicht ist statt oder neben dem WDVS auch eine Kerndämmung möglich – zu wählen in Schritt 3.</p>

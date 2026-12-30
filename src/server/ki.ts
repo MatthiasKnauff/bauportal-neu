@@ -1,6 +1,7 @@
 // KI im Bauportal: Der Server bereitet vor (Aufgabe, Anonymisierung, Protokoll) und gibt die Frage an den KI-Ausgang
 // (Hilfscontainer) – die eine Stelle, die mit einer KI spricht. Was eine KI liefert, ist immer nur ein Vorschlag:
 // übernommen wird in der Oberfläche erst nach Bestätigung, und der Wert trägt dann die Marke „von der KI“.
+import { kommaText } from '../kern/werttext';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { PLATZHALTER_HINWEIS, anonymisieren, klartext } from '../kern/anonym';
 import { KENNUNG } from '../kern/modell';
@@ -244,7 +245,7 @@ export async function kiText(db: Db, wer: Benutzer, anbindungId: string, aufgabe
   // Kostendeckel: ist der Monat ausgeschöpft, geht nichts mehr hinaus
   if (extern && a.deckel) {
     const m = await tokensSeit(db, a.id, monatsanfang());
-    if (deckelErreicht(kosten(m, a), a.deckel)) throw new Ablehnung(`Der Kostendeckel von ${String(a.deckel).replace('.', ',')} € für „${a.name}“ ist in diesem Monat erreicht – in der Verwaltung unter KI anheben oder bis zum Monatsende warten.`);
+    if (deckelErreicht(kosten(m, a), a.deckel)) throw new Ablehnung(`Der Kostendeckel von ${kommaText(a.deckel)} € für „${a.name}“ ist in diesem Monat erreicht – in der Verwaltung unter KI anheben oder bis zum Monatsende warten.`);
   }
   // Nach außen nur ohne Namen; im Büro bleibt der Text, wie er ist.
   const e = extern ? anonymisieren(text, await bekannteNamen(db)) : { text, karte: new Map<string, string>() };

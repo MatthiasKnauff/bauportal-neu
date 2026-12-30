@@ -12,8 +12,8 @@ import type { Mitte } from './baukasten/anpassung';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { LvBaum, lvSpalteLesen, setLvZeiger, zahlAus, zahlText, type BaumSpalte, type FussZeile } from './lvbearbeiten';
-import { epText, geld as eur } from '../kern/werttext';
+import { LvBaum, lvSpalteLesen, setLvZeiger, zahlAus, type BaumSpalte, type FussZeile } from './lvbearbeiten';
+import { epText, geld as eur, mengeText } from '../kern/werttext';
 import { besprechungOeffnen } from './besprechung';
 import { gaebEinlesen } from './uebernahme';
 import { angebotEinlesenOeffnen } from './angeboteinlesen';
@@ -21,7 +21,7 @@ import { lvWaehlen } from './avakopf';
 import { projektId } from './projekt';
 import { avaLoeschenKnopf } from './avaloeschen';
 import { zeigeMenue } from './baukasten/kontextmenue';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { NICHT_GRUENDE } from '../module/ava/beipackzettel';
 import { ergaenzungen } from '../kern/textergaenzung';
 import { fehlendeAngaben, fehlendeText } from '../module/ava/bieterangaben';
@@ -89,7 +89,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
     kopf: () => <span class="ps-kopf-bieter" classList={{ aus: a.werte.ausgeschlossen === true, gewaehlt: psAngebot() === a.id }} role="button" tabIndex={0} title={`${a.werte.ausgeschlossen === true ? 'ausgeschlossen – nicht gewertet' : 'Klick: Angaben zum Angebot rechts'}${telefon(a)}`}
       onClick={(e) => { e.stopPropagation(); setLvZeiger(null); setPsAngebot(a.id); m.detailsZeigen?.(); }}>{name(a.werte.bieter)}{a.werte.beauftragt === true ? ' ✓' : ''}
       <Show when={onlineUngeprueft(a.werte)}><small class="ps-ungeprueft" title="Online abgegeben, noch nicht angesehen – erst freischalten, dann zählt es für die Vergabe">ungeprüft</small></Show></span>,
-    wert: (q) => { const e = preis(a.id, q.id), b = bem().get(`${a.id}:${q.id}`); return `${e == null ? '' : `${epText(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`}${b ? ` ${hoch(b.nr)}` : ''}`; }, roh: (q) => zahlText(preis(a.id, q.id)),
+    wert: (q) => { const e = preis(a.id, q.id), b = bem().get(`${a.id}:${q.id}`); return `${e == null ? '' : `${epText(e)}${istZuschlag(q.werte.art) ? ' %' : ''}`}${b ? ` ${hoch(b.nr)}` : ''}`; }, roh: (q) => mengeText(preis(a.id, q.id)),
     // Bieterangaben (wie bisher): die Angabe der Bieter:in – fehlt sie, gilt der Vorschlag des Büros als angeboten (VHB 213 Nr. 8)
     hinweis: (q) => {
       const b = bem().get(`${a.id}:${q.id}`); if (b) return `Bemerkung ${b.nr}${b.unbrauchbar ? ' – macht das Angebot unbrauchbar' : b.kritisch ? ' – kritisch' : ''}${b.text ? `: ${b.text}` : ''}`;
@@ -113,7 +113,7 @@ export function Preisspiegel(m: Mitte): JSX.Element {
   const angebotVon = (s: BaumSpalte) => (s.id.startsWith('a:') ? ang().find((a) => a.id === s.id.slice(2)) : undefined);
   const wVon = (a: Zeile) => w().find((x) => x.angebot === a.id);
   const feld = (a: Zeile, f: 'nachlass' | 'nachlass_eur' | 'skonto' | 'skonto_tage', platz: string, titel: string) => (
-    <input class="ps-feld" inputmode="decimal" placeholder={platz} aria-label={`${titel} ${name(a.werte.bieter)}`} value={zahlText(a.werte[f])} disabled={!darf('angebot', 'schreiben') || vergeben()}
+    <input class="ps-feld" inputmode="decimal" placeholder={platz} aria-label={`${titel} ${name(a.werte.bieter)}`} value={mengeText(a.werte[f])} disabled={!darf('angebot', 'schreiben') || vergeben()}
       onChange={(e) => { const n = zahlAus(e.currentTarget.value); if (typeof n === 'string') { hinweis(n, { art: 'fehler' }); return; } ausfuehren({ objekt: 'angebot', art: 'aendern', objektId: a.id, werte: { [f]: n } }, `${titel} ${name(a.werte.bieter)}`); }} />
   );
   const fuss = (): FussZeile[] => !ang().length ? [] : [

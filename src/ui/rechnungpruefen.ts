@@ -45,7 +45,7 @@ export function abschliessen(r: Zeile): void {
   const b: Vorlage[] = [...laufend.map((z) => ({ objekt: 'aufmass', art: 'aendern' as const, objektId: z.id, werte: { rechnung: r.id } })),
     { objekt: 'rechnung', art: 'aendern', objektId: r.id, werte: { status: 'geprueft', geprueft: betrag, geprueft_am: heute() } }];
   ausfuehrenMehrere(einVorgang(b, neueKennung), `Prüfung ${String(r.werte.nummer ?? '')} abgeschlossen`);
-  hinweis(`Geprüft: Leistungsstand netto ${betrag.toLocaleString('de-DE', { minimumFractionDigits: 2 })} € – ${nachAufmass(r) ? 'das Aufmaß steht fest' : 'der Betrag steht fest'}.`);
+  hinweis(`Geprüft: Leistungsstand netto ${geld(betrag)} € – ${nachAufmass(r) ? 'das Aufmaß steht fest' : 'der Betrag steht fest'}.`);
 }
 export function zuruecknehmen(r: Zeile): void {
   const fest = nachAufmass(r) && ketteVon(r) !== null ? lebendeMit('aufmass', 'rechnung', r.id) : [];

@@ -9,7 +9,7 @@ import { Dialog } from './baukasten/dialog';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { loehne } from './umrechnung';
-import { geld } from '../kern/werttext';
+import { geld, zahlBis } from '../kern/werttext';
 import { positiveZahl } from '../kern/modell';
 
 export function VerrechnungsloehneKnopf() {
@@ -40,7 +40,7 @@ function Verrechnungsloehne(p: { onZu: () => void }) {
         <table class="form-tabelle">
           <thead><tr><th>Gewerk</th><th class="zahl">Positionen</th><th class="zahl">Katalog €/h</th><th class="zahl">Büro €/h</th></tr></thead>
           <tbody><For each={liste()}>{(l) => <tr>
-            <td>{l.gewerk}</td><td class="zahl">{l.n.toLocaleString('de-DE')}</td><td class="zahl">{geld(l.lohn)}</td>
+            <td>{l.gewerk}</td><td class="zahl">{zahlBis(l.n, 3)}</td><td class="zahl">{geld(l.lohn)}</td>
             <td class="zahl"><div class="feld"><input inputmode="decimal" aria-label={`Verrechnungslohn ${l.gewerk}`} placeholder={geld(l.lohn)} value={eingabe()[l.gewerk] ?? ''} disabled={!schreiben()}
               onInput={(e) => setEingabe({ ...eingabe(), [l.gewerk]: e.currentTarget.value })} /></div></td>
           </tr>}</For></tbody>

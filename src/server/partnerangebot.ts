@@ -72,13 +72,18 @@ export async function angebotLage(db: Db, register: Modulregister, freigabe: { i
   const le = a ? await lvEinstellung(db, register, String(a.lv)) : null;
   if (!a || !le) return null;
   const { lv } = le;
-  const pm = register.modell('lv_position')!;
-  const positionen = (await db.query('select * from o_lv_position where lv = $1 and not geloescht and nachtrag is null', [a.lv])).rows
-    .map((z) => ({ id: String(z.id), w: werteAus(pm, z) })).filter((p) => p.w.entfaellt !== true)
-    .sort((x, y) => (Number(x.w.reihe ?? 0) - Number(y.w.reihe ?? 0)) || String(x.w.oz ?? '').localeCompare(String(y.w.oz ?? ''), 'de', { numeric: true }));
+  const positionen = await angebotsPositionen(db, register, String(a.lv));
   const e = (await db.query('select daten from kern_partner_angebot where freigabe = $1', [freigabe.id])).rows[0];
   const entwurf = { ...LEER, ...((e?.daten ?? {}) as Partial<Entwurf>) };
   return { lv, lvId: String(a.lv), angebot: String(a.id), positionen, einstellung: le.einstellung, entwurf, nachfrage: await nachfrageVon(db, positionen.map((p) => p.id), entwurf.fertig) };
+}
+
+/** Die Positionen, die eine Bieter:in sieht: ohne Nachträge und ohne Entfallenes, in der Folge des LV. */
+async function angebotsPositionen(db: Db, register: Modulregister, lvId: string): Promise<Lage['positionen']> {
+  const pm = register.modell('lv_position')!;
+  return (await db.query('select * from o_lv_position where lv::text = $1 and not geloescht and nachtrag is null', [lvId])).rows
+    .map((z) => ({ id: String(z.id), w: werteAus(pm, z) })).filter((p) => p.w.entfaellt !== true)
+    .sort((x, y) => (Number(x.w.reihe ?? 0) - Number(y.w.reihe ?? 0)) || String(x.w.oz ?? '').localeCompare(String(y.w.oz ?? ''), 'de', { numeric: true }));
 }
 
 /** Vorschau fürs Büro (Wunsch 09.12.2026, Knopf „Bieteransicht“ im Versand): die Seite eines LV, wie eine Bieter:in sie bekommt –
@@ -86,10 +91,7 @@ export async function angebotLage(db: Db, register: Modulregister, freigabe: { i
 export async function vorschauLage(db: Db, register: Modulregister, lvId: string): Promise<Lage | null> {
   const le = await lvEinstellung(db, register, lvId);
   if (!le) return null;
-  const pm = register.modell('lv_position')!;
-  const positionen = (await db.query('select * from o_lv_position where lv::text = $1 and not geloescht and nachtrag is null', [lvId])).rows
-    .map((z) => ({ id: String(z.id), w: werteAus(pm, z) })).filter((p) => p.w.entfaellt !== true)
-    .sort((x, y) => (Number(x.w.reihe ?? 0) - Number(y.w.reihe ?? 0)) || String(x.w.oz ?? '').localeCompare(String(y.w.oz ?? ''), 'de', { numeric: true }));
+  const positionen = await angebotsPositionen(db, register, lvId);
   return { lv: le.lv, lvId, angebot: '', positionen, einstellung: le.einstellung, entwurf: { ...LEER } };
 }
 
@@ -340,7 +342,7 @@ export function quittungHtml(l: Lage, bieter: string, buero: string): string {
   const sm = summe(l), gpDer = gesamtpreise(l), zeilen = l.positionen.filter((p) => MIT_PREIS.has(String(p.w.art || 'normal')) || p.w.art === 'titel');
   return `<!doctype html><html lang="de"><head><meta charset="utf-8"><style>.lt{font-size:8.5pt;color:#333;margin-top:1mm}body{font:10pt Arial,sans-serif;margin:18mm 16mm}h1{font-size:14pt;margin:0 0 4mm}table{width:100%;border-collapse:collapse}th,td{padding:2px 4px;border-bottom:0.3pt solid #bbb;text-align:left;vertical-align:top}.r{text-align:right;white-space:nowrap}tr.t td{font-weight:bold;background:#f2f2f2}.s{margin-top:4mm;font-size:11pt}.u{margin-top:18mm;display:flex;gap:20mm}.u div{flex:1;border-top:0.5pt solid #000;padding-top:1mm;font-size:8pt}.usig{margin:12mm 0 -17mm calc(50% + 10mm)}.usig img{max-height:16mm;max-width:70mm;display:block}.usig .unterschrift-name{font-size:8pt}</style></head><body>
     <h1>Angebot ${sicher(String(l.lv.nummer ?? ''))} ${sicher(String(l.lv.name ?? ''))}</h1>
-    <p>Bieter:in: <b>${sicher(bieter)}</b> · an: ${sicher(buero)}<br>${l.entwurf.fertig ? `Abgegeben am ${sicher(new Date(l.entwurf.fertig).toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}` : `Stand (noch nicht abgegeben): ${sicher(new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin' }))}`}</p>
+    <p>Bieter:in: <b>${sicher(bieter)}</b> · an: ${sicher(buero)}<br>${l.entwurf.fertig ? `Abgegeben am ${sicher(zeitBerlin(l.entwurf.fertig, true))}` : `Stand (noch nicht abgegeben): ${sicher(zeitBerlin(new Date(), true))}`}</p>
     <table><thead><tr><th>OZ</th><th>Leistung</th><th class="r">Menge</th><th class="r">EP €</th><th class="r">GP €</th></tr></thead><tbody>
     ${zeilen.map((p) => p.w.art === 'titel' ? `<tr class="t"><td>${sicher(String(p.w.oz ?? ''))}</td><td colspan="4">${sicher(String(p.w.kurztext ?? ''))}</td></tr>`
       : `<tr><td>${sicher(String(p.w.oz ?? ''))}</td><td>${sicher(String(p.w.kurztext ?? ''))}${String(p.w.langtext ?? '').trim() ? `<div class="lt">${sicher(String(p.w.langtext).trim()).replace(/\n/g, '<br>')}</div>` : ''}${l.entwurf.angaben[p.id] ? `<br><i>${sicher(l.entwurf.angaben[p.id]!)}</i>` : ''}</td><td class="r">${mengeZelle(p.w)}</td><td class="r">${epText(l.entwurf.ep[p.id])}</td><td class="r">${geld(gpDer(p.id))}</td></tr>`).join('')}

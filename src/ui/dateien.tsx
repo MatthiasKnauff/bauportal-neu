@@ -1,7 +1,8 @@
 // Modul „Pläne und Dateien“: der Ordner des gewählten Projekts auf dem Dateiserver.
 // Setzt nur fertige Bausteine in den Rahmen: Baum (Ordner) | Tabelle (Inhalt) | Details (Datei).
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
-import { entfernungText } from '../kern/werttext';
+import { zeitBerlin, datumText, tagBerlin } from '../kern/datum';
+import { entfernungText, kommaText, groesseText as groesse } from '../kern/werttext';
 import { kopiere } from './baukasten/zwischenablage';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { alleDateienLaden, type Gelistet } from './alledateien';
@@ -17,7 +18,6 @@ import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, onMou
 import { Auswahlleiste, auswahlAnlegen } from './baukasten/auswahl';
 import { dateiBefehle, dateiMenue, dateiTaste, imPapierkorb, neuerOrdner, nurLesen, ordnerMenue, zugDarf, zugFallen, zugStart, type DateiOrt } from './dateiaktionen';
 import { appOeffnen } from './sprung';
-import { createStore } from 'solid-js/store';
 import { handy } from './unterbau/geraet';
 import type { Zeile } from '../kern/befehl';
 import type { ObjektModell } from '../kern/modell';
@@ -26,7 +26,8 @@ import { darf, ruf } from './unterbau/api';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Baum, type Knoten } from './baukasten/baum';
-import { groesse, type Eintrag } from './ordnerfenster';
+import { DateiKachel } from './dateikachel';
+import { ordnerStand } from './ordnerbaum';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
 import { Tabelle } from './baukasten/tabelle';
 import { Kacheln } from './baukasten/kacheln';
@@ -44,67 +45,6 @@ import { FeldEingabe } from './baukasten/feld';
 import { Knopfreihe } from './baukasten/knopfreihe';
 
 
-// Der Inhalt der Projektordner, einmal geholt für alle Stellen (Dateien-Ansicht, Ordner beim Ablegen): Projekt|Pfad -> Einträge
-const [inhalt, setInhalt] = createStore<Record<string, Eintrag[]>>({});
-const schluessel = (projekt: string, pfad: string) => `${projekt}|${pfad}`;
-export const ordnerInhalt = (projekt: string, pfad: string): Eintrag[] | undefined => inhalt[schluessel(projekt, pfad)];
-/** Einen Ordner holen (neu: auch wenn er schon da ist) – Fehler gehen an den Aufrufer. */
-export async function ordnerHolen(projekt: string, pfad: string, neu = false): Promise<void> {
-  if (inhalt[schluessel(projekt, pfad)] && !neu) return;
-  setInhalt(schluessel(projekt, pfad), (await ruf<{ eintraege: Eintrag[] }>(`/api/ablage/liste?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}`)).eintraege);
-}
-export const ordnerVergessen = (projekt: string) => { for (const k of Object.keys(inhalt)) if (k.startsWith(`${projekt}|`)) setInhalt(k, undefined!); };
-/** Der Projektordner hat sich auf dem Dateiserver geändert (z. B. Ordnernamen angeglichen): vergessen und die offene Ansicht von vorn lesen. */
-const [ordnerStand, setOrdnerStand] = createSignal(0);
-export const ordnerNeuLesen = (projekt: string) => { ordnerVergessen(projekt); setOrdnerStand(ordnerStand() + 1); };
-/** Die Unterordner als Knoten für den Baum-Baustein – bis wohin geholt ist; „dazu“: Pfade, die es noch nicht gibt (werden angelegt). */
-export function ordnerKnoten(projekt: string, wurzel: string, dazu: string[] = []): Knoten[] {
-  const extra = new Set(dazu.flatMap((d) => d.split('/').filter(Boolean).map((_, i, t) => t.slice(0, i + 1).join('/'))));
-  const unter = (p: string): Knoten[] => {
-    const da = (ordnerInhalt(projekt, p) ?? []).filter((e) => e.ordner).map((e) => e.name);
-    const neu = [...extra].filter((x) => x.split('/').length === (p ? p.split('/').length + 1 : 1) && (p ? x.startsWith(`${p}/`) : true) && !da.includes(x.split('/').pop()!)).map((x) => x.split('/').pop()!);
-    return [...da.map((n) => ({ n, neu: false })), ...neu.map((n) => ({ n, neu: true }))].map(({ n, neu: istNeu }) => { const kind = p ? `${p}/${n}` : n;
-      return { id: kind, titel: istNeu ? `${n} (wird angelegt)` : n, kinder: unter(kind), hatKinder: !istNeu && (!ordnerInhalt(projekt, kind) || (ordnerInhalt(projekt, kind) ?? []).some((e) => e.ordner)) }; });
-  };
-  return [{ id: '', titel: wurzel, kinder: unter('') }];
-}
-/** Ein Ordner mit allen darüber, vom Projektordner ('') an */
-const kette = (pfad: string) => ['', ...pfad.split('/').filter(Boolean).map((_, i, t) => t.slice(0, i + 1).join('/'))];
-/** Ordner im Projektordner wählen (Baum-Baustein, gleicher Speicher wie die Dateien-Ansicht): der gewählte ist vorausgewählt und aufgeklappt. */
-export function OrdnerBaum(p: { projekt: string; wurzel: string; gewaehlt: string; onWahl: (pfad: string) => void; onDoppelklick?: (pfad: string) => void }): JSX.Element {
-  const [stoerung, setStoerung] = createSignal('');
-  const holen = (pfad: string) => ordnerHolen(p.projekt, pfad).then(() => setStoerung(''), (e: Error) => setStoerung(e.message));
-  // der Vorschlag und alles darüber gleich holen, damit er aufgeklappt dasteht
-  createEffect(on(() => [p.projekt, p.gewaehlt], () => { for (const x of kette(p.gewaehlt)) if (!x || (ordnerInhalt(p.projekt, x.split('/').slice(0, -1).join('/')) ?? []).some((e) => e.ordner && e.name === x.split('/').pop())) void holen(x); }));
-  const offen = kette(p.gewaehlt);
-  return (
-    <div class="ordner-baum">
-      <Show when={!stoerung()} fallback={<p class="feld-fehler" role="alert">{stoerung()}</p>}>
-        <Baum titel="Ordnerbaum des Projektordners" knoten={ordnerKnoten(p.projekt, p.wurzel, [p.gewaehlt])} gewaehlt={p.gewaehlt} offen={offen} onWahl={p.onWahl} onDoppelklick={p.onDoppelklick} onAuf={(id) => void holen(id)} symbol={() => '▤'} />
-      </Show>
-    </div>
-  );
-}
-
-/** Der Ordner im Projektordner zum Eintippen (Ablegen-Fenster) – daneben „＋ Neuer Ordner …“ im eingetragenen Ordner, danach gewählt
- *  (Wunsch 15.12.2026: neben dem Ordnernamen); ähnliche Ordner dort fragt das Namensfenster vorher ab. */
-export function OrdnerFeld(p: { projekt: string; wurzel: string; wert: string; onWert: (pfad: string) => void; gesperrt?: boolean }): JSX.Element {
-  const ziel = () => p.wert.trim().replace(/^\/+|\/+$/g, '');
-  // nach dem Anlegen den Ordner neu lesen (neu = true – sonst blieb der gemerkte Stand ohne den neuen Ordner stehen); ein Lesefehler wird gemeldet
-  // auch die Ordner darüber: Ein vorgeschlagener entsteht dabei oft erst mit
-  const holen = (pfad: string) => Promise.all(kette(pfad).map((x) => ordnerHolen(p.projekt, x, true))).catch(fehlerMelden);
-  return (
-    <div class="ordner-feld">
-      <input value={p.wert} disabled={p.gesperrt} onInput={(e) => p.onWert(e.currentTarget.value)} aria-label="Ordner im Projektordner" />
-      <Show when={!p.gesperrt && darf('dokument', 'schreiben')}>
-        <button type="button" class="knopf klein" title={`Neuer Ordner in „${ziel().split('/').pop() || p.wurzel}“`}
-          onClick={() => neuerOrdner({ projekt: p.projekt, nachher: () => void holen(ziel()) }, ziel(), (pfad) => p.onWert(pfad),
-            (ordnerInhalt(p.projekt, ziel()) ?? []).filter((e) => e.ordner).map((e) => e.name))}>＋ Neuer Ordner …</button>
-      </Show>
-    </div>
-  );
-}
-
 // So sieht eine Datei für den Tabellen-Baustein aus (nur Anzeige, kein Objekt der Datenbank).
 const DATEI: ObjektModell = {
   name: 'datei', titel: 'Datei', titelMehrzahl: 'Dateien', anzeigeFeld: 'name', rechte: { lesen: [], schreiben: [], loeschen: [] },
@@ -115,7 +55,7 @@ const DATEI: ObjektModell = {
     { name: 'geaendert', titel: 'Geändert', art: 'text', inListe: true, breite: 160 },
   ],
 };
-const zeit = (iso: string) => new Date(iso).toLocaleString('de', { dateStyle: 'medium', timeStyle: 'short' });
+const zeit = (iso: string) => zeitBerlin(iso, true);
 
 // ---------- Darstellung wie im bisherigen Bauportal: Liste oder Kacheln S / M / L (je Gerät gemerkt) ----------
 type Form = 'liste' | 's' | 'm' | 'l';
@@ -126,22 +66,7 @@ const setForm = (f: Form) => { setFormRoh(f); merkenText(FORM, f); };
 const kachelBreite = () => (handy() ? 120 : GROESSEN.find((g) => g.form === form())?.breite ?? 180);   // am Handy Zeilen mit kleinem Bild
 export const vorschauAdresse = (projekt: string, pfad: string, geaendert: string, breite: number) =>
   `/api/ablage/vorschau?projekt=${projekt}&pfad=${encodeURIComponent(pfad)}&geaendert=${encodeURIComponent(geaendert)}&breite=${breite}`;
-/** Eine Kachel: Vorschaubild (oder bei anderen Arten die Endung groß), darunter der Name. */
-/** Stellschrauben: zeichen statt der Endung (z. B. 📄 für PDF), unterzeile unter dem Namen (z. B. Größe · Datum), folgt: Vorschaubild kommt noch. */
-/** zeile: als Zeile mit kleinem Vorschaubild links (am Handy, Entscheidung 18.12.2026) */
-export function DateiKachel(p: { name: string; ordner?: boolean; vorschau?: string; folgt?: (el: HTMLElement) => void; zeichen?: string; unterzeile?: string; zeile?: boolean; titel?: JSX.Element }) {
-  const [fehlt, setFehlt] = createSignal(false);
-  return (
-    <figure class="datei-kachel" classList={{ zeile: !!p.zeile }} title={p.name}>
-      <Show when={p.vorschau && !fehlt()} fallback={<div class="datei-kachel-art" classList={{ ordner: !!p.ordner, zeichen: !!p.zeichen }} ref={(el) => p.folgt?.(el)}>{p.ordner ? '▤' : p.zeichen ?? (endung(p.name).toUpperCase() || 'Datei')}
-        <Show when={p.folgt}><span class="datei-kachel-folgt">Vorschau folgt</span></Show></div>}>
-        <img src={p.vorschau} alt="" loading="lazy" decoding="async" onError={() => setFehlt(true)} />
-      </Show>
-      <figcaption>{p.titel ?? p.name}<Show when={p.zeile && p.unterzeile}><small class="datei-kachel-unter">{p.unterzeile}</small></Show></figcaption>
-      <Show when={!p.zeile && p.unterzeile}><small class="datei-kachel-unter">{p.unterzeile}</small></Show>
-    </figure>
-  );
-}
+
 
 export function DateiKarte(p: { name: string; groesse: number; geaendert: string; ordner: string; adresse: (laden?: boolean) => string; vorschau?: string /* ohne: kein Vorschaubild (z. B. Personalakte) */; onZu: () => void; heftzwecke: JSX.Element;
   /** Stellschraube: Bauportal Office – Bearbeiten im Editor und frühere Fassungen (Datei im Projektordner) */
@@ -195,7 +120,7 @@ function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: str
   return <div class="datei-info">
     <Show when={info()} fallback={<p class="still-text klein-text">Lese Angaben aus der Datei …</p>}>{(i) => <>
       <For each={i().gruppen}>{([titel, l]) => <><h4>{titel}</h4><dl class="angaben"><For each={l}>{([k, w]) => <><dt>{k}</dt><dd>{w}</dd></>}</For></dl></>}</For>
-      <Show when={i().gps}>{(g) => <><h4>Ort</h4><dl class="angaben"><dt>Koordinaten</dt><dd>{g().map((v) => String(v).replace('.', ',')).join(' · ')}</dd>
+      <Show when={i().gps}>{(g) => <><h4>Ort</h4><dl class="angaben"><dt>Koordinaten</dt><dd>{g().map((v) => kommaText(v)).join(' · ')}</dd>
         <Show when={i().naehe}>{(n) => <><dt>Nähe</dt><dd>{n().projekt} ({entfernungText(n().meter)}){n().eigenes ? '' : ' – anderes Projekt'}</dd></>}</Show></dl>
         <a class="knopf klein" href={`https://www.openstreetmap.org/?mlat=${g()[0]}&mlon=${g()[1]}#map=17/${g()[0]}/${g()[1]}`} target="_blank" rel="noopener">In der Karte zeigen ↗</a></>}</Show>
       <Show when={i().fehler || infoFehler()}><p class="still-text klein-text">{i().fehler || infoFehler()}</p></Show>
@@ -355,7 +280,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
                   zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()} onDoppelklick={(z) => zeigen(z.id)}
                   inhalt={(z) => <DateiKachel zeile={handy()} name={String(z.werte.name)} zeichen={ART_ZEICHEN[nachPfad().get(z.id)?.art ?? 'andere']}
-                    unterzeile={handy() || kachelBreite() > 160 ? `${groesse(Number(z.werte.groesse ?? 0))} · ${new Date(String(z.werte.geaendert)).toLocaleDateString('de-DE')}` : undefined} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
+                    unterzeile={handy() || kachelBreite() > 160 ? `${groesse(Number(z.werte.groesse ?? 0))} · ${datumText(tagBerlin(String(z.werte.geaendert)))}` : undefined} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
               <Tabelle ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} modell={ALLE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                 onOeffnen={(z) => zeigen(z.id)} leer="Keine Dateien zu diesen Filtern."
                 zelle={(f, z) => (f.name === 'groesse' ? groesse(Number(z.werte.groesse)) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : String(z.werte[f.name] ?? ''))}

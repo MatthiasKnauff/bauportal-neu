@@ -1,6 +1,7 @@
 // Abwesenheit zurücknehmen oder löschen (wie bisher, 17.11.2026): Klick auf eine Abwesenheit im Kalender „Mitarbeiter:innen“ – ein Fenster:
 // Tage zurückgeben · Ganzen Zeitraum · Löschen (nur Fehleinträge), wen benachrichtigen (vorgeschlagen ist „der andere“), Grund. Vergangene
 // Tage ändert nur, wer Urlaub entscheidet. Ausgeführt am Server (server/zeiten.ts), ein Schritt in Rückgängig. Felder: Baustein FeldEingabe.
+import { kommaText } from '../kern/werttext';
 import { For, Show, createResource, createSignal } from 'solid-js';
 import type { Feld, Wert } from '../kern/modell';
 import { Dialog } from './baukasten/dialog';
@@ -17,7 +18,7 @@ const [offen, setOffen] = createSignal<{ benutzer: string; tag: string; nachher:
 export const abwesenheitOeffnen = (benutzer: string, tag: string, nachher: () => void) => setOffen({ benutzer, tag, nachher });
 
 const datumKurz = (t: string) => new Date(`${t}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
-const zahl = (n: number) => String(n).replace('.', ',');
+const zahl = (n: number) => kommaText(n);
 const STATUS: Record<string, string> = { genehmigt: 'genehmigt', offen: 'beantragt, noch offen' };
 
 export function AbwesenheitFenster() {

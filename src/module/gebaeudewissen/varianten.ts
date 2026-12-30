@@ -79,11 +79,8 @@ export function varianten(offen: OffeneEigenschaft[], grenze = 64, fest: Record<
 
 /** Bandbreite eines Ergebnisses über die Varianten: gewichtetes 10-, 50- und 90-%-Quantil. */
 export function band(vs: Variante[], ergebnis: (v: Variante) => number | undefined): Band | null {
-  const p = vs.map((v) => ({ x: ergebnis(v), g: v.gewicht })).filter((q): q is { x: number; g: number } => typeof q.x === 'number' && Number.isFinite(q.x)).sort((a, b) => a.x - b.x);
-  if (!p.length) return null;
-  const summe = p.reduce((s, q) => s + q.g, 0);
-  const quantil = (anteil: number) => { let s = 0; for (const q of p) { s += q.g; if (s >= anteil * summe - 1e-12) return q.x; } return p.at(-1)!.x; };
-  return { von: quantil(0.1), mitte: quantil(0.5), bis: quantil(0.9), varianten: p.length, abgedeckt: Math.min(1, vs.reduce((s, v) => s + v.gewicht, 0)) };
+  const p = vs.map((v) => ({ x: ergebnis(v), g: v.gewicht })).filter((q): q is { x: number; g: number } => typeof q.x === 'number' && Number.isFinite(q.x));
+  return bandAus(p, p.length, Math.min(1, vs.reduce((s, v) => s + v.gewicht, 0)));
 }
 
 /** Eine Verteilung als Stützstellen (Wert, Gewicht). */

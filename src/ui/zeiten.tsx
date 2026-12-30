@@ -8,7 +8,7 @@ import type { Feld, ObjektModell, Wert } from '../kern/modell';
 import { xlsxSchreiben } from '../kern/xlsx';
 import { herunterladen } from './unterbau/herunterladen';
 import { Tabelle, type TabellenSteuer } from './baukasten/tabelle';
-import { heuteIso, MONATE, datumKurz, minuteBerlin, minuteText } from '../kern/datum';
+import { heuteIso, MONATE, datumKurz, minuteBerlin, minuteText, monatText } from '../kern/datum';
 import { tagAus, tagname, wochentag } from '../module/bauzeitenplan/kalender';
 import { ABW, ARTEN, RICHTUNG, TEAM_ART, WIRKUNG, feiertag, pausenLesen, artFuerProjekt, arbeitszeitLesen, dauer, hm, kalenderVon, konto, minuten, ordnen, personAus, sollMin, tagRechnen, tage, uhrzeitLesen, type Eintrag, type Tag } from '../module/zeiten/rechnen';
 import { ANTRAG_ARTEN, ANTRAG_STATUS, ZEIT_EINSTELLUNG_ID } from '../module/zeiten/beipackzettel';
@@ -24,12 +24,12 @@ import { feldAendern } from './baukasten/detailkarte';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId, projektName } from './projekt';
 import { appOeffnen } from './sprung';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
 import { setHandyPlus } from './unterbau/geraet';
 import { Ablage, Ausschnitt, Zeitstrahl, bereichVon, projektFarbe, type StrahlMehrere, type Karte, type StrahlAktionen, type StrahlTag } from './zeitstrahl';
-import { projektTitel, jsonAus, nachNummer, rund2 } from '../kern/werttext';
+import { projektTitel, jsonAus, nachNummer, rund2, zahlBis, kommaText } from '../kern/werttext';
 import { vomServer } from './unterbau/vomserver';
 import { optionenFuer } from './baukasten/feld';
 
@@ -265,7 +265,7 @@ function MeinTag(_: Mitte) {
         <span><small>Ist</small><b>{dauer(r().ist)}</b></span>
         <span><small>Projekte</small><b>{dauer(r().projekt)}</b></span>
         <span><small>Saldo bis heute</small><b classList={{ gut: k().saldo > 0, gefahr: k().saldo < 0 }}>{dauer(k().saldo, true)}</b></span>
-        <span><small>Urlaub übrig</small><b>{k().urlaubRest.toLocaleString('de-DE')} Tage</b></span>
+        <span><small>Urlaub übrig</small><b>{zahlBis(k().urlaubRest, 3)} Tage</b></span>
       </div>
       <Show when={k().offen.length}><p class="kos-hinweis" role="note">{k().offen.length} {k().offen.length === 1 ? 'Tag ist' : 'Tage sind'} noch nicht bestätigt:{' '}
         <For each={k().offen.slice(0, 6)}>{(t) => <button type="button" class="knopf klein" onClick={() => setTag(t)}>{tagname(t)}</button>}</For></p></Show>
@@ -384,7 +384,7 @@ function AntragDialog(p: { von: string; bis: string; art: string; onZu: () => vo
   };
   return <Dialog titel="Abwesenheit beantragen" onAbbrechen={p.onZu} knoepfe={<><button type="button" class="knopf" data-abbrechen onClick={p.onZu}>Abbrechen</button><button type="button" class="knopf haupt" onClick={ok}>Beantragen</button></>}>
     <div class="formular">
-      <p><b>{tagname(p.von)}{p.bis !== p.von ? ` – ${tagname(p.bis)}` : ''}</b> · {n().toLocaleString('de-DE')} {n() === 1 ? 'Arbeitstag' : 'Arbeitstage'}</p>
+      <p><b>{tagname(p.von)}{p.bis !== p.von ? ` – ${tagname(p.bis)}` : ''}</b> · {zahlBis(n(), 0)} {n() === 1 ? 'Arbeitstag' : 'Arbeitstage'}</p>
       <Auswahlliste titel="Art" wert={art()} optionen={ABW.filter(([w]) => ANTRAG_ARTEN.includes(w)).map(([wert, titel]) => ({ wert, titel }))} onWert={setArt} />
       <FeldEingabe feld={ANTRAG_FELDER.vertretung!} wert={vertretung() || null} onWert={(w) => setVertretung(String(w ?? ''))} />
       <FeldEingabe feld={ANTRAG_FELDER.notiz!} wert={notiz() || null} onWert={(w) => setNotiz(String(w ?? ''))} />
@@ -404,14 +404,14 @@ export function Antraege() {
   };
   const offen = () => liste()?.antraege.filter((a) => a.status === 'offen' || a.rueckzug) ?? [];
   const sonst = () => liste()?.antraege.filter((a) => !(a.status === 'offen' || a.rueckzug)) ?? [];
-  const Zeitraum = (q: { a: Antrag }) => <>{abwName[q.a.art]} {datumKurz(q.a.von)}{q.a.bis !== q.a.von ? `–${datumKurz(q.a.bis)}` : ''} · {q.a.tage.toLocaleString('de-DE')} Tage</>;
+  const Zeitraum = (q: { a: Antrag }) => <>{abwName[q.a.art]} {datumKurz(q.a.von)}{q.a.bis !== q.a.von ? `–${datumKurz(q.a.bis)}` : ''} · {zahlBis(q.a.tage, 3)} Tage</>;
   return (
     <div class="zt-seite">
       <h3>Offen</h3>
       <Show when={offen().length} fallback={<p class="still-text">{liste.loading ? 'Wird geladen …' : 'Keine offenen Anträge.'}</p>}>
         <table class="kos-zeilen zt-antraege" aria-label="Offene Anträge"><tbody><For each={offen()}>{(a) => <tr>
           <td><b>{a.name}</b><div><Zeitraum a={a} /></div><div class="still-text klein-text">{[a.vertretung && `Vertretung: ${a.vertretung}`, a.notiz].filter(Boolean).join(' · ')}</div></td>
-          <td class="klein-text">Resturlaub {a.jahr}: {a.rest.toLocaleString('de-DE')} Tage{a.beantragt ? `, davon ${a.beantragt.toLocaleString('de-DE')} beantragt` : ''}
+          <td class="klein-text">Resturlaub {a.jahr}: {zahlBis(a.rest, 3)} Tage{a.beantragt ? `, davon ${zahlBis(a.beantragt, 3)} beantragt` : ''}
             <Show when={a.auchWeg.length}><div class="warn-text">auch weg: {a.auchWeg.map((x) => `${x.name} ${datumKurz(x.von)}–${datumKurz(x.bis)}${x.status === 'offen' ? ' (beantragt)' : ''}`).join(', ')}</div></Show></td>
           <td class="z zt-knoepfe"><Show when={a.rueckzug} fallback={<>
             <button type="button" class="knopf klein" onClick={() => { setGrund(''); setAblehnen({ a, aktion: 'ablehnen' }); }}>Ablehnen …</button>
@@ -452,7 +452,7 @@ export function Team(p: { eintragen?: boolean }) {
   const [d, { refetch }] = vomServer(monat, (m) => ruf<{ alles: boolean; personen: TeamPerson[] }>(`/api/zeiten/team?monat=${m}`), { alles: false, personen: [] as TeamPerson[] });
   const T = createMemo(() => { const [j, m] = monat().split('-').map(Number) as [number, number]; return tage(`${monat()}-01`, new Date(Date.UTC(j, m, 0)).toISOString().slice(0, 10)); });
   const frei = (t: string) => { const w = new Date(`${t}T12:00:00Z`).getUTCDay(); return w === 0 || w === 6 || !!feiertag(t, kalender()); };
-  const n = (v: number | undefined) => String(v ?? 0).replace('.', ',');
+  const n = (v: number | undefined) => kommaText(v ?? 0);
   // Ziehen (Stellschraube eintragen): ein Tag mit Abwesenheit → zurücknehmen oder löschen, sonst Abwesenheit eintragen
   const darfZiehen = (x: TeamPerson) => !!p.eintragen && (x.id === ich().id || !!d()?.alles);
   const [zug, setZug] = createSignal<{ x: TeamPerson; von: string; bis: string } | null>(null);
@@ -501,9 +501,9 @@ function MeinModell(): JSX.Element {
   const az = () => person().arbeitszeit ?? azBuero(), zeile = (i: number) => az()[String(i)];
   return <><h4>Mein Arbeitszeitmodell</h4>
     <table class="kos-summen klein" aria-label="Mein Arbeitszeitmodell"><tbody>
-      <tr><td>Wochenstunden</td><td class="z">{person().soll_woche.toLocaleString('de-DE')} h</td></tr>
+      <tr><td>Wochenstunden</td><td class="z">{zahlBis(person().soll_woche, 3)} h</td></tr>
       <For each={[...person().tage].map(Number).sort()}>{(i) => <tr><td>{WT_NAME[i]}</td><td class="z">{zeile(i) ? `${zeile(i)!.von}–${zeile(i)!.bis}${zeile(i)!.pd ? ` · Pause ${zeile(i)!.pd} min` : ''}` : 'frei'}</td></tr>}</For>
-      <tr><td>Urlaub im Jahr</td><td class="z">{person().urlaub.toLocaleString('de-DE')} Tage</td></tr>
+      <tr><td>Urlaub im Jahr</td><td class="z">{zahlBis(person().urlaub, 3)} Tage</td></tr>
     </tbody></table>
     <p class="still-text klein-text">{person().arbeitszeit ? 'Eigene Arbeitszeit' : 'Arbeitszeit des Büros'} – ändern können Büroleitung, Geschäftsführung und Admin.</p></>;
 }
@@ -565,10 +565,10 @@ function Monat(p: Mitte) {
         <section class="kos-karte"><h3>Zeitkonto</h3>
           <table class="kos-summen"><tbody>
             <tr><td>Saldo bis heute</td><td class="z"><b classList={{ gut: k().saldo > 0, gefahr: k().saldo < 0 }}>{dauer(k().saldo, true)} h</b></td></tr>
-            <tr><td>Urlaub {tag().slice(0, 4)}</td><td class="z">{k().urlaubAnspruch.toLocaleString('de-DE')} Tage</td></tr>
-            <tr><td>genommen</td><td class="z">{k().urlaubGenommen.toLocaleString('de-DE')}</td></tr>
-            <tr><td>geplant</td><td class="z">{k().urlaubGeplant.toLocaleString('de-DE')}</td></tr>
-            <tr class="summe"><td>übrig</td><td class="z">{k().urlaubRest.toLocaleString('de-DE')}</td></tr>
+            <tr><td>Urlaub {tag().slice(0, 4)}</td><td class="z">{zahlBis(k().urlaubAnspruch, 3)} Tage</td></tr>
+            <tr><td>genommen</td><td class="z">{zahlBis(k().urlaubGenommen, 3)}</td></tr>
+            <tr><td>geplant</td><td class="z">{zahlBis(k().urlaubGeplant, 3)}</td></tr>
+            <tr class="summe"><td>übrig</td><td class="z">{zahlBis(k().urlaubRest, 3)}</td></tr>
             <tr><td>Krank</td><td class="z">{k().krank} Tage</td></tr>
           </tbody></table>
           <Show when={k().offen.length}><p class="still-text klein-text">{k().offen.length} offene Tage – sie zählen erst nach dem Bestätigen.</p></Show>
@@ -630,7 +630,7 @@ function Auswertung(p: Mitte) {
   // Arbeitszeitnachweis (wie bisher, für Lohn/Steuerbüro): Monat wählen – die letzten sechs
   const nachweis = (monat: string) => void ruf<{ zeilen: (string | number)[][] }>(`/api/zeiten/nachweis?monat=${monat}`).then((r) => xlsx(r.zeilen, 'Arbeitszeit', `Arbeitszeitnachweis ${monat}.xlsx`), fehlerMelden);
   const monate = () => { const h = heuteIso(); return [0, 1, 2, 3, 4, 5].map((i) => { const d = new Date(Date.UTC(Number(h.slice(0, 4)), Number(h.slice(5, 7)) - 1 - i, 1)); return d.toISOString().slice(0, 7); }); };
-  p.setKnoepfe([{ titel: 'Arbeitszeitnachweis …', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, monate().map((m) => ({ titel: new Date(`${m}-15T12:00:00Z`).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' }), tun: () => nachweis(m) }))) },
+  p.setKnoepfe([{ titel: 'Arbeitszeitnachweis …', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: (e: MouseEvent) => zeigeMenue(e, monate().map((m) => ({ titel: monatText(m), tun: () => nachweis(m) }))) },
     { titel: 'Excel', zeichen: 'export', gruppe: 'Datei', rechts: true, tun: () => { if (tabelle) xlsx(tabelle.alsZeilen(), 'Projektzeiten', `Projektzeiten ${heuteIso()}.xlsx`); } }]);
   return (
     <div class="zt-seite">
@@ -717,7 +717,7 @@ function MonatHandy() {
   const h = heuteIso();
   const antraege = () => lebende('zeit_antrag').filter((a) => a.werte.benutzer === ich().id && a.werte.status !== 'zurueckgezogen').sort((a, b) => String(b.werte.von).localeCompare(String(a.werte.von))).slice(0, 6);
   const U = 2 * Math.PI * 15.9, bogen = (anteil: number, ab: number, farbe: string) => <circle cx="18" cy="18" r="15.9" fill="none" stroke={farbe} stroke-width="4" stroke-dasharray={`${(anteil * U).toFixed(2)} ${U.toFixed(2)}`} stroke-dashoffset={(-ab * U).toFixed(2)} />;
-  const zahl = (n: number) => String(n).replace('.', ',');
+  const zahl = (n: number) => kommaText(n);
   return <div class="zt-seite zh">
     <div class="zh-nav"><button type="button" class="zh-rund" aria-label="Monat zurück" onClick={() => monat(-1)}>‹</button><b>{MONATE[Number(tag().slice(5, 7)) - 1]} {tag().slice(0, 4)}</b><button type="button" class="zh-rund" aria-label="Monat vor" onClick={() => monat(1)}>›</button></div>
     <div class="zh-sum"><div><small>Ist</small><b>{dauer(T().reduce((s, r) => s + (r.bestaetigt || r.abw ? r.ist : 0), 0))}</b></div><div><small>Soll bis heute</small><b>{dauer(T().reduce((s, r) => s + (r.tag <= h ? r.soll : 0), 0))}</b></div><div><small>Saldo gesamt</small><Saldo m={k().saldo} /></div></div>

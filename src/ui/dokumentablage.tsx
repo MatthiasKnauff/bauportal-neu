@@ -5,7 +5,7 @@
 // Projekt), steht das Erkannte drin und das Feld blinkt rot. Was es gibt, sagen die Beipackzettel (dokumentarten).
 import { Rahmen } from './baukasten/rahmen';
 import { angebotEinlesenOeffnen } from './angeboteinlesen';
-import { groesse } from './ordnerfenster';
+import { groesseText as groesse, nummerUndName, projektTitel } from '../kern/werttext';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
@@ -18,16 +18,17 @@ import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { base64 } from './baukasten/dateiwahl';
 import { reiterFuerAlle } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
-import { DateiKachel, OrdnerBaum, OrdnerFeld } from './dateien';
+import { DateiKachel } from './dateikachel';
+import { OrdnerFeld } from './ordnerfeld';
+import { OrdnerBaum } from './ordnerbaum';
 import { nichtMehrFragen, ohneFrage } from './ablagefrage';
 import { FeldEingabe } from './baukasten/feld';
 import { projektId, mitProjektordner } from './projekt';
 import { ausfuehrenMehrere, lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { darf, neueKennung, ruf, rufOhneUhr } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { heuteIso as heute } from '../kern/datum';
+import { heuteIso as heute, zeitBerlin } from '../kern/datum';
 import { spaltenZiehbar } from './baukasten/spalten';
-import { nummerUndName, projektTitel } from '../kern/werttext';
 import { antwortFehler } from './unterbau/api';
 import { vomServer } from './unterbau/vomserver';
 
@@ -338,7 +339,7 @@ export function EingangAnsicht(): JSX.Element {
                 <tbody>
                   <For each={s().dateien}>{(d) => (
                     <tr classList={{ schon: abgelegt().has(quelle(d)) }}>
-                      <td title={d.name}>{d.name}</td><td>{new Date(d.geaendert).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}</td><td class="zahl">{groesse(d.groesse)}</td>
+                      <td title={d.name}>{d.name}</td><td>{zeitBerlin(d.geaendert)}</td><td class="zahl">{groesse(d.groesse)}</td>
                       <td><Show when={ENDUNGEN.test(d.name)} fallback={<span class="still-text klein-text">keine PDF/Bild</span>}>
                         <Show when={!abgelegt().has(quelle(d))} fallback={<span class="still-text klein-text">abgelegt</span>}>
                           <button type="button" class="knopf klein" disabled={!darf('dokument', 'schreiben')} onClick={() => void ablegen([d])}>Ablegen</button>

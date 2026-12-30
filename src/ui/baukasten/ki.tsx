@@ -1,6 +1,5 @@
 // Baustein „KI“: ein Fenster für alle langen Textfelder (der Baustein „Feld“ ruft es auf) und die Einrichtung
 // einer Anbindung in der Verwaltung. Die KI schlägt nur vor – übernommen wird erst nach Bestätigung.
-import { merkmalSetzen, type Werte } from '../../kern/modell';
 import { vomServer } from '../unterbau/vomserver';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../../kern/befehl';
@@ -9,33 +8,14 @@ import { ruf } from '../unterbau/api';
 import { Dialog } from './dialog';
 import { FormularDialog } from './formular';
 import { hinweis } from '../unterbau/meldungen';
-import { holen, holen as aus, merken } from '../unterbau/speicher';
-import { geld as eur } from '../../kern/werttext';
+import { holen as aus, merken } from '../unterbau/speicher';
+import { geld as eur, zahlBis } from '../../kern/werttext';
 import { pruefzeile } from './pruefzeile';
 import { FeldEingabe } from './feld';
+import { KI_MERKER, kiAnbindungen, kiAn, kiAuftrag, kiGewaehlt, externAus, setKiAuftrag, type KiAuftrag } from './kistand';
 import { datumText } from '../../kern/datum';
 import type { Netzfund } from '../../kern/preisrecherche';
 
-/** Eingeschaltete Anbindungen, die der Benutzer sehen darf – die KI im Büro zuerst. Mit Projekt: ohne externe, wenn das Projekt sie
- *  ausschließt („Keine externe KI“, Vorgabe der Bauherrschaft – der KI-Ausgang lehnt sie dann ohnehin ab). */
-export const externAus = (projekt?: string) => !!projekt && sicht.projekt?.[projekt]?.werte.ki_extern_aus === true;
-export const kiAnbindungen = (projekt?: string): Zeile[] => Object.values(sicht.ki_anbindung ?? {}).filter((z) => !z.geloescht && z.werte.aktiv === true && z.werte.modell
-  && (z.werte.art === 'ollama' || !externAus(projekt)))
-  .sort((a, b) => Number(b.werte.art === 'ollama') - Number(a.werte.art === 'ollama') || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
-// Felder mit nurMit „ki_extern“ (z. B. „Keine externe KI“ am Projekt) gibt es erst, wenn eine externe KI eingerichtet ist
-merkmalSetzen('ki_extern', () => kiAnbindungen().some((z) => z.werte.art !== 'ollama'));
-
-// ---------- KI-Modus (Wunsch 20.12.2026): jede Person schaltet die KI in der Kopfleiste an oder aus – gemerkt je Gerät. Hat die
-// Verwaltung alle Anbindungen ausgeschaltet, ist der Schalter weg und nichts fragt die KI. Alle Stellen gehen über kiAn()/kiFragen().
-const MODUS = 'bp_ki_modus';
-const [modus, setModus] = createSignal(holen<boolean>(MODUS, true));
-/** Ist die KI für diese Person da? Eingeschaltet in der Verwaltung UND im eigenen Schalter (mit Projekt: unter dessen Vorgabe). */
-export const kiDa = (projekt?: string) => kiAnbindungen(projekt).length > 0;
-export const kiAn = (projekt?: string) => modus() && kiDa(projekt);
-export const kiModus = modus;
-export const kiModusSetzen = (an: boolean) => { setModus(an); merken(MODUS, an); };
-/** Die KI, die diese Person gewählt hat (im KI-Fenster gemerkt) – sonst die erste (die im Büro zuerst). */
-export const kiGewaehlt = (projekt?: string): Zeile | undefined => { const L = kiAnbindungen(projekt), g = holen<{ anbindung?: string }>(MERKER, {}).anbindung; return L.find((z) => z.id === g) ?? L[0]; };
 /** Die eine Stelle, an der die Oberfläche die KI fragt: Aufgabe und Text zum KI-Ausgang, Antwort als Vorschlag. Mit json: geparst.
  *  Ist die KI aus, kommt null – die Stelle macht dann ohne KI weiter. Fehler stehen als Hinweis, nie als Absturz. */
 export async function kiFragen(aufgabe: string, text: string, o: { projekt?: string; anbindung?: string; still?: boolean } = {}): Promise<string | null> {
@@ -80,20 +60,11 @@ export function Netzquellen(p: { netz: Netzfund }): JSX.Element {
   );
 }
 
-interface Auftrag { titel: string; text: string; projekt?: string /* Projekt des Eintrags (Keine externe KI) */; aufgaben?: string[] /* Stellschraube „ki“ des Felds: nur diese Aufgaben */; onUebernehmen: (text: string) => void }
-const [auftrag, setAuftrag] = createSignal<Auftrag | null>(null);
-export const kiOeffnen = (a: Auftrag) => setAuftrag(a);
-/** Was eine App zu einem langen Text noch weiß und der KI als Grundlage mitgibt (z. B. die Schichten des Gebäudemodells zum Langtext einer LV-Position) –
- *  angemeldet je Objekt und Feld, gerechnet erst beim Klick; leer: nichts dazu. */
-const GRUNDLAGEN = new Map<string, (werte: Werte) => string>();
-export const kiGrundlageAnmelden = (objekt: string, feld: string, aus: (werte: Werte) => string) => void GRUNDLAGEN.set(`${objekt}.${feld}`, aus);
-export const kiGrundlage = (objekt: string | undefined, feld: string, werte: Werte | undefined): string => (objekt && werte ? GRUNDLAGEN.get(`${objekt}.${feld}`)?.(werte) ?? '' : '');
-const MERKER = 'bp_ki';
-const [aufgaben] = vomServer(() => (auftrag() ? true : undefined), () => ruf<{ wert: string; titel: string; eigen?: boolean }[]>('/api/ki/aufgaben'), [] as { wert: string; titel: string; eigen?: boolean }[]);
+const [aufgaben] = vomServer(() => (kiAuftrag() ? true : undefined), () => ruf<{ wert: string; titel: string; eigen?: boolean }[]>('/api/ki/aufgaben'), [] as { wert: string; titel: string; eigen?: boolean }[]);
 
-function KiTextFenster(p: { auftrag: Auftrag }) {
-  const zu = () => setAuftrag(null);
-  const gemerkt = aus<{ anbindung?: string; aufgabe?: string }>(MERKER, {});
+function KiTextFenster(p: { auftrag: KiAuftrag }) {
+  const zu = () => setKiAuftrag(null);
+  const gemerkt = aus<{ anbindung?: string; aufgabe?: string }>(KI_MERKER, {});
   const [anbindung, setAnbindung] = createSignal(kiAnbindungen(p.auftrag.projekt).find((z) => z.id === gemerkt.anbindung)?.id ?? kiAnbindungen(p.auftrag.projekt)[0]?.id ?? '');
   // Aufgaben des Felds (z. B. Langtext kurz · mittel · lang), sonst die allgemeinen
   const wahl = () => (aufgaben() ?? []).filter((a) => (p.auftrag.aufgaben ? p.auftrag.aufgaben.includes(a.wert) : !a.eigen));
@@ -102,7 +73,7 @@ function KiTextFenster(p: { auftrag: Auftrag }) {
   const [vorschlag, setVorschlag] = createSignal('');
   const extern = () => sicht.ki_anbindung?.[anbindung()]?.werte.art !== 'ollama';
   const holen = async () => {
-    merken(MERKER, { anbindung: anbindung(), aufgabe: aufgabe() });
+    merken(KI_MERKER, { anbindung: anbindung(), aufgabe: aufgabe() });
     setLage({ art: 'laeuft' });
     try {
       const r = await ruf<{ vorschlag: string; extern: boolean; ersetzt: number }>('/api/ki/text', { anbindung: anbindung(), aufgabe: aufgabe(), text: p.auftrag.text, projekt: p.auftrag.projekt });
@@ -139,7 +110,7 @@ function KiTextFenster(p: { auftrag: Auftrag }) {
 }
 
 export function KiFenster() {
-  return <Show when={auftrag()}>{(a) => <KiTextFenster auftrag={a()} />}</Show>;
+  return <Show when={kiAuftrag()}>{(a) => <KiTextFenster auftrag={a()} />}</Show>;
 }
 
 /** Verwaltung → KI: unter der Karte einer Anbindung – Zugangsschlüssel, Modell aus der Liste des Anbieters wählen, ausprobieren. */
@@ -181,7 +152,7 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
           <h3>Verbrauch in diesem Monat</h3>
           <dl class="angaben">
             <dt>Anfragen</dt><dd>{v().monat.anfragen}</dd>
-            <dt>Tokens</dt><dd>{v().monat.ein.toLocaleString('de-DE')} hinein · {v().monat.aus.toLocaleString('de-DE')} heraus</dd>
+            <dt>Tokens</dt><dd>{zahlBis(v().monat.ein, 3)} hinein · {zahlBis(v().monat.aus, 3)} heraus</dd>
             <Show when={v().monat.suchen}><dt>Netzsuchen</dt><dd>{v().monat.suchen}</dd></Show>
             <dt>Kosten</dt><dd>{zahl(z().werte.preis_ein) || zahl(z().werte.preis_aus) ? <>{eur(v().monat.euro)} € · Ø {eur(v().monat.jeTag)} € je Tag</> : <span class="still-text">Preise unten unter „Kosten“ eintragen</span>}</dd>
             <dt>Kostendeckel</dt><dd classList={{ 'gefahr-text': v().erreicht }}>{v().deckel ? `${eur(Number(v().deckel))} € je Monat${v().erreicht ? ' – erreicht, der KI-Ausgang lehnt ab' : ''}` : 'keiner'}</dd>

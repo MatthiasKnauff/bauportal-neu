@@ -29,7 +29,7 @@ import { besprechungVorgabe } from './baubesprechung';
 import { bezugAuf, erkennen, mitBezug, ruegeText, ruegeVorschlaege } from '../module/post/ruegesuche';
 import type { Befehl } from './suche';
 import { projektId } from './projekt';
-import { heuteIso, datumText, tagVonZeit, plusTage } from '../kern/datum';
+import { heuteIso, datumText, tagVonZeit, plusTage, isoVon, uhrText } from '../kern/datum';
 import { tabelleEinlesen, zuordnungVorschlagen } from './baukasten/tabelleeinlesen';
 import { projektZuText, todoAusZeile, type ProjektKurz } from '../module/post/todoimport';
 import { nurZeichen } from '../kern/werttext';
@@ -60,9 +60,9 @@ export function satzDerArt(w: Werte): string {
   return `Sehr geehrte Damen und Herren,\n\n${mitBezug(text, bz ? bezugAuf(bz) : null)}`;
 }
 
-const inTagen = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+const inTagen = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return isoVon(d); };
 /** Neuer Vorgang: heute, von mir, als Gesprächsnotiz. */
-export const vorgangVorgabe = (): Werte => ({ art: 'gespraech', datum: heuteIso(), uhrzeit: new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), von: ich().id });
+export const vorgangVorgabe = (): Werte => ({ art: 'gespraech', datum: heuteIso(), uhrzeit: uhrText(new Date()), von: ich().id });
 
 /** Die Rüge, auf die ein Folgeschritt zurückgeht (über „bezieht sich auf“, auch über die Nachfrist hinweg). */
 function ruegeDavor(w: Werte): Zeile | undefined {
@@ -135,7 +135,7 @@ export function NeueMaengelInsBautagebuch(p: { z: Zeile }) {
       .filter((t) => t && !da.has(t.toLowerCase())).filter((t, i, a) => a.indexOf(t) === i);
   };
   const eintragen = () => {
-    const heute = new Date().toLocaleDateString('sv'), berichte = lebende('tagesbericht').filter((b) => b.werte.projekt === w().projekt);
+    const heute = heuteIso(), berichte = lebende('tagesbericht').filter((b) => b.werte.projekt === w().projekt);
     const befehle: Vorlage[] = [];
     let bericht = berichte.find((b) => b.werte.datum === heute)?.id;
     if (!bericht) { bericht = neueKennung(); befehle.push({ objekt: 'tagesbericht', art: 'anlegen', objektId: bericht, werte: { ...neuerBericht(berichte, ich().id), projekt: w().projekt ?? null } }); }

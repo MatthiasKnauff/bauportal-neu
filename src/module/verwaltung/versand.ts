@@ -1,6 +1,7 @@
 // Zentrale Versandstelle als reine Rechnung: Welche Nachrichten des Postausgangs gehen jetzt raus, und wie gebündelt?
 // Mitteilungen (z. B. „Mail an alle“) gleich, je Empfänger:in einzeln. Erinnerungen zurückhaltend: zu den eingestellten Zeiten
 // (ab Werk einmal am Tag um 07:00) und je Adresse in EINER Mail zusammen. Der Server führt nur aus, was hier steht.
+import { isoVon } from '../../kern/datum';
 import type { Werte } from '../../kern/modell';
 
 type E = { id: string; werte: Werte };
@@ -77,7 +78,7 @@ export function zurueckhalten(n: E, o: { aus: string; stumm: Set<string>; tag: s
   if (o.aus === 'benachrichtigungen') return 'Notbremse: Benachrichtigungen sind für alle aus (Verwaltung → Meldungen).';
   if (o.stumm.has(String(n.werte.an ?? '').trim().toLowerCase())) return 'Die Empfänger:in hat Benachrichtigungen abgeschaltet (Mein Konto → Meldungen).';
   const d = new Date(`${o.tag}T12:00:00`); d.setDate(d.getDate() - STAU_TAGE);
-  if (n.werte.art === 'erinnerung' && n.werte.faellig && String(n.werte.faellig).slice(0, 10) < d.toLocaleDateString('sv')) return `Zu alt: Erinnerungen gehen höchstens ${STAU_TAGE} Tage nach ihrem Termin noch hinaus.`;
+  if (n.werte.art === 'erinnerung' && n.werte.faellig && String(n.werte.faellig).slice(0, 10) < isoVon(d)) return `Zu alt: Erinnerungen gehen höchstens ${STAU_TAGE} Tage nach ihrem Termin noch hinaus.`;
   return null;
 }
 /** Ist die Benutzer:in gerade stumm (Benachrichtigungen aus, ggf. bis zu einem Tag)? */
