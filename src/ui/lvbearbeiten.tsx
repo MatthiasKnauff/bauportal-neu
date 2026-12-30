@@ -62,7 +62,7 @@ import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { SchaetzpreisFenster, schaetzpreiseSuchen, type Gesetzt, type Offen, ohnePreis } from './schaetzpreis';
 import { spanneText } from '../kern/preisrecherche';
-import { datumText } from '../kern/datum';
+import { datumText, heuteIso } from '../kern/datum';
 import { netzHerkunft, schaetzHerkunft, schaetzText } from '../module/kataloge/schaetzpreis';
 import { bezugMoeglich, istHinweis, istText } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
@@ -163,7 +163,7 @@ export function lvDateiKnoepfe(l: Zeile): Knopf[] {
 // Nachfrage erfahren – mit „Heute nicht mehr zeigen“ (bis Tagesende, je Gerät)
 const HEUTE_STILL = 'lv.versandt.hinweis';
 nachEigenemSchritt.add(({ wieder }) => {
-  const heute = new Date().toLocaleDateString('sv');
+  const heute = heuteIso();
   try { if (localStorage.getItem(HEUTE_STILL) === heute) return; } catch { /* ohne Speicher: Hinweis jedes Mal */ }
   const lvIds = new Set(wieder.filter((v) => v.objekt === 'lv_position').map((v) => String(v.werte?.lv ?? sicht.lv_position?.[v.objektId]?.werte.lv ?? '')));
   const lv = [...lvIds].map((id) => sicht.lv?.[id]).find((l) => l && lvVersandt(l));

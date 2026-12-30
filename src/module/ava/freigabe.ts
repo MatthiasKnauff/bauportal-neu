@@ -9,7 +9,7 @@ import { bedingungenAus, gp, gpVon, istZuschlag, leiter, mengeVon, nachKennung, 
 import { istHinweis } from '../../kern/lvarten';
 import { wirksam } from '../../kern/erben';
 import { lv as lvModell } from './beipackzettel';
-import { epText, geld as eur, rund2 } from '../../kern/werttext';
+import { epText, geld as eur, rund2, zahlBis } from '../../kern/werttext';
 import { datumText } from '../../kern/datum';
 
 type E = { id: string; werte: Werte };
@@ -43,7 +43,7 @@ export function leistungAus(d: Pick<Abrechnung, 'rechnungen' | 'positionen' | 'a
   return rund2(d.positionen.filter(zaehlt).reduce((x, q) => x + gpVon(q, alle, menge, ep), 0));
 }
 
-const zt = (n: number | null | undefined, stellen = 3) => (n == null ? '' : n.toLocaleString('de-DE', { maximumFractionDigits: stellen }));
+const zt = (n: number | null | undefined, stellen = 3) => (n == null ? '' : zahlBis(n, stellen));
 
 /** Die Tabellen der Rechnungsfreigabe: Zahlbetrag (Rechenleiter), Prüfblatt (je Position), Massenermittlung (Aufmaßzeilen). */
 export function freigabeTabellen(d: Abrechnung, r: E, mengen: E[]): { zahlbetrag: DruckTabelle[]; pruefblatt: DruckTabelle[]; massen: DruckTabelle[] } {

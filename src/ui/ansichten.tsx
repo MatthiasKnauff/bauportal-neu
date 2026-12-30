@@ -159,7 +159,7 @@ import { holenText, merkenText } from './unterbau/speicher';
 import { langtextMenue } from './textergaenzung';
 import { AblageVerbindung, Angemeldet, AppBautagebuch, AppBauzeitenplan, Darstellung, KontoAnmeldung, MeinKonto, ProjektAktionen, ProjektOrdnerWahl, m365Holen } from './verwaltungsseiten';
 import { LeereSeite } from './baukasten/leereseite';
-import { projektNummer, projektTitel, anschriftText, ortText } from '../kern/werttext';
+import { projektNummer, projektTitel, anschriftText, ortText, zahlBis } from '../kern/werttext';
 import { PartnerportalStand } from './freigaben';
 import { OzBloecke } from './ozbloecke';
 import { istHinweis } from '../kern/lvarten';
@@ -276,7 +276,7 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
   const dicke = () => alle().reduce((s, x) => s + (Number(x.werte.dicke) || 0), 0);
   const nutzer = () => lebendeMit('bauteil', 'aufbau', p.aufbau.id);
   const bauteile = () => nutzer().length;
-  const zahl = (x: number, n = 1) => x.toLocaleString('de', { maximumFractionDigits: n });
+  const zahl = (x: number, n = 1) => zahlBis(x, n);
   // Aus dem Baukasten: Preis je Einheit aus den Positionen der Schichten, Kosten = Preis × Menge der Bauteile
   const alle = () => lebendeMit('aufbau_schicht', 'aufbau', p.aufbau.id);
   const preis = createMemo(() => { const codes = [...teileLesen(p.aufbau.werte.teile), ...alle().flatMap((s) => teileLesen(s.werte.teile))].map((t) => t[0]); return codes.length ? aufbauPreis(p.aufbau, alle(), positionenZu(codes), faktorVon) : null; });
@@ -293,7 +293,7 @@ function AufbauSchichten(p: { aufbau: Zeile }) {
         Gesamtdicke {zahl(dicke())} cm · U-Wert {u() == null ? '– (dafür braucht jede Schicht ein λ)' : `≈ ${zahl(u()!, 2)} W/(m²K)`} · verwendet von {bauteile()} {bauteile() === 1 ? 'Bauteil' : 'Bauteilen'}
       </p>
       <Show when={preis()}>{(pr) => <p class="still-text bk-preis">
-        {p.aufbau.werte.vorlage ? `Aus dem Baukasten (Vorlage ${String(p.aufbau.werte.vorlage)}) · ` : ''}Preis {preisText(pr(), EINHEIT_TEXT[einheit()] ?? einheit())}{menge() ? ` · Kosten ≈ ${Math.round(pr().mittel * menge()).toLocaleString('de-DE')} € netto für ${zahl(menge(), 2)} ${EINHEIT_TEXT[einheit()] ?? einheit()}` : ''}
+        {p.aufbau.werte.vorlage ? `Aus dem Baukasten (Vorlage ${String(p.aufbau.werte.vorlage)}) · ` : ''}Preis {preisText(pr(), EINHEIT_TEXT[einheit()] ?? einheit())}{menge() ? ` · Kosten ≈ ${zahlBis(pr().mittel * menge(), 0)} € netto für ${zahl(menge(), 2)} ${EINHEIT_TEXT[einheit()] ?? einheit()}` : ''}
       </p>}</Show>
       <Show when={darf('aufbau_schicht', 'schreiben') && darf('aufbau', 'schreiben')}>
         <p><button type="button" class="knopf klein" onClick={() => setBaukasten(true)}>Aus dem Baukasten …</button></p>
@@ -1041,8 +1041,8 @@ function PreiseLinks(): JSX.Element {
   return <div class="preise-links">
     <h3>Preise</h3>
     <p class="still-text klein-text">netto, umgerechnet auf heute<br />
-      {h() ? `Baupreisindex ${h()!.wohn.toLocaleString('de-DE', { maximumFractionDigits: 1 })} (${h()!.jahr} ${h()!.quartal}, 2021 = 100)` : 'noch kein Baupreisindex'}<br />
-      {`${String(b()?.regionalfaktor_name || 'Bundesdurchschnitt')} × ${(Number(b()?.regionalfaktor) || 1).toLocaleString('de-DE', { maximumFractionDigits: 3 })}`}<br />
+      {h() ? `Baupreisindex ${zahlBis(h()!.wohn, 1)} (${h()!.jahr} ${h()!.quartal}, 2021 = 100)` : 'noch kein Baupreisindex'}<br />
+      {`${String(b()?.regionalfaktor_name || 'Bundesdurchschnitt')} × ${zahlBis(Number(b()?.regionalfaktor) || 1, 3)}`}<br />
       {Object.keys(loehne()).length ? `eigene Verrechnungslöhne für ${Object.keys(loehne()).length} ${Object.keys(loehne()).length === 1 ? 'Gewerk' : 'Gewerke'}` : 'Verrechnungslöhne des Katalogs'}</p>
     <VerrechnungsloehneKnopf />
   </div>;

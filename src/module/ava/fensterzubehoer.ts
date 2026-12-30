@@ -5,7 +5,7 @@
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import type { Werte } from '../../kern/modell';
 import { inMm } from './fensterbau';
-import { jsonAus, rund2 } from '../../kern/werttext';
+import { jsonAus, rund2, kommaText } from '../../kern/werttext';
 
 /** Eine Position der Kataloge; die Geschwister derselben Grundposition sind ihre Varianten (Tiefe, Ausladung, „TH≤12m“ …). */
 export interface Variante { code: string; kurz: string; einheit?: string; ep?: number | null }
@@ -47,7 +47,7 @@ function zerlegt(v: Variante) {
   return { tiefe: m ? zahl(m[1]!) * (m[2]!.toLowerCase() === 'cm' ? 10 : 1) : null, th: t ? { bis: t[1] !== '>', m: zahl(t[2]!) } : null,
     rest: v.kurz.replace(MASS, '').replace(TH, '').replace(/[\s,]+/g, ' ').trim().toLowerCase() };
 }
-const meter = (x: number) => `${String(rund2(x)).replace('.', ',')} m`;
+const meter = (x: number) => `${kommaText(rund2(x))} m`;
 /** Vorschlag des Bauportals: die Variante, die Tiefe und Traufhöhe erfüllt (kleinste ausreichende Tiefe), dabei so nah wie möglich an
  *  der gewählten (gleicher Rest). Ohne Angaben zum Gebäude: keiner. */
 export function varianteVorschlag(x: Ausfuehrung, bedarf: { tiefe?: number | null; traufhoehe?: number | null }): { v: Variante; grund: string } | null {

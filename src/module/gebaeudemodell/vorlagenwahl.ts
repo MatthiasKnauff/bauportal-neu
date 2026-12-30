@@ -1,6 +1,7 @@
 // Welche Vorlage des Bauteil-Baukastens passt zu einem Aufbau aus dem Plan? (Entscheidung von Matthias, 25.12.2026: Das Bauportal schlägt vor, auch ohne KI –
 // nichts gilt, bevor es ein Mensch bestätigt.) Verglichen wird der Querschnitt: Der Plan nennt Schichten mit Baustoff und Dicke, die Vorlage ab Fassung 4 des
 // Baukastens je Option ebenso. Reine Rechnung ohne KI; die Schwellen sind eigene Werte, ohne Quelle.
+import { zahlBis } from '../../kern/werttext';
 import type { Werte } from '../../kern/modell';
 import { standardWahl, WAERME_FELDER, type Option, type VorlageDaten } from './baukasten';
 import { schichtAngaben } from './schichtangaben';
@@ -18,7 +19,7 @@ const gruppe = (k: string | null | undefined): string | null => (k ? GRUPPEN.fin
 /** Der Stoff ohne seine Sorte: Mineralwolle bleibt Mineralwolle, ob Fassadenplatte oder Filz – EPS ist ein anderer Dämmstoff (Preis, Brandverhalten). */
 const familie = (k: string): string => k.split('_')[0]!;
 const andererDaemmstoff = (p: { k: string | null }, l: { s: string }): boolean => gruppe(l.s) === 'daemmung' && gruppe(p.k) === 'daemmung' && !!p.k && familie(p.k) !== familie(l.s);
-const cm = (n: number | null) => (n == null ? '' : ` ${n.toLocaleString('de-DE', { maximumFractionDigits: 1 })} cm`);
+const cm = (n: number | null) => (n == null ? '' : ` ${zahlBis(n, 1)} cm`);
 /** Sind zwei Schichten dieselbe – eine von heute und eine geplante? Gleich dick und derselbe Stoff; „Mauerwerk“ allein passt zu jedem Stein (26.12.2026). */
 export function dieselbeSchicht(a: Planlage, b: Planlage): boolean {
   if ((a.dicke ?? null) !== (b.dicke ?? null)) return false;

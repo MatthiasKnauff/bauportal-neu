@@ -14,7 +14,7 @@ import { dokumenteAblegen } from './dokumentablage';
 import { lvTabelleEinlesen } from './lvexcel';
 import { darf } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { nummerUndName } from '../kern/werttext';
+import { nummerUndName, zahlBis, epText } from '../kern/werttext';
 
 const [offen, setOffen] = createSignal<{ lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean } | null>(null);
 /** Ein Dokument, das schon beim LV liegt (Reiter „Dokument“), lesen und übernehmen – ohne es noch einmal abzulegen. */
@@ -94,7 +94,7 @@ function Fenster(p: { lv: Zeile; datei: File; g: Gelesen; liegtSchon?: boolean; 
                 <input type="checkbox" checked={x.an} aria-label={`${x.oz} ${x.kurztext} übernehmen`} onClick={(e) => e.stopPropagation()} onChange={(e) => aendern(i(), { an: e.currentTarget.checked })} />
                 <input class="lvd-oz" value={x.oz} aria-label="OZ" onChange={(e) => aendern(i(), { oz: e.currentTarget.value.trim() })} />
                 <input class="lvd-kurz" value={x.kurztext} aria-label="Kurztext" onChange={(e) => aendern(i(), { kurztext: e.currentTarget.value })} />
-                <span class="lvd-menge">{x.art === 'titel' ? 'Titel' : [x.menge !== null ? x.menge.toLocaleString('de-DE') : '', x.einheit, x.ep !== null ? `· ${x.ep.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €` : ''].filter(Boolean).join(' ')}</span>
+                <span class="lvd-menge">{x.art === 'titel' ? 'Titel' : [x.menge !== null ? zahlBis(x.menge, 3) : '', x.einheit, x.ep !== null ? `· ${epText(x.ep)} €` : ''].filter(Boolean).join(' ')}</span>
                 <button type="button" class="knopf klein still" title={x.art === 'titel' ? 'als Position' : 'als Titel'} onClick={(e) => { e.stopPropagation(); aendern(i(), { art: x.art === 'titel' ? 'normal' : 'titel' }); }}>{x.art === 'titel' ? 'T' : 'P'}</button>
               </li>)}</For>
           </ul>

@@ -2,7 +2,7 @@
 // für Gebäude, zu denen es kein Flächenschätzverfahren gibt (gebaeudewissen/haus.ts). Reine Rechnung ohne Datenbank.
 import { SEITEN } from '../../kern/massenmodell';   // angenommenes Seitenverhältnis des Grundrisses (Länge : Breite) – dasselbe im 3D
 import type { Werte } from '../../kern/modell';
-import { rund2 } from '../../kern/werttext';
+import { rund2, kommaText } from '../../kern/werttext';
 
 export interface Schaetzung {
   geschosse: { schluessel: string; name: string; ebene: number; hoehe: number; flaeche: number }[];
@@ -60,9 +60,9 @@ export function schaetzen(a: Werte, neigung: Record<string, number>): Schaetzung
   const gr = bgf / ebenen;                          // Grundfläche eines Geschosses
   const breite = Math.sqrt(gr / SEITEN), umfang = 2 * (breite + breite * SEITEN);
   const raumhoehe = zahl(a.raumhoehe) ?? k.hoehe;
-  if (!zahl(a.raumhoehe)) annahmen.push(`Raumhöhe offen – gerechnet mit ${String(raumhoehe).replace('.', ',')} m`);
+  if (!zahl(a.raumhoehe)) annahmen.push(`Raumhöhe offen – gerechnet mit ${kommaText(raumhoehe)} m`);
   const hoehe = rund(raumhoehe + DECKE);
-  annahmen.push(`Grundriss als Rechteck ${String(rund(breite * SEITEN)).replace('.', ',')} × ${String(rund(breite)).replace('.', ',')} m angenommen`);
+  annahmen.push(`Grundriss als Rechteck ${kommaText(rund(breite * SEITEN))} × ${kommaText(rund(breite))} m angenommen`);
 
   const geschosse: Schaetzung['geschosse'] = [];
   const name = (e: number) => (e < 0 ? 'Keller' : e === 0 ? (wohnung ? 'Wohnung' : 'Erdgeschoss') : e === n && dg ? 'Dachgeschoss' : e === n && staffel ? 'Staffelgeschoss' : `${e}. Obergeschoss`);

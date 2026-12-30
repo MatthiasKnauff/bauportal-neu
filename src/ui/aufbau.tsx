@@ -3,6 +3,7 @@
 // bindet ein) und „Betrieb“ (Server-Stellen, Hilfsdienste, Tabellen). Ohne Auswahl stehen Module bzw. Bereiche als
 // Kacheln da; das Gewählte steht in der Mitte, links seine Herkunft, rechts sein Ziel – eine oder zwei Stufen tief.
 // Rechts in der Karte steht, was der gewählte Baustein ist.
+import { zahlBis } from '../kern/werttext';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { vomServer } from './unterbau/vomserver';
 import { For, Show, createMemo, createResource, createSignal, type JSX } from 'solid-js';
@@ -192,7 +193,7 @@ export function AufbauAnsicht() {
             <h3>Langsame Anfragen (ab 1 s, seit dem Start)</h3>
             <Show when={x().langsam.length} fallback={<p class="still-text">Keine – alles unter 1 s.</p>}>
               <table ref={spaltenZiehbar('aufbau.matrix1')} class="matrix"><thead><tr><th>Zeit</th><th>Stelle</th><th>Dauer</th><th>Status</th><th>Wer</th><th>auf Datenbank wartend</th></tr></thead><tbody>
-                <For each={x().langsam}>{(l) => <tr><td>{zeitpunkt(l.zeit)}</td><td><code>{l.stelle}</code></td><td>{(l.ms / 1000).toLocaleString('de', { maximumFractionDigits: 1 })} s</td><td>{l.status}</td><td>{l.wer}</td><td>{l.dbWartend}</td></tr>}</For>
+                <For each={x().langsam}>{(l) => <tr><td>{zeitpunkt(l.zeit)}</td><td><code>{l.stelle}</code></td><td>{zahlBis(l.ms / 1000, 1)} s</td><td>{l.status}</td><td>{l.wer}</td><td>{l.dbWartend}</td></tr>}</For>
               </tbody></table>
             </Show>
             </Kartenrahmen>
@@ -206,7 +207,7 @@ export function AufbauAnsicht() {
             </Kartenrahmen>
             <Kartenrahmen label="Tabellen" titel={`Tabellen (${x().tabellen.length})`}>
             <p class="still-text klein-text">„o_…“ sind die Objekte (aus dem Datenmodell erzeugt), „kern_…“ führt das Programm selbst. Zeilen sind die Schätzung der Datenbank.</p>
-            <ul class="aufbau-liste spalten"><For each={x().tabellen}>{(t) => <li><code>{t.name}</code> <span class="still-text">{Number(t.zeilen).toLocaleString('de')}</span></li>}</For></ul>
+            <ul class="aufbau-liste spalten"><For each={x().tabellen}>{(t) => <li><code>{t.name}</code> <span class="still-text">{zahlBis(Number(t.zeilen), 3)}</span></li>}</For></ul>
             </Kartenrahmen>
           </>)}</Show>
         </Show>

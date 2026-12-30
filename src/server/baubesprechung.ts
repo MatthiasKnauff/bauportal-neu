@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
 import type { Werte } from '../kern/modell';
-import { datumText } from '../kern/datum';
+import { datumText, isoVon } from '../kern/datum';
 import { einerZustaendig } from '../kern/personen';
 import { regelAnmelden } from './protokoll';
 
@@ -24,13 +24,13 @@ export function besprechungsregelnAnmelden(): void {
         if (e.erledigt === true) return [];
         const bs = (await c.query('select nummer, datum, thema from o_baubesprechung where id = $1', [e.besprechung])).rows[0] as { nummer: number | null; datum: string | Date | null; thema: string | null } | undefined;
         const ich = String((await c.query('select bp_ich() as ich')).rows[0].ich ?? '') || null, id = randomUUID();
-        const tag = bs?.datum ? datumText(bs.datum instanceof Date ? bs.datum.toLocaleDateString('sv') : String(bs.datum)) : '';
+        const tag = bs?.datum ? datumText(bs.datum instanceof Date ? isoVon(bs.datum) : String(bs.datum)) : '';
         return [folge('aufgabe', 'anlegen', id, { titel, faellig: e.frist ?? null, erledigt: false, projekt: e.projekt ?? null, personen: einerZustaendig(e.personen, ich) || null, von: ich,
           notiz: `Aus der Besprechung${bs?.nummer ? ` Nr. ${bs.nummer}` : ''}${tag ? ` vom ${tag}` : ''}${bs?.thema ? ` (${bs.thema})` : ''}${String(e.text ?? '').includes('\n') ? `\n\n${String(e.text)}` : ''}` }),
           folge('besprechungspunkt', 'aendern', b.objektId, { aufgabe: id })];
       }
       // nur was sich am Punkt geändert hat, geht ans To-do – und nur, wenn es dort anders ist (sonst liefen die beiden Regeln im Kreis)
-      const neu: Werte = {}, faellig = todo.faellig instanceof Date ? todo.faellig.toLocaleDateString('sv') : String(todo.faellig ?? '').slice(0, 10);
+      const neu: Werte = {}, faellig = todo.faellig instanceof Date ? isoVon(todo.faellig) : String(todo.faellig ?? '').slice(0, 10);
       if (werte && 'text' in werte && todo.titel !== titel) neu.titel = titel;
       if (werte && 'frist' in werte && faellig !== String(e.frist ?? '').slice(0, 10)) neu.faellig = e.frist ?? null;
       if (werte && 'personen' in werte && String(todo.personen ?? '') !== String(e.personen ?? '')) neu.personen = e.personen ?? null;

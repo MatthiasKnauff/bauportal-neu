@@ -1,6 +1,7 @@
 // Updates wie bei einem Produkt: Das Programm kommt über Freigaben (GitHub → Portainer); die Verwaltung zeigt, welche
 // Version läuft und was die neueste ist. Kataloge kommen unabhängig davon über den Katalog-Kanal – auf Knopfdruck,
 // mit Prüfsumme, erst Vorschau, dann Übernahme. Der Kanal ist eine Adresse mit „index.json“ und den Katalogdateien.
+import { zahlBis } from '../kern/werttext';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash } from 'node:crypto';
 import type { Modulregister, Nachschlag } from '../kern/modul';
@@ -85,7 +86,7 @@ export async function katalogPlanen(db: Db, register: Modulregister, wer: Benutz
     const da = (await db.query('select version from kern_katalog where id = $1', [id])).rows[0] as { version: number } | undefined;
     if (da?.version === a.version) return { je: {}, hinweise: ['Der Katalog im Bauportal entspricht schon diesem Stand – es gibt nichts zu übernehmen.', quelle], liste: [], angebot: a };
     return { je: {}, liste: [], eintraege: eintraege.length, angebot: a, einspielen: () => nachschlagEinspielen(db, n, eintraege),
-      hinweise: [`${eintraege.length.toLocaleString('de-DE')} ${n.titelMehrzahl} werden eingespielt und ersetzen den bisherigen Stand. Sie liegen nur am Server und lassen sich in ${n.titelMehrzahl} suchen.`, ...(wirktAufModelle(k) ? [NACHRECHNEN_HINWEIS] : []), quelle] };
+      hinweise: [`${zahlBis(eintraege.length, 0)} ${n.titelMehrzahl} werden eingespielt und ersetzen den bisherigen Stand. Sie liegen nur am Server und lassen sich in ${n.titelMehrzahl} suchen.`, ...(wirktAufModelle(k) ? [NACHRECHNEN_HINWEIS] : []), quelle] };
   }
   const objekt = k.objekt!;
   return alsBenutzer(db, wer, async (c) => {

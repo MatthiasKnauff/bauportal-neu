@@ -1,6 +1,7 @@
 // Baustein „Ansehen“: Fotos und PDFs im Fenster des Bauportals ansehen und blättern – nie ein neuer Tab oder der Betrachter des
 // Browsers (wie im bisherigen Bauportal: am Handy käme man sonst nicht zurück). ‹ › , Pfeiltasten und Wischen gehen durch die Reihe,
 // Esc oder × schließt, „Herunterladen“ holt das Original. Aufruf: ansehen([{ url, name, typ }], start).
+import { zeitBerlin } from '../../kern/datum';
 import { For, Show, createEffect, createResource, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { PdfAnsicht } from './pdfansicht';
 import { Zeichen } from './zeichen';
@@ -185,7 +186,7 @@ function MailAnsicht(p: { url: string }) {
         <Show when={m()} fallback={<p class="still-text">Mail wird gelesen …</p>}>{(x) => <>
           <h2>{x().betreff || '(ohne Betreff)'}</h2>
           <dl class="ansehen-mail-kopf">{zeile('Von', x().von)}{zeile('An', x().an)}{zeile('Cc', x().cc)}
-            {zeile('Datum', x().datum ? new Date(x().datum).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '')}
+            {zeile('Datum', x().datum ? zeitBerlin(x().datum, true) : '')}
             {zeile('Anhänge', x().anhaenge.map((a) => a.name).join(', '))}</dl>
           <MailText adresse={p.url} text={x().text} laedt={false} /></>}</Show>
       </Show>

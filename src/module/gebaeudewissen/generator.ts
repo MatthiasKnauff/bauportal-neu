@@ -17,7 +17,7 @@
 // (server/gebaeudewissen.ts). Wiedergefunden wird eine Zeile an ihrem Gebäude und ihrer Kennung.
 import type { Werte } from '../../kern/modell';
 import { pruefsumme } from '../../kern/pruefsumme';
-import { rundAuf } from '../../kern/werttext';
+import { rundAuf, zahlBis } from '../../kern/werttext';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
 import type { PlanTeil } from './plan';
 import { wandText } from './bestand';
@@ -93,7 +93,7 @@ export const folgtLesen = (text: unknown): Eingang[] => { if (typeof text !== 's
  *  `flaechenBeleg`: woher die Fläche eines Teils kommt, das der Generator selbst führt (3D-Gebäudemodell des Landes) – der Beleg steht an der Menge. */
 export function sollAus(gebaeude: string, bilder: Bauteilbild[], q: Stoffquelle, planTeile: Map<string, PlanTeil[]> = new Map(), wissen: Partial<Durchstich['bestand']> = {}, flaechenBeleg: Map<string, string> = new Map(), aufgestockt?: Haus['aufgestockt']): Soll {
   const aufbauten: SollAufbau[] = [], bauteile: SollBauteil[] = [], leistungen: SollLeistung[] = [], raumflaechen: SollRaumflaeche[] = [];
-  const de = (x: number) => rund(x).toLocaleString('de-DE');
+  const de = (x: number) => zahlBis(rund(x), 3);
   // … immer mit den Feldern, die nur manche Leistung hat: Was nicht (mehr) gilt, steht ausdrücklich leer da – sonst bliebe es nach einer Änderung stehen
   const leistung = (kennung: string, aufbau: string | null, kg: string | null, bauteil: string | null, werte: Werte, mehr: { belege?: Belege; bauteilId?: string } = {}) => leistungen.push({ kennung, aufbau, kg, bauteil, ...mehr, werte: { raeume: '', betrag: null, ...werte, gebaeude } });
   // die Kennung gilt innerhalb des Gebäudes: „dach“ oder „wand.eg“ gibt es je Gebäude einmal – zu welchem die Zeile gehört, sagt ihr Feld „gebaeude“

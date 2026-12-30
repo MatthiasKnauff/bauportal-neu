@@ -4,7 +4,7 @@
 // Griffseite, „+“ = Festverglasung), die Kurzbeschreibung für die Liste und der Text der LV-Position.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 import { htmlText } from '../../kern/xml';
-import { jsonAus } from '../../kern/werttext';
+import { jsonAus, zahlBis } from '../../kern/werttext';
 
 export type Art = 'fest' | 'dk_l' | 'dk_r' | 'd_l' | 'd_r' | 'k' | 'klapp' | 's_l' | 's_r' | 'hs_l' | 'hs_r' | 'tuer_l' | 'tuer_r';
 export type Typ = 'fenster' | 'schwelle' | 'tuer' | 'hst' | 'schiebe' | 'haustuer';
@@ -200,7 +200,7 @@ export interface Zeichnung {
   massstab: number;
 }
 const r1 = (x: number) => Math.round(x * 10) / 10;
-const zahl = (x: number) => Math.round(x).toLocaleString('de-DE');
+const zahl = (x: number) => zahlBis(x, 0);
 
 // ---------------------------------------------------------------- Form: Umriss als Vieleck (mm), alles innen folgt ihm
 // Rahmen, Felder, Flügel, Glas, Pfosten und Öffnungszeichen entstehen aus demselben Umriss: nach innen versetzt bzw. mit dem Rechteck

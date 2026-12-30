@@ -13,7 +13,7 @@ import { BAUTEILARTEN, bauteil as BAUTEIL, raum as RAUM } from './beipackzettel'
 import { teileLesen } from './baukasten';
 import { LEISTUNGSARTEN } from './wissenmodell';
 import { RAUMBUCH, raumFlaeche } from './raumbuch';
-import { rundAuf } from '../../kern/werttext';
+import { rundAuf, zahlBis } from '../../kern/werttext';
 
 /** Die Zustände der IFC-Eigenschaft „Status“ (PEnum_ElementStatus) – so kennzeichnen auch die Zeichenprogramme Neubau, Bestand und Abbruch. */
 export type IfcStatus = 'NEW' | 'EXISTING' | 'DEMOLISH';
@@ -138,7 +138,7 @@ export function ifcModell(q: IfcQuelle, z: Zustand): IfcModell {
     const w = l.werte, orte = [...new Set([text(w.raum), ...text(w.raeume).split(',')])].filter((id) => da.has(id)), am = steht.get(text(w.bauteil)), m = zahl(w.menge), b = l.beleg?.menge ? q.beleg(l.beleg.menge) : undefined;
     const stufe = b ? b.stufe : ohneQuelle(l, 'menge') ? 'D' : '';
     return { ...(am ? { an: 'bauteil', id: am } : orte.length === 1 ? { an: 'raum', id: orte[0]! } : { an: 'gebaeude', id: gebaeude.find((g) => g.id === w.gebaeude)?.id ?? gebaeude[0]?.id ?? '' }), name: text(w.name),
-      text: [m == null ? '' : `${m.toLocaleString('de-DE', { maximumFractionDigits: 2 })} ${EINHEITEN[text(w.einheit)] ?? text(w.einheit)}`.trim(), LEISTUNGSARTEN.find((o) => o.wert && o.wert === w.art)?.titel ?? '', w.kostengruppe ? `KG ${q.kostengruppe(text(w.kostengruppe))}` : '',
+      text: [m == null ? '' : `${zahlBis(m, 2)} ${EINHEITEN[text(w.einheit)] ?? text(w.einheit)}`.trim(), LEISTUNGSARTEN.find((o) => o.wert && o.wert === w.art)?.titel ?? '', w.kostengruppe ? `KG ${q.kostengruppe(text(w.kostengruppe))}` : '',
         orte.length > 1 ? `Räume: ${orte.map(raumText).join(', ')}` : '', stufe ? `Menge: Belegstufe ${stufe}` : ''].filter(Boolean).join(' · ') };
   });
   return {

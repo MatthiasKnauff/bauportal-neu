@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Modulregister } from '../kern/modul';
-import { minuteBerlin } from '../kern/datum';
+import { minuteBerlin, uhrText } from '../kern/datum';
 import { SYSTEM, type Db } from './db';
 import { pruefeBereich } from './bereich';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
@@ -42,7 +42,7 @@ export function liveRouten(app: FastifyInstance, e: { db: Db; register: Modulreg
   };
   const eigene = (req: FastifyRequest) => { const s = sitzung(req); if (s.von !== req.benutzer!.id) throw new Ablehnung('Diese Live-Hilfe ist nicht deine'); return s; };
   const helfend = async (req: FastifyRequest) => { await pruefeBereich(e.db, req, 'system', 'lesen'); return sitzung(req); };
-  const zeit = () => new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const zeit = () => uhrText(new Date());
   const seit = (s: Sitzung, n: unknown) => s.nachrichten.filter((m) => m.n > Number(n ?? 0));
 
   // wer seit einer Minute kein Bild mehr schickt (Fenster zu, Netz weg), dessen Sitzung endet

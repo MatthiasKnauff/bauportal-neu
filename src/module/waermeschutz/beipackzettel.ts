@@ -3,12 +3,13 @@
 // (entschieden am 03.12.2026: „Auf den Aufbauten des Modells“) – die Schichten stehen dort, mit Baustoff aus dem Katalog. Hier nur,
 // was den Nachweis betrifft: Art, Maßnahme nach Anlage 7, Fläche, U-Wert von Fenstern und Türen. Mehrere Nachweise eines Projekts sind
 // Versionen (einer gilt). Gerechnet wird in physik.ts, geprüft in regeln.ts.
+import { epText } from '../../kern/werttext';
 import type { Beipackzettel } from '../../kern/modul';
 import { naechsterName, type ObjektModell } from '../../kern/modell';
 import { OHNE_GAST, PROJEKTARBEIT_BUERO } from '../../kern/rechte';
 import { ANLAGE7, SOLL, TYPEN, massnahmen } from './regeln';
 
-const zahl = (v: number) => v.toLocaleString('de-DE', { minimumFractionDigits: 2 });
+const zahl = (v: number) => epText(v);
 
 const rechte = PROJEKTARBEIT_BUERO;
 const basis = [

@@ -1,6 +1,8 @@
 // Druckwerk in der Oberfläche: die Vorschau ist die Seite selbst (kern/druck.ts – dieselben Bausteine macht der
 // Server zum PDF). Wer die Druckeinstellungen des Büros ändern darf, klickt in der Vorschau an, was er ändern will.
 // Die Vorschau entsteht auf dem Gerät aus den Daten, die schon da sind – sofort und auch ohne Netz.
+import { zahlBis, kommaText } from '../kern/werttext';
+import { datumText, heuteIso } from '../kern/datum';
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { vomServer } from './unterbau/vomserver';
 import { ablegenFragen } from './ablagefrage';
@@ -235,7 +237,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
   const [karte, setKarte] = createSignal(p.karte);
   const kartenWerte = kartenQuellen(karte);
   const kartenDaten = (): Pick<Druckdaten, 'karte' | 'extra'> => { const k = karte(); if (!k) return {};
-    return { extra: { kartentitel: k.titel, datum: new Date().toLocaleDateString('de-DE'), massstab: `1 : ${k.massstab.toLocaleString('de-DE')}` },
+    return { extra: { kartentitel: k.titel, datum: datumText(heuteIso()), massstab: `1 : ${zahlBis(k.massstab, 0)}` },
       karte: (_id, mm) => kartenImBrowser(k, mm, kartenWerte()) }; };
   const freieDaten = (): Druckdaten => ({ werte: {}, buero: { ...(sicht.buero?.[BUERO_ID]?.werte ?? {}) }, logo: logoAdresse(), projekt: '', verweis: verweisname, zielwerte: (o, id) => sicht[o]?.[id]?.werte, modell, bild: () => '', kinder: () => [] });
   const daten = createMemo((): Druckdaten | null => {
@@ -243,7 +245,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
       const zeilen = (umfang()?.ids ?? []).map((id) => sicht[a.objekt]?.[id]).filter((z) => z && !z.geloescht).map((z) => ({ id: z!.id, werte: { ...z!.werte } }));
       return { ...layoutDaten(e()), werte: {}, buero: { ...(sicht.buero?.[BUERO_ID]?.werte ?? {}) }, logo: logoAdresse(), projekt: '', verweis: verweisname, zielwerte: (o, id) => sicht[o]?.[id]?.werte, modell, bild: () => '',
         kinder: (blockId) => (alleBloecke(a).find((x) => x.id === blockId)?.art === 'verzeichnis' ? zeilen : []),
-        extra: { anzahl: `${zeilen.length} ${zeilen.length === 1 ? m.titel : m.titelMehrzahl}`, filter: umfang()?.filter ?? '', datum: new Date().toLocaleDateString('de-DE') } };
+        extra: { anzahl: `${zeilen.length} ${zeilen.length === 1 ? m.titel : m.titelMehrzahl}`, filter: umfang()?.filter ?? '', datum: datumText(heuteIso()) } };
     }
     const d = a.frei && !p.objekt ? freieDaten() : objektDaten(a, m, p.objekt);
     const l = layoutDaten(e());
@@ -341,7 +343,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
     const f = modell(objekt)?.felder.find((x) => x.name === name), z = sicht[objekt]?.[id];
     if (!f || !z || z.geloescht || f.nurLesen || !darf(objekt, 'schreiben')) return false;
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el), w = (el as HTMLElement).offsetWidth, mass = w ? r.width / w : 1, v = z.werte[name];
-    setInline({ objekt, id, feld: f, text: v === null || v === undefined ? '' : f.art === 'zahl' ? String(v).replace('.', ',') : String(v),
+    setInline({ objekt, id, feld: f, text: v === null || v === undefined ? '' : f.art === 'zahl' ? kommaText(v) : String(v),
       links: r.left, oben: r.top, breite: Math.max(r.width, f.art === 'langtext' ? 240 : 60), hoehe: r.height, schrift: `${parseFloat(cs.fontSize) * mass}px`, familie: cs.fontFamily });
     return true;
   };
@@ -479,7 +481,7 @@ function Druckfenster(p: { ausdruck: Ausdruck; objekt: string; umfaenge?: Umfang
             </Show>
             <Show when={karte() && modus() === 'ansehen'}>{(_) => <div class="druck-massstab">
               <span>Maßstab</span><button type="button" class="knopf klein" title="feiner (näher)" onClick={() => setKarte({ ...karte()!, massstab: massstabSchritt(karte()!.massstab, -1) })}>＋</button>
-              <b>1 : {karte()!.massstab.toLocaleString('de-DE')}</b>
+              <b>1 : {zahlBis(karte()!.massstab, 0)}</b>
               <button type="button" class="knopf klein" title="gröber (weiter weg)" onClick={() => setKarte({ ...karte()!, massstab: massstabSchritt(karte()!.massstab, 1) })}>−</button>
               <p class="still-text klein-text">Die Karte in der Vorschau ziehen verschiebt den Ausschnitt, das Mausrad ändert den Maßstab – nur für diesen Ausdruck.</p></div>}</Show>
             <Show when={einzeln && modus() === 'ansehen' && wertWahl() ? wertQuelle(wertWahl()!) : undefined}>{(q) => (

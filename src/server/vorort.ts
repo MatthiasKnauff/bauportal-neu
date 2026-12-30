@@ -15,7 +15,7 @@ import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import { lageZu } from './orte';
 import { abstand, wetterFuer } from './wetter';
 import { minuteBerlin } from '../kern/datum';
-import { projektTitel, anschriftText } from '../kern/werttext';
+import { projektTitel, anschriftText, kommaText } from '../kern/werttext';
 
 const TOLERANZ = 60;   // Minuten vor bzw. nach der Arbeitszeit zählen Fahrten noch mit
 
@@ -110,7 +110,7 @@ export async function melden(db: Db, register: Modulregister, schluessel: string
       }
       B.push(...await zeitBefehle(db, uid, t, { von: v, bis, projekt: pid, art: 'fahrt', notiz: RICHTUNG[richtung] ?? 'Fahrt', quelle: 'unterwegs', km }));
       const pn = pid ? (await db.query('select name, nummer from "o_projekt" where id = $1', [pid])).rows[0] as { name: string; nummer: string } | undefined : undefined;
-      fahrtText = `🚗 Fahrt ${v}–${bis} ${RICHTUNG[richtung] ?? 'Fahrt'}${pn ? ` · ${projektTitel(pn)}` : ''}${km != null ? ` · ${String(km).replace('.', ',')} km` : ''}`;
+      fahrtText = `🚗 Fahrt ${v}–${bis} ${RICHTUNG[richtung] ?? 'Fahrt'}${pn ? ` · ${projektTitel(pn)}` : ''}${km != null ? ` · ${kommaText(km)} km` : ''}`;
     }
   }
   const imArbeitszeit = e.tage.split(',').includes(wt) && minuten(e.von)! <= m && m <= minuten(e.bis)!;

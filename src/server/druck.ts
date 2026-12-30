@@ -1,6 +1,7 @@
 // Druckwerk auf dem Server: baut die Seite aus denselben Bausteinen wie die Vorschau (kern/druck.ts) und lässt den
 // Druckdienst (Hilfscontainer mit Chromium) daraus das PDF machen. Gelesen wird als der Benutzer – wer ein Objekt
 // nicht sehen darf, bekommt auch keinen Ausdruck davon.
+import { zahlBis } from '../kern/werttext';
 import { imPapierkorbAbgelegt } from '../kern/ablageordner';
 import { createHash } from 'node:crypto';
 import { ANLAGEN, DRUCKQUELLEN } from '../module/druckquellen';
@@ -22,7 +23,7 @@ import type { Benutzer } from './anmeldung';
 import { unterschriebenAblegen } from './signieren';
 import { kartenDruckDaten } from './kataster';
 import { kartenAuftragLesen, type KartenAuftrag, type KartenDruck } from '../kern/kartendruck';
-import { heuteBerlin } from '../kern/datum';
+import { heuteBerlin, datumText, zeitBerlin } from '../kern/datum';
 
 /** Zeile aus der Datenbank -> Werte des Modells (Zahlen kommen als Text an). */
 
@@ -177,7 +178,7 @@ export async function seiteBauen(db: Db, register: Modulregister, wer: Absender,
   // Karte: Bilder, Legenden und Angaben für den Platz auf dem Blatt – als Bilder im PDF (kataster.ts)
   const karten = new Map<string, KartenDruck>();
   if (karte) {
-    d.extra = { ...d.extra, kartentitel: karte.titel, datum: new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }), massstab: `1 : ${karte.massstab.toLocaleString('de-DE')}` };
+    d.extra = { ...d.extra, kartentitel: karte.titel, datum: datumText(heuteBerlin()), massstab: `1 : ${zahlBis(karte.massstab, 0)}` };
     for (const b of alleBloecke(a)) if (b.art === 'karte') karten.set(b.id, await kartenDruckDaten(db, wer, karte, kartenFlaeche(a, t.e, d, b.id)));
     d.karte = (id) => karten.get(id);
   }
@@ -235,7 +236,7 @@ export async function verzeichnisBauen(db: Db, register: Modulregister, wer: Ben
   });
   const d: Druckdaten = { ...t.lay, werte: {}, buero: t.buero, logo: await logoDaten(db), projekt: '', verweis: (ziel, id) => String(t.ziele.get(`${ziel}:${id}`)?.[register.modell(ziel)!.anzeigeFeld] ?? ''), zielwerte: (ziel, id) => t.ziele.get(`${ziel}:${id}`), modell: (o) => register.modell(o)!, bild: () => '',
     kinder: (id) => (a.bloecke.find((b) => b.id === id)?.art === 'verzeichnis' ? t.zeilen : []),
-    extra: { anzahl: `${t.zeilen.length} ${t.zeilen.length === 1 ? m.titel : m.titelMehrzahl}`, filter: filter.slice(0, 500), datum: new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }) } };
+    extra: { anzahl: `${t.zeilen.length} ${t.zeilen.length === 1 ? m.titel : m.titelMehrzahl}`, filter: filter.slice(0, 500), datum: datumText(heuteBerlin()) } };
   return { html: druckSeite(a, m, d, t.e), name: dateiname(a, m, d) };
 }
 
@@ -269,7 +270,7 @@ export async function pdfAus(html: string): Promise<Buffer> {
 export function vermerkBefehl(register: Modulregister, ausdruckId: string, objektId: string, text: string) {
   const a = register.ausdrucke.find((x) => x.id === ausdruckId);
   if (!a?.vermerk) return null;
-  const zeit = new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const zeit = zeitBerlin(new Date(), true);
   return { id: randomUUID(), objekt: a.objekt, art: 'aendern' as const, objektId, werte: { [a.vermerk]: `${text} · ${zeit}` } };
 }
 async function vermerken(db: Db, register: Modulregister, wer: Benutzer, ausdruckId: string, objektId: string, name: string, abgelegt: boolean): Promise<void> {

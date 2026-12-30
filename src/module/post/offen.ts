@@ -3,7 +3,7 @@
 // Rechnungen in Prüfung (Frist VOB/B § 16), Nachträge ohne Entscheidung, Wiki-Einträge zu prüfen, fällige Erinnerungen. Post & Vorgänge zeigt die ganze Liste, die Startseite die nächsten Punkte daraus.
 // Reine Rechnung – im Browser und in den Tests gleich.
 import { personenVon } from '../../kern/personen';
-import { datumText, plusJahre, plusTage, tagBerlin, datumKurz } from '../../kern/datum';
+import { datumText, plusJahre, plusTage, tagBerlin, datumKurz, isoVon } from '../../kern/datum';
 import { EINWILLIGUNG_ROT_NACH } from '../personal/beipackzettel';
 import type { Werte } from '../../kern/modell';
 import { RUEGE_AB } from '../bautagebuch/soll';
@@ -11,7 +11,7 @@ import { pruefFrist } from '../ava/aufmass';
 import { fristEnde } from '../ava/rechnung';
 import { NT_FRISTEN } from '../ava/nachtragsablauf';
 import { pruefpflicht, sichtbarBis } from './eingang';
-import { nurZeichen, euro0, nummerUndName, jsonAus } from '../../kern/werttext';
+import { nurZeichen, euro0, nummerUndName, jsonAus, zahlBis, kommaText } from '../../kern/werttext';
 import { sichtbarVon } from '../../kern/personen';
 import type { PlanStandZeile } from '../dateien/planname';
 
@@ -81,7 +81,7 @@ export interface OffenQuellen {
   laufend?: { projekt: string; firma: string }[];   // heute laufende Leistungen (für „Tagesbericht fehlt“)
 }
 
-const plus = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+const plus = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoVon(d); };
 /** Arbeitstage (Mo–Fr) nach „von“ bis einschließlich „bis“. */
 export function arbeitstageZwischen(von: string, bis: string): number {
   let n = 0;
@@ -90,7 +90,7 @@ export function arbeitstageZwischen(von: string, bis: string): number {
 }
 
 const erste = (t: unknown) => String(t ?? '').split('\n')[0]!.slice(0, 160);
-const tageText = (n: number) => `${String(n).replace('.', ',')} AT`;
+const tageText = (n: number) => `${kommaText(n)} AT`;
 
 /** Alle offenen Punkte. Was schon als Rüge mit Frist läuft (Terminrüge an die Firma, nicht erledigt), steht dort als Frist –
  *  Termine und Verzug derselben Firma kommen dann nicht noch einmal. */
@@ -166,7 +166,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   for (const v of q.verzug) {
     if (!v.ende || v.ende >= q.heute) continue;
     aus.push({ key: `u:${v.id}`, art: 'verzug', titel: `Im Verzug: ${v.leistung || 'Leistung'}`, projekt: v.projekt, faellig: v.ende,
-      text: [`Ende war ${datumText(v.ende)}`, `${String(v.ist ?? 0).replace('.', ',')} % fertig`, v.gewerk ?? '', firma(v.firma)].filter(Boolean).join(' · '),
+      text: [`Ende war ${datumText(v.ende)}`, `${kommaText(v.ist ?? 0)} % fertig`, v.gewerk ?? '', firma(v.firma)].filter(Boolean).join(' · '),
       ziel: { objekt: 'vorgang', id: v.id }, firma: v.firma || undefined, regel: 'verzug' });
   }
   // Budget überschritten (wie bisher): Aufträge + beauftragte Nachträge über der Kostenermittlung KG 300 + 400 (plus Toleranz)
@@ -224,7 +224,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
   }
   // Urlaub (wie bisher): offene Anträge für wer entscheidet, die eigenen eine Woche lang nach der Entscheidung
   for (const u of q.urlaubOffen ?? []) aus.push({ key: `ua:${u.id}`, art: 'urlaub', titel: `${u.rueckzug ? 'Zurückziehen erbeten' : 'Urlaubsantrag'} von ${u.name}: ${datumText(u.von)} – ${datumText(u.bis)}`, projekt: '', faellig: u.von,
-    text: `${u.tage.toLocaleString('de-DE')} Arbeitstag${u.tage === 1 ? '' : 'e'}${u.vertretung ? ` · Vertretung ${u.vertretung}` : ''}`, ziel: { objekt: 'zeit_antrag', id: u.id }, regel: 'urlaub' });
+    text: `${zahlBis(u.tage, 3)} Arbeitstag${u.tage === 1 ? '' : 'e'}${u.vertretung ? ` · Vertretung ${u.vertretung}` : ''}`, ziel: { objekt: 'zeit_antrag', id: u.id }, regel: 'urlaub' });
   for (const a of q.eigeneAntraege ?? []) {
     const st = String(a.werte.status ?? ''), e = String(a.werte.entschieden ?? '').slice(0, 10), b = String(a.werte.beantragt ?? ''), n = q.antragErinnern ?? 3;
     // wie bisher: noch ohne Antwort nach n Tagen – ein Hinweis, damit man nachfragt
@@ -274,7 +274,7 @@ export function allesOffen(q: OffenQuellen): OffenPunkt[] {
     if (!a || !pct || !tage || !ein || x.werte.bezahlt_am || x.werte.status === 'bezahlt' || x.werte.art === 'sicherheit') continue;
     const bis = fristEnde(ein, tage, String(a.werte.skonto_art ?? 'kt'));
     if (bis < q.heute) continue;
-    aus.push({ key: `s:${x.id}`, art: 'skonto', titel: `Skonto ${String(pct).replace('.', ',')} % – ${firma(x.werte.firma) || 'Rechnung'}${x.werte.nummer ? ` Nr. ${String(x.werte.nummer)}` : ''}`, projekt: String(x.werte.projekt ?? ''),
+    aus.push({ key: `s:${x.id}`, art: 'skonto', titel: `Skonto ${kommaText(pct)} % – ${firma(x.werte.firma) || 'Rechnung'}${x.werte.nummer ? ` Nr. ${String(x.werte.nummer)}` : ''}`, projekt: String(x.werte.projekt ?? ''),
       faellig: bis, text: [q.name('lv', String(x.werte.lv ?? '')), (x.werte.status ?? 'offen') === 'offen' ? 'erst noch prüfen' : 'Freigabe an die Bauherrschaft, dann „bezahlt am“ eintragen'].filter(Boolean).join(' · '),
       ziel: { objekt: 'rechnung', id: x.id }, regel: 'skonto' });
   }
@@ -352,7 +352,7 @@ export const passtFilter = (x: OffenPunkt, k: string) => (k === 'alle' ? x.art !
 /** Nach Zeit gegliedert (wie bisher): Überfällig · Heute · Diese Woche · Später · Ohne Datum – je nach Datum sortiert. */
 export function nachZeit(punkte: OffenPunkt[], heute: string): { titel: string; rot: boolean; punkte: OffenPunkt[] }[] {
   const d = new Date(`${heute}T12:00:00`), so = new Date(d); so.setDate(d.getDate() + (7 - ((d.getDay() + 6) % 7)) - 1);
-  const wo = so.toLocaleDateString('sv');
+  const wo = isoVon(so);
   const sort = (a: OffenPunkt, b: OffenPunkt) => a.faellig.localeCompare(b.faellig) || Number(!!b.wichtig) - Number(!!a.wichtig) || a.titel.localeCompare(b.titel, 'de');
   return ([['Überfällig', (x: OffenPunkt) => !!x.faellig && x.faellig < heute, true], ['Heute', (x: OffenPunkt) => x.faellig === heute, false],
     ['Diese Woche', (x: OffenPunkt) => x.faellig > heute && x.faellig <= wo, false], ['Später', (x: OffenPunkt) => x.faellig > wo, false], ['Ohne Datum', (x: OffenPunkt) => !x.faellig, false]] as const)

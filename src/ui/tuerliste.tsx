@@ -1,5 +1,6 @@
 // Fenster- & Türliste (AVA): aus dem Gebäudemodell füllen, ins LV übernehmen und das LV auf dem Stand der Liste halten.
 // Die Rechnung (Gruppen, gleiche Ausführung, Systembeschreibung) steht in module/ava/tueren.ts, das Speisen des LV in lvquelle.tsx.
+import { kommaText } from '../kern/werttext';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { einVorgang, type Vorlage, type Zeile } from '../kern/befehl';
 import { quelleVon } from '../module/ava/lvplan';
@@ -76,7 +77,7 @@ function ModellVorschlag(p: { v: NonNullable<ReturnType<typeof vorschlag>>; zu: 
   const neue = p.v.zeilen.filter((z) => !z.bleibt), bleiben = p.v.zeilen.length - neue.length;
   const [gewaehlt, setGewaehlt] = createSignal(new Set((neue.length ? neue : p.v.zeilen).map((z) => z.bauteil)));
   const um = (id: string) => { const s = new Set(gewaehlt()); if (s.has(id)) s.delete(id); else s.add(id); setGewaehlt(s); };
-  const mass = (w: Zeile['werte']) => (w.b && w.h ? `${String(w.b).replace('.', ',')} × ${String(w.h).replace('.', ',')} m` : '–');
+  const mass = (w: Zeile['werte']) => (w.b && w.h ? `${kommaText(w.b)} × ${kommaText(w.h)} m` : '–');
   const uebernehmen = () => {
     const befehle: Vorlage[] = [];
     let liste = p.v.liste;

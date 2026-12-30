@@ -14,7 +14,7 @@ import { faktorVon } from './umrechnung';
 import { ausfuehrenMehrere, lebendeMit } from './unterbau/abgleich';
 import { neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { geld } from '../kern/werttext';
+import { geld, zahlBis } from '../kern/werttext';
 
 /** Die Befehle, die eine Vorlage des Baukastens auf einen Aufbau anwenden: Aufbau ändern, alte Schichten weg, neue aus der Wahl –
  *  gleichartige Schichten behalten Baustoff, λ und Dicke aus dem Wärmeschutz (Entscheidung 20.12.2026). `plan`: welche Schicht der Vorlage welcher aus dem Plan
@@ -126,7 +126,7 @@ export function BaukastenWahl(p: { aufbau: Zeile; onZu: () => void }) {
       </>}>
       <Show when={vorlage()} fallback={<>
         <input class="bk-suche" type="search" placeholder="Vorlage suchen (Nummer, z. B. 331, oder Text)" aria-label="Vorlage suchen" value={suche()} onInput={(e) => tippen(e.currentTarget.value)} />
-        <p class="still-text">{gesamt() === null ? 'lädt …' : gesamt() === 0 ? 'Keine Vorlage gefunden – der Baukasten kommt über Verwaltung → Updates.' : `${gesamt()!.toLocaleString('de-DE')} Vorlagen`}</p>
+        <p class="still-text">{gesamt() === null ? 'lädt …' : gesamt() === 0 ? 'Keine Vorlage gefunden – der Baukasten kommt über Verwaltung → Updates.' : `${zahlBis(gesamt()!, 0)} Vorlagen`}</p>
         <ul class="bk-liste">
           <For each={treffer()}>{(t) => (
             <li><button type="button" class="bk-vorlage" onClick={() => waehlen(t.werte)}>

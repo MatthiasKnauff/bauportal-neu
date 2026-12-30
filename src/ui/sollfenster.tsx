@@ -1,6 +1,7 @@
 // Soll festhalten und zurücknehmen (wie im bisherigen Bauzeitenplan): Festhalten merkt die gerechneten Termine als Soll; ein neues
 // Soll braucht eine Begründung, das bisherige bleibt (nicht mehr gültig) im Verlauf. Zurücknehmen braucht immer eine Begründung –
 // danach hat der Plan kein Soll. Beides ist ein Schritt, Strg+Z nimmt ihn zurück.
+import { datumText, heuteIso } from '../kern/datum';
 import { createSignal } from 'solid-js';
 import { einVorgang, type Zeile } from '../kern/befehl';
 import type { Wert } from '../kern/modell';
@@ -11,7 +12,7 @@ import { hinweis } from './unterbau/meldungen';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 
-const heute = () => new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const heute = () => datumText(heuteIso());
 
 export function SollFesthalten(p: { bisher?: Zeile; zusammenhang: Record<string, Wert>; ist: () => SollZeile[]; onZu: () => void }) {
   const [name, setName] = createSignal(`Soll ${heute()}`);

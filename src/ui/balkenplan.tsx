@@ -3,7 +3,7 @@
 // bearbeitet mit bearbeiten.ts; jede Handlung ist ein Schritt für Strg+Z.
 // Bedienung wie gewohnt: Zelle anklicken und lostippen, F2, Enter/Tab/Esc; Einfg, Entf; Alt+Umschalt+Pfeile gliedern und
 // verschieben; Balken ziehen (verschieben), rechte Kante ziehen (Dauer), Punkt am Balkenende auf einen anderen ziehen (verknüpfen).
-import { projektTitel, anzahlText } from '../kern/werttext';
+import { projektTitel, anzahlText, zahlBis } from '../kern/werttext';
 import { ziehenAmFenster } from './unterbau/ziehen';
 import { tasteAusFenster } from './baukasten/tasten';
 import { leistungOeffnen } from './leistungsfenster';
@@ -372,7 +372,7 @@ export function Balkenplan(p: Mitte) {
       case 'ende': return datumKurzJahr(t?.ende ?? '');
       case 'vorg': return vorgaengerText(v.id);
       case 'gewerk': return String(v.werte.gewerk ?? '');
-      case 'stunden': return v.werte.stunden ? Number(v.werte.stunden).toLocaleString('de-DE', { maximumFractionDigits: 1 }) : '';
+      case 'stunden': return v.werte.stunden ? zahlBis(Number(v.werte.stunden), 1) : '';
       case 'leute': return v.werte.leute ? String(v.werte.leute) : '';
       case 'pct': return v.werte.fortschritt ? `${v.werte.fortschritt}` : '';
     }

@@ -11,7 +11,7 @@ import { berechne, type Bauteil, type Ergebnis, type Glaser } from './physik';
 import { VORHABEN, WS_ZUSTAND, ZONEN } from './beipackzettel';
 import { huellflaeche, unbeheizt, wsZustand } from './huelle';
 import { TYPEN, fassung, fehlt, hoechstwert, massnahmen, ohneSchichten, rechenmodell, sollVon, stufe, type Massnahme } from './regeln';
-import { zahlOderNull, rund2 } from '../../kern/werttext';
+import { zahlOderNull, rund2, zahlFest } from '../../kern/werttext';
 
 type Eintrag = { id: string; werte: Werte };
 /** Woher der Nachweis seine Daten nimmt – in der Oberfläche aus der Sicht, im Ausdruck aus dem Geholten. */
@@ -70,7 +70,7 @@ export const grenzen = (g: Glaser) => g.knoten.filter((k, i, a) => i === 0 || i 
 
 // ---------- Ausdruck ----------
 /** Zahl im Nachweis: deutsch mit n Nachkommastellen, fehlt sie: „–“ */
-export const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : v.toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n }));
+export const de = (v: number | null | undefined, n = 2) => (v == null || !Number.isFinite(v) ? '–' : zahlFest(v, n));
 /** Ergebnis der Tauwasser-Rechnung in Worten – Karte, Liste und Ausdruck sagen dasselbe. */
 export const tauwasserText = (g: Glaser): string => (!g.gilt ? 'an Erdreich nicht zu rechnen' : g.oberflaeche ? 'schon an der Oberfläche innen' : !g.tauwasser ? 'keins'
   : `${de(g.mc, 3)} kg/m², Verdunstung ${de(g.mev, 3)} kg/m² – ${g.trocknet ? 'trocknet aus' : 'trocknet nicht aus'}`);

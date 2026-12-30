@@ -5,7 +5,7 @@ import type { Werte } from '../../kern/modell';
 import { TUER_WERTE } from './tueren';
 import { aufbauVon, blaetter } from './fensterbau';
 import { zubehoerDesFensters } from './fensterzubehoer';
-import { geld } from '../../kern/werttext';
+import { geld, kommaText } from '../../kern/werttext';
 
 export interface Befund { stufe: 'warnung' | 'hinweis'; text: string }
 
@@ -36,7 +36,7 @@ export function tuerPruefen(t: Werte, alle: Werte[]): Befund[] {
   if (fenster && b !== null && h !== null && (b < 0.25 || b > 6 || h < 0.25 || h > 4)) w(`Maß ${geld(b)} × ${geld(h)} m ist für ein Fenster ungewöhnlich`);
   if (tuer && br !== null && br > 0.25) i(`Tür mit Brüstung ${geld(br)} m?`);
   if (fenster && br === null && !rettung) i('Brüstungshöhe fehlt');
-  if (br !== null && br > 0 && br < 0.1 && !tuer) w(`Brüstung ${String(t.bruestung).replace('.', ',')} – Tippfehler?`);
+  if (br !== null && br > 0 && br < 0.1 && !tuer) w(`Brüstung ${kommaText(t.bruestung)} – Tippfehler?`);
   if (fenster && br !== null && br < 0.9 && !/^(eg|kg|ug)$/i.test(s('geschoss')) && !/absturz/.test(text)) w(`Brüstung ${geld(br)} m im ${s('geschoss') || 'Obergeschoss'} – Absturzsicherung prüfen`);
   if (rettung) {
     if (b !== null && h !== null && (b < 0.9 || h < 1.2)) w(`2. Rettungsweg: ${geld(b)} × ${geld(h)} m – lichte Öffnung mindestens 0,90 × 1,20 m`);

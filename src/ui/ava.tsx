@@ -54,7 +54,7 @@ import { NetzpreisHerkunft, kannPreisSuchen, preisSuchen } from './preisrecherch
 import { UST, lvEp } from '../module/ava/rechnung';
 import { positionZeigen } from './lvzeigen';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
-import { groesse } from './ordnerfenster';
+import { groesseText as groesse, epText, geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2, mengeText, zahlBis, kommaText } from '../kern/werttext';
 import { bezuege, bezugMoeglich, istHinweis, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
 import { lvVergleich } from '../kern/oz';
 import { verweisNur } from './baukasten/feld';
@@ -69,7 +69,6 @@ import { datumText, heuteIso as heute } from '../kern/datum';
 import { rechnungAnlegen } from './rechnungpruefen';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
-import { epText, geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2, mengeText } from '../kern/werttext';
 import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
@@ -135,7 +134,7 @@ export function ProjektUeberblick(p: { projekt: Zeile }): JSX.Element {
       for (const w of lage.warnungen) if (w.startsWith('Abgabe')) warn.push(`${w.replace('Abgabe', `Abgabe „${nummerUndName(l.werte)}“`)}`);
     }
     const rahmen = zahl(p.projekt.werte.kostenrahmen) / (1 + UST);
-    if (rahmen && prognose > rahmen) warn.push(`Prognose ${Math.round(prognose - rahmen).toLocaleString('de-DE')} € über dem Kostenrahmen`);
+    if (rahmen && prognose > rahmen) warn.push(`Prognose ${zahlBis(prognose - rahmen, 0)} € über dem Kostenrahmen`);
     const ids = new Set(lvs().map((l) => l.id));
     const offen = lebende('rechnung').filter((r) => ids.has(String(r.werte.lv)) && !sicht.lv?.[String(r.werte.lv)]?.werte.auftrag_ruht && (r.werte.status ?? 'offen') === 'offen');
     return { prognose, auftrag, leistung, abgerechnet, stufen, warn, rahmen, zuPruefen: offen.length, erste: offen[0]?.id };
@@ -366,7 +365,7 @@ export function Quellverweis(p: { pos: Zeile }): JSX.Element {
     const x = h(); if (!x) return;
     if (x.art === 'lv') { const q = x.id ? sicht.lv_position?.[x.id] : undefined;
       setOffen({ titel: x.name, quelle: 'lv_position', zeile: q && !q.geloescht ? { id: q.id, geloescht: false, werte: { code: q.werte.oz ?? '', kurz: q.werte.kurztext ?? '', langtext: q.werte.langtext ?? '', einheit: q.werte.einheit ?? '', katalog: 'LV' } } : null,
-        zusatz: q && !q.geloescht ? `Menge ${q.werte.menge == null ? '–' : `${String(q.werte.menge).replace('.', ',')} ${String(q.werte.einheit ?? '')}`} · EP ${q.werte.ep == null || q.werte.ep === '' ? '–' : epText(Number(q.werte.ep))}` : '' }); return; }
+        zusatz: q && !q.geloescht ? `Menge ${q.werte.menge == null ? '–' : `${kommaText(q.werte.menge)} ${String(q.werte.einheit ?? '')}`} · EP ${q.werte.ep == null || q.werte.ep === '' ? '–' : epText(Number(q.werte.ep))}` : '' }); return; }
     if (x.art === 'katalog' && x.id) { const r = await fetch(`/api/nachschlagen/katalogposition?anzahl=1&ids=${encodeURIComponent(JSON.stringify([x.id]))}`, { credentials: 'same-origin' }).then((a) => (a.ok ? a.json() as Promise<{ zeilen: { id: string; werte: Werte }[] }> : { zeilen: [] }), () => ({ zeilen: [] }));
       const z = r.zeilen[0]; setOffen({ titel: x.name, quelle: 'katalogposition', zeile: z ? { id: z.id, geloescht: false, werte: z.werte } : null }); return; }
     setOffen({ titel: x.name, quelle: '', zeile: null });
@@ -448,7 +447,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
             <table ref={spaltenZiehbar('ava.auftragsliste')} class="preisspiegel auftraege">
               <thead><tr><th>Nr.</th><th>Bezeichnung</th><th>Stand</th><th class="zahl">netto{nachlass() ? ' nach Nachlass' : ''}</th></tr></thead>
               <tbody>
-                <tr class="ps-titel"><td>HA</td><td>Hauptauftrag · {name(auftrag()!.werte.bieter)}{nachlass() ? ` · Nachlass ${String(auftrag()!.werte.nachlass).replace('.', ',')} %` : ''}</td><td>beauftragt{auftrag()!.werte.auftragsdatum ? ` am ${new Date(String(auftrag()!.werte.auftragsdatum)).toLocaleDateString('de-DE')}` : ''}</td><td class="zahl">{eur(haupt())}</td></tr>
+                <tr class="ps-titel"><td>HA</td><td>Hauptauftrag · {name(auftrag()!.werte.bieter)}{nachlass() ? ` · Nachlass ${kommaText(auftrag()!.werte.nachlass)} %` : ''}</td><td>beauftragt{auftrag()!.werte.auftragsdatum ? ` am ${datumText(auftrag()!.werte.auftragsdatum)}` : ''}</td><td class="zahl">{eur(haupt())}</td></tr>
                 <For each={nachtraege()}>{(n) => (<>
                   <tr classList={{ 'nt-ab': n.werte.stand === 'abgelehnt' }}>
                     <td>{String(n.werte.nummer ?? '')}</td>
@@ -459,7 +458,7 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
                       <Auswahlliste titel={`Stand ${String(n.werte.nummer ?? '')}`} voll wert={String(n.werte.stand ?? '')} optionen={NACHTRAGSSTAENDE} onWert={(w) => nachtragStandSetzen(n, w)} /></Show></td>
                     <td class="zahl">{eur(rund2(nachtragNetto(n, alle()) * (1 - nachlass() / 100)))}</td>
                   </tr>
-                  <For each={posVon(n)}>{(q) => <tr class="nt-pos"><td>{String(q.werte.oz ?? '')}</td><td colSpan={2}>{String(q.werte.kurztext ?? '')} · {String(q.werte.menge ?? '').replace('.', ',')} {String(q.werte.einheit ?? '')} × {q.werte.ep != null ? epText(zahl(q.werte.ep)) : '–'} €</td><td class="zahl still-text">{eur(gpMit(q))}</td></tr>}</For>
+                  <For each={posVon(n)}>{(q) => <tr class="nt-pos"><td>{String(q.werte.oz ?? '')}</td><td colSpan={2}>{String(q.werte.kurztext ?? '')} · {kommaText(q.werte.menge)} {String(q.werte.einheit ?? '')} × {q.werte.ep != null ? epText(zahl(q.werte.ep)) : '–'} €</td><td class="zahl still-text">{eur(gpMit(q))}</td></tr>}</For>
                 </>)}</For>
               </tbody>
               <tfoot>
@@ -484,9 +483,9 @@ export function AuftragKarte(p: { lv: Zeile }): JSX.Element {
 function Sicherheiten(p: { lv: Zeile }): JSX.Element {
   const w = () => wirksameWerte(modell('lv'), p.lv.werte), b = () => bedingungenVon(p.lv.id);
   const stand = () => sicherheitStand(lebendeMit('rechnung', 'lv', p.lv.id), b());
-  const de = (d: unknown) => (d ? new Date(`${String(d)}T12:00:00`).toLocaleDateString('de-DE') : '');
+  const de = (d: unknown) => datumText(d);
   const art = (form: unknown, satz: number | undefined, eingang: unknown, rueckgabe: unknown, standard: number) => {
-    const s = `${String(satz ?? standard).replace('.', ',')} %`;
+    const s = `${kommaText(satz ?? standard)} %`;
     if (form !== 'buergschaft') return `${s} Einbehalt`;
     return `${s} als Bürgschaft – ${rueckgabe ? `zurückgegeben am ${de(rueckgabe)}` : eingang ? `eingegangen am ${de(eingang)}` : 'noch nicht eingegangen (bis dahin Einbehalt)'}`;
   };

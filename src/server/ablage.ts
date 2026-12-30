@@ -16,7 +16,7 @@ import { alsBenutzer, darf, spalte, tabelle, type Absender, type Db, type Verbin
 import { pruefeBereich } from './bereich';
 import { Ablehnung, vorgangAusfuehren } from './protokoll';
 import type { Benutzer } from './anmeldung';
-import { heuteIso } from '../kern/datum';
+import { heuteIso, datumText, heuteBerlin } from '../kern/datum';
 import { MIT_VORSCHAU } from '../module/dateien/vorschauarten';
 import { cidEinsetzen, mailHatFremdeBilder, mailHtmlSicher } from '../kern/mailhtml';
 import { gleicherInhalt, summeEintragen, summeVon } from './dateisummen';
@@ -593,7 +593,7 @@ export function ablageRouten(app: FastifyInstance, e: { db: Db; register: Modulr
     const hindernis = await ablageHindernis(db, e.umgebung, { ordner });
     if (hindernis) return reply.code(409).send({ fehler: hindernis });
     const teile = pfad.split('/'), datei = teile.pop()!;
-    const tag = new Date().toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin', day: '2-digit', month: '2-digit', year: 'numeric' });
+    const tag = datumText(heuteBerlin());
     const wo = await ablegen(db, { umgebung: e.umgebung, projekt: String(b.projekt), projektdaten: { ordner }, unterordner: teile.join('/'), name: `${datei.replace(/\.pdf$/i, '')} kommentiert am ${tag}.pdf`, daten });
     return { pfad: wo.pfad };
   });

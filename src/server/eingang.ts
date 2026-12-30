@@ -3,6 +3,7 @@
 // Rechnungen, Nachträge, Angebote und Pläne werden gleich zur Aufgabe mit Frist (Prüfpflicht, eine Mail – eine Aufgabe). Gelesen wird
 // nach dem Rhythmus der Person (Mein Konto) oder auf Knopfdruck; geschrieben wird nie etwas ins Postfach.
 
+import { minuteBerlin } from '../kern/datum';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import type { Befehl } from '../kern/befehl';
@@ -16,7 +17,7 @@ import { vorgangAusfuehren } from './protokoll';
 import { ADMIN_ROLLE } from '../kern/rechte';
 
 const tag = 86400000;
-const jetztBerlin = () => new Date().toLocaleString('sv', { timeZone: 'Europe/Berlin' }).replace(' ', 'T').slice(0, 16);
+const jetztBerlin = () => minuteBerlin(new Date()).replace(' ', 'T');
 
 /** Die Postfächer, die zur Person gehören (wie bisher): ihr eigenes – eingerichtet unter Mein Konto oder, wenn das Büro es so
  *  eingestellt hat, über die App mit der Adresse aus dem Konto –, das des Büros, wenn zugeteilt, und die gemeinsamen, die ihr zugewiesen sind. */
@@ -224,7 +225,7 @@ export function eingangRouten(app: FastifyInstance, e: { db: Db; register: Modul
       for (const l of leute) {
         if (!(await postfaecherVon(e.db, String(l.id))).length) continue;
         const t = letzterTermin(String(l.eingang_rhythmus || 'tag'), String(l.eingang_uhrzeit || '08:00'), jetzt);
-        const stand = l.eingang_stand ? new Date(String(l.eingang_stand)).toLocaleString('sv', { timeZone: 'Europe/Berlin' }).replace(' ', 'T').slice(0, 16) : '';
+        const stand = l.eingang_stand ? minuteBerlin(new Date(String(l.eingang_stand))).replace(' ', 'T') : '';
         if (!t || (stand && stand >= t)) continue;
         try { await einmal({ id: String(l.id), name: String(l.name ?? ''), anmeldename: String(l.anmeldename ?? '') } as Benutzer); } catch (err) { console.error('Posteingang:', (err as Error).message); }
       }

@@ -2,6 +2,7 @@
 // für Schritt zum Anklicken (Türart, Flügel und Anschlag, Türblatt, Lichtausschnitt, Zarge/Rahmen, Beschlag, Anforderungen, Zubehör).
 // Links die Ansicht von der Bandseite mit dem Normmaß nach DIN 18101 aus dem Rohbaumaß. Jede Wahl ist ein Befehl (Rückgängig);
 // eigene Werte bleiben in den Feldern der Karte möglich. Rechnung und Ansicht: module/ava/tuerbau.ts.
+import { zahlBis } from '../kern/werttext';
 import { MassPlatz } from './baukasten/massplatz';
 import { For, Show, createMemo, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
@@ -15,7 +16,7 @@ import { FensterErgebnis, Fensterbau, Wahl } from './fensterbau';
 /** Tür (Türbauer) oder Fenster (Fensterbau)? Ohne Art gilt die Zeile als Tür, wie in der Liste. */
 const istTuer = (z: Zeile) => !istFensterArt(z.werte.art);
 const nr = (z: Zeile) => String(z.werte.nr || 'Tür');
-const mm = (n: number) => n.toLocaleString('de-DE');
+const mm = (n: number) => zahlBis(n, 3);
 
 /** Ansicht neben den Angaben: Fenster → Fensterbau, Türen → Ansicht aus dem Türbauer mit Normmaß. */
 // Haustür / Außentür (Wunsch 09.12.2026): Ansicht und Teilung aus dem Fensterbauer (Felder, Pfosten, Maßketten), dazu die Schritte des Türbauers

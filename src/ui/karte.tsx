@@ -3,7 +3,7 @@
 // Höhe, Bodenrichtwert). Dieselben Bausteine wie die Grundstückskarte der Projektdaten (Karte, Ebenenwahl, Werte).
 // Datenschutz (Entscheidung 04.12.2026): gesucht wird nur im Bauportal; eine Kontaktanschrift geht erst hinaus, wenn sie gewählt ist,
 // und dann nur die Anschrift – kein Name.
-import { projektTitel as projektTitelVon, anschriftText } from '../kern/werttext';
+import { projektTitel as projektTitelVon, anschriftText, textVon as t } from '../kern/werttext';
 import { Show, createEffect, createMemo, createRoot, createSignal, onMount, type JSX } from 'solid-js';
 import { STUFEN } from '../kern/grundstueckskarte';
 import { GrundstueckWerte, Karte, ebenenWahl, karteAlsPdf, type Ansicht, type Marke } from './grundstueckskarte';
@@ -16,7 +16,6 @@ import { holen, merken } from './unterbau/speicher';
 import { projektId } from './projekt';
 import { handy } from './unterbau/geraet';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { textVon as t } from '../kern/werttext';
 import { Knopfreihe } from './baukasten/knopfreihe';
 import { Karte3d } from './karte3d';
 

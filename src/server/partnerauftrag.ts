@@ -10,7 +10,7 @@ import type { Db } from './db';
 import type { Lage } from './partnerangebot';
 import { mengeAus, preisAus, zahlAus } from './partnerangebot';
 import { htmlText as sicher } from '../kern/xml';
-import { datumText as datumDe } from '../kern/datum';
+import { datumText as datumDe, tagBerlin } from '../kern/datum';
 import type { Werte } from '../kern/modell';
 import { epText, mengeText, geld, rund2, rundAuf } from '../kern/werttext';
 import { istZuschlag, zuschlagAuf } from '../kern/lvarten';
@@ -69,7 +69,7 @@ export function nachtragHtml(s: string, bisher: NachtragEingereicht[]): string {
       <td class="r" data-t="Menge"><input class="z" type="text" inputmode="decimal" name="nm_${i}" aria-label="Menge Position ${i + 1}"></td><td data-t="Einheit"><input class="e" type="text" name="ne_${i}" aria-label="Einheit Position ${i + 1}"></td>
       <td class="r" data-t="EP €"><input class="z" type="text" inputmode="decimal" name="np_${i}" aria-label="EP Position ${i + 1}"></td></tr>`).join('');
   const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Nachtrag</th><th class="r">netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((n) =>
-    `<tr><td>${sicher(n.name)}</td><td class="r">${geld(n.betrag)}</td><td>${sicher(new Date(n.zeit).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }))}</td></tr>`).join('')}</tbody></table>` : '';
+    `<tr><td>${sicher(n.name)}</td><td class="r">${geld(n.betrag)}</td><td>${sicher(datumDe(tagBerlin(n.zeit)))}</td></tr>`).join('')}</tbody></table>` : '';
   return `<section class="block nachtrag"><h3>Nachtrag einreichen</h3>
     <p class="h">Für Leistungen, die nicht im Auftrag stehen oder sich geändert haben. Die Bauleitung prüft das Nachtragsangebot.</p>
     <form method="post" action="/partner/${s}/nachtrag" enctype="multipart/form-data">
@@ -134,7 +134,7 @@ export function rechnungHtml(l: Lage, s: string, preise: Record<string, number>,
       <td class="r" data-t="Stand"><input class="z" type="text" inputmode="decimal" name="m_${p.id}" value="${wert}" aria-label="${psch ? 'Anteil in % ' : 'Menge bisher '}${oz}">${psch ? ' %' : ''}</td><td class="r gp" data-t="Betrag €"></td></tr>`;
   };
   const liste = bisher.length ? `<h3>Bisher eingereicht</h3><table class="kosten"><thead><tr><th>Rechnung</th><th>Datum</th><th class="r">Leistungsstand netto €</th><th>eingereicht</th></tr></thead><tbody>${bisher.map((r) =>
-    `<tr><td>${r.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${sicher(r.nummer)}</td><td>${datumDe(r.datum)}</td><td class="r">${geld(r.betrag)}</td><td>${sicher(new Date(r.zeit).toLocaleDateString('de-DE', { timeZone: 'Europe/Berlin' }))}</td></tr>`).join('')}</tbody></table>` : '';
+    `<tr><td>${r.art === 'schluss' ? 'Schlussrechnung' : 'Abschlagsrechnung'} ${sicher(r.nummer)}</td><td>${datumDe(r.datum)}</td><td class="r">${geld(r.betrag)}</td><td>${sicher(datumDe(tagBerlin(r.zeit)))}</td></tr>`).join('')}</tbody></table>` : '';
   return `<section class="block rechnung"><h3>Rechnung einreichen</h3>
     <p class="h">Tragen Sie den Leistungsstand insgesamt ein (bisher erbrachte Menge, bei Pauschalen den Anteil in %). Die letzte Rechnung ist schon eingetragen. Rechnung, Aufmaß und Fotos hängen Sie unten an.
       Haben Sie das Aufmaß als GAEB-Datei (X31 Mengenermittlung oder X89 Rechnung), hängen Sie sie einfach mit an – deren Mengen gelten dann.</p>

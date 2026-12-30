@@ -3,7 +3,7 @@
 // Schlussrechnung aus dem erbrachten Leistungsstand (§ 15). Die Werte der Honorartafel sind Orientierungswerte – das Honorar ist frei
 // vereinbar (seit 2021 kein verbindliches Preisrecht). Reine Rechnung, ohne Datenbank.
 import { datumText } from '../../kern/datum';
-import { anzahlText, rund2, jsonAus } from '../../kern/werttext';
+import { anzahlText, rund2, jsonAus, zahlBis, kommaText } from '../../kern/werttext';
 import { zahlLesen } from '../../kern/modell';
 
 /** § 35 Abs. 1 HOAI 2021 – Honorartafel Gebäude: anrechenbare Kosten → je Honorarzone I–V (von, bis) in € netto. */
@@ -82,7 +82,7 @@ export function satzText(satz: number, kurz = false): string {
   if (!satz) return 'Basishonorarsatz';
   if (satz === 50) return 'Mittelsatz';
   if (satz === 100) return 'oberer Honorarsatz';
-  return `${String(satz).replace('.', ',')} %${kurz ? ' der Spanne' : ' der Spanne zwischen Basis- und oberem Honorarsatz'}`;
+  return `${kommaText(satz)} %${kurz ? ' der Spanne' : ' der Spanne zwischen Basis- und oberem Honorarsatz'}`;
 }
 
 /** (von, bis) für anrechenbare Kosten und Honorarzone (1–5), linear zwischen den Tafelwerten (§ 13). Außerhalb der Tafel
@@ -135,7 +135,7 @@ export interface Ergebnis {
   phasen: { key: string; name: string; vorgabe: number; an: boolean; p: number; erbracht: number; honorar: number; istMin: number; istKosten: number }[];
   summeLph: number; umbau: number; nk: number; netto: number; mwst: number; brutto: number; erbracht: number; istMin: number; istKosten: number; warnungen: string[];
 }
-const eur = (x: number) => Math.round(x).toLocaleString('de-DE');
+const eur = (x: number) => zahlBis(x, 0);
 
 /** Honorar eines Auftrags. zeiten: je Tätigkeit (lph1…, sonst) aus der Zeiterfassung; nkAufwand: Nebenkosten nach Aufwand (Summe). */
 export function rechne(a: Auftrag, zeiten: Record<string, Zeitsumme> = {}, nkAufwand = 0): Ergebnis {
@@ -256,7 +256,7 @@ export function fremdZeilen(F: Fachplaner[], R: FremdRechnung[], bisher: Set<str
     const f = F.find((x) => x.id === r.fremd); if (!f || (r.re && !bisher.has(r.re))) return [];
     const w = weiterberechnen(f, r); if (!w.netto) return [];
     const text = [`${f.leistung || 'Fachplanung'}${f.firma ? `, ${f.firma}` : ''}`, r.nr ? `Rechnung ${r.nr}` : '', r.datum ? `vom ${tag(r.datum)}` : ''].filter(Boolean).join(' – ').replace(' – vom', ' vom')
-      + (w.zuschlag ? ` (+ ${String(f.zuschlag_p).replace('.', ',')} % Zuschlag)` : '');
+      + (w.zuschlag ? ` (+ ${kommaText(f.zuschlag_p)} % Zuschlag)` : '');
     return [{ id: r.id, text, betrag: rund2(w.netto + w.zuschlag), neu: !r.re }];
   });
 }

@@ -8,7 +8,7 @@ import type { Modulregister } from '../kern/modul';
 import { SYSTEM, type Db } from './db';
 import { befehlAusfuehren } from './protokoll';
 import { geprueft, signieren } from './signatur';
-import { heuteIso, datumText } from '../kern/datum';
+import { heuteIso, datumText, isoVon } from '../kern/datum';
 
 const ZWECK = 'mails.abschalten';
 const PFAD = '/api/mails/aus/';
@@ -25,7 +25,7 @@ export async function abschaltTeile(db: Db, benutzer: string): Promise<{ fuss: s
     headers: { 'List-Unsubscribe': `<${l}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } } : null;
 }
 
-const plus = (n: number) => { const d = new Date(`${heuteIso()}T12:00:00`); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv'); };
+const plus = (n: number) => { const d = new Date(`${heuteIso()}T12:00:00`); d.setDate(d.getDate() + n); return isoVon(d); };
 const WAHL: Record<string, { mails: string; mails_bis: string | null; text: string }> = {
   aus: { mails: 'aus', mails_bis: null, text: 'Benachrichtigungen sind abgeschaltet.' },
   woche: { mails: 'aus', mails_bis: '+7', text: 'Benachrichtigungen pausieren bis' },
@@ -56,7 +56,7 @@ export function abmeldenRouten(app: FastifyInstance, e: { db: Db; register: Modu
     return b as { id: string; name: string; mails: string | null; mails_bis: string | null } | undefined;
   };
   const standText = (b: { mails: string | null; mails_bis: unknown }) => {
-    const bis = b.mails_bis ? String(b.mails_bis instanceof Date ? b.mails_bis.toLocaleDateString('sv') : b.mails_bis).slice(0, 10) : '';
+    const bis = b.mails_bis ? String(b.mails_bis instanceof Date ? isoVon(b.mails_bis) : b.mails_bis).slice(0, 10) : '';
     return b.mails !== 'aus' || (bis && bis < heuteIso()) ? 'Zurzeit: Benachrichtigungen per Mail sind an.' : bis ? `Zurzeit: pausiert bis einschließlich ${datumText(bis)}.` : 'Zurzeit: Benachrichtigungen per Mail sind aus.';
   };
   app.register(async (inner) => {

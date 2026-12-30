@@ -11,7 +11,7 @@ import { datumAusText, datumText } from '../../kern/datum';
 import { For, Show, createEffect, createMemo, createSelector, createSignal, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { mengenSumme, type Feld, type ObjektModell, type Wert } from '../../kern/modell';
-import { alsTabellenText, reiheFortsetzen, tabellenText, vergleich } from '../../kern/werttext';
+import { alsTabellenText, reiheFortsetzen, tabellenText, vergleich, kommaText } from '../../kern/werttext';
 import { HERKUNFT, type Zeile } from '../../kern/befehl';
 import { verweisname } from '../unterbau/abgleich';
 import { nachSortierwert, sortierwert } from '../../kern/druck';
@@ -357,7 +357,7 @@ export function Tabelle(p: {
   };
 
   // ---- Bearbeiten in der Zelle ----
-  const zeigen = (f: Feld, w: Wert | undefined) => (w === null || w === undefined ? '' : typeof w === 'number' ? String(w).replace('.', ',') : f.art === 'datum' ? datumText(w) : String(w));
+  const zeigen = (f: Feld, w: Wert | undefined) => (w === null || w === undefined ? '' : typeof w === 'number' ? kommaText(w) : f.art === 'datum' ? datumText(w) : String(w));
   // Der erste Klick eines Doppelklicks wählt die Zeile – dabei kann die Karte aufgehen und die Spalten rücken.
   // Gemeint ist die Zelle des ersten Klicks, deshalb wird sie gemerkt.
   const doppelklick = (z: Zeile) => (p.onDoppelklick ?? p.onOeffnen)?.(z);

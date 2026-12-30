@@ -26,7 +26,7 @@ import { AppUmgebung } from './baukasten/rahmen';
 import { DruckBlatt } from './druck';
 import { druckOeffnen } from './druckauftrag';
 import { lvZeiger, setLvZeiger } from './lvbearbeiten';
-import { epText, geld as eur, mengeText, nummerUndName, rund2 } from '../kern/werttext';
+import { epText, geld as eur, mengeText, nummerUndName, rund2, zahlBis, kommaText } from '../kern/werttext';
 import { insLv, lvAusRechnung, offeneZeilen, ohneOzBefehle, zuordnenBefehle, zuordnenFrage, zuordnenLesen, type OhneOzWeg } from '../module/ava/rechnungimport';
 import { kiFragen } from './baukasten/ki';
 import { kiAn } from './baukasten/kistand';
@@ -353,7 +353,7 @@ function EinmalZeile(p: { r: Zeile; id: string }): JSX.Element {
     <Show when={z()}>{(a) => <span class="lt-einmal">
       <span aria-hidden="true">−</span>
       <input class="abz-name" value={a().text} placeholder="z. B. Reinigung durch den AG" aria-label="Abzug: Text" onChange={(e) => aendere({ text: e.currentTarget.value })} />
-      <input class="abz-wert" inputmode="decimal" value={String(a().wert).replace('.', ',')} aria-label="Abzug: Wert" onChange={(e) => { const v = zahlLesen(e.currentTarget.value) ?? 0; if (Number.isFinite(v)) aendere({ wert: v }); }} />
+      <input class="abz-wert" inputmode="decimal" value={kommaText(a().wert)} aria-label="Abzug: Wert" onChange={(e) => { const v = zahlLesen(e.currentTarget.value) ?? 0; if (Number.isFinite(v)) aendere({ wert: v }); }} />
       <span class="abz-typ"><For each={[['pct', '%'], ['eur', '€']] as const}>{([t, txt]) => <button type="button" classList={{ an: a().typ === t }} onClick={() => aendere({ typ: t })}>{txt}</button>}</For></span>
       <button type="button" class="knopf klein still" aria-label="Abzug entfernen" onClick={() => schreib(x().eigen.filter((y) => y.id !== p.id), 'Abzug dieser Rechnung entfernen')}>✕</button>
     </span>}</Show>
@@ -372,7 +372,7 @@ function abweichungenText(r: Zeile): string {
   const lvId = String(r.werte.lv ?? ''), stand = standAus(zeilenBis(lebendeMit('aufmass', 'lv', lvId), rechnungenVon(lvId), r));
   const mengen = lebendeMit('rechnungsmenge', 'rechnung', r.id).map((m) => {
     const q = sicht.lv_position?.[String(m.werte.position)]; const s = stand.get(String(m.werte.position)) ?? 0, f = zahl(m.werte.menge);
-    return q && !q.geloescht && Math.abs(s - f) > 0.0005 ? `Pos. ${String(q.werte.oz ?? '')}: ${s.toLocaleString('de-DE')} statt ${f.toLocaleString('de-DE')} ${String(q.werte.einheit ?? '')}`.trim() : '';
+    return q && !q.geloescht && Math.abs(s - f) > 0.0005 ? `Pos. ${String(q.werte.oz ?? '')}: ${zahlBis(s, 3)} statt ${zahlBis(f, 3)} ${String(q.werte.einheit ?? '')}`.trim() : '';
   });
   const ep = epVon(lvId), pos = new Map(lebendeMit('lv_position', 'lv', lvId).map((q) => [ozSchluessel(q.werte.oz), q]));
   const preise = Object.entries(ausleseVon(r)?.stellen ?? {}).map(([oz, st]) => {

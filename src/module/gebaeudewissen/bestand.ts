@@ -3,6 +3,7 @@
 // Bauzeit und amtlichem Pauschalwert). Hier wird er für ein Haus gelesen: Was in seiner Bauzeit üblich war, steht als Möglichkeit da –
 // alle gleich wahrscheinlich, bis jemand nachgesehen hat (Entscheidung 22.12.2026). Das Baujahr macht eine Bauweise wahrscheinlich,
 // es beweist sie nicht. Reine Rechnung ohne Datenbank und ohne KI.
+import { kommaText, rundAuf } from '../../kern/werttext';
 import { optionText, type Holz, type Querlage, type VorlageDaten } from '../gebaeudemodell/baukasten';
 import { UEBERGANG } from '../waermeschutz/physik';
 import type { Aussage, Wert, Zustand } from './aussagen';
@@ -13,7 +14,7 @@ import type { Lage } from './vergleich';
 export const QUELLE_BESTAND = 'Katalog „Bestandsaufbauten nach Baualter“ – was in der Bauzeit üblich war, gleich wahrscheinlich (keine Statistik)';
 /** Dach und oberste Decke: Die Typologie zeigt je Baualter ein Beispielhaus – das ist ein Beleg für die Bauweise der Zeit, keine Häufigkeit. */
 export const QUELLE_BEISPIEL = 'Katalog „Bestandsaufbauten nach Baualter“ – Beispielhaus der Baualtersklasse (IWU, Deutsche Wohngebäudetypologie 2015), keine Häufigkeit';
-export const komma = (x: number) => String(Math.round(x * 10) / 10).replace('.', ',');
+export const komma = (x: number) => kommaText(rundAuf(x, 1));
 
 /** Eine Schicht der Außenwand: Lage für den Zustandsvergleich, dazu für den U-Wert entweder Stoff und Dicke oder – wo der Katalog die
  *  Schichten nicht einzeln führt (Fachwerk, Holzbau, Fertigteil) – der Wärmedurchlasswiderstand `r` aus dem amtlichen Pauschalwert.

@@ -2,7 +2,7 @@
 // einreichen – Angebot, Rechnung, Nachtrag, Bieterfrage, Bitte um Fristverlängerung, Unterlagen, Antwort zum Vergabevorschlag. Es liegt
 // ohnehin als Eingang vor (kern_partner_eingang, server/partnereingang.ts); hier wird daraus die eine Zeile, die das Büro liest – für den
 // Reiter „Nachrichten“ am LV und die Chronik. Reine Rechnung, im Server und in den Tests gleich.
-import { textVon as t } from '../../kern/werttext';
+import { textVon as t, euro } from '../../kern/werttext';
 
 export interface OnlineRoh { id: string; zeit: string; art: string; daten: Record<string, unknown>; projekt: string; lv: string | null; von: string; kontakt: string | null; gesehen: boolean }
 export interface OnlineEingang { id: string; zeit: string; art: string; wort: string; titel: string; text: string; projekt: string; lv: string | null; von: string; kontakt: string | null; gesehen: boolean;
@@ -10,7 +10,7 @@ export interface OnlineEingang { id: string; zeit: string; art: string; wort: st
 
 /** Arten, die das Büro lesen will – „geöffnet“ und „Passwort vergessen“ sind keine Nachrichten. */
 export const ONLINE_ARTEN = ['angebot', 'rechnung', 'nachtrag', 'frage', 'verlaengerung', 'datei', 'vergabe'];
-const geld = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? `${x.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €` : '');
+const geld = (x: unknown) => euro(typeof x === 'number' ? x : null, '');
 const kurz = (s: string, n = 140) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
 
 function zeile(r: OnlineRoh): Pick<OnlineEingang, 'wort' | 'titel' | 'text' | 'ansicht'> {

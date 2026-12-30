@@ -2,6 +2,8 @@
 // einem Baustein eingetragen wird, geht als Aussage mit Beleg an den Server – das Feld errechnet danach das Programm. Welcher Beleg gilt, ist
 // je Projekt gewählt („Eingaben gelten als …“); ist keiner gewählt, geht bei der ersten Eingabe die Karte „Woher weißt du das?“ auf.
 // Die Übersetzung selbst ist reine Rechnung (module/gebaeudewissen/eingabe.ts); hier hängt sie an den Stellschrauben des Abgleichs.
+import { zeitBerlin } from '../kern/datum';
+import { zahlBis } from '../kern/werttext';
 import { Objektlegende } from './baukasten/objektzeichen';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage, Zeile } from '../kern/befehl';
@@ -221,7 +223,7 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
         {/* offen: der gezeigte ist der wahrscheinlichste – mit Trefferchance, Spanne und dem, was es noch sein kann */}
         <Show when={offenAn(p.zeile, f.name)} keyed>{(m) => <>
           <dl class="ek-liste"><Show when={!m.entscheidung} fallback={<><dt>Stand</dt><dd>noch nicht entschieden – gezeigt wird der erste übliche Weg</dd></>}><dt>Trefferchance</dt><dd>{prozent(m.wahl[0]![1])}</dd></Show>
-            <Show when={m.dicke ?? m.u}>{(d) => <><dt>Spanne</dt><dd>{m.dicke ? (p.objekt === 'aufbau_schicht' ? 'Dicke' : 'Wandstärke') : 'U-Wert'} {d()[0] === d()[1] ? '' : `${d()[0].toLocaleString('de-DE')} bis `}{d()[1].toLocaleString('de-DE')} {m.dicke ? 'cm' : 'W/(m²K)'}</dd></>}</Show></dl>
+            <Show when={m.dicke ?? m.u}>{(d) => <><dt>Spanne</dt><dd>{m.dicke ? (p.objekt === 'aufbau_schicht' ? 'Dicke' : 'Wandstärke') : 'U-Wert'} {d()[0] === d()[1] ? '' : `${zahlBis(d()[0], 3)} bis `}{zahlBis(d()[1], 3)} {m.dicke ? 'cm' : 'W/(m²K)'}</dd></>}</Show></dl>
           <div class="ek-sonst"><b>{m.entscheidung ? 'Zur Wahl' : 'Möglichkeiten'}</b><For each={m.wahl}>{([t, c]) => <div class="ek-zeile"><span>{t}</span><Show when={!m.entscheidung}><small>{prozent(c)}</small></Show></div>}</For></div>
           <Show when={!m.entscheidung && m.wahl.some((x) => x[1] > m.wahl[0]![1])}><p class="still-text klein-text">Gezeigt wird, was zum wahrscheinlichsten Haus im Ganzen gehört – für sich genommen ist hier etwas anderes häufiger.</p></Show>
         </>}</Show>
@@ -234,7 +236,7 @@ export function Eigenschaftskarte(p: { objekt: string; zeile: Zeile }) {
         <dt>Gilt für</dt><dd>{ZUSTAENDE[a.zustand]}{a.seit ? `, seit ${a.seit}` : ''}</dd>
         {/* Konzept, Ebene 2: „Letzte Änderung“ – wer die Aussage zuletzt geändert hat und wann, dahinter ihr ganzer Verlauf */}
         <dt>Geändert</dt><dd class="ek-geaendert"><Verlauf objekt={sicht.beziehung?.[a.id] ? 'beziehung' : 'angabe'} id={a.id} dicht titel={`Verlauf – ${f.titel}`}
-          vorne={(liste) => <span>{liste?.[0] ? `${liste[0].wer}, ${new Date(liste[0].zeit).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : ''}</span>} /></dd>
+          vorne={(liste) => <span>{liste?.[0] ? `${liste[0].wer}, ${zeitBerlin(liste[0].zeit)}` : ''}</span>} /></dd>
       </dl>}</Show>
       <Show when={sonst().length}><div class="ek-sonst"><b>Was sonst gesagt ist</b>
         <For each={sonst()}>{(x) => <div class="ek-zeile"><span class={`belegstufe stufe-${x.a.stufe.toLowerCase()}`}>{x.a.stufe}</span><span>{text(x.a)} · {x.a.quelle}</span><small>{x.s}</small></div>}</For></div></Show>
@@ -317,7 +319,7 @@ const [altOffen, setAltOffen] = createSignal<string | null>(null);
 export function WerteVonFrueher(p: { projekt: string }) {
   const n = createMemo(() => vonFrueher(p.projekt).werte);
   return <Show when={n()}><button type="button" class="knopf klein alt-hinweis" title="Werte, die vor der Umstellung von Hand eingetragen wurden, haben noch keinen Beleg. Du wählst, als was sie gelten."
-    onClick={() => setAltOffen(p.projekt)}>{n().toLocaleString('de-DE')} {n() === 1 ? 'Wert' : 'Werte'} von früher ohne Beleg …</button></Show>;
+    onClick={() => setAltOffen(p.projekt)}>{zahlBis(n(), 0)} {n() === 1 ? 'Wert' : 'Werte'} von früher ohne Beleg …</button></Show>;
 }
 function AltFenster(p: { projekt: string }) {
   const w = belegWahl(p.projekt), zu = () => setAltOffen(null);
@@ -327,12 +329,12 @@ function AltFenster(p: { projekt: string }) {
     const zustand = z(); if (!zustand) { hinweis('Bitte wählen, für welchen Zustand die Werte gelten.', { art: 'fehler' }); return; }
     const beleg = w.fertig(); if (!beleg) return;
     eingabeFuerZustand(zustand, () => ausfuehrenMehrere(stand.befehle, `Werte von früher: ${stand.werte} als Aussagen mit Beleg`), beleg);
-    zu(); hinweis(`${stand.werte.toLocaleString('de-DE')} Werte von früher stehen jetzt als Aussagen mit ihrem Beleg im Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
+    zu(); hinweis(`${zahlBis(stand.werte, 0)} Werte von früher stehen jetzt als Aussagen mit ihrem Beleg im Gebäudemodell.`, { aktion: { titel: 'Rückgängig', tun: rueckgaengig } });
   };
   return (
     <Dialog titel="Werte von früher" onAbbrechen={zu} geaendert={() => !!z() || w.geaendert()}
       knoepfe={<><button class="knopf" data-abbrechen onClick={zu}>Abbrechen</button><button class="knopf haupt" onClick={ok}>OK</button></>}>
-      <p class="still-text">In diesem Projekt stehen {stand.werte.toLocaleString('de-DE')} Werte an {stand.befehle.length.toLocaleString('de-DE')} Bausteinen, die vor der Umstellung von Hand eingetragen wurden – noch ohne Beleg. Sie werden zu Aussagen. Als was sie gelten, wählst du hier; nichts wird still vergeben. Werte aus einem Plan oder einer Schätzung bleiben, wie sie sind.</p>
+      <p class="still-text">In diesem Projekt stehen {zahlBis(stand.werte, 0)} Werte an {zahlBis(stand.befehle.length, 0)} Bausteinen, die vor der Umstellung von Hand eingetragen wurden – noch ohne Beleg. Sie werden zu Aussagen. Als was sie gelten, wählst du hier; nichts wird still vergeben. Werte aus einem Plan oder einer Schätzung bleiben, wie sie sind.</p>
       <Chipwahl titel="Gilt für den Zustand" wert={z()} onWert={setZ} optionen={[['bestand', KURZ.bestand], ['ziel', KURZ.ziel]]} />
       <h4 class="rh-gruppe">Woher stammen die Werte?</h4>
       <w.Ansicht />

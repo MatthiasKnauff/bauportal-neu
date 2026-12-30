@@ -3,6 +3,7 @@
 // Bauabzugsteuer, Skonto) und eigene Zeilen netto (Umlagen wie Bauwasser, Baustrom) oder brutto (Gegenforderung, Aufrechnung),
 // in % oder €, in ihrer Reihenfolge (Drag & Drop, auch über die Umsatzsteuer hinweg). Gerechnet wird in module/ava/rechnung.ts (leiter); je Rechnung lässt sich
 // jede Zeile in der Karte der Rechnung noch an- und ausschalten.
+import { kommaText } from '../kern/werttext';
 import { For, Show, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { FESTE_ABZUEGE, UMLAGEN, leiterAus, type AbzugsLeiter, type EigenerAbzug } from '../module/ava/rechnung';
@@ -13,7 +14,7 @@ import { darf, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { zahlLesen } from '../kern/modell';
 
-const zahlText = (n: number) => String(n).replace('.', ',');
+const zahlText = (n: number) => kommaText(n);
 
 export function AbzugsEditor(p: { lv: Zeile }): JSX.Element {
   const l = (): AbzugsLeiter => leiterAus(p.lv.werte.abzuege);

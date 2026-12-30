@@ -1,6 +1,7 @@
 // Baustein „Unterschrift“ (wie bisher „✍ Unterschreiben“): mit Maus oder Finger zeichnen oder die gespeicherte nehmen („Meine
 // Unterschrift“ aus Mein Konto), auch für eine andere Person am Gerät (z. B. die Bieter:in in der Angebotsbesprechung).
 // Ergebnis: ein Bild auf dem Server (server/bild.ts) – gesetzt wird es als Skizzenstrich der Form „bild“ (Baustein Skizze).
+import { datumText, heuteIso } from '../../kern/datum';
 import { handy } from '../unterbau/geraet';   // am Handy immer im Vollbild (Wunsch 05.12.2026)
 import { Kartenrahmen } from './kartenrahmen';
 import { Show, createEffect, createResource, createSignal, onMount } from 'solid-js';
@@ -71,7 +72,7 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
   const vomHandy = async () => {
     const v = amHandy(); if (!v) return;
     try { const r = await rufOhneUhr<{ bild: string | null; name: string }>(`/api/handy/unterschrift/${v.vorgang}`); setAmHandy(null);
-      if (r.bild) p.onFertig({ bild: r.bild, text: [r.name, new Date().toLocaleDateString('de-DE')].filter(Boolean).join(' · ') }); }
+      if (r.bild) p.onFertig({ bild: r.bild, text: [r.name, datumText(heuteIso())].filter(Boolean).join(' · ') }); }
     catch (err) { fehlerMelden(err); }
   };
   const ok = async () => {
@@ -85,7 +86,7 @@ export function UnterschriftFenster(p: { onFertig: (g: Gesetzt) => void; onZu: (
         id = (await pngSenden('/api/bild', png)).id!;
         if (merken() && !fremd()) await pngSenden('/api/konto/unterschrift', png);
       }
-      const tag = new Date().toLocaleDateString('de-DE');
+      const tag = datumText(heuteIso());
       p.onFertig({ bild: id, text: [fremd() ? name().trim() : ich().name, tag].filter(Boolean).join(' · ') });
     } catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }

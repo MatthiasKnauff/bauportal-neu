@@ -3,6 +3,7 @@
 // mit Streuung. Ein eigenes Projekt zählt mit seiner gültigen Kostenermittlung (Bauwerk KG 300 + 400 netto) und seiner Brutto-Grundfläche.
 // Reine Rechnung: im Browser, auf dem Server und in den Tests gleich.
 
+import { zahlBis } from '../../kern/werttext';
 export interface Vergleichsprojekt { projekt: string; name: string; art: string; bgf: number; bauwerk: number; stufe: string }
 
 /** Ein Vergleichsprojekt aus der Kostenliste (Kataloge → Eigene Projekte, 20.12.2026): Baukosten brutto ohne Nebenkosten, netto über die
@@ -11,7 +12,7 @@ export function ausKostenliste(w: { id: string; name: unknown; art: unknown; bgf
   const bgf = Number(w.bgf) || 0, brutto = Number(w.brutto) || 0, ust = w.ust == null || w.ust === '' ? 19 : Number(w.ust) || 0;
   if (!(bgf > 0) || !(brutto > 0)) return null;
   const netto = (brutto - (Number(w.nebenkosten) || 0)) / (1 + ust / 100) * (faktor > 0 ? faktor : 1);
-  return { projekt: w.id, name: String(w.name ?? ''), art: String(w.art ?? ''), bgf, bauwerk: Math.round(netto), stufe: `Kostenliste${w.jahr ? ` ${String(w.jahr)}` : ''}${faktor > 0 && Math.abs(faktor - 1) > 0.005 ? ` · Index ×${faktor.toLocaleString('de-DE', { maximumFractionDigits: 2 })}` : ''}` };
+  return { projekt: w.id, name: String(w.name ?? ''), art: String(w.art ?? ''), bgf, bauwerk: Math.round(netto), stufe: `Kostenliste${w.jahr ? ` ${String(w.jahr)}` : ''}${faktor > 0 && Math.abs(faktor - 1) > 0.005 ? ` · Index ×${zahlBis(faktor, 2)}` : ''}` };
 }
 export interface Vergleichswerte {
   werte: (Vergleichsprojekt & { jeM2: number })[];

@@ -1,5 +1,6 @@
 // Umstellung 24.12.2026: Die Antwortfelder des früheren Assistenten am Gebäude entfallen, an ihre Stelle treten Angaben mit Beleg (Plan-Dokument). Was jemand dort
 // eingetragen hatte, bleibt als Satz in der Notiz des Gebäudes stehen – als Aussage bräuchte es einen Beleg, und den vergibt niemand still. Läuft einmal je Datenbank.
+import { kommaText } from '../kern/werttext';
 import type { Verbindung } from './db';
 
 const BEREICHE = { rohbau: 'Tragwerk, Wände, Decken (Rohbau)', dach: 'Dach', fassade: 'Fassade, Dämmung', fenster: 'Fenster, Außentüren', tueren: 'Innentüren', boeden: 'Böden (Estrich, Belag)', waende: 'Oberflächen Wände, Decken', baeder: 'Bäder, Sanitär', kuechen: 'Küchen', heizung: 'Heizung', elektro: 'Elektro, Daten, Rauchmelder', lueftung: 'Lüftung', keller: 'Keller', barrierefrei: 'Treppenhaus, Aufzug', brandschutz: 'Brandschutz', schadstoffe: 'Schadstoffe', aussenanlagen: 'Außenanlagen', tiefgarage: 'Tiefgarage', haustechnik: 'Haustechnik (alt)' };
@@ -56,7 +57,7 @@ const AM_TEIL = ['tragwerk', 'dachdeckung', 'fassade', 'fenster', 'lueftung', 'w
 
 const satz = (z: Record<string, unknown>, felder: string[]): string => felder.flatMap((f) => {
   const w = z[f], [titel, antworten] = FELDER[f]!; if (w == null || w === '' || w === false) return [];
-  return [`${titel}: ${w === true ? 'ja' : antworten ? String(w).split(',').map((x) => antworten[x] ?? x).join(', ') : String(w).replace('.', ',')}`]; }).join(' · ');
+  return [`${titel}: ${w === true ? 'ja' : antworten ? String(w).split(',').map((x) => antworten[x] ?? x).join(', ') : kommaText(w)}`]; }).join(' · ');
 
 export async function antwortfelderEntfallen(c: Pick<Verbindung, 'query'>): Promise<void> {
   const da = async (tabelle: string, felder: string[]) => (await c.query('select column_name from information_schema.columns where table_schema = current_schema() and table_name = $1 and column_name = any($2)', [tabelle, felder])).rows.map((r) => String(r.column_name));

@@ -1,6 +1,7 @@
 // Handbuch im Bauportal (Entscheidung 25.11.2026): HTML und PDF in drei Stufen, entsteht aus dem Programm (kern/handbuch).
 // Neu erzeugt wird nachts um 3:00 – und nur, wenn sich der Inhalt geändert hat (z. B. nach einem Update); fehlt es beim Start,
 // sofort. Zugang abgestuft: Anwender:innen alle, Administrator:innen und Entwickler:innen nur Admins (die Prüf-KI über ihren Weg).
+import { zeitBerlin } from '../kern/datum';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -25,7 +26,7 @@ export async function handbuecherErzeugen(e: { db: Db; register: Modulregister; 
     const roh = handbuchHtml(e.register.module, stufe, { buero, version: e.version, erzeugt: '', aufbau: stufe === 'entwickler' ? aufbauText(e.register, lies(), e.routen) : undefined });
     const hash = createHash('sha256').update(roh).digest('hex');
     if (existsSync(datei(stufe, 'hash')) && readFileSync(datei(stufe, 'hash'), 'utf8') === hash && existsSync(datei(stufe, 'html'))) continue;
-    const html = roh.replace(' · erzeugt am  aus dem Programm', ` · erzeugt am ${new Date().toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' })} aus dem Programm`);
+    const html = roh.replace(' · erzeugt am  aus dem Programm', ` · erzeugt am ${zeitBerlin(new Date(), true)} aus dem Programm`);
     writeFileSync(datei(stufe, 'html'), html);
     try { writeFileSync(datei(stufe, 'pdf'), await pdfAus(html)); } catch { /* ohne Druckdienst: HTML ist da, das PDF kommt beim nächsten Lauf */ continue; }
     writeFileSync(datei(stufe, 'hash'), hash);

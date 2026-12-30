@@ -17,9 +17,9 @@ import { leistungJetzt, rechnungenVon } from './rechnungpruefen';
 import { lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { istHinweis, istText } from '../kern/lvarten';
 import { lvName } from './lvquelle';
-import { epText, euro, euro0 } from '../kern/werttext';
+import { epText, euro, euro0, zahlBis } from '../kern/werttext';
 
-const zt = (n: unknown) => (n == null || n === '' ? '' : zahl(n).toLocaleString('de-DE', { maximumFractionDigits: 3 }));
+const zt = (n: unknown) => (n == null || n === '' ? '' : zahlBis(zahl(n), 3));
 const pct = (a: number, b: number) => (b ? Math.max(0, Math.min(100, Math.round(a / b * 100))) : 0);
 const NT: Record<string, string> = Object.fromEntries(NACHTRAGSSTAENDE.map((x) => [x.wert, x.titel]));
 

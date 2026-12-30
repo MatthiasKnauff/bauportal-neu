@@ -10,7 +10,7 @@
 import { rechenweg } from '../../kern/rechenweg';
 import type { Werte } from '../../kern/modell';
 import { EINZELN, gp, nachLfd, zahl } from './rechnung';
-import { zahlOderNull, rund2 } from '../../kern/werttext';
+import { zahlOderNull, rund2, kommaText } from '../../kern/werttext';
 
 type E = { id: string; werte: Werte };
 export type Kette = 'haupt' | 'nachtrag';
@@ -28,7 +28,7 @@ const rund4 = (x: number) => Math.round(x * 10000) / 10000;
 /** Anerkannter Anteil der Zeile (0–1); leer oder unsinnig = ganz. Beispiel: Grobinstallation zu 70 % – die Menge zählt zu 70 %, also auch ihr Wert zum EP. */
 export const anteilVon = (z: E): number => { const a = zahlOderNull(z.werte.anteil); return a == null || a < 0 || a > 100 ? 1 : a / 100; };
 /** Der Anteil als Text für Rechenweg-Spalten („ · zu 70 %“), leer bei 100 %. */
-export const anteilText = (z: E): string => (anteilVon(z) === 1 ? '' : ` · zu ${String(Math.round(anteilVon(z) * 1000) / 10).replace('.', ',')} %`);
+export const anteilText = (z: E): string => (anteilVon(z) === 1 ? '' : ` · zu ${kommaText(Math.round(anteilVon(z) * 1000) / 10)} %`);
 /** Menge, die eine Rechenzeile beiträgt (null: Rechenweg nicht lesbar) – die aufgemessene Menge mal den anerkannten Anteil. */
 /** Mit Vorzeichen getippt (nach einer Beschriftung „Wand Nord:“) – dann ist es ein Zuwachs. */
 export const mitVorzeichen = (t: string) => /^[+\-−–]/.test((t.includes(':') ? t.slice(t.lastIndexOf(':') + 1) : t).trim());
@@ -87,7 +87,7 @@ export function zeileAus(eingabe: string, standOhne: number): { rechenweg: strin
 /** Ein Stand unter 0 gibt es nicht (Fehler 09.12.2026: „− 15“ bei bisher 1 ergab −14) – Text für die Meldung, sonst null. */
 export function unterNull(z: { beitrag: number }, standOhne: number): string | null {
   const neu = rund4(standOhne + z.beitrag);
-  return neu < -1e-9 ? `Der Stand wäre ${String(neu).replace('.', ',')} – unter 0 geht nicht. „+“ oder „−“ davor ändert den bisherigen Stand (${String(rund4(standOhne)).replace('.', ',')}), eine Zahl ohne Vorzeichen ist der neue Stand.` : null;
+  return neu < -1e-9 ? `Der Stand wäre ${kommaText(neu)} – unter 0 geht nicht. „+“ oder „−“ davor ändert den bisherigen Stand (${kommaText(rund4(standOhne))}), eine Zahl ohne Vorzeichen ist der neue Stand.` : null;
 }
 
 /** Prüfstand je Position: ✓ Menge der Firma = aufgemessen, ✗ weicht ab, ○ noch nichts aufgemessen. */

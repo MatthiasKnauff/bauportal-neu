@@ -1,5 +1,6 @@
 // Verwaltung → Updates: welche Programmversion läuft und was die neueste Freigabe ist; darunter die Kataloge aus dem
 // Katalog-Kanal – aktualisieren auf Knopfdruck, mit derselben Vorschau wie bei IFC und Assistent.
+import { datumText, tagBerlin } from '../kern/datum';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { For, Show, createResource } from 'solid-js';
 import { ruf } from './unterbau/api';
@@ -12,7 +13,7 @@ interface Zustand {
   kataloge: { id: string; titel: string; objekt: string; eingespielt: Stand | null; angebot: (Stand & { beschreibung: string; quelle: string }) | null }[];
   kanalFehler: string | null;
 }
-const tag = (t: string) => new Date(t).toLocaleDateString('de', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const tag = (t: string) => datumText(tagBerlin(t));
 
 /** Katalog zurück auf den Stand ab Werk (auch, was das Büro geändert hat) – erst die Vorschau, dann übernehmen; eigene Einträge bleiben. */
 export const katalogZuruecksetzen = (id: string, titel: string) => void vorschauZeigen(

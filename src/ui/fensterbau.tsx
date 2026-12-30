@@ -1,6 +1,7 @@
 // Baustein Fensterbau (Entscheidung 06.12.2026, wie Schüco Polyplan) in der Karte einer Zeile der Fenster- & Türliste: Elementtyp, Form,
 // Teilungsvorlage, dann Feld für Feld – anklicken, Öffnungsart, Füllung (Glas/Paneel), Sprossen, senkrecht/waagerecht teilen,
 // Teilung aufheben, Stulp, Feldmaß; Pfosten und Kämpfer mit der Maus ziehen. Gespeichert wird der Aufbau als ein Befehl (Rückgängig).
+import { zahlBis } from '../kern/werttext';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { ARTEN, ARTEN_JE_TYP, FORMEN, LA_TITEL, SPROSSEN, TYPEN, aufbauVon, vorlagenFuer, aufheben, blattAendern, blaetter, feldMass, fensterMasse, finde, istBlatt, ohneIds, stulpMoeglich,
@@ -106,12 +107,12 @@ function fensterLogik(p: { zeile: Zeile }) {
 export function FensterErgebnis(p: { zeile: Zeile }): JSX.Element {
   const l = fensterLogik(p);
   const oeffnungen = () => [...new Set(blaetter(l.a().feld).map((k) => ARTEN[k.art]))].join(' / ');
-  const flaeche = () => (l.b() * l.h() / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+  const flaeche = () => zahlBis(l.b() * l.h() / 1e6, 2);
   return (
     <section class="fb-ergebnis" aria-label="Ansicht des Elements">
       <FensterAnsicht z={l.z()} kennung={`g${p.zeile.id}`} gewaehlt={l.fsel()} onFeld={l.setSel} onZiehen={l.darfIch() ? l.ziehen : undefined} onMass={l.darfIch() ? l.massAendern : undefined} titel={`Ansicht ${String(p.zeile.werte.nr ?? '')} von innen`} />
       <div class="fb-kennzahlen">
-        <div><span>Breite × Höhe</span><b>{l.b().toLocaleString('de-DE')} × {l.h().toLocaleString('de-DE')} mm</b></div>
+        <div><span>Breite × Höhe</span><b>{zahlBis(l.b(), 3)} × {zahlBis(l.h(), 3)} mm</b></div>
         <div><span>Öffnung</span><b>{oeffnungen()}</b></div>
         <div><span>Fläche</span><b>{flaeche()} m²</b></div>
       </div>

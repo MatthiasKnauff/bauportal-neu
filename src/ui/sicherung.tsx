@@ -4,7 +4,7 @@
 // Dazu auf OneDrive (06.12.2026): verschlüsselt in den OneDrive eines Kontos des Büros (Karte „Auf OneDrive“).
 // Zurückspielen wie bisher aus der Verwaltung, auch eine Sicherung von außer Haus (Rückfrage, vorher entsteht eine Sicherung „vor“).
 import { dateiWaehlen } from './baukasten/dateiwahl';
-import { projektTitel, nachNummer } from '../kern/werttext';
+import { projektTitel, nachNummer, groesseText as groesse } from '../kern/werttext';
 import { For, Show, createSignal, onCleanup } from 'solid-js';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Dialog } from './baukasten/dialog';
@@ -17,7 +17,6 @@ import { Auswahlliste } from './baukasten/auswahlliste';
 import { SICHERUNGSZIEL_ID, SICHERUNG_ONEDRIVE_ID } from '../module/verwaltung/beipackzettel';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
 import { Rahmen } from './baukasten/rahmen';
-import { groesse } from './ordnerfenster';
 import { zeitBerlin } from '../kern/datum';
 
 interface Sicherung { name: string; zeit: string; art: 'auto' | 'manuell' | 'vor'; groesse: number }

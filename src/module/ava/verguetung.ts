@@ -13,7 +13,7 @@
 // - Öffentliche Auftraggeber:innen: Pauschal nur in geeigneten Fällen (§ 4 Abs. 1 Nr. 2 VOB/A).
 // - Verbraucherbauvertrag: Abschläge zusammen höchstens 90 % der Gesamtvergütung, bei der ersten Abschlagszahlung 5 %
 //   Sicherheit (§ 650m Abs. 1 und 2 BGB).
-import { geld as eur, rund2 } from '../../kern/werttext';
+import { geld as eur, rund2, kommaText } from '../../kern/werttext';
 
 export const VERGUETUNGSARTEN = [
   { wert: 'ep', titel: 'Einheitspreisvertrag' },
@@ -40,7 +40,7 @@ export function zahlungsplanLesen(text: unknown): Rate[] {
     return [{ anteil: Number(m[1]!.replace(',', '.')), wann, nachAbnahme: /abnahme|schlussrechnung/i.test(wann) }];
   });
 }
-const pz = (n: number) => `${String(rund2(n)).replace('.', ',')} %`;
+const pz = (n: number) => `${kommaText(rund2(n))} %`;
 
 /** Was am Zahlungsplan nicht stimmt (leer = in Ordnung). */
 export function zahlungsplanPruefen(text: unknown, verbraucher: boolean): string[] {
@@ -77,7 +77,7 @@ export interface VerguetungsQuelle {
 export function verguetungText(q: VerguetungsQuelle): string {
   const f = verguetungVon(q.form);
   if (f === 'ep') return q.summe
-    ? `Einheitspreisvertrag. Abgerechnet wird nach den tatsächlich ausgeführten Mengen zu den Einheitspreisen des Angebots${q.nachlass ? `, abzüglich ${String(q.nachlass).replace('.', ',')} % Nachlass` : ''}. Vorläufige Auftragssumme: ${eur(q.summe)} € netto zuzüglich der gesetzlichen Umsatzsteuer.`
+    ? `Einheitspreisvertrag. Abgerechnet wird nach den tatsächlich ausgeführten Mengen zu den Einheitspreisen des Angebots${q.nachlass ? `, abzüglich ${kommaText(q.nachlass)} % Nachlass` : ''}. Vorläufige Auftragssumme: ${eur(q.summe)} € netto zuzüglich der gesetzlichen Umsatzsteuer.`
     : 'Einheitspreisvertrag nach den Einheitspreisen des Angebots.';
   const s = Number(q.pauschalsumme) || q.summe;
   const aenderung = q.bgb
@@ -85,7 +85,7 @@ export function verguetungText(q: VerguetungsQuelle): string {
     : 'Entfallen Leistungen oder ordnet die Auftraggeber:in geänderte oder zusätzliche Leistungen an, wird der Pauschalpreis nach § 2 Abs. 4, 5 und 6 VOB/B angepasst (§ 2 Abs. 7 Nr. 2 VOB/B).';
   const zumutbar = `Weicht die ausgeführte Leistung von der vertraglich vorgesehenen so erheblich ab, dass ein Festhalten an der Pauschalsumme nicht zumutbar ist, ist auf Verlangen ein Ausgleich unter Berücksichtigung der Mehr- oder Minderkosten zu gewähren (${q.bgb ? '§ 313 BGB' : '§ 2 Abs. 7 Nr. 1 VOB/B, § 313 BGB'}).`;
   const grundlage = 'Die Einheitspreise des Angebots sind Grundlage für die Bewertung geänderter, zusätzlicher und entfallener Leistungen sowie für die Abrechnung bei vorzeitiger Beendigung.';
-  const preis = `Pauschalpreis: ${eur(s)} € netto zuzüglich der gesetzlichen Umsatzsteuer${q.nachlass && !Number(q.pauschalsumme) ? ` (nach ${String(q.nachlass).replace('.', ',')} % Nachlass)` : ''}.`;
+  const preis = `Pauschalpreis: ${eur(s)} € netto zuzüglich der gesetzlichen Umsatzsteuer${q.nachlass && !Number(q.pauschalsumme) ? ` (nach ${kommaText(q.nachlass)} % Nachlass)` : ''}.`;
   if (f === 'detailpauschal') return [
     `Pauschalvertrag (Detail-Pauschale). ${preis}`,
     `Art und Umfang der Leistung bestimmen sich nach dem Leistungsverzeichnis „${q.lvName}“. Die dort angegebenen Mengen sind pauschaliert – Abweichungen der ausgeführten Mengen ändern den Pauschalpreis nicht${q.bgb ? '' : ' (§ 2 Abs. 7 Nr. 1 VOB/B)'}.`,

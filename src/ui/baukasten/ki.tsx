@@ -9,7 +9,7 @@ import { Dialog } from './dialog';
 import { FormularDialog } from './formular';
 import { hinweis } from '../unterbau/meldungen';
 import { holen as aus, merken } from '../unterbau/speicher';
-import { geld as eur } from '../../kern/werttext';
+import { geld as eur, zahlBis } from '../../kern/werttext';
 import { pruefzeile } from './pruefzeile';
 import { FeldEingabe } from './feld';
 import { KI_MERKER, kiAnbindungen, kiAn, kiAuftrag, kiGewaehlt, externAus, setKiAuftrag, type KiAuftrag } from './kistand';
@@ -150,7 +150,7 @@ export function KiEinrichten(p: { anbindung: Zeile }) {
           <h3>Verbrauch in diesem Monat</h3>
           <dl class="angaben">
             <dt>Anfragen</dt><dd>{v().monat.anfragen}</dd>
-            <dt>Tokens</dt><dd>{v().monat.ein.toLocaleString('de-DE')} hinein · {v().monat.aus.toLocaleString('de-DE')} heraus</dd>
+            <dt>Tokens</dt><dd>{zahlBis(v().monat.ein, 3)} hinein · {zahlBis(v().monat.aus, 3)} heraus</dd>
             <Show when={v().monat.suchen}><dt>Netzsuchen</dt><dd>{v().monat.suchen}</dd></Show>
             <dt>Kosten</dt><dd>{zahl(z().werte.preis_ein) || zahl(z().werte.preis_aus) ? <>{eur(v().monat.euro)} € · Ø {eur(v().monat.jeTag)} € je Tag</> : <span class="still-text">Preise unten unter „Kosten“ eintragen</span>}</dd>
             <dt>Kostendeckel</dt><dd classList={{ 'gefahr-text': v().erreicht }}>{v().deckel ? `${eur(Number(v().deckel))} € je Monat${v().erreicht ? ' – erreicht, der KI-Ausgang lehnt ab' : ''}` : 'keiner'}</dd>

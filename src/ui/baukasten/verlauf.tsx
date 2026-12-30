@@ -1,6 +1,7 @@
 // Baustein „Verlauf“: wer hat wann was an einem Eintrag geändert – aus dem Befehlsprotokoll des Servers. Ein Knopf
 // „Verlauf (n)“, dahinter ein Fenster mit der Liste. Auf Wunsch mit den Einträgen, die an ihm hängen – und mit „Auf diesen Stand“:
 // alles (bis auf die Objektarten in „ohne“, z. B. Fotos) wird so, wie es nach dieser Änderung war; ein Rückgängig nimmt es zurück.
+import { tagUhrText } from '../../kern/datum';
 import { For, Show, createSignal, type JSX } from 'solid-js';
 import { vomServer } from '../unterbau/vomserver';
 import { HERKUNFT } from '../../kern/befehl';
@@ -42,7 +43,7 @@ export function Verlauf(p: { objekt: string; id: string; unter?: { objekt: strin
     } catch (err) { fehlerMelden(err); }
     finally { setLaeuft(false); }
   };
-  const zeit = (z: string) => new Date(z).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const zeit = tagUhrText;
   return (
     <>
       {p.vorne?.(liste())}

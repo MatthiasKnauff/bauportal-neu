@@ -11,7 +11,7 @@ import { ANLAGEN, istAnlage } from '../module/gebaeudewissen/technik';
 import { bgfAus, kostenrahmen, type Indexwert, type Kennwert } from '../module/gebaeudemodell/kosten';
 import { lebende, lebendeMit, sicht } from './unterbau/abgleich';
 import { modell } from './unterbau/api';
-import { euro0 } from '../kern/werttext';
+import { euro0, zahlBis } from '../kern/werttext';
 
 const zahl = (w: unknown) => (w == null || w === '' ? null : Number(w));
 
@@ -42,9 +42,9 @@ export function Kostenrahmen(p: { gebaeude: Zeile }) {
       <Show when={'von' in ergebnis() ? ergebnis() as Exclude<ReturnType<typeof ergebnis>, { fehlt: string }> : undefined}
         fallback={<p class="still-text klein-text">{(ergebnis() as { fehlt: string }).fehlt}</p>}>{(k) => (<>
         <p class="kostenrahmen-summe">{euro0(k().summeVon)} – {euro0(k().summeBis)}</p>
-        <p class="klein-text">{euro0(k().von)} – {euro0(k().bis)} je m² · {k().bgf.toLocaleString('de-DE')} m² BGF</p>
+        <p class="klein-text">{euro0(k().von)} – {euro0(k().bis)} je m² · {zahlBis(k().bgf, 3)} m² BGF</p>
         <p class="still-text klein-text">NHK 2010 Nr. {k().kennwert.nummer} {k().kennwert.gebaeudeart}{k().kennwert.ausfuehrung ? ` (${k().kennwert.ausfuehrung})` : ''}, Standardstufe 3 bis 4,
-          × {k().faktor.toLocaleString('de-DE', { maximumFractionDigits: 2 })} Baupreisindex {k().stand}.{k().annahmen.length ? ` Angenommen: ${k().annahmen.join('; ')}.` : ''}</p>
+          × {zahlBis(k().faktor, 2)} Baupreisindex {k().stand}.{k().annahmen.length ? ` Angenommen: ${k().annahmen.join('; ')}.` : ''}</p>
       </>)}</Show>
     </section>
   );

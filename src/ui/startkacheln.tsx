@@ -1,7 +1,7 @@
 // Widgets der Startseite zum oben gewählten Projekt (wie bisher): „Bauzeitenplan“ – die nächsten drei Wochen als Balken, rot im
 // Verzug, grün fertig – „Bautagebuch“ – der letzte Tagesbericht –, „Kostenstand“ und „Honorarstand“. Ein Klick öffnet die App. Gelesen wird im Gerät.
 import { dateienWaehlen, FOTOS } from './baukasten/dateiwahl';
-import { projektTitel } from '../kern/werttext';
+import { projektTitel, zahlBis } from '../kern/werttext';
 import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende, lebendeMit } from './unterbau/abgleich';
@@ -10,7 +10,7 @@ import { lvZahlen } from './avadaten';
 import { festerStand, kostenVersionen } from './kostenstand';
 import { STATUS, auftragAus, rechne, type Zeitsumme } from '../module/honorar/rechnen';
 import { aktuelleVersion, planDerVersion } from './plandaten';
-import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';
+import { datumKurz as kurz, datumText, heuteIso, tagBerlin, uhrText } from '../kern/datum';
 import { mailOeffnen, postfachLesen } from './post';
 import { karteOeffnen } from './unterbau/kartendialog';
 import { todoAusMail } from './mails';
@@ -66,7 +66,7 @@ export function TagebuchWidget(p: { projekt: string; onApp: (modul: string, ansi
 export { projektName };
 
 /** Beträge kurz wie bisher: ab einer Million „1,25 Mio €“, sonst auf Euro gerundet. */
-const eurK = (v: number) => (Math.abs(v) >= 1e6 ? `${(v / 1e6).toLocaleString('de-DE', { maximumFractionDigits: 2 })} Mio €` : `${Math.round(v).toLocaleString('de-DE')} €`);
+const eurK = (v: number) => (Math.abs(v) >= 1e6 ? `${zahlBis(v / 1e6, 2)} Mio €` : `${zahlBis(v, 0)} €`);
 /** eine Zeile mit Balken: Titel, Balken im Maßstab „max“, Betrag */
 function Balken(p: { titel: string; hilfe?: string; wert: number; max: number; farbe: string }): JSX.Element {
   return <span class="ks-z"><span title={p.hilfe}>{p.titel}</span><span class="ks-b"><i style={{ width: `${Math.max(0.5, (p.wert / Math.max(1, p.max)) * 100)}%`, background: p.farbe }} /></span><b>{eurK(p.wert)}</b></span>;
@@ -139,7 +139,7 @@ export function MailWidget(p: { onApp: (modul: string, ansicht?: string) => void
   const mails = createMemo(() => lebende('eingang').filter((m) => m.werte.erledigt !== true).sort((a, b) => String(b.werte.zeit ?? '').localeCompare(String(a.werte.zeit ?? ''))));
   // Eingang ist UTC (ISO): in Ortszeit zeigen (vorher stand 16:13 statt 17:13)
   const zeit = (t: unknown) => { const d = new Date(String(t ?? '')); if (Number.isNaN(d.getTime())) return '';
-    const tag = d.toLocaleDateString('sv', { timeZone: 'Europe/Berlin' }); return tag === heuteIso() ? d.toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' }) : kurz(tag); };
+    const tag = tagBerlin(d); return tag === heuteIso() ? uhrText(d) : kurz(tag); };
   const [einst, setEinst] = createSignal(false);
   return (
     <div class="sw-inhalt mw-liste">

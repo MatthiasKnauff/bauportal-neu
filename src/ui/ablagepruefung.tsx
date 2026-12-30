@@ -17,18 +17,17 @@ import { ruf } from './unterbau/api';
 import { fehlerMelden } from './unterbau/meldungen';
 import { sicht } from './unterbau/abgleich';
 import { holen, merken } from './unterbau/speicher';
-import { groesse } from './ordnerfenster';
+import { groesseText as groesse, projektTitel, nachNummer, zahlBis } from '../kern/werttext';
 import { xlsxSchreiben } from '../kern/xlsx';
-import { projektTitel, nachNummer } from '../kern/werttext';
 import { FUND_ARTEN, type Ergebnis, type Fund, type FundArt, type Zeitraum } from '../module/dateien/ablagepruefung';
-import { zeitBerlin } from '../kern/datum';
+import { zeitBerlin, datumText, tagBerlin } from '../kern/datum';
 
 interface Antwort {
   stand: { laeuft: boolean; start: string; prozent: number; text: string; dateien: number; fehler: string; halt: boolean };
   ergebnis: Ergebnis | null; /** Stand der Vorabsuche ('' = keine) */ vorab: string; ok: string[]; /** Ordner, die bewusst kein Projekt sind */ keinProjekt?: string[]; erledigt: string[]; zurueck: number; ausfuehren: boolean;
 }
 const zeitText = (z: string) => zeitBerlin(z, true);
-const tag = (z: string) => (z ? new Date(z).toLocaleDateString('de') : '');
+const tag = (z: string) => (z ? datumText(tagBerlin(z)) : '');
 const explorer = (p: string) => p.replace(/\//g, '\\');
 const ARTEN = Object.keys(FUND_ARTEN) as FundArt[];
 const ZEITEN: [Zeitraum, string][] = [['tag', '1 Tag'], ['woche', '1 Woche'], ['monat', '1 Monat'], ['jahr', '1 Jahr']];
@@ -158,7 +157,7 @@ export function AblageAufraeumen() {
           </div></Show>
           <Show when={a().stand.laeuft}>
             <Fortschritt titel="Suche läuft" prozent={a().stand.prozent} start={a().stand.start}
-              text={`${a().stand.text}${a().stand.dateien ? ` · ${a().stand.dateien.toLocaleString('de')} Dateien gelesen` : ''} · läuft im Hintergrund weiter, auch wenn die Seite zu ist`}
+              text={`${a().stand.text}${a().stand.dateien ? ` · ${zahlBis(a().stand.dateien, 0)} Dateien gelesen` : ''} · läuft im Hintergrund weiter, auch wenn die Seite zu ist`}
               knopf={<button type="button" class="knopf klein" disabled={a().stand.halt} onClick={() => void tun('/api/ablagepruefung/halt')}>{a().stand.halt ? 'Wird angehalten …' : 'Anhalten'}</button>} />
           </Show>
         </Kartenrahmen>
@@ -168,7 +167,7 @@ export function AblageAufraeumen() {
             <h2>Geänderte Ordner</h2>
             <span class="still-text klein-text">{zeitText(e().zeit)}{e().wer ? ` · ${e().wer}` : ''}{e().seit ? ` · seit ${tag(e().seit!)}` : ''}
               {' '}· {e().geaendert.length} {e().geaendert.length === 1 ? 'Ordner' : 'Ordner'} geändert{e().uebersprungen ? ` · ${e().uebersprungen} ohne Änderung übersprungen` : ''}{e().vorab ? ` · ${e().vorab!.ordner} davon aus der Vorabsuche von ${zeitText(e().vorab!.zeit)} übernommen` : ''}
-              {' '}· {e().dateien.toLocaleString('de')} Dateien, {groesse(e().bytes)} · {Math.max(1, Math.round(e().dauer / 60))} Min.{e().angehalten ? ' · angehalten – nicht ausgewertet' : ''}</span>
+              {' '}· {zahlBis(e().dateien, 0)} Dateien, {groesse(e().bytes)} · {Math.max(1, Math.round(e().dauer / 60))} Min.{e().angehalten ? ' · angehalten – nicht ausgewertet' : ''}</span>
           </div>
           <Show when={e().fehlt.length}><details class="klein-text"><summary>{e().fehlt.length} Ordner nicht (ganz) gelesen</summary><For each={e().fehlt}>{(x) => <div class="still-text">{x}</div>}</For></details></Show>
           <div class="ab-ordner" role="listbox" aria-label="Geänderte Ordner">
@@ -177,7 +176,7 @@ export function AblageAufraeumen() {
               <span class="ab-zahl-pille rot">{jeOrdner().get(ERSTE)?.length ?? 0} Funde</span></button></Show>
             <For each={e().geaendert} fallback={<p class="still-text">Im Zeitraum wurde nichts geändert.</p>}>{(g) => (
               <button type="button" role="option" aria-selected={aktiv() === g.ordner} class="ab-ordnerzeile" classList={{ an: aktiv() === g.ordner }} onClick={() => setOrdner(g.ordner)}>
-                <span><b>{g.ordner}</b><small>{g.dateien.toLocaleString('de')} {g.dateien === 1 ? 'Datei' : 'Dateien'} neu oder geändert · zuletzt {zeitText(g.zuletzt)}</small></span>
+                <span><b>{g.ordner}</b><small>{zahlBis(g.dateien, 0)} {g.dateien === 1 ? 'Datei' : 'Dateien'} neu oder geändert · zuletzt {zeitText(g.zuletzt)}</small></span>
                 <span class="ab-zahl-pille" classList={{ gut: !g.funde, rot: g.funde > 0 }}>{g.funde ? `${g.funde} ${g.funde === 1 ? 'Fund' : 'Funde'}` : 'in Ordnung'}</span>
               </button>)}</For>
           </div>
@@ -196,7 +195,7 @@ export function AblageAufraeumen() {
           </div>
           <Show when={!darfAusfuehren()}><p class="still-text klein-text">Der Testserver darf den Dateiserver nur lesen – ausführen geht auf dem Produktivserver.</p></Show>
           <For each={funde().slice(0, anzahl())} fallback={<p class="still-text">Keine Funde.</p>}>{(f) => FundKarte(f)}</For>
-          <Show when={funde().length > anzahl()}><p class="reihe"><span class="still-text">{anzahl()} von {funde().length.toLocaleString('de')} gezeigt</span>
+          <Show when={funde().length > anzahl()}><p class="reihe"><span class="still-text">{anzahl()} von {zahlBis(funde().length, 0)} gezeigt</span>
             <button type="button" class="knopf" onClick={() => setAnzahl(anzahl() + SEITE)}>Weitere {Math.min(SEITE, funde().length - anzahl())} zeigen</button></p></Show>
         </div></Show></div>
       </>)}</Show>

@@ -6,7 +6,7 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import type { Zeile } from '../kern/befehl';
 import { datumText, heuteIso } from '../kern/datum';
 import { ARTEN, STATUS, ZONEN, auftragAus, satzText } from '../module/honorar/rechnen';
-import { euro, euro0, projektTitel } from '../kern/werttext';
+import { euro, euro0, projektTitel, zahlBis } from '../kern/werttext';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { druckOeffnen } from './druckauftrag';
@@ -111,11 +111,11 @@ function Auftrag(p: { z: Zeile }): JSX.Element {
           </div>
           <Show when={a().art === 'hoai'}><div class="mv-karte">
             <Z t="Anrechenbare Kosten" w={euro(a().kosten)} /><Z t="Honorarzone" w={ZONEN[a().zone - 1] ?? ''} /><Z t="Honorarsatz" w={satzText(a().satz)} />
-            <Show when={a().umbau}><Z t="Umbauzuschlag" w={`${a().umbau.toLocaleString('de-DE')} %`} /></Show>
+            <Show when={a().umbau}><Z t="Umbauzuschlag" w={`${zahlBis(a().umbau, 3)} %`} /></Show>
           </div></Show>
           <div class="mv-karte">
             <Z t={a().art === 'stunden' ? 'Aufwand (abgerechnet)' : a().art === 'pauschal' ? 'Pauschalhonorar' : 'Leistungsphasen'} w={euro(k().summeLph)} />
-            <Show when={k().umbau}><Z t={`Umbauzuschlag ${a().umbau.toLocaleString('de-DE')} %`} w={euro(k().umbau)} /></Show>
+            <Show when={k().umbau}><Z t={`Umbauzuschlag ${zahlBis(a().umbau, 3)} %`} w={euro(k().umbau)} /></Show>
             <Z t="Nebenkosten" w={euro(k().nk)} /><Z t="zzgl. 19 % USt." w={euro(k().mwst)} />
             <Show when={a().art === 'hoai'}><Z t="erbracht" w={euro(k().erbracht)} /></Show>
           </div>
@@ -132,14 +132,14 @@ function Auftrag(p: { z: Zeile }): JSX.Element {
             <For each={k().phasen}>{(ph) => (
               <details class="mv-karte" classList={{ still: !ph.an }}>
                 <summary class="ho-ph"><span class="mv-kopf"><b>LPh {ph.key.slice(3)} {ph.name}</b><b>{ph.an ? euro(ph.honorar) : '–'}</b></span>
-                  <span class="mv-zeile"><span>{ph.an ? `${ph.p.toLocaleString('de-DE')} % · erbracht ${ph.erbracht.toLocaleString('de-DE')} %` : 'nicht beauftragt'}</span>{ph.istMin ? h(ph.istMin) : ''}</span>
+                  <span class="mv-zeile"><span>{ph.an ? `${zahlBis(ph.p, 3)} % · erbracht ${zahlBis(ph.erbracht, 3)} %` : 'nicht beauftragt'}</span>{ph.istMin ? h(ph.istMin) : ''}</span>
                   <Show when={ph.an}><Balken ist={ph.istKosten} soll={ph.honorar} /></Show></summary>
-                <Show when={ph.an}><small>HOAI {ph.vorgabe.toLocaleString('de-DE')} % · Aufwand {h(ph.istMin)} · {euro0(ph.istKosten)}{ph.honorar ? ` – ${pct(ph.istKosten, ph.honorar)} % des Honorars dieser Phase` : ''}</small></Show>
+                <Show when={ph.an}><small>HOAI {zahlBis(ph.vorgabe, 3)} % · Aufwand {h(ph.istMin)} · {euro0(ph.istKosten)}{ph.honorar ? ` – ${pct(ph.istKosten, ph.honorar)} % des Honorars dieser Phase` : ''}</small></Show>
               </details>)}</For>
           </Show>
         </Show>
         <Show when={reiter() === 'nk'}>
-          <div class="mv-karte"><Z t="Abrechnung" w={a().nk_art === 'aufwand' ? 'nach Aufwand' : `pauschal ${a().nk_p.toLocaleString('de-DE')} % vom Honorar`} /><Z t="Summe" w={euro(k().nk)} /></div>
+          <div class="mv-karte"><Z t="Abrechnung" w={a().nk_art === 'aufwand' ? 'nach Aufwand' : `pauschal ${zahlBis(a().nk_p, 3)} % vom Honorar`} /><Z t="Summe" w={euro(k().nk)} /></div>
           <Show when={a().nk_art === 'aufwand'} fallback={<p class="still-text klein-text">Pauschale Nebenkosten – Einzelbeträge gibt es nur bei „nach Aufwand“ (am Rechner umstellen).</p>}>
             <For each={nk()} fallback={<p class="still-text">Noch keine Nebenkosten.</p>}>{(n) => (
               <div class="mv-karte"><Z t={String(n.werte.text || NKART[String(n.werte.art)] || '')} w={euro(Number(n.werte.betrag) || 0)} />

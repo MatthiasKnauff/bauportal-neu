@@ -30,7 +30,7 @@ import { DateiKachel } from './dateikachel';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dateiZiel } from '../kern/skizze';
 import { zeichnerVon } from './baukasten/skizze';
-import { groesse } from './ordnerfenster';
+import { groesseText as groesse, projektTitel } from '../kern/werttext';
 import { gewaehltesProjekt } from './projekt';
 import { mailSchreiben } from './versand';
 import { ausfuehren, lebende, lebendeMit, sicht } from './unterbau/abgleich';
@@ -38,16 +38,15 @@ import { darf, ich, neueKennung } from './unterbau/api';
 import { dokumenteAblegen } from './dokumentablage';
 import { hinweis } from './unterbau/meldungen';
 import { holen, merken } from './unterbau/speicher';
-import { heuteIso, datumText } from '../kern/datum';
+import { heuteIso, datumText, tagBerlin, zeitBerlin } from '../kern/datum';
 import { Mittetext } from './baukasten/leereseite';
-import { projektTitel } from '../kern/werttext';
 import { meineSignatur } from './versand';
 import { istPlotdienst } from '../module/adressen/plotdienst';
 
 /** Ordner, die nie Pläne enthalten (wie bisher): Fotos, Bautagebuch, Papierkorb. */
 const name = (pfad: string) => pfad.split('/').pop()!;
-const datum = (iso: string) => (iso ? new Date(iso).toLocaleDateString('de-DE') : '');
-const zeit = (iso: string) => (iso ? new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+const datum = (iso: string) => (iso ? datumText(tagBerlin(iso)) : '');
+const zeit = (iso: string) => (iso ? zeitBerlin(iso, true) : '');
 
 const PLAENE: ObjektModell = {
   name: 'plan_liste', titel: 'Plan', titelMehrzahl: 'Pläne', anzeigeFeld: 'titel', rechte: { lesen: [], schreiben: [], loeschen: [] },

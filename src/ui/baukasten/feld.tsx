@@ -1,4 +1,5 @@
 // Baustein „Feld“: ein Eingabefeld, erzeugt aus der Feldbeschreibung im Datenmodell.
+import { geld, kommaText } from '../../kern/werttext';
 import { kopiere } from './zwischenablage';
 import { Schlagworte, vorkommen } from './schlagworte';
 import { For, Match, Show, Switch, createEffect, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js';
@@ -238,7 +239,7 @@ export function FeldEingabe(p: {
   const [imFeld, setImFeld] = createSignal(false);
   // Stellschraube geld: außerhalb der Eingabe 850.000,00 – beim Tippen die Zahl ohne Tausenderpunkte
   const text = () => (wert() === null || wert() === undefined ? '' : typeof wert() === 'number'
-    ? (p.feld.geld && !imFeld() ? (wert() as number).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(wert()).replace('.', ',')) : String(wert()));
+    ? (p.feld.geld && !imFeld() ? geld(wert() as number) : kommaText(wert())) : String(wert()));
   // sofort = jede Eingabe melden (Fenster „Neu“), sonst erst beim Verlassen des Feldes (Detailkarte)
   const melden = (e: Event) => {
     const w = (e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value;

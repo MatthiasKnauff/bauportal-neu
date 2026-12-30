@@ -1,6 +1,7 @@
 // Baustein „Skizze“: Skizzieren über einem Ausdruck oder einer PDF-Seite (E3/E4/E5, 27.11.2026): jeder Strich ist ein Eintrag „skizzenstrich“ –
 // Rückgängig wie überall, und wer gleichzeitig dieselbe Seite offen hat, sieht die Striche über den Abgleich.
 // Gezeichnet wird mit denselben Bausteinen wie im PDF (kern/skizze.ts).
+import { zeitBerlin } from '../../kern/datum';
 import { For, Show, createEffect, createSignal, on, onCleanup, onMount } from 'solid-js';
 import { EIN_TIPP, FARBEN, FARB_TITEL, FORM_TITEL, WERKZEUGE, ZWEI_PUNKTE, angeheftet, aufSeite, skaliert, strichGruppe, strichLinien, strichPfad, verschoben, type Angeheftet, type BildAdresse, type Form, type Strich } from '../../kern/skizze';
 import { ausfuehren, ausfuehrenMehrere, lebendeMit, sicht } from '../unterbau/abgleich';
@@ -360,7 +361,7 @@ export async function pdfMitSkizze(daten: Uint8Array, zeilen: { werte: Record<st
   // Helvetica kennt nur WinAnsi: Umlaute ja, anderes wird zum Fragezeichen
   const lesbar = (t: string) => t.replace(/[^\x20-\x7e\u00a0-\u00ff€]/g, '?');
   const seiten = dok.getPages(), striche = angeheftet(zeilen);
-  const zeit = new Date().toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const zeit = zeitBerlin(new Date(), true);
   const wer = zeichnerVon(zeilen).map((x) => x.name).join(', ');   // Vermerk: wer gezeichnet hat (Wunsch 03.12.2026)
   for (const [i, seite] of seiten.entries()) {
     const hier = striche.filter((x) => x.anker === `ziel:seite:${i + 1}`);

@@ -1,7 +1,8 @@
 // Modul „Pläne und Dateien“: der Ordner des gewählten Projekts auf dem Dateiserver.
 // Setzt nur fertige Bausteine in den Rahmen: Baum (Ordner) | Tabelle (Inhalt) | Details (Datei).
 // Die Dateien bleiben auf dem Dateiserver und werden nicht ins Gerät geholt – diese Ansicht braucht Verbindung.
-import { entfernungText } from '../kern/werttext';
+import { zeitBerlin, datumText, tagBerlin } from '../kern/datum';
+import { entfernungText, kommaText, groesseText as groesse } from '../kern/werttext';
 import { kopiere } from './baukasten/zwischenablage';
 import { ABLAGE_ID } from '../module/verwaltung/beipackzettel';
 import { alleDateienLaden, type Gelistet } from './alledateien';
@@ -25,7 +26,6 @@ import { darf, ruf } from './unterbau/api';
 import { ausfuehren, lebende, sicht } from './unterbau/abgleich';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { Baum, type Knoten } from './baukasten/baum';
-import { groesse } from './ordnerfenster';
 import { DateiKachel } from './dateikachel';
 import { ordnerStand } from './ordnerbaum';
 import { Rahmen, type RahmenSteuer } from './baukasten/rahmen';
@@ -55,7 +55,7 @@ const DATEI: ObjektModell = {
     { name: 'geaendert', titel: 'Geändert', art: 'text', inListe: true, breite: 160 },
   ],
 };
-const zeit = (iso: string) => new Date(iso).toLocaleString('de', { dateStyle: 'medium', timeStyle: 'short' });
+const zeit = (iso: string) => zeitBerlin(iso, true);
 
 // ---------- Darstellung wie im bisherigen Bauportal: Liste oder Kacheln S / M / L (je Gerät gemerkt) ----------
 type Form = 'liste' | 's' | 'm' | 'l';
@@ -120,7 +120,7 @@ function DateiInfo(p: { projekt: string; pfad: string; basis: string; stand: str
   return <div class="datei-info">
     <Show when={info()} fallback={<p class="still-text klein-text">Lese Angaben aus der Datei …</p>}>{(i) => <>
       <For each={i().gruppen}>{([titel, l]) => <><h4>{titel}</h4><dl class="angaben"><For each={l}>{([k, w]) => <><dt>{k}</dt><dd>{w}</dd></>}</For></dl></>}</For>
-      <Show when={i().gps}>{(g) => <><h4>Ort</h4><dl class="angaben"><dt>Koordinaten</dt><dd>{g().map((v) => String(v).replace('.', ',')).join(' · ')}</dd>
+      <Show when={i().gps}>{(g) => <><h4>Ort</h4><dl class="angaben"><dt>Koordinaten</dt><dd>{g().map((v) => kommaText(v)).join(' · ')}</dd>
         <Show when={i().naehe}>{(n) => <><dt>Nähe</dt><dd>{n().projekt} ({entfernungText(n().meter)}){n().eigenes ? '' : ' – anderes Projekt'}</dd></>}</Show></dl>
         <a class="knopf klein" href={`https://www.openstreetmap.org/?mlat=${g()[0]}&mlon=${g()[1]}#map=17/${g()[0]}/${g()[1]}`} target="_blank" rel="noopener">In der Karte zeigen ↗</a></>}</Show>
       <Show when={i().fehler || infoFehler()}><p class="still-text klein-text">{i().fehler || infoFehler()}</p></Show>
@@ -280,7 +280,7 @@ export function AlleDateien(p: { mein?: boolean; ort?: DateiOrtFremd }) {
                   auswahl={auswahl} auswahlMenue={(e) => zeigeMenue(e, dateiMenue(ort(), [...auswahl.ids()]))} name={(z) => String(z.werte.name)}
                   zeilenMenue={(z) => dateiMenue(ort(), [z.id], () => zeigen(z.id), () => { location.href = adresse(z.id, true); })} onOeffnen={() => rahmen.detailsZeigen()} onDoppelklick={(z) => zeigen(z.id)}
                   inhalt={(z) => <DateiKachel zeile={handy()} name={String(z.werte.name)} zeichen={ART_ZEICHEN[nachPfad().get(z.id)?.art ?? 'andere']}
-                    unterzeile={handy() || kachelBreite() > 160 ? `${groesse(Number(z.werte.groesse ?? 0))} · ${new Date(String(z.werte.geaendert)).toLocaleDateString('de-DE')}` : undefined} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
+                    unterzeile={handy() || kachelBreite() > 160 ? `${groesse(Number(z.werte.groesse ?? 0))} · ${datumText(tagBerlin(String(z.werte.geaendert)))}` : undefined} vorschau={mitBild(z.id) && bereit().has(schl(z.id)) ? vorschauAdresse(pid()!, z.id, String(z.werte.geaendert), kachelBreite()) : undefined} folgt={mitBild(z.id) && !bereit().has(schl(z.id)) ? folgt(z.id) : undefined} />} />}>
               <Tabelle ziehen={(z, e) => zugStart(ort(), auswahl.hat(z.id) ? [...auswahl.ids()] : [z.id], e)} modell={ALLE} zeilen={zeilen()} gewaehlt={gewaehlt()} reihenfolgeFest onWahl={(id) => { setGewaehlt(id); if (id) rahmen.detailsZeigen(); }}
                 onOeffnen={(z) => zeigen(z.id)} leer="Keine Dateien zu diesen Filtern."
                 zelle={(f, z) => (f.name === 'groesse' ? groesse(Number(z.werte.groesse)) : f.name === 'geaendert' ? zeit(String(z.werte.geaendert)) : String(z.werte[f.name] ?? ''))}

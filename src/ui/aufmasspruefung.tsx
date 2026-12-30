@@ -18,7 +18,7 @@ import { lvVon } from './avakopf';
 import type { Mitte } from './baukasten/anpassung';
 import { LV_SPALTEN, LvBaum, lvBlaettern, lvSpalteLesen, setLvZeiger, zahlAus, type BaumSpalte, type FussZeile } from './lvbearbeiten';
 import { rechenweg } from '../kern/rechenweg';
-import { epText, geld as eur, rundAuf, rund2, mengeText } from '../kern/werttext';
+import { epText, geld as eur, rundAuf, rund2, mengeText, kommaText } from '../kern/werttext';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, rueckgaengig, sicht } from './unterbau/abgleich';
 import { nachtragAnlegen } from './avadaten';
 import { darf, neueKennung } from './unterbau/api';
@@ -118,8 +118,8 @@ export function Aufmasspruefung(m: Mitte): JSX.Element {
       roh: (q: Zeile) => { const Z = a.eigene(q.id); return Z.length === 1 && mitVorzeichen(String(Z[0]!.werte.rechenweg ?? '')) ? String(Z[0]!.werte.rechenweg) : '+ '; }, setzen: direkt, rechenweg: true }] : []),
     // anerkannter Anteil (Wunsch 09.12.2026, wie rechts in der Karte): leer = 100 %; eintippbar, solange die Position eine Zeile in dieser Rechnung hat
     { id: 'anteil', titel: 'anerk. %', aus: true, breite: 64, rechts: true, hilfe: 'Anerkannter Anteil in Prozent (z. B. 70 für die Grobinstallation) – leer = 100 %',
-      wert: (q) => { const A = [...new Set(a.eigene(q.id).map((z) => (z.werte.anteil == null || z.werte.anteil === '' ? '' : String(z.werte.anteil).replace('.', ','))))]; return A.length > 1 ? 'mehrere' : A[0] ? `${A[0]} %` : ''; },
-      roh: (q) => { const Z = a.eigene(q.id); return Z.length === 1 && Z[0]!.werte.anteil != null ? String(Z[0]!.werte.anteil).replace('.', ',') : ''; },
+      wert: (q) => { const A = [...new Set(a.eigene(q.id).map((z) => (z.werte.anteil == null || z.werte.anteil === '' ? '' : kommaText(z.werte.anteil))))]; return A.length > 1 ? 'mehrere' : A[0] ? `${A[0]} %` : ''; },
+      roh: (q) => { const Z = a.eigene(q.id); return Z.length === 1 && Z[0]!.werte.anteil != null ? kommaText(Z[0]!.werte.anteil) : ''; },
       setzen: (q, t) => {
         if (!schreiben()) return a.fest() ? 'Diese Rechnung ist geprüft – das Aufmaß steht fest.' : 'Keine Berechtigung.';
         const Z = a.eigene(q.id); if (Z.length !== 1) return Z.length ? 'Diese Position hat mehrere Aufmaßzeilen – den Anteil rechts in der Karte je Zeile ändern.' : 'Erst eine Menge aufmessen, dann den Anteil.';
@@ -254,7 +254,7 @@ export function AufmassKarte(p: { position: Zeile; heftzwecke: JSX.Element }): J
   const R = (id: unknown) => a.rechnungen().find((r) => r.id === id);
   const aendern = (z: Zeile, werte: Record<string, unknown>, titel: string) => ausfuehren({ objekt: 'aufmass', art: 'aendern', objektId: z.id, werte: werte as never }, titel);
   // Anerkannter Anteil: leer oder 100 = ganz; sonst 0–100. Die Zeile zählt mit Menge × Anteil, der Stand davor (basis) bleibt.
-  const anteilAls = (z: Zeile) => (z.werte.anteil == null ? '' : String(z.werte.anteil).replace('.', ','));
+  const anteilAls = (z: Zeile) => (z.werte.anteil == null ? '' : kommaText(z.werte.anteil));
   const anteilAendern = (z: Zeile, feld: HTMLInputElement) => {
     const t = feld.value.trim(), v = zahlLesen(t.replace('%', ''));
     if (v != null && (!Number.isFinite(v) || v < 0 || v > 100)) { hinweis('Der anerkannte Anteil ist eine Zahl von 0 bis 100.', { art: 'fehler' }); feld.value = anteilAls(z); return; }
@@ -417,7 +417,7 @@ function AusDemRaumbuch(p: { position: Zeile; rechnung: string | null; zu: () =>
   const raeume = createMemo(() => raeumeVon(String(p.position.werte.projekt ?? '')));
   const [gewaehlt, setGewaehlt] = createSignal(new Set(raeume().map((r) => r.id)));
   const [art, setArt] = createSignal('f');
-  const k = (x: number) => String(rund2(x)).replace('.', ',');   // ohne Tausenderpunkt – so liest der Rechenweg die Zahl
+  const k = (x: number) => kommaText(rund2(x));   // ohne Tausenderpunkt – so liest der Rechenweg die Zahl
   const formel = (r: Raum) => (art() === 'f' ? k(r.flaeche) : art() === 'v' ? `${k(r.flaeche)}*${k(r.hoehe)}` : `4*${k(Math.sqrt(r.flaeche))}*${k(r.hoehe)}`);
   const ohneHoehe = () => art() !== 'f' && raeume().some((r) => gewaehlt().has(r.id) && !r.hoehe);
   const uebernehmen = () => {

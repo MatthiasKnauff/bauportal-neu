@@ -1,4 +1,5 @@
 // Modul Bautagebuch: Tagesberichte mit Einträgen und Fotos, projektweite Mängel-, Aufgaben- und Weisungslisten, Ausdruck.
+import { isoVon, uhrText } from '../../kern/datum';
 import type { Beipackzettel } from '../../kern/modul';
 import type { ObjektModell } from '../../kern/modell';
 import { PROJEKTARBEIT } from '../../kern/rechte';
@@ -53,8 +54,8 @@ export const tagesbericht: ObjektModell = {
 /** Ein neuer Bericht (wie bisher): nächste Nummer im Projekt, heutiges Datum und Uhrzeit, Bauleitung: wer ihn anlegt. */
 export function neuerBericht(vorhandene: { werte: Record<string, unknown> }[], wer: string): Record<string, string | number> {
   const jetzt = new Date();
-  return { nummer: Math.max(0, ...vorhandene.map((z) => Number(z.werte.nummer) || 0)) + 1, datum: jetzt.toLocaleDateString('sv'),
-    uhrzeit: jetzt.toLocaleTimeString('de', { hour: '2-digit', minute: '2-digit' }), bauleitung: wer };
+  return { nummer: Math.max(0, ...vorhandene.map((z) => Number(z.werte.nummer) || 0)) + 1, datum: isoVon(jetzt),
+    uhrzeit: uhrText(jetzt), bauleitung: wer };
 }
 
 // Was in einem Bericht steht: Anwesende, Notizen, Mängel, Aufgaben, Weisungen – je ein Eintrag.

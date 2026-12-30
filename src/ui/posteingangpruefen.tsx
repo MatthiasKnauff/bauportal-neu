@@ -1,6 +1,7 @@
 // Posteingang prüfen (Wunsch 10.12.2026, neben dem Postausgang): die Mails der letzten Tage aus den eigenen Postfächern – je Mail, ob sie
 // im Widget steht und wenn nicht, warum nicht (selbst geschickt, nur in Kopie, keinem Projekt zugeordnet). „Zeitraum neu einlesen“
 // holt verpasste Mails nach; was schon da ist, kommt nicht doppelt. Gelesen wird wie beim „Postfach lesen“ (server/eingang.ts).
+import { zeitBerlin } from '../kern/datum';
 import { For, Show, createSignal } from 'solid-js';
 import { Rahmen } from './baukasten/rahmen';
 import { ruf } from './unterbau/api';
@@ -13,7 +14,7 @@ const STAND: Record<Stand, [string, string]> = {
   da: ['steht im Widget (oder ist erledigt)', 'gut'], neu: ['kommt beim nächsten Lesen ins Widget', 'gut'],
   selbst: ['selbst geschickt – nicht im Widget', ''], kopie: ['nur in Kopie und nicht angesprochen – nicht im Widget', ''],
   ohne_projekt: ['keinem deiner Projekte zuzuordnen – nicht im Widget', 'rot'] };
-const zeitText = (z: string) => { const d = new Date(z); return Number.isNaN(d.getTime()) ? z : d.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' }); };
+const zeitText = (z: string) => { const d = new Date(z); return Number.isNaN(d.getTime()) ? z : zeitBerlin(d); };
 
 export function PosteingangPruefen() {
   const [tage, setTage] = createSignal(7);

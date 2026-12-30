@@ -19,7 +19,7 @@ import { geerbt, istLeer } from '../kern/erben';
 import type { Wert } from '../kern/modell';
 import { modell } from './unterbau/api';
 import { holen, merken } from './unterbau/speicher';
-import { nummerUndName, nachNummer, euro0 } from '../kern/werttext';
+import { nummerUndName, nachNummer, euro0, zahlBis } from '../kern/werttext';
 
 const [aktivesLv, setAktivesLv] = createSignal<string | null>(null);
 export { setAktivesLv };
@@ -48,7 +48,7 @@ export function ausschreibungsdatenOeffnen(o: { projekt: string; lv?: { id: stri
     unter: String(sicht.projekt?.[o.projekt]?.werte.name ?? ''), breite: 760, ohneOben: true, nurGruppen: LV_ABSCHNITTE,
     abschnitte: { schluessel: 'lvdaten', oben: { titel: 'Nur dieses LV', felder: NUR_DIESES_LV,
       kurz: (l: Zeile) => [sicht.gewerk?.[String(l.werte.gewerk ?? '')]?.werte.name, kg(l.werte), l.werte.abgabe ? `Abgabe ${datumText(String(l.werte.abgabe))}` : '',
-        l.werte.budget ? `${Number(l.werte.budget).toLocaleString('de-DE', { maximumFractionDigits: 0 })} €` : ''].filter(Boolean).join(' · ') } } } as KartenAuftrag }] : [])];
+        l.werte.budget ? `${zahlBis(Number(l.werte.budget), 0)} €` : ''].filter(Boolean).join(' · ') } } } as KartenAuftrag }] : [])];
   const offen = register[o.offen === 'projekt' || !lv ? 0 : 1]!;
   karteOeffnen({ ...offen.auftrag, register, reiter: offen.titel });
 }

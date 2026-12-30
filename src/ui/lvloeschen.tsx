@@ -3,6 +3,7 @@
 // was bleibt – und will die LV-Nummer; gelöscht wird dann nur das LV (Feld lv_weg): Angebote, Auftrag, Aufmaß und Rechnungen bleiben
 // unverändert, das LV steht nur nicht mehr in der Ausschreibung. „Archivieren statt löschen“ nimmt es aus den Listen. Was dazugehört, ergibt sich aus den Verweisen der
 // Modelle der AVA (jedes Objekt, das auf etwas aus der Kette verweist, gehört dazu) – kein eigenes Verzeichnis.
+import { zeitBerlin } from '../kern/datum';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import type { Vorlage } from '../kern/befehl';
 import { eigenesLoeschen } from './baukasten/detailkarte';
@@ -54,7 +55,7 @@ function MehrereFenster(p: { ids: string[] }) {
   const mitKette = () => je().filter((x) => x.mitKette).length;
   const zu = () => setMehrere(null);
   const loeschen = () => {
-    const wann = new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+    const wann = zeitBerlin(new Date());
     const befehle: Vorlage[] = je().flatMap((x): Vorlage[] => (x.mitKette ? [{ objekt: 'lv', art: 'aendern', objektId: x.id, werte: { lv_weg: `${wann} · ${ich().name}` } }]
       : [...x.k.flatMap((y) => y.ids.map((id): Vorlage => ({ objekt: y.objekt, art: 'loeschen', objektId: id }))), { objekt: 'lv', art: 'loeschen', objektId: x.id }]));
     zu(); ausfuehrenMehrere(befehle, `${je().length} LVs gelöscht`);

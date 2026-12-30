@@ -23,6 +23,12 @@ export const tagVonZeit = (zeit: string): string => (/(?:[zZ]|[+-]\d\d:?\d\d)$/.
 /** Ein Zeitpunkt zum Lesen in hiesiger Zeit: „08.12.26, 00:45“ – lang: „08.12.2026, 00:45“. */
 /** Datum und Uhrzeit in Berlin (lang: „20.12.2026, 01:30“ mit ausgeschriebenem Monat); ohne gültige Zeit leer statt „Invalid Date“ */
 export function zeitBerlin(zeit: Date | string, lang = false): string { const d = new Date(zeit); return Number.isNaN(d.getTime()) ? '' : d.toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: lang ? 'medium' : 'short', timeStyle: 'short' }); }
+/** Uhrzeit eines Zeitpunkts in Berliner Zeit: „14:05“ */
+export const uhrText = (zeit: Date | string): string => minuteBerlin(new Date(zeit)).slice(11);
+/** Zeitpunkt ohne Jahr: „30.12., 14:05“ (Verläufe, Stand einer Liste) */
+export const tagUhrText = (zeit: Date | string): string => { const m = minuteBerlin(new Date(zeit)); return `${datumKurz(m)}, ${m.slice(11)}`; };
+/** Monat „JJJJ-MM“ als „Dezember 2026“ */
+export const monatText = (monat: string): string => `${MONATE[Number(monat.slice(5, 7)) - 1] ?? ''} ${monat.slice(0, 4)}`;
 const gueltig = (j: number, m: number, t: number) => { const d = new Date(j, m - 1, t); return d.getFullYear() === j && d.getMonth() === m - 1 && d.getDate() === t ? isoVon(d) : null; };
 
 /** Abstand zu einem Datum (ISO) – Tage, Wochen, Monate (Monatsende bleibt im Monat: 31.01. + 1 Monat = 28./29.02.). */

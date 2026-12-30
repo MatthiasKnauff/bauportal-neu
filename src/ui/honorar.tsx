@@ -31,7 +31,7 @@ import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, wirksameWerte } fro
 import { darf, modell, ruf } from './unterbau/api';
 import { Detailkarte } from './baukasten/detailkarte';
 import { Kartenrahmen } from './baukasten/kartenrahmen';
-import { euro0, euro, projektTitel, nachNummer, rund2 } from '../kern/werttext';
+import { euro0, euro, projektTitel, nachNummer, rund2, zahlBis, kommaText } from '../kern/werttext';
 import { Zeichen } from './baukasten/zeichen';
 import { projektdatenOeffnen } from './avakopf';
 import { vomServer } from './unterbau/vomserver';
@@ -250,7 +250,7 @@ function FachplanerAmAuftrag(p: { z: Zeile; mitNeu?: boolean }) {
             <td>{x.f.beauftragt === 'bauherr' ? 'Bauherr:in direkt' : 'über uns'}</td>
             <Show when={x.f.beauftragt !== 'bauherr'} fallback={<td colSpan={5} class="still-text">von der Bauherr:in direkt beauftragt – keine Abrechnung über uns</td>}>
               <td class="zahl">{x.f.auftrag_netto != null ? euro(x.f.auftrag_netto) : '–'}</td><td class="zahl" classList={{ 'fehler-text': x.ueber }} title={x.ueber ? 'Mehr als der Auftrag' : undefined}>{euro(x.ein)}</td>
-              <td class="zahl">{euro(x.weiter)}</td><td class="zahl">{x.f.weiter === 'zuschlag' ? `${String(x.f.zuschlag_p).replace('.', ',')} %` : x.f.weiter === 'durch' ? 'durchgereicht' : 'nicht'}</td><td class="zahl">{euro(x.offen)}</td>
+              <td class="zahl">{euro(x.weiter)}</td><td class="zahl">{x.f.weiter === 'zuschlag' ? `${kommaText(x.f.zuschlag_p)} %` : x.f.weiter === 'durch' ? 'durchgereicht' : 'nicht'}</td><td class="zahl">{euro(x.offen)}</td>
             </Show>
             <td>{x.stand}</td></tr>
           <Show when={auf().has(x.f.id) && sicht.honorar_fremd?.[x.f.id]}>{(z) => <tr class="ho-fremd-auf"><td colSpan={8}>
@@ -409,10 +409,10 @@ function Berechnung(p: { z: Zeile; teil?: 'phasen' | 'summe' }) {
           <tbody><For each={k().phasen}>{(ph) => (
             <tr classList={{ aus: !ph.an, ueber: !!ph.honorar && ph.istKosten > ph.honorar }}>
               <td><Haken text einzeilig gesperrt={!schreiben()} hinweis={`${ph.key.replace('lph', 'LPh ')} ${ph.name} – Vorgabe ${ph.vorgabe} %`} titel={<span>{ph.key.replace('lph', 'LPh ')} {ph.name}</span>} wert={ph.an} onWert={(an) => phase(ph.key, { an }, `${ph.name} ${an ? 'beauftragt' : 'nicht beauftragt'}`)} /></td>
-              <td class="zahl"><input class="ho-zahl" value={String(ph.p).replace('.', ',')} disabled={!schreiben() || !ph.an} title={`Vorgabe ${ph.vorgabe} %`} aria-label={`Anteil ${ph.name}`}
+              <td class="zahl"><input class="ho-zahl" value={kommaText(ph.p)} disabled={!schreiben() || !ph.an} title={`Vorgabe ${ph.vorgabe} %`} aria-label={`Anteil ${ph.name}`}
                 onChange={(e) => phase(ph.key, { p: prozent(e.currentTarget.value) }, `Anteil ${ph.name}`)} /></td>
               <td class="zahl">{ph.an ? euro0(ph.honorar) : '–'}</td>
-              <td class="zahl"><input class="ho-zahl" value={String(ph.erbracht).replace('.', ',')} disabled={!schreiben() || !ph.an} aria-label={`erbracht ${ph.name}`} title={phasenLesen(p.z.werte.lph)[ph.key]?.notiz ?? ''}
+              <td class="zahl"><input class="ho-zahl" value={kommaText(ph.erbracht)} disabled={!schreiben() || !ph.an} aria-label={`erbracht ${ph.name}`} title={phasenLesen(p.z.werte.lph)[ph.key]?.notiz ?? ''}
                 onChange={(e) => phase(ph.key, { erbracht: prozent(e.currentTarget.value) }, `Leistungsstand ${ph.name}`)} /></td>
               <td class="zahl" title={ph.istMin ? `${h(ph.istMin)} laut Zeiterfassung` : 'keine Zeiten'}>{ph.istKosten ? euro0(ph.istKosten) : ph.istMin ? h(ph.istMin) : '–'}</td>
             </tr>)}</For></tbody>
@@ -420,9 +420,9 @@ function Berechnung(p: { z: Zeile; teil?: 'phasen' | 'summe' }) {
       </Show>
       <Show when={p.teil !== 'phasen'}>
       <dl class="ho-summen">
-        <dt>{a().art === 'hoai' ? `Leistungsphasen (${a().art === 'hoai' ? k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0).toLocaleString('de-DE') : ''} %)` : a().art === 'pauschal' ? 'Pauschalhonorar' : 'nach Aufwand (abgerechnete Zeiten)'}</dt><dd>{euro(k().summeLph)}</dd>
-        <Show when={k().umbau}><dt>Umbauzuschlag {a().umbau.toLocaleString('de-DE')} %</dt><dd>{euro(k().umbau)}</dd></Show>
-        <dt>Nebenkosten {a().nk_art === 'pauschal' ? `${a().nk_p.toLocaleString('de-DE')} %` : 'nach Aufwand'}</dt><dd>{euro(k().nk)}</dd>
+        <dt>{a().art === 'hoai' ? `Leistungsphasen (${a().art === 'hoai' ? zahlBis(k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0), 3) : ''} %)` : a().art === 'pauschal' ? 'Pauschalhonorar' : 'nach Aufwand (abgerechnete Zeiten)'}</dt><dd>{euro(k().summeLph)}</dd>
+        <Show when={k().umbau}><dt>Umbauzuschlag {zahlBis(a().umbau, 3)} %</dt><dd>{euro(k().umbau)}</dd></Show>
+        <dt>Nebenkosten {a().nk_art === 'pauschal' ? `${zahlBis(a().nk_p, 3)} %` : 'nach Aufwand'}</dt><dd>{euro(k().nk)}</dd>
         <dt class="ho-netto">Honorar netto</dt><dd class="ho-netto">{euro(k().netto)}</dd>
         <dt>MwSt. 19 %</dt><dd>{euro(k().mwst)}</dd>
         <dt>brutto</dt><dd>{euro(k().brutto)}</dd>
@@ -528,9 +528,9 @@ function Ueberschlag(p: { z: Zeile }) {
     <div class="ho-rechnung">
       <p class="still-text klein-text">{k().spanne ? `Honorartafel § 35: ${euro(k().spanne![0])} bis ${euro(k().spanne![1])} · ${satzText(a().satz)} → Grundhonorar ${euro(k().grund)}` : 'Anrechenbare Kosten eintragen (25.000 € bis 25 Mio. €).'}</p>
       <dl class="ho-summen">
-        <dt>Leistungsphasen ({k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0).toLocaleString('de-DE')} %)</dt><dd>{euro(k().summeLph)}</dd>
+        <dt>Leistungsphasen ({zahlBis(k().phasen.filter((x) => x.an).reduce((s, x) => s + x.p, 0), 3)} %)</dt><dd>{euro(k().summeLph)}</dd>
         <Show when={k().umbau}><dt>Umbauzuschlag</dt><dd>{euro(k().umbau)}</dd></Show>
-        <dt>Nebenkosten {a().nk_p.toLocaleString('de-DE')} %</dt><dd>{euro(k().nk)}</dd>
+        <dt>Nebenkosten {zahlBis(a().nk_p, 3)} %</dt><dd>{euro(k().nk)}</dd>
         <dt class="ho-netto">Honorar netto</dt><dd class="ho-netto">{euro(k().netto)}</dd><dt>brutto</dt><dd>{euro(k().brutto)}</dd>
       </dl>
       {/* wie bisher „＋ Neue Akquise daraus“: eine Akquise mit dem Namen des Überschlags, der Überschlag hängt daran (sichtbar in der App Akquise) */}

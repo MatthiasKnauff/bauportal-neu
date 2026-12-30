@@ -18,7 +18,7 @@ import { unterschriebenAblegen } from './signieren';
 import { ABLAGEROLLEN } from '../module/dateien/beipackzettel';
 import { pdfAus, seiteBauen } from './druck';
 import { Ablehnung, befehlAusfuehren } from './protokoll';
-import { heuteIso, datumText } from '../kern/datum';
+import { heuteIso, datumText, minuteBerlin } from '../kern/datum';
 import { PDFDocument } from 'pdf-lib';
 import { htmlText } from '../kern/xml';
 import { ausfertigungen } from '../module/bauantrag/anschreiben';
@@ -300,7 +300,7 @@ export function vordruckAbgleichRouten(app: FastifyInstance, e: { db: Db; regist
   });
   // täglich um 5 Uhr (Berlin) – einmal am Tag
   const takt = setInterval(() => {
-    const jetzt = new Date().toLocaleString('sv', { timeZone: 'Europe/Berlin' }), tag = jetzt.slice(0, 10);
+    const jetzt = minuteBerlin(new Date()), tag = jetzt.slice(0, 10);
     if (jetzt.slice(11, 13) !== '05' || zuletzt === tag) return;
     zuletzt = tag;
     void lauf().catch((err) => console.error('Vordrucke:', err));

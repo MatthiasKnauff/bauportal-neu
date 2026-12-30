@@ -10,9 +10,9 @@ import { katalogPreis, loehne, umrechnungFuer } from './umrechnung';
 import { KorbKnopf } from './korb';
 import { alsEigenePosition } from './eigenepreise';
 import { darf } from './unterbau/api';
-import { euro } from '../kern/werttext';
+import { euro, zahlBis } from '../kern/werttext';
 
-const zahl = (v: unknown, n = 2) => (v == null || v === '' ? '' : Number(v).toLocaleString('de-DE', { maximumFractionDigits: n }));
+const zahl = (v: unknown, n = 2) => (v == null || v === '' ? '' : zahlBis(Number(v), n));
 const GENAUIGKEIT: Record<string, string> = { A: 'Standardleistung (−15 % / +20 %)', B: 'mit Produkt-/Mengeneinfluss (−22 % / +30 %)', C: 'stark produkt-/orts-/mengenabhängig (−32 % / +50 %)' };
 /** Zuschlag auf Stoff und Gerät in der Kalkulation der Positionsdatenbank (wie bisher). */
 const ZUSCHLAG = STOFFZUSCHLAG;
