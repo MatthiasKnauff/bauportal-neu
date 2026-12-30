@@ -26,7 +26,8 @@ import { schadstoffregelnAus, type Befunde, type Verdachtsregel } from './schads
 import type { Preisstreuung } from './preisstreuung';
 import { BAUSTOFF, waermeleitstufe } from './stoffe';
 import { ANLAGEN, istAnlage, type Anlage } from './technik';
-import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN, KERNDAEMMUNG, ortElement, type Element, type Katalog, type Preis, type Zielort } from './wand';
+import { KERNDAEMMUNG, ortElement, type Element, type Katalog, type Preis, type Zielort } from './wand';
+import { BRUTTO, FLAECHE, GEDECKT, IM_PLAN } from './groessen';
 import type { PlanTeil, Planmasse } from './plan';
 import { ABGESCHALTET, ALTES_DACH, imHaus, istAufstockung, mitAufstockung, ohneHinfaelliges, teilAlsNeubau, type Anbau, type Unterbau } from './anbau';
 import { innenElemente, ortsziele, type Huellteil, type Innenstand, type Ortsziel } from './innen';

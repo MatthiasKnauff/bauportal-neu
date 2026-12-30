@@ -58,7 +58,7 @@ import type { Versionsweg } from '../kern/modul';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { VerwerfenFrage, Dialog } from './baukasten/dialog';
 import { fehlerMelden, hinweis } from './unterbau/meldungen';
-import type { Anpassung } from './baukasten/anpassung';
+import type { Anpassung, Kartenteile } from './baukasten/anpassung';
 import { AVA_OBEN, AvaProjektKopf, ausschreibungsdatenOeffnen, gewaehltesLv, lvBefehle, lvReiter, lvVon, setLvReiter } from './avakopf';
 import { KatasterHolen } from './kataster';
 import { ElementBau, ElementErgebnis } from './tuerbau';
@@ -80,7 +80,7 @@ import { BautagebuchSuche } from './btsuche';
 import { BauzeitenplanHandy } from './planhandy';
 import { ifcEinlesen } from './uebernahme';
 import { wohnflaechenEinlesen } from './wohnflaechen';
-import { druckOeffnen, layoutNeuOeffnen, layoutOeffnen } from './druck';
+import { druckOeffnen, layoutNeuOeffnen, layoutOeffnen } from './druckauftrag';
 import { PLAN_REITER, PlanAusModell, PlanAusModellAnlegen, PlanFolgeBand, VorgangAusModell, planReiter, setPlanReiter } from './planmodell';
 import { LayoutBearbeiten } from './layouteditor';
 import { handy, nurAnsehen } from './unterbau/geraet';
@@ -811,8 +811,8 @@ const ANSICHT_ANPASSUNG: Record<string, Anpassung> = {
         zusatz={(x) => <div class="reihe"><button type="button" class="knopf klein" onClick={() => ausschreibungsdatenOeffnen({ projekt: String(x.werte.projekt), lv: x })}>Eigenschaften …</button></div>} />;
     } },
   // Besprechung & Vergabe wie im alten Bauportal (Mock „Besprechung“): Bieter:innen mit Rang und Stand des Protokolls, Vergabe, Bauvertrag danach
-  'ava.bauvertraege': { mitte: (m) => <Bauvertraege {...m} />, ohneNeu: true, ohneDetails: true },   // Mock 10.12.2026: Aufträge links, der Vertrag groß daneben
-  'ava.besprechungen': { nur: (w) => !w.ohne_lv, mitte: (m) => <BesprechungVergabe {...m} />, ohneNeu: true, ohneDetails: true },   // das Protokoll steht groß in der Mitte (Mock 10.12.2026)
+  'ava.bauvertraege': { mitte: (m) => <Bauvertraege {...m} karte={karteVon} />, ohneNeu: true, ohneDetails: true },   // Mock 10.12.2026: Aufträge links, der Vertrag groß daneben
+  'ava.besprechungen': { nur: (w) => !w.ohne_lv, mitte: (m) => <BesprechungVergabe {...m} karte={karteVon} />, ohneNeu: true, ohneDetails: true },   // das Protokoll steht groß in der Mitte (Mock 10.12.2026)
   'ava.preisspiegel': { nur: (w) => !w.ohne_lv,   // LVs ohne Positionen (Auftrag ohne LV, Rechnungen ohne Auftrag) haben hier nichts zu suchen (15.12.2026)
      mitte: (m) => <Preisspiegel {...m} />, ohneNeu: true,
     details: (_, heftzwecke, standard) => { const q = lvZeiger() ? sicht.lv_position?.[lvZeiger()!] : undefined; const a = psAngebot() ? sicht.angebot?.[psAngebot()!] : undefined;
@@ -899,7 +899,8 @@ export const vorgabeFuer = (objekt: string, vorhandene: Zeile[], schon: Werte): 
   const wo = zustand()!.module.flatMap((m) => m.ansichten.filter((a) => a.objekt === objekt).map((a) => `${m.id}.${a.id}`)).find((k) => ANSICHT_ANPASSUNG[k]?.neuVorgabe);
   return (wo ? ANSICHT_ANPASSUNG[wo] : ANPASSUNG[objekt])?.neuVorgabe?.(vorhandene, schon) ?? {};
 };
-export const karteVon = (objekt: string) => ({ zusatz: kartenZusatz(objekt), gesperrtWenn: ANPASSUNG[objekt]?.kartenGesperrt, oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
+/** Was das Objekt in jeder Karte bringt – als Eigenschaften der Detailkarte. */
+export const karteVon: Kartenteile = (objekt) => ({ zusatz: kartenZusatz(objekt), gesperrtWenn: ANPASSUNG[objekt]?.kartenGesperrt, oben: ANPASSUNG[objekt]?.kartenOben, seite: ANPASSUNG[objekt]?.kartenSeite, einschub: ANPASSUNG[objekt]?.kartenEinschub, reiter: ANPASSUNG[objekt]?.kartenReiter, angabenTitel: ANPASSUNG[objekt]?.kartenAngabenTitel, feldKontext: ANPASSUNG[objekt]?.kartenFeldKontext });
 
 export function sichtbar(a: Ansicht): boolean {
   if (a.bereich && !darfBereich(a.bereich)) return false;

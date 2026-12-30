@@ -2,8 +2,7 @@
 // außerhalb der Aufzählung ist eine Überschrift (Gruppe, z. B. das Projekt „A480 Knauf“) oder – wenn gruppe nein sagt – eine Notiz zum
 // Eintrag davor. Durchgestrichen heißt erledigt. Ergebnis: Spalten Gruppe · Eintrag · Notiz · Erledigt („x“), wie eine Tabelle aus Excel.
 // Reine Textfunktion bis auf das Entpacken: läuft im Browser und in Node gleich.
-import { zipLesen, type Tabelle } from './tabellendatei';
-import { DateiFehler, officeLesen } from './xlsdatei';
+import { DateiFehler, officeLesen, zipLesen, type Tabelle } from './officedatei';
 import { kinder, xmlLesen, type XmlKnoten } from './xml';
 
 export interface Absatz { text: string; liste: boolean; durch: boolean }

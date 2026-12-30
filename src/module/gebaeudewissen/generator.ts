@@ -20,6 +20,7 @@ import { pruefsumme } from '../../kern/pruefsumme';
 import { rundAuf } from '../../kern/werttext';
 import type { Teil as Position } from '../gebaeudemodell/baukasten';
 import type { PlanTeil } from './plan';
+import { wandText } from './bestand';
 import { anEigeneWand, stoffeZu, type PlanSchicht } from './planwand';
 import type { Haus } from './haus';
 import { schwaechster, type Stufe } from './aussagen';
@@ -73,11 +74,6 @@ function positionsZeilen(teile: Teilelement[], menge: number): SollSchicht[] {
   return [...je].map(([code, x], i) => schicht(code, x.kurz, i + 1, { teile: json([[code, menge > 0 ? rund(x.menge / menge, 4) : 1]]) }));
 }
 
-/** Der Aufbau einer Wand (oder eines Fensters: seine eine Schicht) in einem Satz: die tragende Schicht und was an Dämmung oder Luftschicht dazukommt. */
-export const wandText = (lagen: Wandlage[]): string => {
-  const trag = lagen.find((l) => l.id === 'trag' || l.id === 'zwischen') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
-  return [trag, ...lagen.filter((l) => l !== trag && (l.hohl || ['kerndaemmung', 'wdvs_daemmung', 'daemmung'].includes(String(l.art))))].map((l) => l?.text ?? '').filter(Boolean).join(' · ');
-};
 /** Offener Wert am Aufbau (Entscheidung von Matthias zum Entwurf, 23.12.2026): die Möglichkeiten mit ihrer Trefferchance – die gezeigte zuerst –
  *  und die Spanne der Wandstärke in cm, bei Fenstern die des U-Werts. Leer, wenn nur eine übrig ist: Dann ist nichts offen. */
 export interface Moeglichkeiten { /** nicht unbekannt, sondern noch nicht entschieden (Neubau): Die Wege haben keine Trefferchance */ entscheidung?: true; wahl: [text: string, chance: number][]; dicke?: [von: number, bis: number]; u?: [von: number, bis: number] }

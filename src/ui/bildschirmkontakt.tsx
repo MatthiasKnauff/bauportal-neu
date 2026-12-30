@@ -15,7 +15,8 @@ import { modell, ruf } from './unterbau/api';
 import { hinweis, fehlerMelden, kiFehlerMelden } from './unterbau/meldungen';
 import { bildschirmAufnehmen } from './unterbau/bildschirm';
 import { ziehenAmFenster } from './unterbau/ziehen';
-import { kiAn, kiAnbindungen, kiFragenJson } from './baukasten/ki';
+import { kiFragenJson } from './baukasten/ki';
+import { kiAn, kiAnbindungen } from './baukasten/kistand';
 import { offenerEintrag } from './adresse';
 import { kontaktErgaenzen } from './kontaktergaenzen';
 

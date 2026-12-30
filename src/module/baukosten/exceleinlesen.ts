@@ -3,7 +3,7 @@
 // Ergebnis: je Einzelbetrag eine Zeile mit der Kostengruppe nach DIN 276:2018-12 (umgesetzt, „war …“), dazu die Befunde: Rechenfehler der
 // Liste, Gefahr doppelter Summen, fragliche Zuordnung (mit Vorschlag), übliche Lücken, Werte aus fremden Dateien.
 // Daraus wird ein Stand der Kostenermittlung (Zeilen wie Bauteile: 1 psch × Betrag). Reine Rechnung: im Browser und in den Tests gleich.
-import { spaltenName, zelleBei, type Zellen } from '../../kern/tabellendatei';
+import { spaltenName, zelleBei, type Zellen } from '../../kern/officedatei';
 import type { Basiszeile } from './rechnen';
 import { euro, jsonAus, rund2 } from '../../kern/werttext';
 import { zahlLesen } from '../../kern/modell';

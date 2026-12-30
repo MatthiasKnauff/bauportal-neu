@@ -9,7 +9,7 @@ import type { Zeile } from '../kern/befehl';
 import { alsTabelle, type Vorschlag } from '../module/ava/lvlesen';
 import { ocrText, positionenMitKi, vorschlagAus, type DateiZeile, type Gelesen } from './dateilesen';
 import { Dialog } from './baukasten/dialog';
-import { kiAn } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { dokumenteAblegen } from './dokumentablage';
 import { lvTabelleEinlesen } from './lvexcel';
 import { darf } from './unterbau/api';

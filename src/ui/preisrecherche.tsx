@@ -8,7 +8,8 @@ import { LEISTUNG_LAENGE, nettoSpanne, preisFrage, preisHindernis, preisLesen, s
 import { mengeText } from '../kern/werttext';
 import { UST } from '../module/ava/rechnung';
 import { BUNDESLAENDER } from '../module/bauzeitenplan/kalender';
-import { Netzquellen, kiAn, kiFrage, kiFuersNetz } from './baukasten/ki';
+import { Netzquellen, kiFrage, kiFuersNetz } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
 import { Chipwahl } from './baukasten/optionen';

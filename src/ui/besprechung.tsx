@@ -20,7 +20,7 @@ import { protokollSuchen, type Fund } from '../module/ava/protokollsuche';
 import { planTermine } from './plandaten';
 import { springeZu } from './sprung';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { druckenMitUnterschrift } from './druck';
+import { druckenMitUnterschrift } from './druckauftrag';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { dateiZeigen } from './baukasten/ansehen';
 import { dokumenteAblegen } from './dokumentablage';

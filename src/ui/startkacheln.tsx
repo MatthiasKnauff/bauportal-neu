@@ -7,7 +7,7 @@ import { isoAus, tagAus } from '../module/bauzeitenplan/kalender';
 import { sicht, lebende, lebendeMit } from './unterbau/abgleich';
 import { darf, ruf } from './unterbau/api';
 import { lvZahlen } from './avadaten';
-import { festerStand, kostenVersionen } from './baukosten';
+import { festerStand, kostenVersionen } from './kostenstand';
 import { STATUS, auftragAus, rechne, type Zeitsumme } from '../module/honorar/rechnen';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { datumKurz as kurz, datumText, heuteIso } from '../kern/datum';

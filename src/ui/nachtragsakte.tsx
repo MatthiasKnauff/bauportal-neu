@@ -9,11 +9,12 @@ import { mitPruefablauf, strittigerAbschlag } from '../module/ava/nachtragsablau
 import { nachtragNetto, zahl } from '../module/ava/rechnung';
 import { BUERO_ID } from '../module/verwaltung/beipackzettel';
 import { allePositionenVon, epVon, lvZahlen } from './avadaten';
-import { KiBefunde, kiAn, kiFragenJson } from './baukasten/ki';
+import { KiBefunde, kiFragenJson } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { ausfuehren } from './unterbau/abgleich';
 import { darf } from './unterbau/api';
 import { NACHTRAGSGRUENDE } from '../module/ava/beipackzettel';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { sicht, wirksameWerte } from './unterbau/abgleich';
 import { modell } from './unterbau/api';
 import { euro } from '../kern/werttext';

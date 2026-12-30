@@ -91,7 +91,7 @@ function Namen(p: { projekt: string; stand: Namenstand; stammAn?: boolean }) {
       const r = await ruf<{ testserver: boolean; umbenannt: number; stamm: boolean; fehler: string[] }>('/api/ablage/ordnernamen', { projekt: id, ...(kz() == null ? {} : { kuerzel: kz()! }), inhalt: inhalt(), stamm: stamm() });
       setNamen(null);
       if (r.testserver) { hinweis('Testserver: nichts umbenannt (die Ablage wird hier nur gelesen).'); return; }
-      void import('./dateien').then((m) => m.ordnerNeuLesen(id));   // Pläne & Dateien liest die Ordner neu
+      void import('./ordnerbaum').then((m) => m.ordnerNeuLesen(id));   // Pläne & Dateien liest die Ordner neu
       hinweis(`${r.umbenannt} ${r.umbenannt === 1 ? 'Name' : 'Namen'} angeglichen${r.stamm ? ', Stammordner umbenannt' : ''}.${r.fehler.length ? ` Nicht umbenannt: ${r.fehler.slice(0, 3).join(' · ')}` : ''}`, r.fehler.length ? { art: 'fehler' } : {});
     } catch (e) { fehlerMelden(e); } finally { setLaeuft(false); }
   };

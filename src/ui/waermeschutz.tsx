@@ -21,7 +21,7 @@ import { Ergebnisleiste, Gefachdraufsicht, Querschnitt } from './schichtaufbau';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { hinweis } from './unterbau/meldungen';
 import { karteOeffnen } from './unterbau/kartendialog';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { appOeffnen } from './sprung';
 import { schichtenVon } from './aufbauwert';
 import { modellVersion } from './lvquelle';

@@ -9,7 +9,7 @@ import { ARTEN, STATUS, ZONEN, auftragAus, satzText } from '../module/honorar/re
 import { euro, euro0, projektTitel } from '../kern/werttext';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe } from './baukasten/feld';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { auftraggeberVon, h, honorarVon } from './honorar';
 import { appOeffnen } from './sprung';
 import { ausfuehren, lebende, lebendeMit, sicht } from './unterbau/abgleich';

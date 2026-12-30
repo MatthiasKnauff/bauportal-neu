@@ -14,7 +14,6 @@ import { Belegstufe, Stufe } from './baukasten/belegstufe';
 import { mengenstufe, mengeZeigen } from './gebaeudeeingabe';
 import { FeldEingabe } from './baukasten/feld';
 import { Haken } from './baukasten/haken';
-import { zahlText } from './lvbearbeiten';
 import { ModellFolge, aenderungenText, type Aenderung } from './modellfolge';
 import { lvVersion } from './lvquelle';
 import { positionenGeholt, positionenZu } from './positionen';
@@ -23,7 +22,7 @@ import { appOeffnen, springeZu } from './sprung';
 import { ausfuehren, ausfuehrenMehrere, geaendert, gemerkt, lebende, lebendeMit, rueckgaengig, sicht, wirksameWerte } from './unterbau/abgleich';
 import { darf, istAdmin, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
-import { anzahlText } from '../kern/werttext';
+import { anzahlText, mengeText } from '../kern/werttext';
 
 /** Welcher Reiter rechts im Bauzeitenplan gilt (null: Details, sonst sein Titel). */
 export const PLAN_REITER = 'Gebäudemodell';
@@ -116,7 +115,7 @@ export function PlanAusModell(p: { projekt: string; version: string }): JSX.Elem
       <Show when={lvVersion(p.projekt)} fallback={<><p>Für das Projekt gibt es noch kein Gebäudemodell. Beschreibe dort das Haus und was gebaut wird – daraus entsteht der Terminplan.</p><button type="button" class="knopf haupt" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Zum Gebäudemodell</button></>}>
         <Show when={folge()} fallback={<p class="still-text">Die Zeitansätze werden geholt …</p>}>{(f) => <>
           <Show when={f().soll.vorgaenge.length} fallback={<><p>Im Gebäudemodell steht noch nichts, was gebaut wird und einen Zeitansatz hat.</p><button type="button" class="knopf haupt" onClick={() => appOeffnen('gebaeudemodell', 'wissen')}>Zum Gebäudemodell</button></>}>
-            <p>Das Gebäudemodell hat Arbeit für <b>{zahlText(Math.round(stunden()))} Stunden</b> – dieselben Leistungen wie in Kosten und Ausschreibung. Daraus {eigene().length ? 'sind' : 'werden'} <b>{anzahlText(eigene().length || f().soll.vorgaenge.length, 'Leistung', 'Leistungen')}</b> im Plan{eigene().length ? '' : `, etwa ${anzahlText(f().soll.tage, 'Arbeitstag', 'Arbeitstage')}`}.</p>
+            <p>Das Gebäudemodell hat Arbeit für <b>{mengeText(Math.round(stunden()))} Stunden</b> – dieselben Leistungen wie in Kosten und Ausschreibung. Daraus {eigene().length ? 'sind' : 'werden'} <b>{anzahlText(eigene().length || f().soll.vorgaenge.length, 'Leistung', 'Leistungen')}</b> im Plan{eigene().length ? '' : `, etwa ${anzahlText(f().soll.tage, 'Arbeitstag', 'Arbeitstage')}`}.</p>
             <Show when={zp()}>{(z) => <FeldEingabe feld={{ ...modell('zeitplan').felder.find((x) => x.name === 'anfang')!, titel: 'Baubeginn' }} wert={z().werte.anfang ?? null} objekt="zeitplan" gesperrt={!schreiben()} onWert={(w) => ausfuehren({ objekt: 'zeitplan', art: 'aendern', objektId: z().id, werte: { anfang: w } }, 'Baubeginn ändern')} />}</Show>
             <Show when={eigene().length} fallback={<>
               <Show when={frueher().length}><p class="lvf-karte offen">Ersetzt {anzahlText(frueher().length, 'Leistung', 'Leistungen')} des früheren Planungsassistenten in dieser Version. Eigene Leistungen bleiben. Rückgängig holt alles zurück.</p></Show>
@@ -159,8 +158,8 @@ export function VorgangAusModell(p: { vorgang: Zeile }): JSX.Element {
         <button type="button" class="knopf klein" onClick={() => setzen({ objekt: 'vorgang', art: 'aendern', objektId: p.vorgang.id, werte: { kennung: '', modell_vorher: null, aus_modell: null } }, 'Als eigene Leistung behalten')}>Als eigene Leistung behalten</button><button type="button" class="knopf klein" onClick={() => setzen({ objekt: 'vorgang', art: 'loeschen', objektId: p.vorgang.id }, 'Löschen')}>Löschen</button></span></Show></div></Show>
     <Show when={quellen().length} fallback={<Show when={!m()?.weg}><div class="lvf-karte"><b>Aus dem Leistungskatalog dazu</b><span class="still-text">Steht nicht im Gebäudemodell. Weglassen kannst du sie im Reiter „{PLAN_REITER}“ oder indem du sie löschst.</span></div></Show>}>
       <div class="lvf-karte"><b>Woher die Dauer kommt</b>
-        <table class="pam-q"><tbody><For each={quellen()}>{(x) => <tr><td><button type="button" class="link-knopf" title="Im Gebäudemodell ansehen" onClick={() => hin(x.id)}>{x.name}</button></td><td class="rechts">{zahlText(x.menge)} {x.einheit}<Show when={baustein(x.id)}>{(b) => <Belegstufe zeile={b()} feld="menge" onKlick={() => mengeZeigen(x.id)} />}</Show></td><td class="rechts">{zahlText(x.stunden)} h</td></tr>}</For>
-          <tr class="summe"><td>Stunden der Positionen</td><td /><td class="rechts">{zahlText(h())} h<Show when={schwach()}>{(x) => <Stufe stufe={x().stufe} woher={`schwächste Menge: ${x().name} – der Zeitansatz kommt aus der Positionsdatenbank`} onKlick={() => mengeZeigen(x().id)} />}</Show></td></tr></tbody></table>
+        <table class="pam-q"><tbody><For each={quellen()}>{(x) => <tr><td><button type="button" class="link-knopf" title="Im Gebäudemodell ansehen" onClick={() => hin(x.id)}>{x.name}</button></td><td class="rechts">{mengeText(x.menge)} {x.einheit}<Show when={baustein(x.id)}>{(b) => <Belegstufe zeile={b()} feld="menge" onKlick={() => mengeZeigen(x.id)} />}</Show></td><td class="rechts">{mengeText(x.stunden)} h</td></tr>}</For>
+          <tr class="summe"><td>Stunden der Positionen</td><td /><td class="rechts">{mengeText(h())} h<Show when={schwach()}>{(x) => <Stufe stufe={x().stufe} woher={`schwächste Menge: ${x().name} – der Zeitansatz kommt aus der Positionsdatenbank`} onKlick={() => mengeZeigen(x().id)} />}</Show></td></tr></tbody></table>
         <span class="pam-zeile"><label>÷ <input type="number" min={1} max={50} value={leute()} disabled={!schreiben()} aria-label="Leute" onChange={(e) => { const n = Math.max(1, Math.min(50, Math.round(Number(e.currentTarget.value)) || LEUTE)); e.currentTarget.value = String(n); if (n !== leute()) setzen(leuteSetzen(g(), n), 'Leute'); }} /> Leute</label><span>× {STUNDEN_JE_TAG} h = <b>{tage(Math.max(1, Math.ceil(h() / (leute() * STUNDEN_JE_TAG) - 1e-6)))}</b></span></span>
         <Show when={!g().gefuehrt('dauer')}><span class="still-text">Du hast die Dauer selbst gesetzt: {tage(Number(w().dauer ?? 0))}. <Show when={schreiben()}><button type="button" class="knopf klein still" onClick={() => setzen({ ...leuteSetzen({ ...g(), gefuehrt: () => true }, leute()) }, 'Dauer rechnen')}>Wieder rechnen</button></Show></span></Show></div></Show>
     <Show when={vor().length}><div class="lvf-karte"><b>Kommt nach</b><For each={vor()}>{(x) => <span><b class="pam-nach">{x.name}</b> <span class="still-text">{x.grund}</span></span>}</For></div></Show>

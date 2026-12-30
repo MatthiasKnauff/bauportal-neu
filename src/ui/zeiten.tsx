@@ -24,7 +24,7 @@ import { feldAendern } from './baukasten/detailkarte';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { projektId, projektName } from './projekt';
 import { appOeffnen } from './sprung';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { zeigeMenue } from './baukasten/kontextmenue';
 import { holen, merken, vergessen } from './unterbau/speicher';
 import { setHandyPlus } from './unterbau/geraet';

@@ -22,7 +22,7 @@ import { darf, modell, neueKennung } from './unterbau/api';
 import { hinweis } from './unterbau/meldungen';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { projektId } from './projekt';
-import { verzeichnisDrucken } from './druck';
+import { verzeichnisDrucken } from './druckauftrag';
 import { mailAnAlle } from './versand';
 import { FeldEingabe } from './baukasten/feld';
 import { datumKurzJahr } from '../kern/datum';

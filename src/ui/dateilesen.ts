@@ -2,7 +2,8 @@
 // Positionen (module/ava/lvlesen). Eigenes Modul, damit „LV aus einer Datei“ und das Angebot auf Papier es teilen, ohne einander einzubinden.
 import type { Vorschlag } from '../module/ava/lvlesen';
 import { base64 } from './baukasten/dateiwahl';
-import { kiAn, kiFragenJson } from './baukasten/ki';
+import { kiFragenJson } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { ruf } from './unterbau/api';
 import { fehlerMelden, kiFehlerMelden } from './unterbau/meldungen';
 

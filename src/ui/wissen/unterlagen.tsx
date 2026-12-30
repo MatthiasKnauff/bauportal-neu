@@ -9,7 +9,7 @@ import { EINHEIT, NAME, wertText } from '../../module/gebaeudewissen/namen';
 import { FOLGT, UNTERLAGE, gesuchteAngaben, unterlageFrage, unterlagePruefen, type Gefunden } from '../../module/gebaeudewissen/unterlagen';
 import { dateiWaehlen } from '../baukasten/dateiwahl';
 import { Dialog } from '../baukasten/dialog';
-import { kiAn } from '../baukasten/ki';
+import { kiAn } from '../baukasten/kistand';
 import { DOKUMENTE } from '../dateilesen';
 import { unterlageLesen } from '../kiunterlage';
 import { ausfuehrenMehrere } from '../unterbau/abgleich';

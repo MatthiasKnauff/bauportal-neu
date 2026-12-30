@@ -20,6 +20,12 @@ export const komma = (x: number) => String(Math.round(x * 10) / 10).replace('.',
  *  `uAmtlich`: der amtliche Pauschalwert der ganzen Wand, zum Vergleich mit dem gerechneten U-Wert. */
 export interface Wandlage extends Lage { /** Baustoff des Katalogs (Kennung) */ stoff?: string; /** Rechenwert aus dem Wortlaut der Position, W/(m·K) */ lambda?: number; d?: number; r?: number; uAmtlich?: number; /** Holz in der Dämmebene (Sparren): Baustoff des Katalogs, Breite und Achsmaß in cm */ gefach?: { stoff: string; breite: number; abstand: number; /** liegt für sich, nicht in Flucht mit dem Holz davor (Lattung über Ständern) */ kreuz?: boolean }; /** Neubau: ihre Stelle im Bauteil und woraus sie im Querschnitt besteht (null: Der Baukasten nennt es nicht) – daraus wird der Aufbau (neuhuelle.ts) */ quer?: { stelle: number; lagen: Querlage[] | null; holz?: Holz }; /** U-Wert eines Fensters oder einer Außentür laut Position */ uw?: number; /** eine Anlage, die es nicht gibt */ keine?: boolean }
 
+/** Der Aufbau einer Wand (oder eines Fensters: seine eine Schicht) in einem Satz: die tragende Schicht und was an Dämmung oder Luftschicht dazukommt. */
+export const wandText = (lagen: Wandlage[]): string => {
+  const trag = lagen.find((l) => l.id === 'trag' || l.id === 'zwischen') ?? lagen.find((l) => l.schicht && l.stoff) ?? lagen[0];
+  return [trag, ...lagen.filter((l) => l !== trag && (l.hohl || ['kerndaemmung', 'wdvs_daemmung', 'daemmung'].includes(String(l.art))))].map((l) => l?.text ?? '').filter(Boolean).join(' · ');
+};
+
 /** Eine Option einer Schicht, für die Bauzeit des Hauses gelesen. */
 export interface Bestandsoption { w: string; text: string; art: Schichtart; stoff?: string; d: number /* cm */; r?: number; ueblich: boolean; uAmtlich?: number; quelle: string }
 export interface Bestandsschicht { id: string; name: string; eig?: string; eigDicke?: string; optionen: Bestandsoption[] }

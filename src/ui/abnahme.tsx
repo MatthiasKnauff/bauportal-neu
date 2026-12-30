@@ -16,7 +16,7 @@ import { dateiWaehlen } from './baukasten/dateiwahl';
 import { ausfuehren, ausfuehrenMehrere, fest, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
 import { darf, ich, modell, neueKennung, ruf, zustand } from './unterbau/api';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { bauherrVon } from './projekt';
 import { datumText as de, heuteIso as heute } from '../kern/datum';
 import { FeldEingabe } from './baukasten/feld';

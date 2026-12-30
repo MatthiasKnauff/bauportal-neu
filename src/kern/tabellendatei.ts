@@ -1,14 +1,13 @@
 // Tabellen aus Dateien lesen – CSV (Semikolon, Komma oder Tab; UTF-8 oder Windows-1252), Excel (.xlsx, erstes Blatt) und Listen (Word, Text) –
 // ohne Zusatzbibliothek: Excel ist ein ZIP mit XML darin; entpackt wird mit dem eingebauten DecompressionStream.
 // Läuft im Browser und in Node gleich. Ergebnis: Kopfzeile und Zeilen als Text.
-import { DateiFehler, istXls, officeLesen, xlsZellen } from './xlsdatei';
+import { officeLesen, spaltenName, zipLesen, type Tabelle, type Zellen } from './officedatei';
+import { istXls, xlsZellen } from './xlsdatei';
 import { istAufzaehlung, listeAlsTabelle, textAbsaetze, wordAbsaetze } from './listendatei';
 import { kind, kinder, xmlLesen, type XmlKnoten } from './xml';
 
 /** Text einer Zelle genau so, wie er steht (Zeilenumbrüche und Leerzeichen bleiben): alle <t> darin hintereinander, ohne Lautschrift (<rPh>). */
 const zellText = (k: XmlKnoten | undefined): string => (!k || k.name === 'rPh' ? '' : k.name === 't' || k.name === 'v' ? k.text : k.kinder.map(zellText).join(''));
-
-export interface Tabelle { kopf: string[]; zeilen: string[][] }
 
 /** CSV-Text in Zeilen und Zellen; das Trennzeichen wird an der ersten Zeile erkannt. */
 export function csvLesen(text: string): string[][] {
@@ -35,44 +34,11 @@ function textAus(b: Uint8Array): string {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); }
 }
 
-/** Die Einträge eines ZIP (zentrales Verzeichnis), entpackt nach Bedarf. */
-export async function zipLesen(b: Uint8Array): Promise<Map<string, () => Promise<Uint8Array>>> {
-  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-  let ende = -1;
-  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50) { ende = i; break; }
-  if (ende < 0) throw new DateiFehler('Die Datei ist kein Office-Dokument (.xlsx, .docx).');
-  const anzahl = dv.getUint16(ende + 10, true);
-  let p = dv.getUint32(ende + 16, true);
-  const aus = new Map<string, () => Promise<Uint8Array>>();
-  for (let n = 0; n < anzahl; n++) {
-    if (dv.getUint32(p, true) !== 0x02014b50) break;
-    const art = dv.getUint16(p + 10, true), groesse = dv.getUint32(p + 20, true);
-    const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), kl = dv.getUint16(p + 32, true), lokal = dv.getUint32(p + 42, true);
-    const name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl));
-    aus.set(name, async () => {
-      const start = lokal + 30 + dv.getUint16(lokal + 26, true) + dv.getUint16(lokal + 28, true);
-      const roh = b.subarray(start, start + groesse);
-      if (art === 0) return roh;
-      if (art !== 8) throw new Error('Unbekannte Packart in der Excel-Datei.');
-      const s = new Blob([roh as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      return new Uint8Array(await new Response(s).arrayBuffer());
-    });
-    p += 46 + nl + xl + kl;
-  }
-  return aus;
-}
-
 /** Spalte aus einem Zellbezug: „C12“ → 2. */
 const spalte = (ref: string) => { let n = 0; for (const c of ref.replace(/\d+$/, '')) n = n * 26 + (c.charCodeAt(0) - 64); return n - 1; };
 /** So groß ist ein Blatt in Excel höchstens – was darüber liegt, gibt es nicht (beschädigte Datei). */
 const ZEILEN_MAX = 1048576, SPALTEN_MAX = 16384;
 
-/** Eine Zelle mit Wert und Formel (ohne „=“ davor, null ohne Formel) – Zeile und Spalte ab 1 wie in Excel. */
-export interface Zelle { wert: string | number | boolean | null; formel: string | null }
-export type Zellen = Map<string, Zelle>;
-export const zelleBei = (z: Zellen, zeile: number, sp: number) => z.get(`${zeile},${sp}`);
-/** Spalte als Buchstaben (1 → A). */
-export const spaltenName = (n: number) => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
 /** Bezüge einer geteilten Formel auf eine andere Zelle verschieben (relative Zeilen und Spalten; mit $ bleibt es stehen) – wie Excel beim Kopieren. */
 export function formelVerschieben(f: string, dz: number, ds: number): string {
   return f.replace(/(\$?)([A-Z]{1,3})(\$?)(\d+)(?![\w(])/g, (_m, sa: string, sp: string, za: string, z: string) => {

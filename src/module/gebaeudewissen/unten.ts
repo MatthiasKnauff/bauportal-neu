@@ -9,7 +9,8 @@ import type { Regel } from './netz';
 import { befundAn } from './schadstoffe';
 import { BAUSTOFF, baustoffVon, waermeleitstufe } from './stoffe';
 import { rueckbauAus } from './vergleich';
-import { flaecheRegel, type Element, type Katalog, type Teilelement } from './wand';
+import { type Element, type Katalog, type Teilelement } from './wand';
+import { flaecheRegel } from './groessen';
 
 /** Eine Dämmung der Vorlage: Dicke und Rechenwert stehen in ihrem Text („EPS WLS 035 …, 100 mm“). Ohne beides lässt sie sich nicht rechnen und fehlt. */
 export interface Kellerwahl { wert: string; text: string; cm: number; lambda: number }

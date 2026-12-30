@@ -12,30 +12,30 @@ import { heuteIso, datumText } from '../kern/datum';
 import { netzpreisLesen, type Netzpreis } from '../kern/preisrecherche';
 import { kannPreisSuchen, preisSuchen } from './preisrecherche';
 import { STUFEN } from '../module/baukosten/beipackzettel';
-import { ansaetzeAus, ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Basiszeile, type Einstellungen, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
+import { ansaetzeAus, ZIEL_QUELLE, bereichVon, einstellungen, kostenzeilen, mittelabfluss, modellZeilen, postenAus, rechnen, standGeaendert, standLesen, type Basiszeile, type Ergebnis, type Kostenzeile } from '../module/baukosten/rechnen';
 import { teileLesen } from '../module/gebaeudemodell/baukasten';
-import { ausKostenliste, mitZuschlaegen, vergleichswerte } from '../module/baukosten/kennwerte';
-import { indexHeute, indexZu } from '../module/kataloge/umrechnung';
-import { bgfVon, rahmenVon } from './kostenrahmen';
-import type { Projektgroesse } from '../module/gebaeudemodell/kosten';
+import { mitZuschlaegen } from '../module/baukosten/kennwerte';
+import { bgfVon } from './kostenrahmen';
 import { modellOeffnungen, lvAbgleichen, modellBauteile, modellPosten, modellVersion, type LvQuelle } from './lvquelle';
 import { Unterliste } from './baukasten/unterliste';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
-import { fehlerMelden, hinweis } from './unterbau/meldungen';
+import { hinweis } from './unterbau/meldungen';
 import { positionenGeholt, positionenZu } from './positionen';
-import { faktorVon, katalogPreis, reihe } from './umrechnung';
+import { faktorVon, katalogPreis } from './umrechnung';
 import { GLIEDERUNG_AB_WERK, MODELL, bauteileInsLv, gliederungLesen, gliederungText, modellCodes, type LvGliederung } from '../module/ava/modellplan';
 import { aktuelleVersion, planDerVersion } from './plandaten';
 import { ausfuehren, ausfuehrenMehrere, lebende, lebendeMit, sicht, verweisname } from './unterbau/abgleich';
-import { darf, modell, neueKennung, ruf } from './unterbau/api';
+import { darf, modell, neueKennung } from './unterbau/api';
 import { FeldEingabe } from './baukasten/feld';
 import { feldAendern } from './baukasten/detailkarte';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { appOeffnen } from './sprung';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { KostenPruefung } from './kostenpruefung';
+import { groessenHolen, kennwerteVon } from './kennwerte';
+import { kostenVersionen } from './kostenstand';
 import { GRADE, GRAD_QUELLE, gradVon, istBelegt, stufeImSatz, stufeNachGrad, urteilVon } from '../module/baukosten/grad';
 import { freigeben } from './freigaben';
 import { kostenTabelle } from '../module/baukosten/excel';
@@ -339,31 +339,6 @@ function Bauteile(p: Mitte) {
   );
 }
 
-/** Größe und Gebäudeart aller Projekte – vom Server, denn auf dem Gerät sind nur die Gebäudemodelle der geöffneten Projekte (Punkt 41). null: noch nicht da. */
-const [groessen, setGroessen] = createSignal<Record<string, Projektgroesse> | null>(null);
-export const groessenHolen = () => ruf<Record<string, Projektgroesse>>('/api/gebaeudemodell/groessen').then(setGroessen).catch(fehlerMelden);
-/** Kennwerte (Entscheidung 02.12.2026): Gegenprobe über NHK 2010 je Gebäude und über eigene Projekte des Büros als Vergleichswerte. */
-/** Kennwerte des Projekts – NHK 2010 je Gebäude und eigene Projekte als Vergleich; für die Ansicht Kennwerte und die Kostenprüfung der KI. */
-export function kennwerteVon(projekt: () => string) {
-  const version = () => modellVersion(projekt());
-  const gebaeude = () => lebendeMit('gebaeude', 'version', version()?.id);
-  const bgf = () => gebaeude().reduce((x, g) => x + bgfVon(g).m2, 0), bgfGeschaetzt = () => gebaeude().some((g) => bgfVon(g).geschaetzt);
-  const art = () => String(gebaeude()[0]?.werte.nutzung ?? '');
-  const artName = (a: string) => modell('gebaeude').felder.find((f) => f.name === 'nutzung')?.optionen?.find((o) => o.wert === a)?.titel ?? (a || '–');
-  const nhk = createMemo(() => gebaeude().map((g) => ({ g, r: rahmenVon(g) })));
-  const nhkSumme = () => { const ok = nhk().map((x) => x.r).filter((r): r is Exclude<typeof r, { fehlt: string }> => 'von' in r); return ok.length ? { von: ok.reduce((a, r) => a + r.summeVon, 0), bis: ok.reduce((a, r) => a + r.summeBis, 0) } : null; };
-  // eigene Projekte: gültige Kostenermittlung (festgehaltener Stand) und BGF der gültigen Version des Gebäudemodells (groessenHolen)
-  const eigene = createMemo(() => vergleichswerte(lebende('projekt').filter((pr) => pr.id !== projekt()).flatMap((pr) => {
-    const k = festerStand(pr.id), g = groessen()?.[pr.id];
-    if (!k || !g) return [];
-    return [{ projekt: pr.id, name: projektTitel(pr.werte), art: g.art, bgf: g.geschaetzt ? 0 /* ein geschätztes Maß ist kein Vergleichswert */ : g.m2,
-      bauwerk: k.ergebnis.bauwerk, stufe: STUFEN.find((t) => t.wert === k.e.stufe)?.titel ?? '' }];
-  }).concat(
-    // Vergleichsprojekte aus Kostenlisten (Kataloge → Eigene Projekte): netto, vom Jahr auf heute indexiert
-    lebende('vergleichsprojekt').map((v) => { const r = reihe(), h = indexHeute(r), b = v.werte.jahr ? indexZu(r, String(v.werte.jahr)) : null;
-      return ausKostenliste({ id: v.id, ...v.werte } as never, h && b && b.wohn > 0 ? h.wohn / b.wohn : 1); }).filter((x): x is NonNullable<typeof x> => !!x)), art()));
-  return { version, gebaeude, bgf, bgfGeschaetzt, art, artName, nhk, nhkSumme, eigene };
-}
 function Kennwerte(p: Mitte) {
   const d = daten(p);
   const { version, bgf, bgfGeschaetzt, art, artName, nhk, nhkSumme, eigene } = kennwerteVon(d.projekt);
@@ -447,18 +422,6 @@ function Mittelabfluss(p: Mitte) {
     </div>
   );
 }
-
-/** Kostenermittlungen (Versionen) eines Projekts – die gültige zuerst. */
-/** Festgehaltener Stand der Kostenermittlung eines Projekts (gültige Version, sonst die erste): Kennwerte eigener Projekte, Budget in „Alles offen“. */
-export function festerStand(projekt: string): { id: string; ergebnis: Ergebnis; e: Einstellungen } | null {
-  const kv = kostenVersionen(projekt)[0], ke = kv && lebende('kostenermittlung').find((k) => k.werte.version === kv.id), st = ke && standLesen(ke.werte.stand);
-  if (!kv || !ke || !st) return null;
-  const e = einstellungen(ke.werte);
-  return { id: ke.id, ergebnis: rechnen(kostenzeilen(st, ansaetzeAus(lebendeMit('kostenansatz', 'version', kv.id))), e), e };
-}
-
-export const kostenVersionen = (projekt: string) => lebende('version').filter((v) => v.werte.projekt === projekt && v.werte.bereich === 'baukosten')
-  .sort((a, b) => Number(b.werte.gueltig === true) - Number(a.werte.gueltig === true) || String(a.werte.name).localeCompare(String(b.werte.name), 'de'));
 
 /** „Aus der Kostenermittlung“ (Neues LV, wie bisher): ihre Bauteile mit den Mengen des Gebäudemodells (Positionen folgen dem Modell, Plan-Dokument Punkt 6), nur die gewählten
  *  Kostengruppen – ins LV wie aus dem Gebäudemodell (Titel je Kostengruppe, Aufbau als Hinweis, Positionen der Schichten), dazu je Position

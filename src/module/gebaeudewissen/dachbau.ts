@@ -14,7 +14,8 @@ import { befundAn } from './schadstoffe';
 import { BAUSTOFF, lambdaAus, schichtenU } from './stoffe';
 import { mitDaemmung } from './unten';
 import { rueckbauAus } from './vergleich';
-import { FLAECHE, GEDECKT, type Katalog, type Preis, type Teilelement } from './wand';
+import { type Katalog, type Preis, type Teilelement } from './wand';
+import { FLAECHE, GEDECKT } from './groessen';
 
 /** Ein Weg, die Dachschräge von innen auszubauen: eine Variante der Vorlage mit ihrer Dämmdicke. */
 export interface Schraegenwahl { wert: string; text: string; cm: number }

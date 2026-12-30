@@ -13,7 +13,7 @@ import { PersonenWahl } from './personenwahl';
 import { Datumsfeld } from './datum';
 import { geltendeVersion } from '../unterbau/versionswahl';
 import { vorschlagsliste } from './vorschlagsliste';
-import { kiAn, kiOeffnen } from './ki';
+import { kiAn, kiOeffnen } from './kistand';
 import { setNeuAuftrag } from './neuimfenster';
 import { fokus } from './fokus';
 import { Knopfreihe } from './knopfreihe';

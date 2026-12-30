@@ -12,7 +12,7 @@ import { ausfuehren, ausfuehrenMehrere, fest, sicht } from '../unterbau/abgleich
 import { darf, modell, neueKennung } from '../unterbau/api';
 import { feldAendern } from './detailkarte';
 import { FeldEingabe } from './feld';
-import { kiAn, kiOeffnen } from './ki';
+import { kiAn, kiOeffnen } from './kistand';
 import { Zeichen } from './zeichen';
 import { hinweis } from '../unterbau/meldungen';
 

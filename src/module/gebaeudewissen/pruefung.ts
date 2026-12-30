@@ -8,7 +8,8 @@ import type { Haeufigkeiten } from './haeufigkeiten';
 import type { Bestandsbibliothek } from './bestand';
 import { angenommenFuer, type Haus } from './haus';
 import { bandAus } from './varianten';
-import { BRUTTO, FLAECHE, type Element } from './wand';
+import { type Element } from './wand';
+import { BRUTTO, FLAECHE } from './groessen';
 
 export interface Prueffall {
   element: string; eigenschaft: string;

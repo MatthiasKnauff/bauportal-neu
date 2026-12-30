@@ -15,7 +15,7 @@ import { Filterkaesten, Filtersuche } from './baukasten/filterkaesten';
 import type { Vorlage, Zeile } from '../kern/befehl';
 import { ausfuehrenMehrere, geaendert, lebende, objektname, rueckgaengig, sicht, verweisname } from './unterbau/abgleich';
 import { ausdrucke, darf, neueKennung, zustand } from './unterbau/api';
-import { druckOeffnen, verzeichnisDrucken } from './druck';
+import { druckOeffnen, verzeichnisDrucken } from './druckauftrag';
 import type { Anpassung } from './baukasten/anpassung';
 import type { Knopf } from './baukasten/menueleiste';
 import { Baum, type Knoten } from './baukasten/baum';

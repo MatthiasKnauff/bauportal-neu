@@ -4,8 +4,9 @@
 import { Show, createSignal, type JSX } from 'solid-js';
 import type { Ergebnis, Kostenzeile } from '../module/baukosten/rechnen';
 import type { Wert } from '../kern/modell';
-import { KiBefunde, kiAn, kiFragenJson, type KiBefund } from './baukasten/ki';
-import { groessenHolen, kennwerteVon } from './baukosten';
+import { KiBefunde, kiFragenJson, type KiBefund } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
+import { groessenHolen, kennwerteVon } from './kennwerte';
 import { beschrieben, gebaeudeAngabe } from './kostenrahmen';
 import { inTeilen } from '../module/gebaeudewissen/unterlagen';
 

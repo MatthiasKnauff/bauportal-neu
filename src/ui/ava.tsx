@@ -42,7 +42,7 @@ import { xlsxSchreiben } from '../kern/xlsx';
 import { FeldEingabe } from './baukasten/feld';
 import { Wahltabelle } from './baukasten/wahltabelle';
 import { Zeichen } from './baukasten/zeichen';
-import { druckOeffnen, verzeichnisDrucken } from './druck';
+import { druckOeffnen, verzeichnisDrucken } from './druckauftrag';
 import { allePositionenVon, angeboteVon, aufmassStand, bedingungenVon, epVon, gpMit, lvStandVon, lvZahlen, nachtragStandSetzen, nachtragUmschalten, name, positionenVon, preiseVon } from './avadaten';
 import { ergaenzungEinfuegen } from './textergaenzung';
 import { PositionElement } from './lvelement';
@@ -53,7 +53,6 @@ import { netzHerkunft } from '../module/kataloge/schaetzpreis';
 import { NetzpreisHerkunft, kannPreisSuchen, preisSuchen } from './preisrecherche';
 import { UST, lvEp } from '../module/ava/rechnung';
 import { positionZeigen } from './lvzeigen';
-import { zahlText } from './lvbearbeiten';
 import { DokumentListe, dokumenteAblegen, setAblageZiel } from './dokumentablage';
 import { groesse } from './ordnerfenster';
 import { bezuege, bezugMoeglich, istHinweis, istText, istZuschlag, zuschlagAuf } from '../kern/lvarten';
@@ -70,7 +69,7 @@ import { datumText, heuteIso as heute } from '../kern/datum';
 import { rechnungAnlegen } from './rechnungpruefen';
 import { neuerSchluessel } from '../module/projekte/freigabe';
 import { partnerLink } from './freigaben';
-import { epText, geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2 } from '../kern/werttext';
+import { epText, geld as eur, nummerUndName, projektTitel, euro0, prozentText, rund2, mengeText } from '../kern/werttext';
 import { gewaehltesProjekt, mitProjektordner, OHNE_ORDNER, projektId } from './projekt';
 import { spaltenZiehbar } from './baukasten/spalten';
 import { LvFehlt } from './lvbearbeiten';
@@ -281,7 +280,7 @@ export function PositionSumme(p: { pos: Zeile; nur?: 'geschaetzt' | 'auftrag' | 
     <Show when={(!p.nur || p.nur === 'auftrag') && epAuftrag() != null}><p class="ava-gp">EP Auftrag: <b>{eur(epAuftrag()!)} €</b> · GP Auftrag: <b>{eur(gpAuftrag())} €</b>
       <Show when={gpMit(p.pos)}>{' '}({abweichung()})</Show></p></Show>
     {/* Aufmaß nur, wenn es eins gibt (21.12.2026: „Aufmaß: noch keins“ im LV war eine Zeile ohne Aussage, die das Fenster zum Rollen brachte) */}
-    <Show when={(!p.nur || p.nur === 'aufmass') && aufmass()}><p class="ava-gp">Aufmaß bisher: <b>{zahlText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</p></Show>
+    <Show when={(!p.nur || p.nur === 'aufmass') && aufmass()}><p class="ava-gp">Aufmaß bisher: <b>{mengeText(aufmass())} {einheit()}</b>{zahl(p.pos.werte.menge) ? ` · ${Math.round(aufmass() / zahl(p.pos.werte.menge) * 100)} % der LV-Menge` : ''}</p></Show>
   </Show>;
 }
 
@@ -374,7 +373,7 @@ export function Quellverweis(p: { pos: Zeile }): JSX.Element {
   };
   return <div class="feld quellverweis"><label>Quellverweis</label>
     <Show when={modell()}>{(m) => <span class="quell-modell">Gebäudemodell{m().length ? ':' : ' – nicht mehr im Modell'} <For each={m()}>{(x, i) => <>{i() ? ' · ' : ''}<button type="button" class="verweis" title="Den Aufbau im Gebäudemodell öffnen"
-      onClick={() => springeZu('aufbau', x.aufbau, { modul: 'gebaeudemodell', ansicht: 'aufbauten' })}>{x.name}</button> ({zahlText(x.menge)} {x.einheit}<Show when={schwach(x.ids)}>{(s) => <Stufe stufe={s().stufe!} woher="zum Bauteil im Gebäudemodell" onKlick={() => mengeZeigen(s().id)} />}</Show>)</>}</For></span>}</Show>
+      onClick={() => springeZu('aufbau', x.aufbau, { modul: 'gebaeudemodell', ansicht: 'aufbauten' })}>{x.name}</button> ({mengeText(x.menge)} {x.einheit}<Show when={schwach(x.ids)}>{(s) => <Stufe stufe={s().stufe!} woher="zum Bauteil im Gebäudemodell" onKlick={() => mengeZeigen(s().id)} />}</Show>)</>}</For></span>}</Show>
     <Show when={!modell() && (h() || liste())} fallback={<Show when={!modell()}><span class="still-text">eingegeben (ohne Quelle)</span></Show>}>
       <Show when={h()} fallback={<Show when={liste()}>{(l) => <button type="button" class="verweis" disabled={!l().da} title="Zur Liste springen"
         onClick={() => { listeWaehlen(String(p.pos.werte.projekt ?? ''), l().id); springeZu('tuerliste', l().id, { modul: 'ava', ansicht: l().gattung === 'fenster' ? 'fenster' : 'tueren' }); }}>{l().name}</button>}</Show>}>
@@ -416,7 +415,7 @@ export function MengeAusRechenweg(p: { pos: Zeile }): JSX.Element {
   const text = () => String(p.pos.werte.mengen_rechenweg ?? '').trim();
   const gleich = () => r().summe != null && r().summe === zahl(p.pos.werte.menge);
   return <Show when={text()}>
-    <p class="ava-gp">{r().summe == null ? <span class="feld-fehler">Rechenweg nicht lesbar</span> : <>= <b>{zahlText(r().summe!)} {String(p.pos.werte.einheit ?? '')}</b></>}
+    <p class="ava-gp">{r().summe == null ? <span class="feld-fehler">Rechenweg nicht lesbar</span> : <>= <b>{mengeText(r().summe!)} {String(p.pos.werte.einheit ?? '')}</b></>}
       <Show when={r().summe != null && !gleich() && darf('lv_position', 'schreiben')}> <button type="button" class="knopf klein" onClick={() => ausfuehren({ objekt: 'lv_position', art: 'aendern', objektId: p.pos.id, werte: { menge: r().summe } }, 'Menge aus dem Rechenweg')}>= übernehmen</button></Show>
     </p>
   </Show>;

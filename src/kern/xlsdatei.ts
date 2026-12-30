@@ -2,16 +2,9 @@
 // Gelesen wird das erste Tabellenblatt mit Werten UND Formeln (als Text wie in Excel: „1296+12568.5“, „E19*1.19“, „SUM(C17:C31)“,
 // Bezüge auf andere Dateien als „'[ext]'!F113“) – so lassen sich Einzelbeträge und Rechenfehler wie bei .xlsx erkennen
 // (Kosten aus Excel). Formeln mit unbekannten Teilen → formel null, der zuletzt gerechnete Wert bleibt.
-import { spaltenName, type Zellen } from './tabellendatei';
+import { DateiFehler, spaltenName, type Zellen } from './officedatei';
 
 const ENDE = 0xfffffffe;
-/** Eine Datei passt nicht oder ist beschädigt – die Meldung sagt, was zu tun ist. */
-export class DateiFehler extends Error {}
-/** Eine Office-Datei lesen: Was dabei an einer beschädigten Datei scheitert, wird zu einer Meldung, mit der man etwas anfangen kann. */
-export async function officeLesen<T>(programm: 'Excel' | 'Word', lesen: () => T | Promise<T>): Promise<T> {
-  try { return await lesen(); }
-  catch (e) { throw e instanceof DateiFehler ? e : new DateiFehler(`Die ${programm}-Datei ist beschädigt. Öffne sie in ${programm}, speichere sie neu und versuche es noch einmal.`, { cause: e }); }
-}
 const GESCHUETZT = 'Die Excel-Datei ist mit einem Kennwort geschützt. Speichere sie in Excel ohne Kennwort und versuche es noch einmal.';
 export const istXls = (b: Uint8Array) => b.length > 8 && b[0] === 0xd0 && b[1] === 0xcf && b[2] === 0x11 && b[3] === 0xe0;
 

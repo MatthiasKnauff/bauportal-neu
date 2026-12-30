@@ -10,7 +10,8 @@ import { GRENZE, massVon, rangliste, uebergangen, zuFragen, type Rangfrage } fro
 import { EINHEIT, NAME, wertText } from '../../module/gebaeudewissen/namen';
 import { DACH_IM_PLAN, WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import type { Durchstich, Zweck } from '../../module/gebaeudewissen/wand';
-import { kiAn, kiFragenJson } from '../baukasten/ki';
+import { kiFragenJson } from '../baukasten/ki';
+import { kiAn } from '../baukasten/kistand';
 import { belegWaehlen } from '../gebaeudeeingabe';
 import type { WissenRechnung } from './rechnung';
 

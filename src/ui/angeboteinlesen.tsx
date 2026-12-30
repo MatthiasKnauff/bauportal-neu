@@ -10,7 +10,8 @@ import { angebotEinlesen as kette, preisZeilen, vorschau } from '../module/ava/a
 import { alsTabelle } from '../module/ava/lvlesen';
 import { angebotPruefen, type Befund } from '../module/ava/angebotpruefen';
 import { dateiWaehlen, tabelleWaehlen } from './baukasten/dateiwahl';
-import { kiAn, kiGewerk } from './baukasten/ki';
+import { kiGewerk } from './baukasten/ki';
+import { kiAn } from './baukasten/kistand';
 import { Auswahlliste } from './baukasten/auswahlliste';
 import { Dialog } from './baukasten/dialog';
 import { FeldEingabe, Schalter } from './baukasten/feld';

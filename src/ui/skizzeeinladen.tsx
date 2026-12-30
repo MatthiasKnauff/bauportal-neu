@@ -17,7 +17,7 @@ import { neuerSchluessel, skizzeDatei } from '../module/projekte/freigabe';
 import { FeldEingabe } from './baukasten/feld';
 import { datumText, heuteIso } from '../kern/datum';
 import { ansehen } from './baukasten/ansehen';
-import { druckOeffnen } from './druck';
+import { druckOeffnen } from './druckauftrag';
 import { hinweis, fehlerMelden } from './unterbau/meldungen';
 import { mailSchreiben } from './versand';
 import { setEinladenBeimSkizzieren } from './baukasten/ansehen';

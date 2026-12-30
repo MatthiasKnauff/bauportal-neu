@@ -5,7 +5,7 @@ import { ZUTUN_REGELN } from '../module/post/zutun';
 import { datumText } from '../kern/datum';
 import type { Kennungen } from '../kern/kigespraech';
 import { eigeneRegelSetzen } from './allesoffen';
-import { kiModusSetzen } from './baukasten/ki';
+import { kiModusSetzen } from './baukasten/kistand';
 import { neueVersionOeffnen } from './baukasten/versionen';
 import { mailSchreiben } from './versand';
 import { regelnSichtbar } from './regeln';

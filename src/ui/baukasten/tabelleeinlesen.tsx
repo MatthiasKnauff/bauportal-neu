@@ -7,7 +7,8 @@
 import { For, Show, createMemo, createSignal, untrack } from 'solid-js';
 import type { Vorlage } from '../../kern/befehl';
 import type { Feld, ObjektModell, Werte } from '../../kern/modell';
-import { tabelleLesen, type Tabelle } from '../../kern/tabellendatei';
+import { tabelleLesen } from '../../kern/tabellendatei';
+import { type Tabelle } from '../../kern/officedatei';
 import { nurLeereFuellen, wertAusText, nurZeichen } from '../../kern/werttext';
 import { ausfuehrenMehrere, sicht } from '../unterbau/abgleich';
 import { neueKennung } from '../unterbau/api';
