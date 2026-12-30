@@ -100,6 +100,7 @@ import { AblageAufraeumen } from './ablagepruefung';
 import { AufbauAnsicht } from './aufbau';
 import { Altdaten } from './altdaten';
 import { KiEinrichten } from './baukasten/ki';
+import { KiPruefung } from './kipruefung';
 import { uAusSchichten } from './aufbauwert';
 import { ifcAusgeben } from './ifcausgabe';
 import { Unterliste } from './baukasten/unterliste';
@@ -661,7 +662,7 @@ const ANPASSUNG: Record<string, Anpassung> = {
     // Doppelklick: „Leistungsinformationen“ wie bisher (bisher 640 × 520 bei kleineren Feldern – hier 720 × 640, Reiter Allgemein · Vorgänger · Abschnitte · Notizen)
     fensterGroesse: { breite: 720, hoehe: 640 }, fensterReiter: (z) => leistungReiter(z) },
   leistungsvorlage: { kartenEinschub: { dauer: (z) => <DauerGelernt vorlage={z} />, vorgaenger: (z) => <VorgaengerGelernt vorlage={z} /> } },   // gelernte Dauer gleich unter der Richtdauer
-  ki_anbindung: { kartenZusatz: (z) => <KiEinrichten anbindung={z} /> },
+  ki_anbindung: { kartenZusatz: (z) => <><KiEinrichten anbindung={z} /><KiPruefung anbindung={z} /></> },
   pruefzugang: { kartenZusatz: (z) => <PruefSchluessel zugang={z} /> },
   telefonanlage: { kartenZusatz: (z) => <TelefonSchluessel anlage={z} /> },
   benutzer: {

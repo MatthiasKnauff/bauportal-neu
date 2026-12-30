@@ -59,9 +59,11 @@ export async function kiGewerk(kurztexte: string[], projekt?: string): Promise<s
   if (!j?.gewerk || Number(j.p) < 0.6) return null;
   return G.find((g) => String(g.werte.norm).replace(/^ATV DIN 18/, '') === String(j.gewerk))?.id ?? null;
 }
+/** Eine Antwort, die nur aus JSON bestehen soll – mancher Anbieter setzt sie in einen Codeblock. Wirft, wenn sie nicht lesbar ist. */
+export const kiJson = <T,>(text: string): T => JSON.parse(text.replace(/^```(?:json)?\s*|```\s*$/g, '').trim()) as T;
 export async function kiFragenJson<T>(aufgabe: string, text: string, o: { projekt?: string; anbindung?: string; still?: boolean } = {}): Promise<T | null> {
   const t = await kiFragen(aufgabe, text, o); if (t == null) return null;
-  try { return JSON.parse(t.replace(/^```(?:json)?\s*|```\s*$/g, '').trim()) as T; }
+  try { return kiJson<T>(t); }
   catch { if (!o.still) hinweis('Die Antwort der KI war nicht lesbar – bitte noch einmal versuchen.', { art: 'fehler' }); return null; }
 }
 

@@ -18,7 +18,7 @@ export const FOLGT: Record<string, string> = { daemmung_cm: 'gedaemmt', dach_dae
 
 /** Die Eigenschaften des Hauses, die eine Unterlage nennen kann – mit den Werten, die der Katalog für seine Bauzeit kennt. `jahr`: das laufende Jahr. */
 export function gesuchteAngaben(b: Bestandsbibliothek | null, jahr: number): Gesucht[] { return alleAngaben(b, jahr).filter((g) => !g.werte || g.werte.length > 0); }
-function alleAngaben(b: Bestandsbibliothek | null, jahr: number): Gesucht[] {
+export function alleAngaben(b: Bestandsbibliothek | null, jahr: number): Gesucht[] {
   const worte = (l: { optionen: { w: string }[] }[] | undefined) => [...new Set((l ?? []).slice(0, 1).flatMap((s) => s.optionen.map((o) => o.w)))];
   const steine = Object.values(b?.wand ?? {}).flatMap((s) => s.filter((x) => x.eig === 'wandbaustoff')), rahmen = Object.values(b?.fenster ?? {}).flat();
   return [
@@ -51,6 +51,10 @@ export function inTeilen(zeilen: string[], laenge: number): string[] {
 export function unterlageFrage(gesucht: Gesucht[], teil: string): string {
   return ['Gesuchte Angaben (Kennung: Bedeutung = mögliche Werte):', ...gesucht.map((g) => `${g.eigenschaft}: ${(NAME[g.eigenschaft] ?? g.eigenschaft).replace(/\?$/, '')} = ${g.werte ? g.werte.map((w) => { const t = wertText(g.eigenschaft, w); return t === w ? w : `${w} (${t})`; }).join(' | ') : `Zahl${EINHEIT[g.eigenschaft] ? ` in ${EINHEIT[g.eigenschaft]}` : ''}`}`), '', 'Unterlage:', teil].join('\n');
 }
+
+/** Was die KI gefragt wird, wenn im Plan ein Material steht, das sich nicht eindeutig zuordnen lässt. */
+export const materialFrage = (frage: string, baujahr: string, imPlan: string[], antworten: string[]): string =>
+  [`Frage: ${frage}`, `Baujahr: ${baujahr}`, 'Im Plan steht:', ...imPlan.map((x) => `- ${x}`), 'Mögliche Antworten:', ...antworten.map((x, i) => `${i + 1}: ${x}`)].join('\n');
 
 /** Nur Buchstaben und Ziffern: Zeilenumbrüche, Trennstriche und Anführungszeichen sind beim Abschreiben nicht dieselben. */
 export const nackt = (t: string) => t.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');

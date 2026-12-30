@@ -8,6 +8,7 @@ import { euro0, zahlFest } from '../../kern/werttext';
 import type { Wert } from '../../module/gebaeudewissen/aussagen';
 import { GRENZE, massVon, rangliste, uebergangen, zuFragen, type Rangfrage } from '../../module/gebaeudewissen/fragen';
 import { EINHEIT, NAME, wertText } from '../../module/gebaeudewissen/namen';
+import { materialFrage } from '../../module/gebaeudewissen/unterlagen';
 import { DACH_IM_PLAN, WAND_IM_PLAN } from '../../module/gebaeudewissen/planwand';
 import type { Durchstich, Zweck } from '../../module/gebaeudewissen/wand';
 import { kiAn, kiFragenJson } from '../baukasten/ki';
@@ -40,7 +41,7 @@ export function Rueckfragen({ w, e }: { w: WissenRechnung; e: () => Durchstich }
   const [vorschlag, setVorschlag] = createSignal<{ frage: string; wert: Wert | null; text: string } | null>(null), [fragt, setFragt] = createSignal(false);
   const deuten = async (f: Rangfrage) => {
     setFragt(true);
-    const m = f.moeglich.slice(0, 10), j = await kiFragenJson<{ nr?: unknown; p?: unknown; grund?: unknown }>('material_deuten', [`Frage: ${FRAGE[f.eigenschaft] ?? NAME[f.eigenschaft] ?? f.eigenschaft}`, `Baujahr: ${w.baujahr()}`, 'Im Plan steht:', ...imPlan(f).map((x) => `- ${x.text}`), 'Mögliche Antworten:', ...m.map((x, i) => `${i + 1}: ${wertText(f.eigenschaft, x.wert)}`)].join('\n'), { projekt: projekt() });
+    const m = f.moeglich.slice(0, 10), j = await kiFragenJson<{ nr?: unknown; p?: unknown; grund?: unknown }>('material_deuten', materialFrage(FRAGE[f.eigenschaft] ?? NAME[f.eigenschaft] ?? f.eigenschaft, String(w.baujahr()), imPlan(f).map((x) => x.text), m.map((x) => wertText(f.eigenschaft, x.wert))), { projekt: projekt() });
     setFragt(false); if (!j) return;
     const x = m[Number(j.nr) - 1], grund = String(j.grund ?? '').slice(0, 200);
     setVorschlag({ frage: f.name, wert: x?.wert ?? null, text: x ? `${wertText(f.eigenschaft, x.wert)} (${zahlFest(Math.min(1, Math.max(0, Number(j.p) || 0)) * 100)} %)${grund ? ` – ${grund}` : ''}` : `Dazu sagt der Plan nichts${grund ? ` – ${grund}` : ''}` });
