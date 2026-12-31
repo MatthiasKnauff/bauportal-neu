@@ -224,12 +224,12 @@
     {
       "id": "bestandsaufbauten",
       "titel": "Bestandsaufbauten nach Baualter",
-      "beschreibung": "6 Bauarten der Außenwand mit ihren Schichten und Varianten je Bauzeit (Baustoff, Dicke, amtlicher Pauschalwert), Fenster je Verglasung (Rahmen, amtlicher U-Wert), Decke über dem Keller und Boden gegen Erdreich (amtlicher Pauschalwert) – daraus rechnet das Gebäudewissen den Bestand. Seit Fassung 4 auch das geneigte Dach und die oberste Geschossdecke ohne Dämmung (Aufbau aus der IWU-Typologie, amtlicher Pauschalwert). Dazu vier Regeln, wann beim Rückbau mit einem Schadstoff zu rechnen ist (HBCD, Asbest, alte Mineralwolle, PAK).",
-      "version": 4,
-      "stand": "2026-12",
-      "quelle": "Bekanntmachung Datenaufnahme Wohngebäudebestand 8.10.2020, Tabelle 2 und 3 (amtliche Pauschalwerte); IWU, Deutsche Wohngebäudetypologie 2015 (Beispielgebäude, Bauweisen je Baualtersklasse); Baustoffwerte aus dem Katalog „Baustoffe (Wärmeschutz)“. Schadstoffe: LfU Bayern, Schadstoffratgeber Gebäuderückbau; TRGS 521; Gefahrstoffverordnung in der Fassung vom 5.12.2024. Zusammenstellung GK3, 25.12.2026 – die Varianten einer Bauzeit ohne Häufigkeit, die Dicken als übliche Maße.",
-      "datei": "bestandsaufbauten/bestandsaufbauten-4.json",
-      "sha256": "243756dce41f04425032798a28335f85a030f69db9156feee76e12fdec913a2d"
+      "beschreibung": "6 Bauarten der Außenwand mit ihren Schichten und Varianten je Bauzeit (Baustoff, Dicke, amtlicher Pauschalwert), Fenster je Verglasung (Rahmen, amtlicher U-Wert), Decke über dem Keller und Boden gegen Erdreich (amtlicher Pauschalwert) – daraus rechnet das Gebäudewissen den Bestand. Seit Fassung 4 auch das geneigte Dach und die oberste Geschossdecke ohne Dämmung (Aufbau aus der IWU-Typologie, amtlicher Pauschalwert). Dazu vier Regeln, wann beim Rückbau mit einem Schadstoff zu rechnen ist (HBCD, Asbest, alte Mineralwolle, PAK). Fassung 5: amtliche Pauschalwerte nach der Bekanntmachung vom 5.10.2026.",
+      "version": 5,
+      "stand": "2027-01",
+      "quelle": "Bekanntmachung Datenaufnahme Wohngebäudebestand 5.10.2026 (BAnz AT 20.11.2026 B1, gültig ab 1.1.2027), Tabelle 2 und 3 (amtliche Pauschalwerte); IWU, Deutsche Wohngebäudetypologie 2015 (Beispielgebäude, Bauweisen je Baualtersklasse); Baustoffwerte aus dem Katalog „Baustoffe (Wärmeschutz)“. Schadstoffe: LfU Bayern, Schadstoffratgeber Gebäuderückbau; TRGS 521; Gefahrstoffverordnung in der Fassung vom 5.12.2024. Zusammenstellung GK3, 31.12.2026 – die Varianten einer Bauzeit ohne Häufigkeit, die Dicken als übliche Maße.",
+      "datei": "bestandsaufbauten/bestandsaufbauten-5.json",
+      "sha256": "3f578a89a41708a02b0e4cb37ee96c820d2e5b514f73ef6ce19ba119262e8cd1"
     },
     {
       "id": "baualtersklassen",
