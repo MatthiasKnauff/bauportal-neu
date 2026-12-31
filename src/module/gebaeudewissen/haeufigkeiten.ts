@@ -86,22 +86,30 @@ const verteilt = (element: string, eigenschaft: string, zeilen: Pick<Haeufigkeit
 };
 /** Ja oder nein, wo der Katalog nur das Ja nennt. */
 const jaNein = (element: string, eigenschaft: string, ja: Haeufigkeit[]): Aussage[] => ja.flatMap((x) => verteilt(element, eigenschaft, [x, { ...x, wert: 'nein', anteil: 100 - x.anteil }]));
-/** Ob ein Bauteil nachträglich gedämmt ist und, wenn ja, wie dick – nach dem Baujahr. */
-const gedaemmt = (h: Haeufigkeiten, element: string, jahr: number, ob: string, dicke: string, merkmal = { ob, dicke }): Aussage[] =>
-  [...jaNein(element, ob, unter(h, merkmal.ob, { jahr })), ...verteilt(element, dicke, unter(h, merkmal.dicke, { jahr }))];
+/** Hausart der Häufigkeiten aus der Erhebung der Nichtwohngebäude (IWU, ENOB:dataNWG). */
+const NICHTWOHN = 'nwg';
+/** Gebäudearten, für die sie gilt. Ein Wohn- und Geschäftshaus zählt weiter wie ein Wohngebäude, ebenso ein Haus ohne Angabe. */
+const NICHTWOHNBAU = new Set(['buero', 'bildung', 'gesundheit', 'gewerbe', 'handel', 'tier', 'sonder', 'garage', 'landwirtschaft']);
+export const istNichtwohnbau = (nutzung: unknown): boolean => NICHTWOHNBAU.has(String(nutzung ?? ''));
+/** Ob ein Bauteil nachträglich gedämmt ist und, wenn ja, wie dick – nach dem Baujahr. Für Nichtwohngebäude gilt ihre eigene Erhebung, wo der Katalog sie
+ *  nennt; wie dick gedämmt wurde, zählt sie nicht – dafür bleibt die der Wohngebäude. */
+const gedaemmt = (h: Haeufigkeiten, element: string, jahr: number, ob: string, dicke: string, nichtwohn: boolean, merkmal = { ob, dicke }): Aussage[] => {
+  const eigene = nichtwohn ? unter(h, merkmal.ob, { jahr, hausart: NICHTWOHN }) : [];
+  return [...jaNein(element, ob, eigene.length ? eigene : unter(h, merkmal.ob, { jahr })), ...verteilt(element, dicke, unter(h, merkmal.dicke, { jahr }))];
+};
 
-/** Vorwissen zur Außenwand eines Wohngebäudes im Bestand: Bauart, ob schon gedämmt, und wenn ja wie dick. */
-export const vorwissenAussenwand = (h: Haeufigkeiten, element: string, baujahr: number, region: Region): Aussage[] =>
-  [...verteilt(element, 'bauart', unter(h, 'bauart', { landesteil: region })), ...gedaemmt(h, element, baujahr, 'gedaemmt', 'daemmung_cm')];
+/** Vorwissen zur Außenwand eines Gebäudes im Bestand: Bauart, ob schon gedämmt, und wenn ja wie dick. */
+export const vorwissenAussenwand = (h: Haeufigkeiten, element: string, baujahr: number, region: Region, nichtwohn = false): Aussage[] =>
+  [...verteilt(element, 'bauart', unter(h, 'bauart', { landesteil: region })), ...gedaemmt(h, element, baujahr, 'gedaemmt', 'daemmung_cm', nichtwohn)];
 /** Vorwissen zur Verglasung nach Baujahr des Hauses. */
 export const vorwissenFenster = (h: Haeufigkeiten, element: string, baujahr: number): Aussage[] => verteilt(element, 'verglasung', unter(h, 'verglasung', { jahr: baujahr }));
 /** Vorwissen zum ausgebauten Steildach und zur obersten Geschossdecke unter kaltem Dach: ob gedämmt und wenn ja wie dick. Der Bericht zählt beide zusammen; er
  *  trennt sie nur für nachträglich gedämmte Altbauten, mit etwas dickerer Dämmung im Dach (13,5 gegen 12,5 cm). */
 const DACH = { ob: 'dach_gedaemmt', dicke: 'dach_daemmung_cm' };
-export const vorwissenDach = (h: Haeufigkeiten, element: string, baujahr: number): Aussage[] => gedaemmt(h, element, baujahr, 'dach_gedaemmt', 'dach_daemmung_cm', DACH);
-export const vorwissenObersteDecke = (h: Haeufigkeiten, element: string, baujahr: number): Aussage[] => gedaemmt(h, element, baujahr, 'ogd_gedaemmt', 'ogd_daemmung_cm', DACH);
+export const vorwissenDach = (h: Haeufigkeiten, element: string, baujahr: number, nichtwohn = false): Aussage[] => gedaemmt(h, element, baujahr, 'dach_gedaemmt', 'dach_daemmung_cm', nichtwohn, DACH);
+export const vorwissenObersteDecke = (h: Haeufigkeiten, element: string, baujahr: number, nichtwohn = false): Aussage[] => gedaemmt(h, element, baujahr, 'ogd_gedaemmt', 'ogd_daemmung_cm', nichtwohn, DACH);
 /** Vorwissen zur Decke über dem unbeheizten Keller: ob nachträglich gedämmt und wenn ja wie dick. */
-export const vorwissenKellerdecke = (h: Haeufigkeiten, element: string, baujahr: number): Aussage[] => gedaemmt(h, element, baujahr, 'kd_gedaemmt', 'kd_daemmung_cm');
+export const vorwissenKellerdecke = (h: Haeufigkeiten, element: string, baujahr: number, nichtwohn = false): Aussage[] => gedaemmt(h, element, baujahr, 'kd_gedaemmt', 'kd_daemmung_cm', nichtwohn);
 
 /** Wie oft Dachgeschoss oder Keller beheizt sind bzw. ob es einen Keller gibt, in % – je Hausart, für den Altbau bis 1978 und sonst über alle Baujahre. */
 export const beheizung = (h: Haeufigkeiten, merkmal: 'dachgeschoss' | 'keller', baujahr: number, hausart?: Hausart): Record<string, number> => {
@@ -142,12 +150,20 @@ export function energieDerUmgebung(h: Haeufigkeiten, baujahr: number | undefined
   const u = ausUmgebung(h, UMGEBUNG_ENERGIE, baujahr, hausart, true), n = u ? [...u.je.values()].reduce((s, x) => s + x, 0) : 0;
   return u ? { wovon: u.wovon, fundstelle: u.fundstelle, anteile: [...u.je].map(([k, x]): [string, number] => [ENERGIE_TITEL[k as Energie] ?? k, (100 * x) / n]).sort((a, b) => b[1] - a[1]) } : null;
 }
+/** Eine Zahl der Erhebung auf einen neueren Stand gebracht: `merkmal`_heute sagt, wie oft es die Anlage in Häusern dieser Art jetzt gibt. Fortgeschrieben wird die
+ *  Chance (ja zu nein), für jedes Baujahr und jeden Landesteil mit demselben Faktor – der neuere Stand kennt beide nicht (eigene Rechnung). */
+function fortgeschrieben(h: Haeufigkeiten, merkmal: string, hausart: Hausart, ja: number, nein: number): { ja: number; quelle: string } | null {
+  const [neu, alt] = [`${merkmal}_heute`, merkmal].map((m) => unter(h, m, { hausart }).find((x) => x.wert === 'ja')); if (!neu || !alt || !(ja > 0) || !(nein > 0)) return null;
+  const chance = (p: number) => p / (100 - p), neueChance = (ja / nein) * (chance(neu.anteil) / chance(alt.anteil));
+  return { ja: (100 * neueChance) / (1 + neueChance), quelle: `${gerechnet(h, merkmal, 'Baualter, Landesteil und Hausart')}, fortgeschrieben mit ${neu.quelle}` };
+}
 /** Vorwissen zu Lüftung, Solarthermie und Photovoltaik eines Wohngebäudes – zusammengerechnet wie beim Wärmeerzeuger. */
 export function vorwissenAnlagen(h: Haeufigkeiten, element: string, baujahr: number, region: Region, hausart: Hausart): Record<'lueftung' | 'solarthermie' | 'photovoltaik', Aussage[]> {
   const je = { jahr: baujahr, landesteil: region, hausart };
   // eine Anlage, von der der Katalog sagt, wie oft es sie gibt: der Rest hat keine; `arten`: worauf sich die vorhandenen verteilen
-  const solar = (merkmal: string, arten: [string, number][]) => unter(h, merkmal).flatMap((x) => { const z = { ...x, quelle: gerechnet(h, merkmal, 'Baualter, Landesteil und Hausart') }, ja = zusammen(h, merkmal, 'ja', je);
-    return verteilt(element, merkmal, [{ ...z, wert: 'keine', anteil: zusammen(h, merkmal, 'ja', je, true) }, ...arten.map(([wert, teil]) => ({ ...z, wert, anteil: ja * teil }))]); });
+  const solar = (merkmal: string, arten: [string, number][]) => unter(h, merkmal).flatMap((x) => { const ja0 = zusammen(h, merkmal, 'ja', je), nein0 = zusammen(h, merkmal, 'ja', je, true), neu = fortgeschrieben(h, merkmal, hausart, ja0, nein0);
+    const z = { ...x, quelle: neu?.quelle ?? gerechnet(h, merkmal, 'Baualter, Landesteil und Hausart') }, ja = neu?.ja ?? ja0;
+    return verteilt(element, merkmal, [{ ...z, wert: 'keine', anteil: neu ? 100 - neu.ja : nein0 }, ...arten.map(([wert, teil]) => ({ ...z, wert, anteil: ja * teil }))]); });
   return { lueftung: verteilt(element, 'lueftung', unter(h, 'lueftung').map((x) => ({ ...x, quelle: gerechnet(h, 'lueftung', 'Baualter und Hausart'), anteil: zusammen(h, 'lueftung', x.wert, { jahr: baujahr, hausart }) }))),
     solarthermie: solar('solarthermie', unter(h, 'solarthermie_zweck').map((x) => [String(x.wert), x.anteil / 100])), photovoltaik: solar('photovoltaik', [['pv', 1]]) };
 }

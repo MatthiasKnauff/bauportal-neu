@@ -157,7 +157,7 @@ export function Nachschlagen(p: { schluessel: string; nachschlag: Nachschlag; zu
       if (r.abgeschnitten) hinweis(`Nur die ersten ${zahlBis(r.zeilen.length, 0)} Einträge – genauer suchen oder links einen Ast wählen.`);
     } catch { hinweis('Die Einträge ließen sich nicht holen – keine Verbindung zum Server?', { art: 'fehler' }); }
   };
-  const hinweisRechts = `Eine ${n.titel} anklicken, um sie hier zu sehen.`;
+  const hinweisRechts = 'In der Liste anklicken, um die Einzelheiten hier zu sehen.';
   // ★ in der Liste: Klick schaltet (wie bisher „☆ Favorit“ an der Position); im Menü der Zeile dasselbe
   const favDarf = () => !!n.favoriten && darf(n.favoriten, 'schreiben');
   // Äste der Gliederung als Vorschläge im Suchfeld: Titel mit dem Weg dorthin, dahinter die Zahl der Einträge

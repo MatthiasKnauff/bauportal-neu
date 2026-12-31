@@ -4,12 +4,14 @@ import { GENERATOR, ohneQuelle } from '../src/module/gebaeudewissen/gefuehrt';
 import type { Werte } from '../src/kern/modell';
 import { aussagenAusZeilen, belegeAusZeilen, BIBLIOTHEK, ERBT_VON, geltung, offene, sonstText, traegerVon, wennText, ZUSTAENDE, type Aussage, type BelegDaten, type Zustand } from '../src/module/gebaeudewissen/aussagen';
 import { ZUSTANDSWAHL } from '../src/module/gebaeudemodell/wissenmodell';
-import { BAUALTER, bauzeit, beheizung, haeufigkeitenAus, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenAnlagen, vorwissenHeizung, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
+import { BAUALTER, bauzeit, beheizung, haeufigkeitenAus, vorwissenAussenwand, vorwissenKellerdecke, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenAnlagen, vorwissenHeizung, vorwissenObersteDecke } from '../src/module/gebaeudewissen/haeufigkeiten';
 import { Netz } from '../src/module/gebaeudewissen/netz';
 import { auswerten, getroffen, prueffaelle, type Prueffall } from '../src/module/gebaeudewissen/pruefung';
 import { alsOffen, band, loese, rueckfragen, varianten, varianz, type OffeneEigenschaft } from '../src/module/gebaeudewissen/varianten';
 import { preisstreuungAus, spanneAmMarkt } from '../src/module/gebaeudewissen/preisstreuung';
+import { gegenproben, vergleichswerteAus } from '../src/module/gebaeudewissen/vergleichswerte';
 import streuung from './daten/preisstreuung.json' with { type: 'json' };
+import studien from './daten/vergleichswerte-1.json' with { type: 'json' };
 import { dach } from '../src/module/gebaeudewissen/dach';
 import { durchstich, KERNDAEMMUNG, merker, ortElement, type Durchstich, type Element, type Katalog, type Preis } from '../src/module/gebaeudewissen/wand';
 import { bestandLesen, vorwissenBestand, wandUrsprung } from '../src/module/gebaeudewissen/bestand';
@@ -131,7 +133,7 @@ test('Häufigkeiten: 1975 in NRW eher zweischalig, mit rund 27 % schon gedämmt;
   // der Katalog (Plan-Dokument, Punkt 13): jede Zahl mit Quelle, Fundstelle, Stand und Belegstufe, jede Verteilung ergibt rund 100 %
   assert.ok(haeufig.eintraege.every((e) => e.werte.quelle && e.werte.fundstelle && e.werte.stand && ['C', 'D'].includes(e.werte.stufe)));
   { const je = new Map<string, number>(); for (const x of HK) { const k = [x.merkmal, x.von, x.bis, x.landesteil, x.hausart].join('|'); je.set(k, (je.get(k) ?? 0) + x.anteil); }
-    for (const [k, summe] of je) if (!/^(gedaemmt|dach_gedaemmt|kd_gedaemmt|solarthermie|photovoltaik)\|/.test(k)) assert.ok(Math.abs(summe - 100) <= 1.05, `${k}: ${summe}`); }
+    for (const [k, summe] of je) if (!/^(gedaemmt|dach_gedaemmt|kd_gedaemmt|solarthermie|photovoltaik|photovoltaik_heute)\|/.test(k)) assert.ok(Math.abs(summe - 100) <= 1.05, `${k}: ${summe}`); }
   // Dachgeschoss und Keller nennt der Bericht je Hausart: Mehrfamilienhäuser bis 1978 haben viel öfter einen unbeheizten Keller
   assert.deepEqual([beheizung(HK, 'keller', 1963, 'efh').unbeheizt, beheizung(HK, 'keller', 1963, 'mfh').unbeheizt, beheizung(HK, 'keller', 1990, 'mfh').unbeheizt, beheizung(HK, 'dachgeschoss', 1963).unbeheizt], [46.8, 73.7, 67.4, 42.1]);
   assert.match(vorwissenAussenwand(HK, 'h', 1975, 'nord')[0]!.quelle, /IWU.*Tabelle 23/); assert.equal(vorwissenDrempel(HK, 'h', 1975)[0]!.stufe, 'D');
@@ -1225,7 +1227,7 @@ test('Lüftung, Solarthermie, Photovoltaik (24.12.2026): angenommen nach der Erh
   // Häufigkeiten: summieren sich zu 1; im Neubau mehr Lüftung, im Süden mehr Solar, im Osten weniger Photovoltaik
   const v = (jahr: number, region: 'nord' | 'sued' | 'ost', art: 'efh' | 'mfh') => vorwissenAnlagen(HK, 'H', jahr, region, art), g_ = (l: Aussage[], w: string) => l.find((x) => x.wert === w)!.gewicht!;
   for (const l of Object.values(v(1960, 'nord', 'efh'))) assert.ok(Math.abs(l.reduce((s, x) => s + x.gewicht!, 0) - 1) < 1e-9);
-  assert.ok(g_(v(1960, 'nord', 'efh').lueftung, 'keine') > 0.98 && g_(v(2015, 'nord', 'efh').lueftung, 'mit_wrg') > 0.3 && g_(v(1960, 'sued', 'efh').solarthermie, 'solar_ww') > g_(v(1960, 'nord', 'efh').solarthermie, 'solar_ww') && g_(v(1960, 'ost', 'efh').photovoltaik, 'pv') < 0.04);
+  assert.ok(g_(v(1960, 'nord', 'efh').lueftung, 'keine') > 0.98 && g_(v(2015, 'nord', 'efh').lueftung, 'mit_wrg') > 0.3 && g_(v(1960, 'sued', 'efh').solarthermie, 'solar_ww') > g_(v(1960, 'nord', 'efh').solarthermie, 'solar_ww') && g_(v(1960, 'ost', 'efh').photovoltaik, 'pv') < g_(v(1960, 'nord', 'efh').photovoltaik, 'pv'));
   const PREIS: Record<string, number> = { LG200: 3000, LG300: 3500, LV: 1500, LBS: 400, LM: 800, K6: 2500, K10: 4000, SP300: 1500, SP800: 2600, PV8: 12000, PV20: 26000, BAT: 7000, ZP: 900, PVM: 500, SM: 700 };
   const k0 = katalogGanz('1949–1957'), k: Katalog = { ...k0, vorlagen: { ...k0.vorlagen, ...vorlagenAnlagen }, preis: (code) => (code in PREIS ? PD(code, PREIS[code]!) : k0.preis(code)) };
   const a = (eigenschaft: string, w: string, zustand = 'bestand') => ({ id: `${eigenschaft}${zustand}`, werte: { gebaeude: 'H', eigenschaft, wort: w, zustand, beleg: 'b' } as Werte });
@@ -1671,4 +1673,44 @@ test('Fenster nur einer Wohnung, Fassade nur eines Geschosses (Entscheidung E3 v
   assert.deepEqual([plan.h.planTeile.get('fenster.geschoss:1')?.map((x) => x.id), plan.h.planTeile.get('fenster.geschoss:1@z1')?.map((x) => x.id), fl(plan, 'fenster')['1@z1'], plan.h.ohneOrt], [['f2'], ['f1', 'f3'], 4, undefined]);
   assert.deepEqual(plan.soll.bauteile.filter((x) => x.werte.art === 'fenster' && x.ersetzt).map((x) => [x.kennung, x.ersetzt, x.statt]), [['gw:fenster.geschoss:1@z1:ziel:f1', 'f1', true], ['gw:fenster.geschoss:1@z1:ziel:f3', 'f3', true]]);
   const offen = rech([], [a('fenster', 'Kunststoff', 'ziel', 'z1')], [wand(0), wand(1), wand(2), fenster('f1'), fenster('f2')]); assert.deepEqual([kosten(offen), offen.h.ohneOrt?.length], [0, 1]);
+});
+
+test('Nichtwohngebäude (31.12.2026): Ob nachträglich gedämmt ist, sagt ihre eigene Erhebung – ohne sie und ab 2010 wie bisher die der Wohngebäude', () => {
+  const ja = (l: Aussage[], eig: string) => l.find((x) => x.eigenschaft === eig && x.wert === 'ja')!;
+  const buero = vorwissenAussenwand(HK, 'h', 1975, 'nord', true), wohnen = vorwissenAussenwand(HK, 'h', 1975, 'nord');
+  assert.ok(Math.abs(ja(buero, 'gedaemmt').gewicht! - 0.192) < 1e-9); assert.match(ja(buero, 'gedaemmt').quelle, /Nichtwohngebäude.*Tabelle 3-5/); assert.doesNotMatch(ja(wohnen, 'gedaemmt').quelle, /Nichtwohn/);
+  // wie dick gedämmt wurde und die Bauart zählt sie nicht: dafür gilt weiter dasselbe
+  const uebrig = (l: Aussage[]) => l.filter((x) => x.eigenschaft !== 'gedaemmt').map((x) => [x.eigenschaft, x.wert, x.gewicht]); assert.deepEqual(uebrig(buero), uebrig(wohnen));
+  assert.deepEqual([vorwissenDach(HK, 'h', 1975, true), vorwissenKellerdecke(HK, 'h', 1990, true)].map((l) => Math.round(l.find((x) => /gedaemmt$/.test(x.eigenschaft) && x.wert === 'ja')!.gewicht! * 1000)), [603, 62]);
+  assert.deepEqual(vorwissenAussenwand(HK, 'h', 2015, 'nord', true), vorwissenAussenwand(HK, 'h', 2015, 'nord'));
+  const alt = HK.filter((x) => x.hausart !== 'nwg'); assert.deepEqual(vorwissenAussenwand(alt, 'h', 1975, 'nord', true), vorwissenAussenwand(alt, 'h', 1975, 'nord'));
+  // am Haus: Ein Bürogebäude rechnet mit ihr, ein Wohn- und Geschäftshaus nicht
+  const wand = katalogGanz('1958–1968').bestand, quelle = (nutzung: string) => { const belege = belegeAusZeilen([{ id: 'b', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }]), z = [{ id: 'j', werte: { gebaeude: 'H', eigenschaft: 'baujahr', wort: '1958–1968', zustand: 'bestand', beleg: 'b' } as Werte }], g = { wohnflaeche: 400, bgf: 600, geschosszahl: 2, dach_oben: 'nichts', dachform: 'flach', keller: 'ohne', nutzung };
+    annahmenSpeichern(g, 'H', z, belege, wand); return hausAus(g, 'H', z, belege, wand, HK)!.aussagen.find((x) => x.eigenschaft === 'gedaemmt' && x.wert === 'ja')!.quelle; };
+  assert.match(quelle('buero'), /Nichtwohngebäude/); assert.doesNotMatch(quelle('wohn_geschaeft'), /Nichtwohngebäude/);
+});
+
+test('Photovoltaik fortgeschrieben (31.12.2026): 34 % der Eigenheime Anfang 2025 – die Unterschiede nach Baujahr und Landesteil bleiben; Mehrfamilienhäuser und ein Katalog ohne den neuen Stand rechnen wie bisher', () => {
+  const pv = (h: typeof HK, jahr: number, region: 'nord' | 'sued', art: 'efh' | 'mfh') => vorwissenAnlagen(h, 'H', jahr, region, art).photovoltaik.find((x) => x.wert === 'pv')!, alt = HK.filter((x) => x.merkmal !== 'photovoltaik_heute');
+  const [neu, frueher] = [pv(HK, 1960, 'nord', 'efh'), pv(alt, 1960, 'nord', 'efh')], chance = (p: number) => p / (1 - p);
+  assert.ok(neu.gewicht! > 0.15 && neu.gewicht! < 0.34 && neu.gewicht! > 2 * frueher.gewicht!); assert.match(neu.quelle, /KfW-Energiewendebarometer 2025/);
+  assert.ok(Math.abs(chance(neu.gewicht!) / chance(frueher.gewicht!) - chance(0.34) / chance(0.092)) < 0.02);
+  assert.ok(pv(HK, 1990, 'sued', 'efh').gewicht! > neu.gewicht!); assert.deepEqual(pv(HK, 1960, 'nord', 'mfh'), pv(alt, 1960, 'nord', 'mfh'));
+  assert.deepEqual(vorwissenAnlagen(HK, 'H', 1960, 'nord', 'efh').solarthermie, vorwissenAnlagen(alt, 'H', 1960, 'nord', 'efh').solarthermie);
+});
+
+test('Vergleichswerte aus Studien (31.12.2026): Gegenprobe je m² ohne Rückbau, nur bei einer Dämmstärke; ohne Katalog steht nichts da', () => {
+  const v = vergleichswerteAus(studien.eintraege.map((e) => e.werte as unknown as Werte)); assert.ok(studien.eintraege.every((e) => e.werte.quelle && e.werte.fundstelle && e.werte.link && e.werte.hinweis));
+  assert.deepEqual([v.kosten.map((x) => x.bauteil), v.dauer!.von, v.dauer!.bis, v.funde.map((x) => [x.schadstoff, x.anteil])], [['wand', 'dach', 'kellerdecke'], 0.65, 1.57, [['asbest', 30]]]);
+  assert.deepEqual(vergleichswerteAus([]), { kosten: [], dauer: null, funde: [] });
+  const g = { wohnflaeche: 180, geschosszahl: 2, dachform: 'sattel', keller: 'gemauert', nutzung: 'efh' }, k = katalogGanz('1958–1968');
+  const a = (eigenschaft: string, w: string | number, zustand = 'bestand') => ({ id: `${eigenschaft}${zustand}`, werte: { gebaeude: 'H', eigenschaft, ...(typeof w === 'number' ? { zahl: w } : { wort: w }), zustand, beleg: 'b' } as Werte });
+  const rech = (...mehr: ReturnType<typeof a>[]) => { const belege = belegeAusZeilen([{ id: 'b', werte: { stufe: 'B', quelle: 'Auskunft', methode: 'angabe' } }]), z = [a('baujahr', '1958–1968'), ...mehr]; annahmenSpeichern(g, 'H', z, belege, k.bestand); const h = hausAus(g, 'H', z, belege, k.bestand, HK)!; return durchstich(h.elemente, h.aussagen, k, {}, 'kosten', 256); };
+  assert.deepEqual(gegenproben(rech(), v, () => 1), []);   // ohne Maßnahme nichts
+  const d = rech(a('dach_oben', 'kalt'), a('daemmung_cm', 16, 'ziel')), [wand, ...rest] = gegenproben(d, v, () => 1); assert.deepEqual([wand!.bauteil, wand!.cm, rest.length], ['wand', 16, 0]);   // das Dach ist kalt, die Kellerdecke bleibt
+  assert.ok(Math.abs(wand!.dort - (127.26 + 16 * 3.69)) < 1e-9 && wand!.hier > 0); assert.ok(Math.abs(gegenproben(d, v, () => 1.1)[0]!.dort / wand!.dort - 1.1) < 1e-9);
+  const teile = d.bauteile.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand').filter((b) => b.ziel?.length), alles = teile.reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0); assert.ok(wand!.hier * wand!.flaeche <= alles + 1e-6);
+  // das Dach von außen mit neuer Deckung: Der Abbruch der alten zählt nicht mit
+  const dach = rech(a('dach_oben', 'ausgebaut'), a('dach_verfahren', 'aussen', 'ziel')), teil = dach.bauteile.find((b) => b.art === 'dach')!, probe = gegenproben(dach, v, () => 1).find((x) => x.bauteil === 'dach')!;
+  assert.ok(teil.rueckbau!.length > 0 && probe.cm > 0 && probe.hier > 0 && probe.hier * teil.flaeche < teil.teile.reduce((s, t) => s + t.menge * t.preis.mittel, 0) - 1);
 });

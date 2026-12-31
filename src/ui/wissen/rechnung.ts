@@ -23,6 +23,7 @@ import { MINDESTENS, bauzeit, energieDerUmgebung, haeufigkeitenAus, mitUmgebung,
 import { umgebungFuer, umgebungLesen } from '../../kern/zensus';
 import { UNTERLAGE } from '../../module/gebaeudewissen/unterlagen';
 import { preisstreuungAus } from '../../module/gebaeudewissen/preisstreuung';
+import { vergleichswerteAus } from '../../module/gebaeudewissen/vergleichswerte';
 import { IFC_BELEG } from '../../module/gebaeudewissen/planhaus';
 import { geschossEbene } from '../../module/gebaeudemodell/wohnflaeche';
 import { BANK_SCHMAL, GERUEST, HAUSMASS, LANDESMODELL, VARIANTEN, bestandFuer, dachformUeblich, bestandsaufbautenAus, mitErfasstem, baustoffeVeraltet, eigeneZeilen, faelleAus, hausAus, katalogAus, positionenAus, positionsnummern, vorlagenAus, vorlagenNummern, type Haus, type Neubaustand, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
@@ -152,8 +153,8 @@ export function wissenRechnung(p: Mitte) {
     // alle Einträge, Seite für Seite (der Server gibt höchstens eine Seite auf einmal)
     const eintraege = async (liste: string, frage = '') => { const aus: Werte[] = [];
       for (;;) { const s = await rufOhneUhr<{ gesamt: number; zeilen: { werte: Werte }[] }>(`/api/nachschlagen/${liste}?von=${aus.length}${frage}`); aus.push(...s.zeilen.map((z) => z.werte)); if (!s.zeilen.length || aus.length >= s.gesamt) return aus; } };
-    const [vorlagen, bestand, haeufig, streuung] = await Promise.all([eintraege('bauteilvorlage', `&codes=${encodeURIComponent(JSON.stringify(vorlagenNummern(mehr)))}`), eintraege('bestandsaufbau'), eintraege('haeufigkeit'), eintraege('preisstreuung')]);
-    return { ...vorlagenAus(vorlagen, mehr), bestand: bestandsaufbautenAus(bestand), haeufigkeiten: haeufigkeitenAus(haeufig), markt: preisstreuungAus(streuung) };
+    const [vorlagen, bestand, haeufig, streuung, studien] = await Promise.all([eintraege('bauteilvorlage', `&codes=${encodeURIComponent(JSON.stringify(vorlagenNummern(mehr)))}`), eintraege('bestandsaufbau'), eintraege('haeufigkeit'), eintraege('preisstreuung'), eintraege('vergleichswert')]);
+    return { ...vorlagenAus(vorlagen, mehr), bestand: bestandsaufbautenAus(bestand), haeufigkeiten: haeufigkeitenAus(haeufig), markt: preisstreuungAus(streuung), vergleich: vergleichswerteAus(studien) };
   }, null);
   const nummern = createMemo(() => positionsnummern(kataloge()?.vorlagen ?? null));
   const preise = createMemo(() => { const k = kataloge(); if (!k) return null; const projekt = String(gebaeude()?.werte.projekt ?? ''), je = positionenAus(Object.values(positionenZu(nummern())), (w) => faktorVon(w, projekt || undefined)); return { ...k, je, fehlen: [GERUEST, BANK_SCHMAL].filter((c) => !je.has(c)) }; });

@@ -34,8 +34,8 @@ export function Verdachtzeile(p: { titel: string; x: Eintrag; onBefund: (w: stri
   </>;
 }
 export const BEFUND_BELEG = { stufe: 'A', methode: 'gemessen', quelle: 'Probe mit Laborbefund' } as const;
-export const SchadstoffKasten = (p: { zeilen: JSX.Element; geprueft: string }) => <section class="gw-kasten" aria-label="Schadstoffe beim Rückbau"><h4>Schadstoffe beim Rückbau <span class="still-text klein-text">steht neben den Kosten, nicht darin – bis ein Befund da ist</span></h4>{p.zeilen}
-  <p class="still-text klein-text">Aus dem Baujahr folgt nur der Verdacht; ob der Schadstoff da ist, sagt die Probe. Eine Häufigkeit dafür nennt keine der gelesenen Quellen, deshalb steht er nicht in der Spanne der Kosten. {p.geprueft}</p></section>;
+export const SchadstoffKasten = (p: { zeilen: JSX.Element; geprueft: string; funde?: JSX.Element }) => <section class="gw-kasten" aria-label="Schadstoffe beim Rückbau"><h4>Schadstoffe beim Rückbau <span class="still-text klein-text">steht neben den Kosten, nicht darin – bis ein Befund da ist</span></h4>{p.zeilen}
+  <p class="still-text klein-text">Aus dem Baujahr folgt nur der Verdacht; ob der Schadstoff da ist, sagt die Probe. Wie oft er an solchen Bauteilen vorkommt, hat keine der gelesenen Quellen mit einer Zufallsauswahl gezählt, deshalb steht er nicht in der Spanne der Kosten. {p.funde}{p.geprueft}</p></section>;
 
 /** Was zu Schadstoffen an diesen Aufbauten (oder Bauteilen) festgestellt ist – die stärkere Aussage zuerst. */
 export const befundeAn = (traeger: string[]) => { const stufe = (z: { werte: Werte }) => String(sicht.beleg?.[String(z.werte.beleg ?? '')]?.werte.stufe ?? 'D');

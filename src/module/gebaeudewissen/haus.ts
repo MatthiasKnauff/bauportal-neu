@@ -14,7 +14,7 @@ import { DG_ANTEIL, KELLERHOEHE, nutzanteil, schaetzen } from '../gebaeudemodell
 import type { Stoff } from '../waermeschutz/physik';
 import { BIBLIOTHEK, aussagenAusZeilen, geltung, schwaechster, sonstText, wennText, type Aussage, type BelegDaten, type Stufe, type Zustand } from './aussagen';
 import { bestandLesen, vorwissenBauteil, vorwissenBestand, type Bestandsbauart, type Bestandsbibliothek } from './bestand';
-import { bauzeit, beheizung, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, dachneigungen, innenwandKennwert, INNENWAND, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
+import { bauzeit, beheizung, istNichtwohnbau, istStatistik, vorwissenAnlagen, vorwissenAussenwand, vorwissenDach, vorwissenDrempel, vorwissenFenster, vorwissenHeizung, vorwissenKellerdecke, vorwissenNachbarn, vorwissenObersteDecke, dachneigungen, innenwandKennwert, INNENWAND, type Bauzeit, type Haeufigkeiten, type Hausart, type Region } from './haeufigkeiten';
 import { dach, type Dachform } from './dach';
 import { FASSADENSTOFFE, fassadenvorlagen } from './fassadenstoff';
 import { QUELLE_FAELLE, type Annahme, type Fall } from './faelle';
@@ -254,7 +254,7 @@ function grundlagen(g: Werte, eigen: { id: string; werte: Werte }[], h: Haeufigk
   if (auf) for (const x of [...geschosse, ...alleWaende]) { x.name = x.name === 'Erdgeschoss' ? `${auf.ab}. Obergeschoss` : x.name.replace(/^(\d+)(?=\. Obergeschoss)/, (n) => String(Number(n) + auf.ab)); x.ebene += auf.ab; }
   // einer Aufstockung müssen die Räume nicht genannt sein: Was keiner ist, zählt als Wohnraum
   const nutz = auf ? Math.max(auf.raeume ? programmFlaeche(programmLesen(g.programm)) : 0, geschosse.reduce((m, x) => m + x.flaeche, 0) * nutzanteil(g.nutzung)) : Number(g.wohnflaeche) || 0;
-  return { neu, auf, nutz, laenge: hausLaenge, breite: hausBreite, ueblich, grad, eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, form, geneigt, kalt, ausbau, kaltgiebel, unten, waende: alleWaende, hausBreite, hausLaenge };
+  return { neu, auf, nutz, laenge: hausLaenge, breite: hausBreite, ueblich, grad, eigene, angenommen, geschaetzt, grund, dachOben, geschosse, oberstes, dachflaeche, neigung, flaechen, stufe, schaetz, nachbarn, jahr: zeit?.jahr, region, hausart, nichtwohn: istNichtwohnbau(g.nutzung), form, geneigt, kalt, ausbau, kaltgiebel, unten, waende: alleWaende, hausBreite, hausLaenge };
 }
 type Grundlagen = NonNullable<ReturnType<typeof grundlagen>>;
 
@@ -289,14 +289,14 @@ function annahmenJeTeil(l: Grundlagen, huelle: string, bibliothek: Bestandsbibli
       ...(eigene('drempel_m') ? [] : l.kaltgiebel ? [{ id: `${huelle}.drempel_m`, element: huelle, eigenschaft: 'drempel_m', wert: 0, stufe: 'D' as const, quelle: 'kalter Dachraum: Drempel nicht bekannt – ohne gerechnet', zustand: 'bestand' as const }] : !jahr ? [] : vorwissenDrempel(h, huelle, jahr))] : [],
     // die Flächen des Hauses und wie viele Nachbarhäuser angrenzen (Wohngebäude)
     flaechen: l.flaechen ? flaechenAnnahmen(huelle, l.flaechen, l.stufe, l.schaetz) : [], nachbarn: l.flaechen && !l.nachbarn && l.hausart ? vorwissenNachbarn(h, huelle, l.hausart, jahr) : [],
-    wand: jahr ? vorwissenAussenwand(h, huelle, jahr, l.region) : [],
+    wand: jahr ? vorwissenAussenwand(h, huelle, jahr, l.region, l.nichtwohn) : [],
     // … ob sie gedämmt sind, sagt die Erhebung; woraus sie ohne Dämmung bestehen, der Katalog
-    dach: l.geneigt && jahr ? [...vorwissenDach(h, huelle, jahr), ...(bibliothek?.oben ? vorwissenBauteil(huelle, bibliothek.oben.dach, 'ursprung', true) : [])] : [],
-    decke: l.kalt && jahr ? [...vorwissenObersteDecke(h, huelle, jahr), ...(bibliothek?.oben ? vorwissenBauteil(huelle, bibliothek.oben.decke, 'ursprung', true) : [])] : [],
+    dach: l.geneigt && jahr ? [...vorwissenDach(h, huelle, jahr, l.nichtwohn), ...(bibliothek?.oben ? vorwissenBauteil(huelle, bibliothek.oben.dach, 'ursprung', true) : [])] : [],
+    decke: l.kalt && jahr ? [...vorwissenObersteDecke(h, huelle, jahr, l.nichtwohn), ...(bibliothek?.oben ? vorwissenBauteil(huelle, bibliothek.oben.decke, 'ursprung', true) : [])] : [],
     // was in der Bauzeit üblich war, aus dem Katalog „Bestandsaufbauten nach Baualter“
     bestand: bibliothek ? vorwissenBestand(huelle, bibliothek.wand) : [],
     // die Decke über dem unbeheizten Keller: welche es ist, der Katalog; ob sie gedämmt ist, die Erhebung
-    unten: bibliothek?.unten && l.unten === 'keller_kalt' && jahr ? [...vorwissenBauteil(huelle, bibliothek.unten.kellerdecke), ...vorwissenKellerdecke(h, huelle, jahr)] : [],
+    unten: bibliothek?.unten && l.unten === 'keller_kalt' && jahr ? [...vorwissenBauteil(huelle, bibliothek.unten.kellerdecke), ...vorwissenKellerdecke(h, huelle, jahr, l.nichtwohn)] : [],
     // die Anlagen: womit Wohngebäude dieses Alters, Landesteils und dieser Art geheizt werden, ob sie eine Lüftung oder Solaranlagen haben – für andere
     // Gebäude gibt es keine solchen Zahlen
     ...(jahr && l.hausart ? { heizung: vorwissenHeizung(h, huelle, jahr, l.region, l.hausart), ...vorwissenAnlagen(h, huelle, jahr, l.region, l.hausart) } : { heizung: [], lueftung: [], solarthermie: [], photovoltaik: [] }),

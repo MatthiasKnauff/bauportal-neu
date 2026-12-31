@@ -14,6 +14,7 @@ import { LEUTE } from '../../module/bauzeitenplan/arbeiten';
 import { VORLAGE_DACHSCHRAEGE, VORLAGE_DAEMMUNG_AB, VORLAGE_FENSTER, VORLAGE_FENSTERAUSBAU, VORLAGE_KELLERDECKE, VORLAGE_RUECKBAU, VORLAGE_WDVS } from '../../module/gebaeudewissen/haus';
 import { getroffen } from '../../module/gebaeudewissen/pruefung';
 import { spanneAmMarkt } from '../../module/gebaeudewissen/preisstreuung';
+import { GEGENTEILE, gegenproben } from '../../module/gebaeudewissen/vergleichswerte';
 
 import { BEFUND_BELEG, SchadstoffKasten, Verdachtzeile } from '../schadstoffe';
 import { NAME, nameDer, wertText } from '../../module/gebaeudewissen/namen';
@@ -29,6 +30,7 @@ import { spanne, type WissenRechnung } from './rechnung';
 import { WECHSEL } from '../../module/gebaeudewissen/gefuehrt';
 import { appOeffnen } from '../sprung';
 import { lebendeMit, sicht } from '../unterbau/abgleich';
+import { umrechnungFuer } from '../umrechnung';
 import { UeberAlleHaeuser } from './pruefung';
 import { WeiterDamit } from './weiter';
 
@@ -39,6 +41,8 @@ const GENAU: Record<string, string> = { A: 'Standard', B: 'üblich', C: 'stark a
 /** Was an den Außenwänden kostet – nur daran hängt die Wandfläche. */
 const wandkosten = (e: Durchstich) => e.bauteile.filter((b) => b.art === 'aussenwand' || b.art === 'dachwand').reduce((s, b) => s + b.teile.reduce((x, t) => x + t.menge * t.preis.mittel, 0), 0);
 export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
+  /** Vergleichswerte aus Studien: was das gezeigte Haus kostet neben dem, was andere gemessen haben – gerechnet wird damit nichts. */
+  const studien = () => w.preise()?.vergleich, proben = () => { const v = studien(); return v ? gegenproben(e(), v, (stand) => umrechnungFuer(stand, String(w.gebaeude()?.werte.projekt ?? '') || undefined).faktor) : []; };
   const { ziel, setze, landZeilen, anlageVon, groesseAus, preise, aussagen, dachAusPlan, ausPlan, teilplan, fensterAusPlan, ausbau, schraegen, dachWahl, keller, anlagen, neueAnlage, wohnhaus, geschaetzt, ungenutzt, kellerwaende, raumhoehe, verdacht, dachwege, pruefung, teilName, feste, belegZeilen } = w;
   /** Was für das LV noch fehlt: ein Beleg – oder, wo etwas geplant ist (Anbau), eine Entscheidung. Gibt es nur einen Weg, ist nichts zu entscheiden. */
   const zuBelegen = (s: string): string[] => { const [n, ...rest] = s.split(' '), eig = n!.split('.').at(-1)!, geplant = /^ziel_(neu_.+)$/.exec(eig)?.[1]; if (!geplant) return [`${NAME[eig] ?? eig} ${rest.join(' ')}`];
@@ -106,6 +110,9 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
               <p class="still-text klein-text">Die Spanne tief/hoch der Baudaten ist je Genauigkeitsklasse vergeben, keine gemessene Wahrscheinlichkeit – deshalb rechnet die Spanne oben mit den gemessenen Angeboten.
                 Ob der Katalogpreis selbst in der Mitte der Angebote liegt, ist noch nicht geprüft.{m().guenstigstes ? ` Das günstigste Angebot lag im Mittel ${zahlFest((1 - m().guenstigstes!) * 100)} % unter dem mittleren.` : ''}</p>
             </>}</Show>
+            <Show when={proben().length}><p class="klein-text gw-zeile"><b>Gegenprobe</b> <span class="still-text">– was andere gemessen haben, rechnet hier nicht mit:</span></p>
+              <For each={proben()}>{(x) => <p class="klein-text gw-zeile">{GEGENTEILE[x.bauteil]}, {zahlFest(x.cm)} cm: hier {euro0(x.hier)} je m² ohne den Rückbau, dort {euro0(x.dort)} je m² <span class="still-text">(netto, auf heute und die Region umgerechnet; {x.quelle}). {x.hinweis}</span></p>}</For></Show>
+            <Show when={e().tage && e().tage!.bis > 0 && studien()?.dauer}>{(d) => <p class="still-text klein-text">Die Dauer nennt nur, was am Bestand offen ist. Auf Baustellen dauerten 80 % der Vorgänge zwischen dem {zahlFest(d().von, 2)}- und dem {zahlFest(d().bis, 2)}-Fachen der geplanten Zeit ({d().quelle}).</p>}</Show>
           </section>
           <Erklaerung w={w} e={e} />
           <InnenErgebnis e={e} />
@@ -162,7 +169,7 @@ export function Ergebnis({ w, e }: { w: WissenRechnung; e: () => Durchstich }) {
                 </Show>
             </section>)}</For>
           <Show when={bleibend().length}><section class="gw-kasten"><h4>Was bleibt <span class="still-text klein-text">hier ist keine Maßnahme gewählt</span></h4><p class="gw-zeile">{aufzaehlen(bleibend().map(wo))}</p></section></Show>
-          <Show when={verdacht().length}><SchadstoffKasten geprueft="Geprüft wird nur, was an Außenwand, Dach und Kellerdecke zurückgebaut wird – was in den Räumen zurückgebaut wird, steht in „Maßnahmen“; die Technik und was sonst im Haus sein kann, prüft niemand."
+          <Show when={verdacht().length}><SchadstoffKasten funde={<For each={(studien()?.funde ?? []).filter((f) => verdacht().some((x) => x.schadstoff === f.schadstoff))}>{(f) => <>Zum Vergleich: {SCHADSTOFFE[f.schadstoff as keyof typeof SCHADSTOFFE]} fand sich in {zahlFest(f.anteil)} % der Gebäude ({f.gilt}; {f.quelle}). {f.hinweis} </>}</For>} geprueft="Geprüft wird nur, was an Außenwand, Dach und Kellerdecke zurückgebaut wird – was in den Räumen zurückgebaut wird, steht in „Maßnahmen“; die Technik und was sonst im Haus sein kann, prüft niemand."
             zeilen={<For each={verdacht()}>{(x) => <Verdachtzeile titel={BEFUNDTEILE[x.teil]} x={x} onBefund={(w) => setze(befundEigenschaft(x.teil, x.schadstoff), w, { ...BEFUND_BELEG, titel: `Befund ${SCHADSTOFFE[x.schadstoff]} setzen` })} />}</For>} /></Show>
           <Show when={!nurInnen() && !w.aufstockung() && dachwege()}>{(wege) => (
             <section class="gw-kasten"><h4>Dach dämmen – die beiden Wege im Vergleich <span class="still-text klein-text">Mehrkosten gegenüber „Dach bleibt"</span></h4>
