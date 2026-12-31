@@ -234,12 +234,12 @@
     {
       "id": "baualtersklassen",
       "titel": "Baualtersklassen (Häufigkeiten im Bestand)",
-      "beschreibung": "296 Häufigkeiten im Wohngebäudebestand nach Baujahr, Landesteil und Hausart: Bauart der Außenwand, nachträgliche Dämmung und ihre Dicke, Verglasung, Dachgeschoss und Keller, Heizung, Lüftung, Solaranlagen, Nachbarhäuser – jede Zahl mit Fundstelle, Stand und Fehlerangabe. Daraus nimmt das Gebäudemodell seine Annahmen. Dazu übliche Drempelhöhen und Dachneigungen (keine Statistik) und ein Kennwert für die Innenwandfläche.",
-      "version": 1,
-      "stand": "2016",
-      "quelle": "Cischinsky, Diefenbach: Datenerhebung Wohngebäudebestand 2016. Institut Wohnen und Umwelt, Darmstadt 2018 (16.982 Gebäude; Fehlerangabe = Standardfehler des Berichts). Drempelhöhen und Dachneigungen: Richtwerte, keine Statistik. Innenwandfläche: Stoy u. a., BBSR 2012 (957 Gebäude). Zusammenstellung GK3, 24.12.2026.",
-      "datei": "baualtersklassen/baualtersklassen-1.json",
-      "sha256": "8c7a0dc015113e8699ab2394912c7c0345c73505a3d73b269082df7b8e33694e"
+      "beschreibung": "296 Häufigkeiten im Wohngebäudebestand nach Baujahr, Landesteil und Hausart: Bauart der Außenwand, nachträgliche Dämmung und ihre Dicke, Verglasung, Dachgeschoss und Keller, Heizung, Lüftung, Solaranlagen, Nachbarhäuser – jede Zahl mit Fundstelle, Stand und Fehlerangabe. Daraus nimmt das Gebäudemodell seine Annahmen. Dazu übliche Drempelhöhen und Dachneigungen (keine Statistik) und ein Kennwert für die Innenwandfläche. Fassung 2: dazu, wie oft Nichtwohngebäude nachträglich gedämmt sind, und der Stand der Photovoltaik von Anfang 2025.",
+      "version": 2,
+      "stand": "2026-12",
+      "quelle": "Cischinsky, Diefenbach: Datenerhebung Wohngebäudebestand 2016. Institut Wohnen und Umwelt, Darmstadt 2018 (16.982 Gebäude; Fehlerangabe = Standardfehler des Berichts). Drempelhöhen und Dachneigungen: Richtwerte, keine Statistik. Innenwandfläche: Stoy u. a., BBSR 2012 (957 Gebäude). Zusammenstellung GK3, 24.12.2026. Nichtwohngebäude: Hörner, IWU 2022 (Tabelle 3-5). Photovoltaik 2025: KfW-Energiewendebarometer. Ergänzt am 31.12.2026.",
+      "datei": "baualtersklassen/baualtersklassen-2.json",
+      "sha256": "c8c765319c27ea80b7d03eba6efbf038f82e7aa41d47ca90696e47afafde5da6"
     },
     {
       "id": "preisstreuung",
@@ -250,6 +250,16 @@
       "quelle": "Angebote aus 13 ORCA-Projekten des Büros (7.351 Einheitspreise, 144 Gewerksummen); Auswertung GK3, 22.12.2026",
       "datei": "preisstreuung/preisstreuung-1.json",
       "sha256": "03cc1171054bbfc95496452ac2fbcca78cc1e09bd2bce06894c988c3ef5e9a08"
+    },
+    {
+      "id": "vergleichswerte",
+      "titel": "Vergleichswerte aus Studien",
+      "beschreibung": "Werte aus veröffentlichten Untersuchungen: Kosten der Dämmung je m², Abweichung der Dauer von Vorgängen, Funde von Asbest – jeder mit Fundstelle und Grenzen. Der Assistent im Gebäudemodell zeigt sie neben seinem Ergebnis und rechnet nicht damit.",
+      "version": 1,
+      "stand": "2026-12",
+      "quelle": "Veröffentlichte Untersuchungen, je Wert genannt. Zusammenstellung GK3, 31.12.2026.",
+      "datei": "vergleichswerte/vergleichswerte-1.json",
+      "sha256": "56ed3add9b9ba2b2295826a70fa2cd9b684314c00c7a3a899134a2f31d3c5ea4"
     },
     {
       "id": "zensus",
