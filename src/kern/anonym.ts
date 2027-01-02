@@ -26,15 +26,17 @@ function nummer(vergeben: Set<string>): string {
   }
 }
 
-/** namen: alles, was als Name oder Anschrift bekannt ist. Kürzer als drei Zeichen wird nicht ersetzt (zu viele Zufallstreffer). */
-export function anonymisieren(text: string, namen: Iterable<string>): Ersetzt {
+/** namen: alles, was als Name oder Anschrift bekannt ist. Kürzer als drei Zeichen wird nicht ersetzt (zu viele Zufallstreffer).
+ *  festeNummer: Wer über mehrere Antworten hinweg dieselbe Nummer für denselben Namen braucht (der MCP-Zugang, server/mcp.ts), rechnet sie
+ *  selbst aus dem Klartext (klein geschrieben) – sonst sind die Nummern zufällig und gelten nur für diesen einen Text. */
+export function anonymisieren(text: string, namen: Iterable<string>, festeNummer?: (klar: string) => string): Ersetzt {
   const karte = new Map<string, string>();
   const rueck = new Map<string, string>();   // Klartext (klein) -> Nummer: derselbe Name bekommt überall dieselbe Nummer
   const vergeben = new Set<string>();
   const marke = (klar: string) => {
     const k = klar.toLowerCase();
     let n = rueck.get(k);
-    if (!n) { n = nummer(vergeben); rueck.set(k, n); karte.set(n, klar); }
+    if (!n) { n = festeNummer ? festeNummer(k) : nummer(vergeben); rueck.set(k, n); karte.set(n, klar); }
     return `[[${n}]]`;
   };
   let aus = text.normalize('NFC');   // aus PDFs kommen Umlaute oft zerlegt (u und Punkte einzeln)

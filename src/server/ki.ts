@@ -202,7 +202,7 @@ const monatsanfang = () => { const d = new Date(); return new Date(d.getFullYear
 const zugang = async (db: Db, a: Anbindung) => ({ art: a.art, adresse: a.adresse, modell: a.modell, schluessel: a.art === 'ollama' ? '' : (await geheimnisLesen(db, `ki.${a.id}`)) ?? '' });
 
 /** Alles, was im Büro als Name oder Anschrift bekannt ist – das geht nie im Klartext an eine KI außerhalb. */
-async function bekannteNamen(db: Db): Promise<string[]> {
+export async function bekannteNamen(db: Db): Promise<string[]> {
   // wie: person = Namen von Menschen – im Text steht oft nur der Nachname, deshalb zählen auch die einzelnen Namensteile;
   // strasse = Anschriften, auch die der Baustelle – sie zählen auch ohne Hausnummer
   const r = await db.query(`

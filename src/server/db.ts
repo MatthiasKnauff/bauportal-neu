@@ -330,6 +330,14 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
       -- Mails sofort (10.12.2026, server/eingang.ts): je Postfach das Abo bei Microsoft 365 – geheim prüft, dass eine Meldung wirklich von dort kommt
       create table if not exists kern_mailabo (postfach text primary key, abo text not null, geheim text not null, bis timestamptz not null);
       alter table kern_kennwort add column if not exists vorlaeufig boolean not null default false;
+      -- Zugang für Claude über MCP (server/mcpzugang.ts): wer zugestimmt hat, für welches Programm; Schlüssel nur als Prüfsumme.
+      -- salz: daraus entstehen die Nummern, die statt der Namen hinausgehen – je Zugang dieselben, zwischen Zugängen verschieden.
+      create table if not exists kern_mcp_programm (id text primary key, name text not null, ziele jsonb not null, erstellt timestamptz not null default now());
+      create table if not exists kern_mcp_zugang (
+        id uuid primary key, benutzer_id uuid not null, programm text not null, programm_name text not null default '',
+        token_hash text not null unique, token_bis timestamptz not null, neu_hash text not null unique, salz text not null,
+        adresse text not null default '', erstellt timestamptz not null default now(), zuletzt timestamptz not null default now()
+      );
       create table if not exists kern_sitzung (
         token_hash text primary key,
         benutzer_id uuid not null,

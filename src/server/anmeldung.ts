@@ -240,19 +240,26 @@ export function geraetName(ua: string): string {
   return [b, s].filter(Boolean).join(' · ') || ua.slice(0, 40);
 }
 /** Angemeldet (wie bisher): Sitzungen – alle oder die eines Benutzers; zuletzt aktiv, Gerät, Adresse. Die Kennung der Sitzung verlässt den Server nie (nur ein Kürzel). */
+/** Wo jemand angemeldet ist – dazu die Zugänge, mit denen Claude über MCP liest (server/mcpzugang.ts): Sie stehen in derselben Liste und
+ *  enden mit „Beenden“, „Überall abmelden“ und einem neuen Kennwort wie jede Anmeldung. */
 export async function sitzungen(db: Db, benutzerId?: string): Promise<{ kurz: string; benutzer: string; name: string; geraet: string; adresse: string; erstellt: string; zuletzt: string }[]> {
-  const r = await db.query(`select left(s.token_hash, 12) as kurz, s.benutzer_id as benutzer, b.name, coalesce(s.geraet, '') as geraet, coalesce(s.adresse, '') as adresse, s.erstellt, s.zuletzt
-    from kern_sitzung s join o_benutzer b on b.id = s.benutzer_id where s.zuletzt > now() - make_interval(days => $1) ${benutzerId ? 'and s.benutzer_id = $2' : ''} order by s.zuletzt desc`,
+  const r = await db.query(`select s.kurz, s.benutzer, b.name, s.geraet, s.adresse, s.erstellt, s.zuletzt from (
+      select left(s.token_hash, 12) as kurz, s.benutzer_id as benutzer, coalesce(s.geraet, '') as geraet, coalesce(s.adresse, '') as adresse, s.erstellt, s.zuletzt from kern_sitzung s
+      union all select ${MCP_KURZ}, z.benutzer_id, 'Claude über MCP (nur lesen)' || case when z.programm_name <> '' then ' – ' || z.programm_name else '' end, z.adresse, z.erstellt, z.zuletzt from kern_mcp_zugang z
+    ) s join o_benutzer b on b.id = s.benutzer where s.zuletzt > now() - make_interval(days => $1) ${benutzerId ? 'and s.benutzer = $2' : ''} order by s.zuletzt desc`,
     benutzerId ? [SITZUNG_TAGE, benutzerId] : [SITZUNG_TAGE]);
   return r.rows.map((z) => ({ ...z, erstellt: new Date(z.erstellt).toISOString(), zuletzt: new Date(z.zuletzt).toISOString() }));
 }
+const MCP_KURZ = "left(replace(z.id::text, '-', ''), 12)";
 export const tokenKurz = (token: string | undefined) => (token ? tokenHash(token).slice(0, 12) : '');
 export async function sitzungBeenden(db: Db, kurz: string): Promise<void> {
   await db.query('delete from kern_sitzung where left(token_hash, 12) = $1', [kurz.slice(0, 12)]);
+  await db.query(`delete from kern_mcp_zugang z where ${MCP_KURZ} = $1`, [kurz.slice(0, 12)]);
 }
-/** Alle anderen Sitzungen eines Benutzers beenden (nach Kennwortwechsel). */
+/** Alle anderen Sitzungen eines Benutzers beenden (nach Kennwortwechsel) – auch die Zugänge für Claude. */
 export async function andereSitzungenBeenden(db: Db, benutzerId: string, behalten?: string): Promise<void> {
   await db.query('delete from kern_sitzung where benutzer_id = $1 and token_hash <> $2', [benutzerId, behalten ? tokenHash(behalten) : '']);
+  await db.query('delete from kern_mcp_zugang where benutzer_id = $1', [benutzerId]);
 }
 
 /** „Kennwort vergessen“ (Wunsch 10.12.2026, wie bisher im Bautagebuch): Link zum Neusetzen an die hinterlegte E-Mail-Adresse, eine Stunde gültig,

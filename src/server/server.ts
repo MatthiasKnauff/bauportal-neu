@@ -111,6 +111,8 @@ import { bieteransichtRoute, dateienHier, partnerRouten } from './partner';
 import { pdfeditorRouten } from './pdfeditor';
 import { orteRouten } from './orte';
 import { webpushRouten } from './webpush';
+import { mcpRouten } from './mcp';
+import { mcpVonAussen, mcpZugangRouten } from './mcpzugang';
 
 export interface Einstellungen {
   db: Db;
@@ -222,10 +224,11 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   app.decorateRequest('benutzer', null);
   app.addHook('onRequest', async (req, reply) => {
     // Schreibende Aufrufe nur von der eigenen Seite – überall, auch im Partnerportal. Ausgenommen ist Bauportal Office: dort antwortet
-    // Collabora, das seinen eigenen Schlüssel prüft; der PDF-Editor öffnet es aus seiner Seite (tauri.localhost) – 07.12.2026
+    // Collabora, das seinen eigenen Schlüssel prüft; der PDF-Editor öffnet es aus seiner Seite (tauri.localhost) – 07.12.2026.
+    // Ebenso der MCP-Server: Claude ruft ihn mit eigenem Schlüssel auf, nie mit der Sitzung (server/mcpzugang.ts) – 02.01.2027
     const herkunft = req.headers.origin;
     const office = req.url === OFFICE_PFAD || req.url.startsWith(`${OFFICE_PFAD}/`);
-    if (req.method !== 'GET' && herkunft && !office && new URL(herkunft).host !== req.host) {
+    if (req.method !== 'GET' && herkunft && !office && !mcpVonAussen(req.url) && new URL(herkunft).host !== req.host) {
       return reply.code(403).send({ fehler: 'Aufruf von fremder Seite abgelehnt' });
     }
     if (!req.url.startsWith('/api/')) return;
@@ -517,6 +520,8 @@ export async function baueServer(e: Einstellungen): Promise<FastifyInstance> {
   bauzeitenplanRouten(app, { db, register, umgebung: e.umgebung, nurAngemeldet });
   planEinlesenRouten(app, { db, register, nurAngemeldet });
   kiRouten(app, { db, nurAngemeldet });
+  mcpZugangRouten(app, { db });
+  mcpRouten(app, { db, register, version: e.version });
   wetterRouten(app, { db, nurAngemeldet });
   orteRouten(app, { db, nurAngemeldet });
   bundeslandEinrichten(app, { db, register, nachBefehlen: () => void verteilen() });

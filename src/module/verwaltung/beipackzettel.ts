@@ -99,6 +99,8 @@ export const buero: ObjektModell = {
       optionen: [{ wert: '', titel: 'noch nicht gewählt' }, ...BUNDESLAENDER.map((b) => ({ wert: b, titel: b }))] },
     // Schalter (08.12.2026, Vorgabe: aus): Ohne ihn heißen Projekte überall nur nach ihrem Namen – kern/werttext.ts projektTitel
     { name: 'projektnummer', titel: 'Projektnummer verwenden (Projekte heißen dann „A528 Neubau Müller“ – aus: überall nur der Name)', art: 'ja_nein', gruppe: 'Büro' },
+    // Zugang für Claude über MCP (02.01.2027, Vorgabe: aus): erst damit kann eine Person Claude mit ihrem Konto verbinden – server/mcp.ts
+    { name: 'mcp_zugang', titel: 'Claude darf über MCP im Bauportal lesen (nur lesen; Namen und Anschriften gehen als Nummern hinaus; jede Person stimmt selbst zu)', art: 'ja_nein', gruppe: 'Büro' },
     { name: 'strasse', titel: 'Straße und Hausnummer', art: 'text', gruppe: 'Anschrift' },
     { name: 'plz', titel: 'PLZ', art: 'text', gruppe: 'Anschrift' },
     { name: 'ort', titel: 'Ort', art: 'text', gruppe: 'Anschrift' },
