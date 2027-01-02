@@ -246,7 +246,9 @@ export async function schemaAnlegen(db: Db, register: Modulregister): Promise<vo
   try {
     await c.query('begin');
     await c.query('select pg_advisory_xact_lock($1)', [SPERRE_SCHEMA]);
-    await c.query(`do $$ begin create role bp_nutzer nologin; exception when duplicate_object then null; end $$`);
+    // Die Rolle gilt für den ganzen Datenbankserver, die Sperre oben nur für diese Datenbank: Legen zwei Datenbanken sie im selben Augenblick an,
+    // meldet PostgreSQL dem zweiten nicht „gibt es schon“, sondern den doppelten Schlüssel (02.01.2027)
+    await c.query(`do $$ begin create role bp_nutzer nologin; exception when duplicate_object or unique_violation then null; end $$`);
     // PostGIS für das Gebäudewissen (22.12.2026): einschalten, wo das Abbild der Datenbank es mitbringt (Testserver; Produktion nach Freigabe) –
     // wo nicht, bleiben die Umrisse gespeichert und es wird nichts daraus abgeleitet (server/gebaeudewissen.ts)
     if ((await c.query("select 1 from pg_available_extensions where name = 'postgis'")).rows.length) await c.query('create extension if not exists postgis');
